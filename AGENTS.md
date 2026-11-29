@@ -1,6 +1,8 @@
 ## Project Overview
 
-Staged Blueprint Planning is a Factorio mod for designing multi-stage blueprints. Written in TypeScript and compiled to Lua via TypeScriptToLua (TSTL).
+Staged Blueprint Planning is a Factorio mod for designing multi-stage blueprints in an "editor"-like environment.
+
+Written in TypeScript and compiled to Lua via TypeScriptToLua (TSTL).
 
 ## Development Commands
 
@@ -15,36 +17,37 @@ bun run lint              # ESLint
 bun run check             # Full validation (format, lint, test, git tree clean)
 ```
 
-Run format and lint after changes.
-
 ## Code Style
 
-- No semicolons, 120 char line width
-- Explicit member accessibility
-- Explicit module boundary types
-- Test files end with `.test.ts`
-- Never cast to `any`, `Record<..., unknown>`, or similar in new code. Always create an explicit type; derive from existing types if applicable, add type definition if needed.
-- Do NOT use properties `get foo()`; use `getFoo(), setFoo()` instead.
+- No property accessors (`get foo()`; use methods instead).
+- Never cast to `any`, `Record<..., unknown>`, or similar in new code. Prefer meaningful types.
 
-### Lua
+### Lua differences
 
-Since Typescript code compiles to Lua:
+- Use `==` instead of `===`, `!=` instead of `!==`. These are the same in lua.
+- Use `nil` instead of `undefined`. Avoid `null`. `nil` is a global; do not import it.
+- Prefer: `LuaMap`, `LuaSet`, `LuaTable` (compiles a lua table), over `Map`, `Set`, `Iterable` (uses expensive TSTL adapters). Factorio lua preserves table key iteration order matching insertion order, unlike normal lua.
+- Avoid `export let`: exported variables are captured _by value_.
+- Circular imports cause a Lua stack overflow. Type-only imports are exempt.
 
-- Use `==` instead of `===`, `!=` instead of `!==`
-- Use `nil` instead of `undefined`, avoid `null`. `nil` is a global; do not import it
-- Exported `let` variables are captured by value at require-time. For cross-module mutable state, use getter functions instead of direct exports
+## Storage
 
-### Storage
+- The `storage` table is persistent and serialized. _ALL_ information that survives across ticks MUST be in or recoverable from `storage`. The mod must behave exactly the same when reloaded at any point.
+- Functions cannot be serialized. Instead, use classes with `@RegisterClass`, or the `funcRef` system (`src/lib/references.ts`).
+- Important: when changing the shape of anything in `storage` (project data, player data, etc.), add a migration: read `agent-docs/Migrations.md`.
 
-- The `storage` table is persistent/serialized
-- Mod needs to behave the same when reloaded at any point
-- CANNOT serialize functions -- use instead either classes and methods with @RegisterClass, or the FuncRef system (see lib)
+## Testing
 
-### Imports
+- Test files mirror source: `src/foo/bar.ts` -> `src/test/foo/bar.test.ts`. Keep in sync.
+- Read `agent-docs/Testing.md` before writing tests and when debugging tests.
 
-- Circular imports will lead to lua stack overflow. Type-only imports are exempt.
+## Notes
 
-## Architecture
+- For _user-visible_ changes, also update `src/changelog.txt`.
+- For Factorio API documentation, prefer inspecting `node_modules/typed-factorio/**/*.d.ts` over online documentation.
+- `agent-docs/`: "context directory" refers to here. Holds agent-facing docs and work notes. See `agent-docs/AGENTS.md`.
+
+## Key files
 
 ```
 src/
@@ -58,32 +61,3 @@ src/
 ├── test/               # Mirrors src/ structure
 └── control.ts          # Mod entry point
 ```
-
-### Migrations
-
-**IMPORTANT**: when editing anything that ends up in the `storage` global (project data, player data, etc.), always add a migration.
-See [docs/Migrations.md](docs/Migrations.md) for full reference and patterns.
-
-- Place project-related migrations in: `src/project/index.ts`
-- use the global var `$CURRENT_VERSION` (`Migrations.to($CURRENT_VERSION, ...)` as a placeholder. Global var will be substituted by a script later.
-
-### Debugging
-
-- `print()`, `localised_print()`, `debugPrint()` output shows in test failure output (use `--verbose` for passing tests)
-- `log()` prints to Factorio log file and test output
-
-### Testing
-
-- Framework: factorio-test, assertions via tstl-expect (Jest-like)
-- Test files mirror source: `src/foo/bar.ts` → `src/test/foo/bar.test.ts`. Update test paths when renaming source files
-- High test coverage expected
-
-## Caveats
-
-- The test player runs in the **editor** controller, which by default does _instant construction_; some build/upgrade behave differently: e.g. `order_upgrade` to a different quality (same name) instantly replaces and raises `on_built_entity` instead of `on_marked_for_upgrade`. For a faithful repro, switch out of editor first (`player.set_controller({ type: defines.controllers.god })`, restore in `after_test`).
-
-## Notes
-
-- For Factorio API documentation, prefer inspecting `node_modules/typed-factorio/**/*.d.ts` instead of online documentation.
-- with `noEmitOnError`, TSTL warnings will cause no emit, possibly failing tests
-- For user-visible changes, including bugfixes, also update src/changelog.txt

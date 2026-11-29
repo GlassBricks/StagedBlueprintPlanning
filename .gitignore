@@ -145,7 +145,11 @@ imgui.ini
 # license files are in root; copied to src for packaging only
 src/COPYING*
 src/*.zip
-docs/research
+planning/docs/research
 
 # Local, uncommitted Claude notes (symlinked into worktrees by .config/wt.toml)
 CLAUDE.local.md
+
+# Context dir work artifacts (local only)
+agent-docs/work/
+agent-docs/archive/

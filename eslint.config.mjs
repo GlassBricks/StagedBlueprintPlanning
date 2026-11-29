@@ -104,6 +104,15 @@ export default tseslint.config(
           accessibility: "no-public",
         },
       ],
+
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":matches(MethodDefinition, TSAbstractMethodDefinition, Property, TSMethodSignature)[kind=/^(get|set)$/], AccessorProperty, TSAbstractAccessorProperty",
+          message: "No property accessors; use getFoo()/setFoo() methods.",
+        },
+      ],
     },
   },
   {
