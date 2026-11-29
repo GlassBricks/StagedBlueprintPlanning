@@ -1,8 +1,5 @@
 {
   "modPath": "./src",
   "mods": ["quality", "recycler", "elevated-rails", "space-age"],
-  "factorioArgs": ["--graphics-quality", "very-low", "--cache-sprite-atlas", "true", "--disable-audio"],
-  "test": {
-    "reorder_failed_first": false
-  }
+  "factorioArgs": ["--graphics-quality", "very-low", "--cache-sprite-atlas", "true", "--disable-audio"]
 }
