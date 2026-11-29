@@ -5,14 +5,14 @@ Staged Blueprint Planning is a Factorio mod for designing multi-stage blueprints
 ## Development Commands
 
 ```bash
-pnpm run build:test        # Full build (run once initially, or after clean)
-pnpm run build:release     # Production build
-pnpm run test              # Run tests (incremental build)
-pnpm run test:rebuild      # Clean, rebuild, and test
-pnpm exec factorio-test run "filter1" "foo%-test > block name" # Run specific test(s) (Lua patterns: escape - as %-)
-pnpm run format:fix        # Prettier
-pnpm run lint              # ESLint
-pnpm run check             # Full validation (format, lint, test, git tree clean)
+bun run build:test        # Full build (run once initially, or after clean)
+bun run build:release     # Production build
+bun run test              # Run tests (incremental build)
+bun run test:rebuild      # Clean, rebuild, and test
+bunx factorio-test run "filter1" "foo%-test > block name" # Run specific test(s) (Lua patterns: escape - as %-)
+bun run format:fix        # Prettier
+bun run lint              # ESLint
+bun run check             # Full validation (format, lint, test, git tree clean)
 ```
 
 Run format and lint after changes.

@@ -17,10 +17,10 @@
       "mod-portal/gallery/A3.png"
     ],
     "scripts": {
-      "compile": "pnpm run build:release",
-      "prepackage": "pnpm run prepackage",
-      "prepublish": "pnpm run check && pnpm run subst-current-version",
-      "postpackage": "pnpm run postpackage"
+      "compile": "bun run build:release",
+      "prepackage": "bun run prepackage",
+      "prepublish": "bun run check && bun run subst-current-version",
+      "postpackage": "bun run postpackage"
     },
     "git_publish_branch": "main",
     "ignore": [

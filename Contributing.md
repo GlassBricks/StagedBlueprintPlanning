@@ -26,25 +26,25 @@ Checkout the `main` branch:
 git checkout main
 ```
 
-Run `pnpm install` to install dependencies.
-Run `pnpm run test:rebuild` once. This will setup build scripts and other setup for development.
+Run `bun install` to install dependencies.
+Run `bun run test:rebuild` once. This will setup build scripts and other setup for development.
 
 - On windows, you may need to enable [developer mode](https://learn.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development) to create symlinks.
 
 ### Development
 
-Run tests once with `pnpm run test`.
+Run tests once with `bun run test`.
 
-Watch mode: run `pnpm run watch` and `pnpm exec factorio-test run --watch` separately.
+Watch mode: run `bun run watch` and `bunx factorio-test run --watch` separately.
 
-You can also run `pnpm exec factorio-test run --graphics` to launch a graphical window with the same settings as the test does.
+You can also run `bunx factorio-test run --graphics` to launch a graphical window with the same settings as the test does.
 
 Tests will rerun automatically when using `--watch`.
 
 ### Worktrees
 
 If you use [Worktrunk](https://worktrunk.dev) to manage git worktrees, this repo includes `.config/wt.toml` that:
-- runs `pnpm install` 
+- runs `bun install` 
 - reuses the primary worktree's `factorio-test-data-dir/config.ini` and `saves/` for new worktrees
 
 ## Testing
