@@ -22,7 +22,6 @@
     "noImplicitThis": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "noEmitOnError": true
   },
   "tstl": {
     "luaTarget": "5.2",

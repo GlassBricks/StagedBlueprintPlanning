@@ -6,7 +6,6 @@ Framework: factorio-test; assertions via tstl-expect (Jest-like API).
 
 - `print()`, `localised_print()`, `debugPrint()` is included in test failure output. Add `--verbose` to see it for passing tests.
 - `log()` prints to both the Factorio log file and test output.
-- `noEmitOnError` is on: any TSTL warning means nothing is emitted, so tests can fail or run stale code even though the TypeScript looks fine. Check the build output for warnings.
 
 ## Test player
 
