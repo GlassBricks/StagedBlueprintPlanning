@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Staged Blueprint Planning: project flow deepening candidates</title>
+<style>
+  :root { color-scheme: light dark; --fg:#1c1e21; --bg:#fafafa; --mut:#667; --card:#fff; --line:#d5d8de; --bad:#b3402e; --good:#22754a; --acc:#2b5fb8; --code:#f1f2f5; }
+  @media (prefers-color-scheme: dark) { :root { --fg:#e3e5e8; --bg:#16181c; --mut:#99a; --card:#1e2126; --line:#353a43; --bad:#ef8a78; --good:#6fd19c; --acc:#8ab4ff; --code:#252930; } }
+  body { font: 15px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); max-width: 1180px; margin: 2rem auto; padding: 0 1.2rem; }
+  h1 { font-size: 1.5rem; margin-bottom: .2rem; }
+  h2 { font-size: 1.2rem; margin: 0 0 .6rem; }
+  h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 1rem 0 .3rem; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1.1rem 1.3rem; margin: 1.2rem 0; }
+  pre { font: 12.5px/1.45 ui-monospace, Menlo, Consolas, monospace; background: var(--code); border-radius: 6px; padding: .8rem; overflow-x: auto; margin: 0; }
+  code { font: 12.5px ui-monospace, Menlo, Consolas, monospace; background: var(--code); padding: 0 .25em; border-radius: 3px; }
+  .ba { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+  @media (max-width: 900px) { .ba { grid-template-columns: 1fr; } }
+  .ba > div > b { display: block; font-size: .8rem; margin-bottom: .3rem; }
+  .before b { color: var(--bad); } .after b { color: var(--good); }
+  .tag { float: right; font-size: .78rem; font-weight: 600; padding: .15rem .6rem; border-radius: 99px; border: 1px solid currentColor; }
+  .strong { color: var(--good); } .explore { color: var(--acc); } .spec { color: var(--mut); }
+  ul { margin: .2rem 0; padding-left: 1.2rem; } li { margin: .15rem 0; }
+  table { border-collapse: collapse; font-size: .88rem; width: 100%; } th, td { border: 1px solid var(--line); padding: .3rem .55rem; text-align: left; vertical-align: top; }
+  th { background: var(--code); }
+  .mut { color: var(--mut); } .files { font-size: .88rem; color: var(--mut); }
+</style></head><body>
+
+<h1>Project flow: deepening candidates</h1>
+<p class="mut">Scope: Factorio events → <code>ProjectActions</code> → <code>ProjectContent</code> → <code>WorldPresentation</code>. No <code>glossary.md</code> or <code>design/</code> exists; <code>thoughts/scratch/undo-system-revision.md</code> and <code>single-surface-editor.md</code> are treated as unsettled proposals. The candidates build on the finished Content / WorldPresentation / Actions split and do not reopen it.</p>
+
+<section>
+<h2>Current shape</h2>
+<pre>
+Factorio event
+  → event-handlers/*            37 × getStageAtSurface(surface)            surface IS the stage
+  → ProjectActions              50 public methods, no state, no unit tests (stubbed whole in handler tests)
+       ├─ content.mutator()  ──observer (1 slot)──→ WorldPresentation ──→ save-load / EntityStorage / EntityHighlights
+       ├─ worldPresenter.x()    29 imperative calls: a second channel, with ordering rules
+       ├─ flying-text notifications (17)
+       └─ returns UndoAction | nil  → 9 handler sites register it; 2 actions register themselves
+
+storage.projects[i] : ProjectImpl ─┬─ settings   (Property objects, subscriber lists persisted)
+                                   ├─ content    (entities without ids; wires and index by object identity)
+                                   ├─ worldPresentation + EntityStorage (LuaEntity refs)
+                                   ├─ surfaces   (Record&lt;StageNumber, LuaSurface&gt;)
+                                   └─ actions, stages, events            model + world binding + services, one cyclic graph
+</pre>
+<h3>How the pain points map</h3>
+<table>
+<tr><th>Wanted</th><th>What blocks it today</th><th>Candidate</th></tr>
+<tr><td>Undo</td><td>Hand-written inverse per action; observer carries no old value; records hold live object refs</td><td>A</td></tr>
+<tr><td>New tool without shotgun surgery</td><td>~13 source files per tool; one <code>ProjectActions</code> method per tool mode</td><td>D, A</td></tr>
+<tr><td>Single-surface / multiple editors</td><td>78 stage↔surface call sites in ~20 files; one observer slot; world writers outside <code>WorldPresentation</code></td><td>C</td></tr>
+<tr><td>Everything is data; JSON; git</td><td>No entity ids; identity sentinel for nil; <code>Property</code> objects in storage; hand-written export that omits tiles</td><td>B</td></tr>
+<tr><td>Blocks, overlap, net-list analysis</td><td>Spatial index is exact-point only; area queries go through a real surface; position change is vehicle-only</td><td>E (needs B)</td></tr>
+</table>
+</section>
+
+<section>
+<span class="tag strong">Strong</span>
+<h2>A. Content changes as records: one transaction seam for undo, redo and observers</h2>
+<p class="files">Files: <code>entity/ProjectContent.ts</code>, <code>project/actions/undo.ts</code>, <code>undo-records.ts</code>, <code>ProjectActions.ts</code> (the <code>userX</code> / <code>userXWithUndo</code> pairs), <code>event-handlers/selection-tools.ts</code>, <code>shared-state.ts</code> (<code>accumulatedUndoActions</code>)</p>
+<h3>Problem</h3>
+<ul>
+<li>Undo covers 5 actions. Each one is a record type, a handler, and a captured old value at the call site; the inverse replays a forward <code>userX</code> method, notifications included.</li>
+<li><code>MutableProjectContent</code> is nearly a choke point (29 mutators), but mutators return <code>boolean</code> and <code>ContentObserver</code> gets <code>(entity, fromStage)</code>, so nothing downstream can know what changed.</li>
+<li>Undo records store <code>ProjectEntity</code> and <code>ProjectActions</code> references in <code>storage</code>, so undo re-finds entities by position and deep compare, and one migration had to rewrite undo entries.</li>
+<li>Tiles, stage insert/merge and settings bypass the choke point.</li>
+</ul>
+<h3>Solution</h3>
+<p>Every content mutation produces a change record holding old and new values, keyed by entity id. A transaction groups the records of one user action and knows the player. Undo and redo apply a transaction's records backwards or forwards; nobody writes an inverse. Observers receive the same records. Native undo tags (already validated in the scratch doc) carry the transaction reference.</p>
+<div class="ba">
+<div class="before"><b>Before</b><pre>
+handler ─ actions.onSendToStageUsed()
+            old = entity.firstStage          capture by hand
+            content.setEntityFirstStage()  → boolean
+            return undoSendToStage.createAction({actions, entity, old})
+handler ─ registerUndoAction(player, action)
+
+undo-records.ts: 5 handlers, each
+   findCompatibleEntityForUndo()             re-find by position
+   actions.userBringEntityToStage()          replay forward method
+
+not undoable: paste, resetProp, tiles, exclude,
+              stage ops, GUI force delete
+</pre></div>
+<div class="after"><b>After</b><pre>
+handler ─ content.transaction(player, () =>
+            actions.sendToStage(...))        no undo code in the action
+
+ProjectContent
+  mutator → Change {entityId, field, old, new}
+  transaction → Change[] ──→ observers (world, UI, ...)
+                         └─→ undo stack (per player)
+
+undo(tx) = apply inverse of each Change, reversed
+redo(tx) = apply each Change
+
+undoable: everything that mutates through content
+</pre></div>
+</div>
+<h3>Benefits</h3>
+<ul>
+<li><b>Leverage:</b> a new mutating action gets undo and redo for free; <code>undo-records.ts</code>, the <code>WithUndo</code> twins and the 9 registration sites go away.</li>
+<li><b>Locality:</b> "what changed" is defined once, at the content seam. The same records are what an editor (C), an export diff or a git adapter would consume.</li>
+<li><b>Tests:</b> undo becomes a property of content, testable in the existing game-free content tests (apply, undo, compare) instead of only in <code>integration/undo-redo.test.ts</code> on six real surfaces.</li>
+</ul>
+<p class="mut">Needs stable entity ids (the first slice of B). Open question from the scratch doc: wire restoration and matching native undo for build/mine/paste, which currently relies on Factorio re-raising events.</p>
+</section>
+
+<section>
+<span class="tag strong">Strong</span>
+<h2>B. The project document: plain data with ids, separated from world binding and services</h2>
+<p class="files">Files: <code>project/Project.ts</code>, <code>ProjectSettings.ts</code>, <code>entity/ProjectEntity.ts</code>, <code>StagedValue.ts</code>, <code>tiles/ProjectTile.ts</code>, <code>utils/diff-value.ts</code>, <code>import-export/project.ts</code>, <code>entity.ts</code>, <code>project/index.ts</code> (migrations)</p>
+<h3>Problem</h3>
+<ul>
+<li><code>ProjectImpl</code> stores model, world binding (<code>EntityStorage</code>, surfaces), services (<code>actions</code>) and events as one cyclic graph of class instances.</li>
+<li>Entities have no id. Wires, the position index and undo records all key on object identity; export synthesises entity numbers in two passes.</li>
+<li>Settings are <code>Property</code> objects whose subscriber lists are persisted. Nil inside diffs is an identity sentinel, with two different encodings on export.</li>
+<li>Export is hand-mirrored field by field (co-changes with <code>ProjectEntity</code> in 4 of the last 150 commits) and silently omits tiles and the book template.</li>
+</ul>
+<h3>Solution</h3>
+<p>Make the persisted model one plain-data document: entities by id, wires by id pair, settings as plain values, tiles in the same staged encoding. Indexes, observers, world bindings and services are derived at load and live outside it. Export becomes "copy the document"; migrations become data transforms.</p>
+<div class="ba">
+<div class="before"><b>Before</b><pre>
+storage.projects[i] : ProjectImpl (class)
+ ├ settings : Property&lt;T&gt; × N  (+ subscribers)
+ ├ content
+ │   entities : LuaSet&lt;ProjectEntity&gt;      identity
+ │   entity.wireConnections : LuaMap&lt;ProjectEntity, …&gt;
+ │   entity._next, byPosition              stored index
+ │   diffs with NilPlaceholder             identity sentinel
+ │   tiles : other encoding
+ ├ worldPresentation, EntityStorage        LuaEntity refs
+ ├ actions, stages[].actions               services
+ └ SimpleEvent × 3                         subscribers
+
+export = hand-written mapper, 2 nil encodings
+</pre></div>
+<div class="after"><b>After</b><pre>
+storage.projects[i]
+ ├ doc : ProjectDocument          plain data, JSON-able
+ │   settings  : plain values
+ │   stages    : [{id, name, …}]
+ │   entities  : {[EntityId]: EntityData}
+ │   wires     : [{from: EntityId, to: EntityId, …}]
+ │   tiles     : same staged encoding
+ └ runtime (derived or rebuilt)
+     indexes, observers, world bindings, services
+
+export(doc) = doc     import = validate + migrate
+</pre></div>
+</div>
+<h3>Benefits</h3>
+<ul>
+<li><b>Leverage:</b> export/import, undo payloads, git adapter, diffing and blocks all read one structure with stable references.</li>
+<li><b>Locality:</b> a new persisted field is added in one type; the mapper and its duplicate nil handling disappear. Migrations stop casting live class instances.</li>
+<li><b>Tests:</b> fixtures become literals; round-trip (<code>import(export(doc)) == doc</code>) covers every field including ones added later.</li>
+</ul>
+<p class="mut">Largest migration of the set, and performance-sensitive (id lookups replace pointer chasing in Lua). Can be sliced: ids first, then wires by id, then settings, then tiles.</p>
+</section>
+
+<section>
+<span class="tag strong">Strong</span>
+<h2>C. The editor seam: one module owns stage ↔ world</h2>
+<p class="files">Files: <code>project/WorldPresentation.ts</code>, <code>EntityStorage.ts</code>, <code>EntityHighlights.ts</code>, <code>ProjectSurfaces.ts</code>, <code>surfaces.ts</code>, <code>project-refs.ts</code>, <code>entity/save-load.ts</code>, <code>tiles/set-tiles.ts</code>, <code>ui/player-current-stage.ts</code>, all <code>event-handlers/*</code></p>
+<h3>Problem</h3>
+<ul>
+<li>"Stage" and "surface" are interchangeable everywhere: 37 surface→stage and 41 stage→surface call sites across ~20 files; "current stage" is the player's surface; navigation is teleport.</li>
+<li><code>WorldPresentation</code> is reached by two channels (observer callbacks and 29 imperative calls from actions) with an ordering rule between them.</li>
+<li>World writes also happen in <code>ProjectActions</code>, event handlers, <code>set-tiles.ts</code> and <code>undo.ts</code>. <code>save-load.ts</code> (entity layer) calls back up into the project layer.</li>
+<li>Content has one observer slot, so a second editor cannot attach.</li>
+<li>Everything from <code>ProjectActions</code> down needs real surfaces to test.</li>
+</ul>
+<h3>Solution</h3>
+<p>An editor is the thing that shows a project in the world and reports what the player did there. It owns surfaces, world entities, highlights, navigation and the surface→stage answer; content accepts any number of them. The existing code becomes the multi-surface adapter. This follows the direction of <code>single-surface-editor.md</code>, with one addition: the imperative channel from actions is folded into change observation (from A) so an editor is driven by content alone.</p>
+<div class="ba">
+<div class="before"><b>Before</b><pre>
+handlers ── getStageAtSurface() × 37
+actions  ── worldPresenter.refresh/rebuild/replace × 29
+         ── entity.destroy() / rotate() / cancel_upgrade()
+UI       ── stage.getSurface(), teleport
+tiles    ── surface.set_tiles × 8
+content  ──(1 observer)──→ WorldPresentation
+                             └ getSurface() × 6
+
+one adapter, used through 4 interfaces
+</pre></div>
+<div class="after"><b>After</b><pre>
+content ──changes──→ Editor (0..n per project)
+handlers ←─ editor.resolve(surface) → {project, stage}
+UI       ──→ editor.showStage(player, stage)
+
+Editor adapters
+ ├ MultiSurfaceEditor     today's behaviour
+ ├ SingleSurfaceEditor    materialises one stage at a time
+ ├ static / test surface
+ └ in-memory fake         for action tests
+</pre></div>
+</div>
+<h3>Benefits</h3>
+<ul>
+<li><b>Leverage:</b> single-surface, per-player and static editors are new adapters, not edits to 20 files.</li>
+<li><b>Locality:</b> every world write and every stage↔surface translation sits behind one interface.</li>
+<li><b>Tests:</b> the in-memory fake is a real second adapter from day one; <code>ProjectActions</code> gets unit tests for the first time.</li>
+</ul>
+<p class="mut">Risk: handlers receive <code>LuaEntity</code> and area selections from a surface; a single-surface editor must answer area queries for stages it has not materialised, which is where E comes in.</p>
+</section>
+
+<section>
+<span class="tag explore">Worth exploring</span>
+<h2>D. A tool is one module</h2>
+<p class="files">Files: <code>constants.ts</code>, <code>prototypes/selection-tools.ts</code>, <code>custom-inputs.ts</code>, <code>data-final-fixes.ts</code>, <code>event-handlers/selection-tools.ts</code>, <code>ProjectActions.ts</code>, <code>actions/notifications.ts</code>, <code>undo-records.ts</code>, <code>ui/stage-move-tool.ts</code>, <code>locale/en/en.cfg</code></p>
+<h3>Problem</h3>
+<ul>
+<li>Stage-move tool: ~13 source files plus 4 test files. Force delete has 5 entry points, two of which (GUI button, command) skip undo.</li>
+<li><code>ProjectActions</code> mixes three vocabularies (<code>onX(luaEntity)</code>, <code>userX(projectEntity, player)</code>, <code>tryX → enum</code>) and has one method per tool mode, each repeating the same lookup-and-guard prelude. About 14 methods are pass-throughs.</li>
+<li>Handlers dispatch by string key (<code>actions[action]</code>).</li>
+</ul>
+<h3>Solution</h3>
+<p>Split the hub by vocabulary. A small set of intent operations on project entities (move to stage, delete, set last stage, …) returns a result; a tool definition declares its prototype data, which selection modes map to which operation, and how results are reported. One generic handler resolves selected world entities, runs the operation in a transaction (A), and notifies. GUI buttons and hotkeys call the same operation.</p>
+<div class="ba">
+<div class="before"><b>Before</b><pre>
+constants ─ prototypes ─ custom-inputs ─ data-final-fixes
+     │
+selection-tools.ts   per tool: select / alt / reverse handler
+     │                         + hotkey handler
+ProjectActions       onXUsed / onXReverseUsed / onXCancelUsed
+     │               userX / userXWithUndo / tryX
+undo-records ─ notifications ─ en.cfg
+GUI twin: opened-entity.tsx (own path, sometimes no undo)
+</pre></div>
+<div class="after"><b>After</b><pre>
+tools/stage-move.ts
+   prototype spec          (read by data stage)
+   select  → ops.sendToStage
+   alt     → ops.bringToStage
+   hotkey  → ops.moveToThisStage
+   report  : result → message
+
+generic tool handler
+   resolve entities → transaction → op → report
+
+ops (intent operations): ~12, one vocabulary
+GUI / hotkey / command call the same ops
+</pre></div>
+</div>
+<h3>Benefits</h3>
+<ul>
+<li><b>Leverage:</b> a new tool is one file plus locale and icon; the generic handler supplies lookup, guards, undo and notification.</li>
+<li><b>Locality:</b> all entry points of an operation converge, which removes the "GUI path has no undo" class of bug.</li>
+<li><b>Tests:</b> operations are tested on project entities without events; the generic handler is tested once.</li>
+</ul>
+<p class="mut">Pays off mostly after A (otherwise each tool still writes its own undo). Factorio's data/control stage split limits how much the prototype can share a file with runtime code.</p>
+</section>
+
+<section>
+<span class="tag explore">Worth exploring</span>
+<h2>E. Content answers spatial questions; tiles become content</h2>
+<p class="files">Files: <code>entity/map2d.ts</code>, <code>ProjectContent.ts</code>, <code>tiles/*</code>, <code>project/actions/tile-actions.ts</code>, <code>ProjectActions.ts</code> (overlap checks, <code>ResyncWithWorldTask</code>), <code>blueprints/blueprint-creation.ts</code></p>
+<h3>Problem</h3>
+<ul>
+<li>The index is exact-point only. Area queries go to a real surface and are mapped back per entity; overlap is "compatible entity at the same centre", and real collisions are discovered when Factorio refuses <code>create_entity</code>.</li>
+<li>Entity identity is derived by position match (<code>findCompatibleEntity</code> and its special cases); position change exists only for vehicles.</li>
+<li>Tiles are a parallel path: own events, own staged encoding, imperative world updates with write-back, duplicated stage insert/merge/discard loops; no undo, export or batching.</li>
+</ul>
+<h3>Solution</h3>
+<p>Content gains footprint-aware queries (area, overlap at a stage, neighbours) answered from the model, and a general move operation. Tiles go through the same mutation and observation path as entities. Blocks are then a set of ids with a transform, and analysis tools read the model rather than a surface.</p>
+<div class="ba">
+<div class="before"><b>Before</b><pre>
+"what is in this area at stage 3?"
+   surface.find_entities(area) → map each back to content
+
+"would this overlap?"   same centre point, or ask Factorio
+
+entities ─ observer ─→ world
+tiles    ─ tile-actions: mutate, updateTiles, write back
+</pre></div>
+<div class="after"><b>After</b><pre>
+content.query(area, stage) → items
+content.overlaps(footprint, stage) → items
+content.move(ids, delta)
+
+entities ┐
+tiles    ┴ same changes → same observers, undo, export
+
+Block = {ids, origin}     built on ids (B) + move + overlap
+</pre></div>
+</div>
+<h3>Benefits</h3>
+<ul>
+<li><b>Leverage:</b> blocks, overlap management, lints and net-list analysis share one query interface; a single-surface editor (C) can select in stages it has not built.</li>
+<li><b>Locality:</b> tile-specific stage loops and the tile write-back path disappear.</li>
+<li><b>Tests:</b> spatial behaviour is testable game-free, next to the existing <code>map2d</code> and content tests.</li>
+</ul>
+<p class="mut">Needs prototype footprints (collision boxes) available as data. Blocks themselves stay <b>speculative</b> until a concrete design exists; this candidate only removes what would block them.</p>
+</section>
+
+<section>
+<h2>Where to start: A, with entity ids as its first slice</h2>
+<pre>
+ids (slice of B) ──→ A  change records + transactions ──┬─→ C  editors driven by changes; fake editor for tests
+                                                        ├─→ D  tools without undo code
+                                                        └─→ B  rest of the document; E  queries and tiles
+</pre>
+<ul>
+<li>Undo is the first pain point listed, and it is the one where an existing proposal already has its Factorio-side unknowns resolved by experiment.</li>
+<li>The content layer is the only part already testable without the game, so the riskiest new behaviour lands where tests are cheapest.</li>
+<li>Change records are the shared input of C, D and the git idea; doing C or D first means redoing their content-facing side later.</li>
+<li>Ids are needed anyway and are the smallest storage migration in B.</li>
+</ul>
+</section>
+</body></html>

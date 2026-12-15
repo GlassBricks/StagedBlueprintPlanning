@@ -1,0 +1,34 @@
+# Glossary: content change records
+
+Terms from the design in `03-tdd-content-patches.md`. Move them to `agent-docs/glossary.md` when the task is
+completed.
+
+## Content
+
+**Content rule**: A rule that holds for a project's entities whoever changes them, and depends only on the content. A change that breaks one is refused or cleaned up.
+
+**Gesture rule**: A rule that depends on where or how the player acted, such as rotating at a later stage.
+
+**Fold**: To merge an entity's stage diffs into its first value when its first stage moves up past them. Also the diffs and old values removed that way. _Avoid_: collapse, squash
+
+## World
+
+**Transaction**: A group of content changes that reach the world together, within one event. It is not atomic, and it has nothing to do with undo. _Avoid_: batch
+
+**Flush**: To bring the world up to date with the content, once, when a **transaction** ends. _Avoid_: settle, sync, commit
+
+**Adopt**: To take a world entity the player or the game made as a project entity's world entity at a stage, where the mod would otherwise create one. _Avoid_: replace
+
+**Dirty mark**: A note that the world at one project entity and stage may not match the content, to be repaired at the next **flush**. _Avoid_: suspect, refresh request
+
+**Missing mark**: A note that the world entity at one project entity and stage is gone and should stay gone.
+
+## Undo
+
+**Undo record**: The data the mod remembers to undo one stage move, last-stage change or delete of one entity. _Avoid_: patch, change record, undo action
+
+**Epoch**: A per-project counter that advances whenever stages are inserted, merged or discarded. Undo data from an older epoch is not applied.
+
+**Mod-owned gesture**: A **gesture** whose undo item the mod pushes itself, because Factorio records nothing for it: a mod tool, a GUI stage change, a force delete.
+
+**Factorio-owned gesture**: A **gesture** for which Factorio pushes its own undo item, such as a mine or a deconstruct. The mod adds data to that item and pushes none of its own.
