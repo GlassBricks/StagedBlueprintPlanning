@@ -1,0 +1,395 @@
+/* eslint-disable */
+// Research scratch: observes Factorio's undo stack from Lua. Not part of the mod's test suite.
+import { LuaEntity, LuaPlayer, LuaSurface, UndoRedoAction } from "factorio:runtime"
+
+const FILE = "undo-exp.txt"
+let player: LuaPlayer
+let surface: LuaSurface
+
+function out(line: string) {
+  helpers.write_file(FILE, line + "\n", true)
+}
+function rec(label: string, value?: unknown) {
+  out(value == nil ? label : `${label}: ${serpent.line(value)}`)
+}
+function attempt(label: string, f: () => unknown) {
+  const [ok, res] = pcall(f)
+  out(`${label}: ${ok ? "ok " + serpent.line(res) : "ERROR " + tostring(res)}`)
+}
+function brief(item: UndoRedoAction[], max = 4): string {
+  const parts: string[] = []
+  for (const i of $range(1, math.min(item.length, max))) {
+    const a = item[i - 1] as any
+    const t = a.target
+    let s = a.type as string
+    if (t) s += ` ${t.name}@${t.position.x},${t.position.y}`
+    if (a.position) s += ` ${a.new_tile ?? a.previous_tile}@${a.position.x},${a.position.y}`
+    if (a.surface_index != nil) s += ` s${a.surface_index}`
+    if (a.tags != nil) s += ` tags=${serpent.line(a.tags)}`
+    parts.push(s)
+  }
+  return `[${item.length} actions: ${parts.join(" | ")}]`
+}
+function stackState(): string {
+  const s = player.undo_redo_stack
+  const uc = s.get_undo_item_count()
+  const rc = s.get_redo_item_count()
+  return `undo#=${uc} top=${uc > 0 ? brief(s.get_undo_item(1)) : "-"} redo#=${rc}`
+}
+function clearStacks() {
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  while (s.get_redo_item_count() > 0) s.remove_redo_item(1)
+}
+function typed(v: unknown, depth = 0): string {
+  if (type(v) == "table") {
+    if (depth > 6) return "{...}"
+    const parts: string[] = []
+    for (const [k, val] of pairs(v as Record<any, unknown>)) {
+      parts.push(`[${type(k)}:${tostring(k)}]=${typed(val, depth + 1)}`)
+    }
+    return `{${parts.join(", ")}}`
+  }
+  if (type(v) == "number") return `num(${string.format("%.17g", v as number)})`
+  if (type(v) == "string") return `str(${(v as string).length}:${(v as string).substring(0, 20)})`
+  return `${type(v)}(${tostring(v)})`
+}
+
+let hook: ((name: string, e: any) => void) | nil
+const noisy = new LuaSet<string>()
+for (const n of [
+  "on_tick",
+  "on_string_translated",
+  "on_chunk_generated",
+  "on_chunk_charted",
+  "on_player_changed_position",
+  "on_selected_entity_changed",
+  "on_player_cursor_stack_changed",
+  "on_player_main_inventory_changed",
+  "on_script_inventory_resized",
+  "on_object_destroyed",
+  "on_script_trigger_effect",
+  "on_trigger_created_entity",
+  "on_sector_scanned",
+  "on_ai_command_completed",
+]) {
+  noisy.add(n)
+}
+const prevHandlers = new LuaMap<any, any>()
+
+function startLog(label: string) {
+  out(`  -- events during: ${label}`)
+  hook = (name, e) => {
+    let extra = ""
+    if (e.entity != nil && e.entity.valid) extra += ` entity=${e.entity.name}(${e.entity.type})`
+    if (e.mod_name != nil) extra += ` mod_name=${e.mod_name}`
+    if (e.actions != nil) extra += ` actions=${brief(e.actions, 6)}`
+    out(`     ${name} player_index=${tostring(e.player_index)}${extra} || ${stackState()}`)
+  }
+}
+function endLog() {
+  hook = nil
+  out(`  -- after: ${stackState()}`)
+}
+
+function mk(name: string, x: number, y: number, extra?: object): LuaEntity {
+  const e = surface.create_entity({ name, position: { x, y }, force: "player", ...(extra as any) })
+  if (!e) error(`could not create ${name}`)
+  return e
+}
+
+describe("zz undo experiments", () => {
+  before_all(() => {
+    player = game.players[1]
+    helpers.write_file(FILE, `== undo experiments, factorio ${script.active_mods.base}, tick ${game.tick} ==\n`, false)
+    rec("player", {
+      connected: player.connected,
+      controller: player.controller_type,
+      editor: defines.controllers.editor,
+    })
+    surface = game.create_surface("undo-exp")
+    surface.generate_with_lab_tiles = true
+    surface.request_to_generate_chunks([0, 0], 4)
+    surface.force_generate_chunk_requests()
+    player.teleport([0, 0], surface)
+
+    for (const [name, id] of pairs(defines.events)) {
+      if (noisy.has(name) || string.find(name, "^on_gui")[0] != nil) continue
+      const prev = script.get_event_handler(id as any) as ((e: any) => void) | nil
+      prevHandlers.set(id, prev ?? false)
+      script.on_event(id as any, (e: any) => {
+        hook?.(name, e)
+        prev?.(e)
+      })
+    }
+  })
+  after_all(() => {
+    for (const [id, prev] of prevHandlers) script.on_event(id, prev == false ? nil : prev)
+    hook = nil
+    clearStacks()
+    player.cursor_stack?.clear()
+    player.teleport([0, 0], game.surfaces[1])
+    game.delete_surface(surface)
+  })
+
+  test("R1 anchor candidates", () => {
+    out("\n## R1 anchor candidates: create{player,undo_index=0} then destroy{player,undo_index=0}")
+    const s = player.undo_redo_stack
+    const candidates: [string, object?][] = [
+      ["bp100_undo-reference"],
+      ["bp100_blueprint-reference-data"],
+      ["bp100_preview-entity-iron-chest"],
+      ["bp100_paste-pole"],
+      ["wooden-chest"],
+      ["small-lamp"],
+      ["simple-entity-with-owner"],
+      ["simple-entity-with-force"],
+      ["infinity-chest"],
+      ["electric-energy-interface"],
+      ["linked-chest"],
+      ["land-mine"],
+      ["big-rock"],
+      ["fish"],
+      ["car"],
+      ["entity-ghost", { inner_name: "bp100_undo-reference" }],
+      ["entity-ghost", { inner_name: "bp100_preview-entity-iron-chest" }],
+      ["entity-ghost", { inner_name: "simple-entity-with-owner" }],
+      ["tile-ghost", { inner_name: "concrete" }],
+    ]
+    for (const [name, extra] of candidates) {
+      clearStacks()
+      const label = name + (extra != nil ? `(${(extra as any).inner_name})` : "")
+      const [ok, err] = pcall(() => {
+        const proto = prototypes.entity[(extra as any)?.inner_name ?? name]
+        const info = proto != nil
+          ? `type=${proto.type} hidden=${proto.hidden} flags=${serpent.line(proto.flags)} items_to_place=${serpent.line(proto.items_to_place_this)}`
+          : "tile"
+        const e = mk(name, 30.5, 0.5, { ...(extra as any), player, undo_index: 0 })
+        const a = stackState()
+        e.destroy({ player, undo_index: 0 })
+        out(`${label}: ${info}\n     after create : ${a}\n     after destroy: ${stackState()}`)
+      })
+      if (!ok) out(`${label}: ERROR ${tostring(err)}`)
+    }
+  })
+
+  test("R2 what a removed-entity / built-entity action stores", () => {
+    out("\n## R2 action contents")
+    const s = player.undo_redo_stack
+    clearStacks()
+    const asm = mk("assembling-machine-3", 0.5, 60.5, { recipe: "iron-gear-wheel", player, undo_index: 0 })
+    const chest = mk("iron-chest", 4.5, 60.5, { player, undo_index: 1 })
+    const ins = mk("fast-inserter", 6.5, 60.5, { direction: 4, player, undo_index: 1 })
+    asm.get_module_inventory()!.insert({ name: "speed-module", count: 2 })
+    chest.insert({ name: "iron-plate", count: 50 })
+    const c1 = asm.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+    const c2 = chest.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+    c1.connect_to(c2, false, defines.wire_origin.player)
+    ins.use_filters = true
+    ins.set_filter(1, "iron-plate")
+    out("built-entity item (read after configuring the entities):\n" + serpent.block(s.get_undo_item(1)))
+    s.set_undo_tag(1, 1, "keep", "me")
+    asm.destroy({ player, undo_index: 0 })
+    chest.destroy({ player, undo_index: 1 })
+    ins.destroy({ player, undo_index: 1 })
+    out("removed-entity item:\n" + serpent.block(s.get_undo_item(1)))
+    out("older built-entity item after its entities were destroyed:\n" + serpent.block(s.get_undo_item(2)))
+  })
+
+  test("R3 automatic placement (player given, no undo_index), same tick vs next tick", () => {
+    out("\n## R3 automatic placement")
+    async()
+    const s = player.undo_redo_stack
+    clearStacks()
+    const count = () => {
+      const n = s.get_undo_item_count()
+      const sizes: number[] = []
+      for (const i of $range(1, n)) sizes.push(s.get_undo_item(i).length)
+      return `tick ${game.tick}: ${n} items, sizes(top first)=${serpent.line(sizes)}`
+    }
+    mk("iron-chest", 0.5, 70.5, { player })
+    rec("create{player} on empty stack", count())
+    mk("iron-chest", 2.5, 70.5, { player })
+    rec("create{player} again", count())
+    const ins = mk("inserter", 4.5, 70.5)
+    ins.rotate({ by_player: player })
+    rec("rotate{by_player}", count())
+    mk("iron-chest", 6.5, 70.5, { player })
+    rec("create{player} after rotate", count())
+    const a1 = mk("assembling-machine-2", 10.5, 70.5)
+    a1.set_recipe("iron-gear-wheel")
+    const a2 = mk("assembling-machine-2", 14.5, 70.5)
+    a2.copy_settings(a1, player)
+    rec("copy_settings(by_player)", count())
+    mk("iron-chest", 18.5, 70.5, { player })
+    rec("create{player} after copy_settings", count())
+    const c = mk("iron-chest", 20.5, 70.5)
+    player.mine_entity(c, true)
+    rec("mine_entity", count())
+    const c2 = mk("iron-chest", 22.5, 70.5)
+    c2.destroy({ player })
+    rec("destroy{player} after mine", count())
+    player.cursor_stack!.set_stack({ name: "iron-chest", count: 5 })
+    player.build_from_cursor({ position: { x: 24.5, y: 70.5 } })
+    rec("build_from_cursor", count())
+    mk("iron-chest", 26.5, 70.5, { player })
+    rec("create{player} after build_from_cursor", count())
+    after_ticks(1, () => {
+      mk("iron-chest", 28.5, 70.5, { player })
+      rec("NEXT TICK create{player}", count())
+      mk("iron-chest", 30.5, 70.5, { player, undo_index: 1 })
+      rec("create{player, undo_index=1} (explicit append to older-tick item)", count())
+      const u = mk("iron-chest", 32.5, 70.5)
+      u.order_upgrade({ target: "steel-chest", force: "player", player })
+      rec("order_upgrade{player}", count())
+      after_ticks(5, () => {
+        const ins2 = mk("inserter", 34.5, 70.5)
+        ins2.rotate({ by_player: player })
+        rec("5 TICKS LATER rotate{by_player}", count())
+        ins2.rotate({ by_player: player })
+        rec("rotate again same tick", count())
+        player.build_from_cursor({ position: { x: 36.5, y: 70.5 } })
+        rec("build_from_cursor", count())
+        player.build_from_cursor({ position: { x: 38.5, y: 70.5 } })
+        rec("build_from_cursor again", count())
+        player.cursor_stack!.clear()
+        done()
+      })
+    })
+  })
+
+  test("R4 god controller (no instant deconstruction)", () => {
+    out("\n## R4 god controller")
+    clearStacks()
+    player.set_controller({ type: defines.controllers.god })
+    rec("controller", player.controller_type)
+    const [ok, err] = pcall(() => {
+      const c1 = mk("iron-chest", 0.5, 80.5)
+      startLog("order_deconstruction(force, player, 0)")
+      const r = c1.order_deconstruction("player", player, 0)
+      endLog()
+      rec("result", { r, valid: c1.valid, marked: c1.valid && c1.to_be_deconstructed() })
+      if (c1.valid) {
+        startLog("cancel_deconstruction(force, player)")
+        c1.cancel_deconstruction("player", player)
+        endLog()
+      }
+      const c2 = mk("iron-chest", 2.5, 80.5)
+      startLog("order_upgrade{steel-chest, player}")
+      c2.order_upgrade({ target: "steel-chest", force: "player", player })
+      endLog()
+      const c3 = mk("iron-chest", 4.5, 80.5)
+      startLog("destroy{player, undo_index=0}")
+      c3.destroy({ player, undo_index: 0 })
+      endLog()
+      player.cursor_stack!.set_stack({ name: "iron-chest", count: 5 })
+      startLog("build_from_cursor (item)")
+      player.build_from_cursor({ position: { x: 6.5, y: 80.5 } })
+      endLog()
+      const built = surface.find_entity("iron-chest", { x: 6.5, y: 80.5 })
+      if (built != nil) {
+        startLog("mine_entity")
+        player.mine_entity(built, true)
+        endLog()
+      }
+      player.cursor_stack!.set_stack("blueprint")
+      player.cursor_stack!.set_blueprint_entities([
+        { entity_number: 1, name: "iron-chest", position: { x: 0.5, y: 0.5 } },
+        { entity_number: 2, name: "inserter", position: { x: 1.5, y: 0.5 }, direction: 4 },
+      ])
+      startLog("blueprint paste (ghosts)")
+      player.build_from_cursor({ position: { x: 10.5, y: 80.5 } })
+      endLog()
+      const ghost = surface.find_entities_filtered({ type: "entity-ghost", area: [[9, 79], [13, 82]] })[0]
+      if (ghost != nil) {
+        startLog("mine_entity(ghost)")
+        player.mine_entity(ghost, true)
+        endLog()
+      }
+      const ghost2 = surface.find_entities_filtered({ type: "entity-ghost", area: [[9, 79], [13, 82]] })[0]
+      if (ghost2 != nil) {
+        startLog("ghost.order_deconstruction(force, player)")
+        ghost2.order_deconstruction("player", player)
+        endLog()
+      }
+      mk("iron-chest", 20.5, 80.5)
+      mk("iron-chest", 22.5, 80.5)
+      startLog("surface.deconstruct_area{player}")
+      surface.deconstruct_area({ area: [[20, 80], [23, 81]], force: "player", player })
+      endLog()
+      startLog("surface.cancel_deconstruct_area{player}")
+      surface.cancel_deconstruct_area({ area: [[20, 80], [23, 81]], force: "player", player })
+      endLog()
+    })
+    if (!ok) out(`ERROR ${tostring(err)}`)
+    hook = nil
+    player.cursor_stack?.clear()
+    player.toggle_map_editor()
+    rec("controller restored", player.controller_type)
+  })
+
+  test("R5 editor: building over things", () => {
+    out("\n## R5 editor: fast replace / build over ghost / mine ghost")
+    clearStacks()
+    const cursor = player.cursor_stack!
+    mk("iron-chest", 0.5, 90.5)
+    cursor.set_stack({ name: "steel-chest", count: 5 })
+    startLog("build_from_cursor steel-chest over iron-chest (fast replace)")
+    player.build_from_cursor({ position: { x: 0.5, y: 90.5 } })
+    endLog()
+    mk("entity-ghost", 2.5, 90.5, { inner_name: "steel-chest" })
+    startLog("build_from_cursor steel-chest over its ghost")
+    player.build_from_cursor({ position: { x: 2.5, y: 90.5 } })
+    endLog()
+    cursor.clear()
+    const g = mk("entity-ghost", 4.5, 90.5, { inner_name: "steel-chest" })
+    startLog("mine_entity(ghost)")
+    player.mine_entity(g, true)
+    endLog()
+    const c = mk("iron-chest", 6.5, 90.5)
+    startLog("create_entity{fast_replace=true, player, undo_index=0} steel over iron")
+    surface.create_entity({
+      name: "steel-chest",
+      position: { x: 6.5, y: 90.5 },
+      force: "player",
+      fast_replace: true,
+      player,
+      undo_index: 0,
+    })
+    endLog()
+    rec("old chest valid", c.valid)
+    cursor.set_stack({ name: "transport-belt", count: 5 })
+    mk("transport-belt", 8.5, 90.5, { direction: 0 })
+    startLog("build_from_cursor belt over belt with other direction")
+    player.build_from_cursor({ position: { x: 8.5, y: 90.5 }, direction: 4 })
+    endLog()
+    cursor.clear()
+    const ins = mk("inserter", 10.5, 90.5)
+    startLog("script change of a setting (GUI stand-in): no player involved")
+    ins.inserter_stack_size_override = 1
+    endLog()
+  })
+
+  test("R6 surface deletion and stale items", () => {
+    out("\n## R6 surface deletion")
+    async()
+    const s = player.undo_redo_stack
+    clearStacks()
+    const tmp = game.create_surface("undo-exp-tmp")
+    const e1 = tmp.create_entity({ name: "iron-chest", position: [0.5, 0.5], force: "player", player, undo_index: 0 })!
+    s.set_undo_tag(1, 1, "k", "built")
+    const e2 = tmp.create_entity({ name: "iron-chest", position: [2.5, 0.5], force: "player" })!
+    e2.destroy({ player, undo_index: 0 })
+    s.set_undo_tag(1, 1, "k", "removed")
+    rec("before delete", [stackState(), brief(s.get_undo_item(2))])
+    game.delete_surface(tmp)
+    after_ticks(2, () => {
+      const n = s.get_undo_item_count()
+      const items: string[] = []
+      for (const i of $range(1, n)) items.push(brief(s.get_undo_item(i)))
+      rec("after surface deleted", items)
+      rec("e1 valid", e1.valid)
+      done()
+    })
+  })
+})

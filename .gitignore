@@ -147,11 +147,6 @@ src/COPYING*
 src/*.zip
 planning/docs/research
 
-# Local, uncommitted Claude notes (symlinked into worktrees by .config/wt.toml)
+# Uncommitted Claude stuff
 CLAUDE.local.md
-
-# Context dir work artifacts (local only)
-agent-docs/work/
-agent-docs/archive/
-
 .claude/worktrees/

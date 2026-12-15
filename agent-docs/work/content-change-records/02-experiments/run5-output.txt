@@ -1,0 +1,9 @@
+== run 5, factorio 2.1.25 ==
+n=1000 dict with string keys: set_undo_tag Duration: 3.303763ms
+n=1000 dict with string keys: get_undo_tag Duration: 0.090989ms (size 1000)
+n=1000 sparse numeric keys (become strings): set_undo_tag Duration: 3.686469ms
+n=1000 sparse numeric keys (become strings): get_undo_tag Duration: 0.104319ms (size 1000)
+n=10000 dict with string keys: set_undo_tag Duration: 325.004372ms
+n=10000 dict with string keys: get_undo_tag Duration: 2.008358ms (size 10000)
+n=10000 sparse numeric keys (become strings): set_undo_tag Duration: 287.562088ms
+n=10000 sparse numeric keys (become strings): get_undo_tag Duration: 1.485803ms (size 10000)

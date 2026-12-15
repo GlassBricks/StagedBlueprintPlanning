@@ -1,0 +1,336 @@
+== undo experiments, factorio 2.1.25, tick 2320 ==
+player: {connected = true, controller = 4, editor = 4}
+
+## R1 anchor candidates: create{player,undo_index=0} then destroy{player,undo_index=0}
+bp100_undo-reference: type=simple-entity-with-owner hidden=true flags={["placeable-off-grid"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "bp100_undo-reference"}}
+     after create : undo#=0 top=- redo#=0
+     after destroy: undo#=1 top=[1 actions: removed-entity bp100_undo-reference@30.5,0.5 s2] redo#=0
+bp100_blueprint-reference-data: type=simple-entity-with-owner hidden=true flags={["placeable-off-grid"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "bp100_blueprint-reference-data"}}
+     after create : undo#=0 top=- redo#=0
+     after destroy: undo#=1 top=[1 actions: removed-entity bp100_blueprint-reference-data@30.5,0.5 s2] redo#=0
+bp100_preview-entity-iron-chest: type=simple-entity-with-owner hidden=false flags={["not-on-map"] = true} items_to_place={{count = 1, name = "iron-chest"}}
+     after create : undo#=0 top=- redo#=0
+     after destroy: undo#=0 top=- redo#=0
+bp100_paste-pole: type=electric-pole hidden=true flags={["not-deconstructable"] = true, ["placeable-off-grid"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "bp100_paste-pole"}}
+     after create : undo#=0 top=- redo#=0
+     after destroy: undo#=1 top=[1 actions: removed-entity bp100_paste-pole@30.5,0.5 s2] redo#=0
+wooden-chest: type=container hidden=false flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "wooden-chest"}}
+     after create : undo#=1 top=[1 actions: built-entity wooden-chest@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity wooden-chest@30.5,0.5 s2] redo#=0
+small-lamp: type=lamp hidden=false flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "small-lamp"}}
+     after create : undo#=1 top=[1 actions: built-entity small-lamp@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity small-lamp@30.5,0.5 s2] redo#=0
+simple-entity-with-owner: type=simple-entity-with-owner hidden=true flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "simple-entity-with-owner"}}
+     after create : undo#=1 top=[1 actions: built-entity simple-entity-with-owner@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity simple-entity-with-owner@30.5,0.5 s2] redo#=0
+simple-entity-with-force: type=simple-entity-with-force hidden=true flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "simple-entity-with-force"}}
+     after create : undo#=1 top=[1 actions: built-entity simple-entity-with-force@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity simple-entity-with-force@30.5,0.5 s2] redo#=0
+infinity-chest: type=infinity-container hidden=true flags={["placeable-player"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "infinity-chest"}}
+     after create : undo#=1 top=[1 actions: built-entity infinity-chest@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity infinity-chest@30.5,0.5 s2] redo#=0
+electric-energy-interface: type=electric-energy-interface hidden=true flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "electric-energy-interface"}}
+     after create : undo#=1 top=[1 actions: built-entity electric-energy-interface@31,1 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity electric-energy-interface@31,1 s2] redo#=0
+linked-chest: type=linked-container hidden=true flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "linked-chest"}}
+     after create : undo#=1 top=[1 actions: built-entity linked-chest@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity linked-chest@30.5,0.5 s2] redo#=0
+land-mine: type=land-mine hidden=false flags={["not-on-map"] = true, ["placeable-enemy"] = true, ["placeable-off-grid"] = true, ["placeable-player"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "land-mine"}}
+     after create : undo#=1 top=[1 actions: built-entity land-mine@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity land-mine@30.5,0.5 s2] redo#=0
+big-rock: type=simple-entity hidden=false flags={["placeable-neutral"] = true, ["placeable-off-grid"] = true} items_to_place=nil
+     after create : undo#=1 top=[1 actions: built-entity big-rock@30.5,0.5 s2] redo#=0
+     after destroy: undo#=1 top=[1 actions: built-entity] redo#=0
+fish: type=fish hidden=false flags={["not-on-map"] = true, ["placeable-neutral"] = true} items_to_place=nil
+     after create : undo#=1 top=[1 actions: built-entity fish@31,1 s2] redo#=0
+     after destroy: undo#=1 top=[1 actions: built-entity] redo#=0
+car: type=car hidden=false flags={["get-by-unit-number"] = true, ["not-flammable"] = true, ["placeable-neutral"] = true, ["placeable-off-grid"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "car"}}
+     after create : undo#=1 top=[1 actions: built-entity car@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity car@30.5,0.5 s2] redo#=0
+entity-ghost(bp100_undo-reference): type=simple-entity-with-owner hidden=true flags={["placeable-off-grid"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "bp100_undo-reference"}}
+     after create : undo#=1 top=[1 actions: built-entity entity-ghost@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity bp100_undo-reference@30.5,0.5 s2] redo#=0
+entity-ghost(bp100_preview-entity-iron-chest): ERROR bp100_preview-entity-iron-chest can not be part a entity ghost.
+entity-ghost(simple-entity-with-owner): type=simple-entity-with-owner hidden=true flags={["placeable-neutral"] = true, ["player-creation"] = true} items_to_place={{count = 1, name = "simple-entity-with-owner"}}
+     after create : undo#=1 top=[1 actions: built-entity entity-ghost@30.5,0.5 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-entity simple-entity-with-owner@30.5,0.5 s2] redo#=0
+tile-ghost(concrete): tile
+     after create : undo#=1 top=[1 actions: built-tile concrete@30,0 s2] redo#=0
+     after destroy: undo#=2 top=[1 actions: removed-tile concrete@30,0 s2] redo#=0
+
+## R2 action contents
+built-entity item (read after configuring the entities):
+{
+  {
+    surface_index = 2,
+    target = {
+      entity_number = 0,
+      name = "assembling-machine-3",
+      position = {
+        x = 0.5,
+        y = 60.5
+      },
+      recipe = "iron-gear-wheel",
+      recipe_quality = "normal"
+    },
+    type = "built-entity"
+  },
+  {
+    surface_index = 2,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 4.5,
+        y = 60.5
+      }
+    },
+    type = "built-entity"
+  },
+  {
+    surface_index = 2,
+    target = {
+      direction = 4,
+      entity_number = 0,
+      filters = {
+        {
+          comparator = "=",
+          index = 1,
+          name = "iron-plate",
+          quality = "normal"
+        }
+      },
+      name = "fast-inserter",
+      position = {
+        x = 6.5,
+        y = 60.5
+      },
+      use_filters = true
+    },
+    type = "built-entity"
+  }
+}
+removed-entity item:
+{
+  {
+    insert_plan = {
+      {
+        id = {
+          name = "speed-module"
+        },
+        items = {
+          in_inventory = {
+            {
+              inventory = 4,
+              stack = 0
+            },
+            {
+              inventory = 4,
+              stack = 1
+            }
+          }
+        }
+      }
+    },
+    surface_index = 2,
+    target = {
+      entity_number = 0,
+      name = "assembling-machine-3",
+      position = {
+        x = 0.5,
+        y = 60.5
+      },
+      recipe = "iron-gear-wheel",
+      recipe_quality = "normal"
+    },
+    type = "removed-entity"
+  },
+  {
+    insert_plan = {},
+    surface_index = 2,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 4.5,
+        y = 60.5
+      }
+    },
+    type = "removed-entity"
+  },
+  {
+    insert_plan = {},
+    surface_index = 2,
+    target = {
+      direction = 4,
+      entity_number = 0,
+      filters = {
+        {
+          comparator = "=",
+          index = 1,
+          name = "iron-plate",
+          quality = "normal"
+        }
+      },
+      name = "fast-inserter",
+      position = {
+        x = 6.5,
+        y = 60.5
+      },
+      use_filters = true
+    },
+    type = "removed-entity"
+  }
+}
+older built-entity item after its entities were destroyed:
+{
+  {
+    tags = {
+      keep = "me"
+    },
+    target = {
+      entity_number = 0,
+      name = "assembling-machine-3",
+      position = {
+        x = 0.5,
+        y = 60.5
+      },
+      recipe = "iron-gear-wheel",
+      recipe_quality = "normal"
+    },
+    type = "built-entity"
+  },
+  {
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 4.5,
+        y = 60.5
+      }
+    },
+    type = "built-entity"
+  },
+  {
+    target = {
+      direction = 4,
+      entity_number = 0,
+      filters = {
+        {
+          comparator = "=",
+          index = 1,
+          name = "iron-plate",
+          quality = "normal"
+        }
+      },
+      name = "fast-inserter",
+      position = {
+        x = 6.5,
+        y = 60.5
+      },
+      use_filters = true
+    },
+    type = "built-entity"
+  }
+}
+
+## R3 automatic placement
+create{player} on empty stack: "tick 2323: 1 items, sizes(top first)={1}"
+create{player} again: "tick 2323: 1 items, sizes(top first)={2}"
+rotate{by_player}: "tick 2323: 2 items, sizes(top first)={1, 2}"
+create{player} after rotate: "tick 2323: 2 items, sizes(top first)={2, 2}"
+copy_settings(by_player): "tick 2323: 3 items, sizes(top first)={1, 2, 2}"
+create{player} after copy_settings: "tick 2323: 3 items, sizes(top first)={2, 2, 2}"
+mine_entity: "tick 2323: 4 items, sizes(top first)={1, 2, 2, 2}"
+destroy{player} after mine: "tick 2323: 4 items, sizes(top first)={2, 2, 2, 2}"
+build_from_cursor: "tick 2323: 5 items, sizes(top first)={1, 2, 2, 2, 2}"
+create{player} after build_from_cursor: "tick 2323: 5 items, sizes(top first)={2, 2, 2, 2, 2}"
+NEXT TICK create{player}: "tick 2324: 6 items, sizes(top first)={1, 2, 2, 2, 2, 2}"
+create{player, undo_index=1} (explicit append to older-tick item): "tick 2324: 6 items, sizes(top first)={2, 2, 2, 2, 2, 2}"
+order_upgrade{player}: "tick 2324: 6 items, sizes(top first)={3, 2, 2, 2, 2, 2}"
+5 TICKS LATER rotate{by_player}: "tick 2329: 7 items, sizes(top first)={1, 3, 2, 2, 2, 2, 2}"
+rotate again same tick: "tick 2329: 8 items, sizes(top first)={1, 1, 3, 2, 2, 2, 2, 2}"
+build_from_cursor: "tick 2329: 9 items, sizes(top first)={1, 1, 1, 3, 2, 2, 2, 2, 2}"
+build_from_cursor again: "tick 2329: 10 items, sizes(top first)={1, 1, 1, 1, 3, 2, 2, 2, 2, 2}"
+
+## R4 god controller
+controller: 2
+  -- events during: order_deconstruction(force, player, 0)
+     on_marked_for_deconstruction player_index=1 entity=iron-chest(container) || undo#=0 top=- redo#=0
+  -- after: undo#=1 top=[1 actions: removed-entity iron-chest@0.5,80.5 s2] redo#=0
+result: {marked = true, r = true, valid = true}
+  -- events during: cancel_deconstruction(force, player)
+     on_cancelled_deconstruction player_index=1 entity=iron-chest(container) || undo#=1 top=[1 actions: removed-entity iron-chest@0.5,80.5 s2] redo#=0
+  -- after: undo#=1 top=[1 actions: removed-entity iron-chest@0.5,80.5 s2] redo#=0
+  -- events during: order_upgrade{steel-chest, player}
+     on_marked_for_upgrade player_index=1 entity=iron-chest(container) || undo#=1 top=[2 actions: removed-entity iron-chest@0.5,80.5 s2 | upgraded-entity iron-chest@2.5,80.5 s2] redo#=0
+  -- after: undo#=1 top=[2 actions: removed-entity iron-chest@0.5,80.5 s2 | upgraded-entity iron-chest@2.5,80.5 s2] redo#=0
+  -- events during: destroy{player, undo_index=0}
+  -- after: undo#=2 top=[1 actions: removed-entity iron-chest@4.5,80.5 s2] redo#=0
+  -- events during: build_from_cursor (item)
+     on_pre_build player_index=1 || undo#=2 top=[1 actions: removed-entity iron-chest@4.5,80.5 s2] redo#=0
+     on_built_entity player_index=1 entity=iron-chest(container) || undo#=3 top=[1 actions: built-entity iron-chest@6.5,80.5 s2] redo#=0
+  -- after: undo#=3 top=[1 actions: built-entity iron-chest@6.5,80.5 s2] redo#=0
+  -- events during: mine_entity
+     on_pre_player_mined_item player_index=1 entity=iron-chest(container) || undo#=3 top=[1 actions: built-entity iron-chest@6.5,80.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=iron-chest(container) || undo#=3 top=[1 actions: built-entity iron-chest@6.5,80.5 s2] redo#=0
+     on_player_mined_item player_index=1 || undo#=3 top=[1 actions: built-entity iron-chest@6.5,80.5] redo#=0
+  -- after: undo#=4 top=[1 actions: removed-entity iron-chest@6.5,80.5 s2] redo#=0
+  -- events during: blueprint paste (ghosts)
+     on_pre_build player_index=1 || undo#=4 top=[1 actions: removed-entity iron-chest@6.5,80.5 s2] redo#=0
+     on_built_entity player_index=1 entity=entity-ghost(entity-ghost) || undo#=5 top=[2 actions: built-entity entity-ghost@10.5,80.5 s2 | built-entity entity-ghost@11.5,80.5 s2] redo#=0
+     on_built_entity player_index=1 entity=entity-ghost(entity-ghost) || undo#=5 top=[2 actions: built-entity entity-ghost@10.5,80.5 s2 | built-entity entity-ghost@11.5,80.5 s2] redo#=0
+  -- after: undo#=5 top=[2 actions: built-entity entity-ghost@10.5,80.5 s2 | built-entity entity-ghost@11.5,80.5 s2] redo#=0
+  -- events during: mine_entity(ghost)
+     on_pre_player_mined_item player_index=1 entity=entity-ghost(entity-ghost) || undo#=5 top=[2 actions: built-entity entity-ghost@10.5,80.5 s2 | built-entity entity-ghost@11.5,80.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=entity-ghost(entity-ghost) || undo#=5 top=[2 actions: built-entity entity-ghost@10.5,80.5 s2 | built-entity entity-ghost@11.5,80.5 s2] redo#=0
+  -- after: undo#=6 top=[1 actions: removed-entity inserter@11.5,80.5 s2] redo#=0
+  -- events during: ghost.order_deconstruction(force, player)
+     on_pre_ghost_deconstructed player_index=1 || undo#=6 top=[2 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2] redo#=0
+  -- after: undo#=6 top=[2 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2] redo#=0
+  -- events during: surface.deconstruct_area{player}
+     on_marked_for_deconstruction player_index=1 entity=iron-chest(container) || undo#=6 top=[3 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2] redo#=0
+     on_marked_for_deconstruction player_index=1 entity=iron-chest(container) || undo#=6 top=[4 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2 | removed-entity iron-chest@22.5,80.5 s2] redo#=0
+  -- after: undo#=6 top=[4 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2 | removed-entity iron-chest@22.5,80.5 s2] redo#=0
+  -- events during: surface.cancel_deconstruct_area{player}
+     on_cancelled_deconstruction player_index=1 entity=iron-chest(container) || undo#=6 top=[4 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2 | removed-entity iron-chest@22.5,80.5 s2] redo#=0
+     on_cancelled_deconstruction player_index=1 entity=iron-chest(container) || undo#=6 top=[5 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2 | removed-entity iron-chest@22.5,80.5 s2] redo#=0
+  -- after: undo#=6 top=[6 actions: removed-entity inserter@11.5,80.5 s2 | removed-entity iron-chest@10.5,80.5 s2 | removed-entity iron-chest@20.5,80.5 s2 | removed-entity iron-chest@22.5,80.5 s2] redo#=0
+controller restored: 4
+
+## R5 editor: fast replace / build over ghost / mine ghost
+  -- events during: build_from_cursor steel-chest over iron-chest (fast replace)
+     on_pre_build player_index=1 || undo#=0 top=- redo#=0
+     on_pre_player_mined_item player_index=1 entity=iron-chest(container) || undo#=0 top=- redo#=0
+     on_player_mined_entity player_index=1 entity=iron-chest(container) || undo#=0 top=- redo#=0
+     on_player_mined_item player_index=1 || undo#=0 top=- redo#=0
+     on_built_entity player_index=1 entity=steel-chest(container) || undo#=1 top=[2 actions: removed-entity iron-chest@0.5,90.5 s2 | built-entity steel-chest@0.5,90.5 s2] redo#=0
+  -- after: undo#=1 top=[2 actions: removed-entity iron-chest@0.5,90.5 s2 | built-entity steel-chest@0.5,90.5 s2] redo#=0
+  -- events during: build_from_cursor steel-chest over its ghost
+     on_pre_build player_index=1 || undo#=1 top=[2 actions: removed-entity iron-chest@0.5,90.5 s2 | built-entity steel-chest@0.5,90.5 s2] redo#=0
+     on_built_entity player_index=1 entity=steel-chest(container) || undo#=2 top=[1 actions: built-entity steel-chest@2.5,90.5 s2] redo#=0
+  -- after: undo#=2 top=[1 actions: built-entity steel-chest@2.5,90.5 s2] redo#=0
+  -- events during: mine_entity(ghost)
+     on_pre_player_mined_item player_index=1 entity=entity-ghost(entity-ghost) || undo#=2 top=[1 actions: built-entity steel-chest@2.5,90.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=entity-ghost(entity-ghost) || undo#=2 top=[1 actions: built-entity steel-chest@2.5,90.5 s2] redo#=0
+  -- after: undo#=3 top=[1 actions: removed-entity steel-chest@4.5,90.5 s2] redo#=0
+  -- events during: create_entity{fast_replace=true, player, undo_index=0} steel over iron
+     on_pre_player_mined_item player_index=1 entity=iron-chest(container) || undo#=3 top=[1 actions: removed-entity steel-chest@4.5,90.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=iron-chest(container) || undo#=3 top=[1 actions: removed-entity steel-chest@4.5,90.5 s2] redo#=0
+     on_player_mined_item player_index=1 || undo#=3 top=[1 actions: removed-entity steel-chest@4.5,90.5 s2] redo#=0
+  -- after: undo#=4 top=[2 actions: removed-entity iron-chest@6.5,90.5 s2 | built-entity steel-chest@6.5,90.5 s2] redo#=0
+old chest valid: false
+  -- events during: build_from_cursor belt over belt with other direction
+     on_pre_build player_index=1 || undo#=4 top=[2 actions: removed-entity iron-chest@6.5,90.5 s2 | built-entity steel-chest@6.5,90.5 s2] redo#=0
+     on_pre_player_mined_item player_index=1 entity=transport-belt(transport-belt) || undo#=4 top=[2 actions: removed-entity iron-chest@6.5,90.5 s2 | built-entity steel-chest@6.5,90.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=transport-belt(transport-belt) || undo#=4 top=[2 actions: removed-entity iron-chest@6.5,90.5 s2 | built-entity steel-chest@6.5,90.5 s2] redo#=0
+     on_player_mined_item player_index=1 || undo#=4 top=[2 actions: removed-entity iron-chest@6.5,90.5 s2 | built-entity steel-chest@6.5,90.5 s2] redo#=0
+     on_built_entity player_index=1 entity=transport-belt(transport-belt) || undo#=5 top=[2 actions: removed-entity transport-belt@8.5,90.5 s2 | built-entity transport-belt@8.5,90.5 s2] redo#=0
+  -- after: undo#=5 top=[2 actions: removed-entity transport-belt@8.5,90.5 s2 | built-entity transport-belt@8.5,90.5 s2] redo#=0
+  -- events during: script change of a setting (GUI stand-in): no player involved
+  -- after: undo#=5 top=[2 actions: removed-entity transport-belt@8.5,90.5 s2 | built-entity transport-belt@8.5,90.5 s2] redo#=0
+
+## R6 surface deletion
+before delete: {"undo#=2 top=[1 actions: removed-entity iron-chest@2.5,0.5 s3 tags={k = \"removed\"}] redo#=0", "[1 actions: built-entity iron-chest@0.5,0.5 s3 tags={k = \"built\"}]"}
+after surface deleted: {"[1 actions: removed-entity tags={k = \"removed\"}]", "[1 actions: built-entity tags={k = \"built\"}]"}
+e1 valid: false
