@@ -1,0 +1,520 @@
+/* eslint-disable */
+// Research scratch: observes Factorio's undo stack from Lua. Not part of the mod's test suite.
+import { LuaEntity, LuaPlayer, LuaSurface, UndoRedoAction } from "factorio:runtime"
+
+const FILE = "undo-exp.txt"
+let player: LuaPlayer
+let surface: LuaSurface
+
+function out(line: string) {
+  helpers.write_file(FILE, line + "\n", true)
+}
+function rec(label: string, value?: unknown) {
+  out(value == nil ? label : `${label}: ${serpent.line(value)}`)
+}
+function attempt(label: string, f: () => unknown) {
+  const [ok, res] = pcall(f)
+  out(`${label}: ${ok ? "ok " + serpent.line(res) : "ERROR " + tostring(res)}`)
+}
+function brief(item: UndoRedoAction[], max = 4): string {
+  const parts: string[] = []
+  for (const i of $range(1, math.min(item.length, max))) {
+    const a = item[i - 1] as any
+    const t = a.target
+    let s = a.type as string
+    if (t) s += ` ${t.name}@${t.position.x},${t.position.y}`
+    if (a.position) s += ` ${a.new_tile ?? a.previous_tile}@${a.position.x},${a.position.y}`
+    if (a.surface_index != nil) s += ` s${a.surface_index}`
+    if (a.tags != nil) s += ` tags=${serpent.line(a.tags)}`
+    parts.push(s)
+  }
+  return `[${item.length} actions: ${parts.join(" | ")}]`
+}
+function stackState(): string {
+  const s = player.undo_redo_stack
+  const uc = s.get_undo_item_count()
+  const rc = s.get_redo_item_count()
+  return `undo#=${uc} top=${uc > 0 ? brief(s.get_undo_item(1)) : "-"} redo#=${rc}`
+}
+function clearStacks() {
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  while (s.get_redo_item_count() > 0) s.remove_redo_item(1)
+}
+function typed(v: unknown, depth = 0): string {
+  if (type(v) == "table") {
+    if (depth > 6) return "{...}"
+    const parts: string[] = []
+    for (const [k, val] of pairs(v as Record<any, unknown>)) {
+      parts.push(`[${type(k)}:${tostring(k)}]=${typed(val, depth + 1)}`)
+    }
+    return `{${parts.join(", ")}}`
+  }
+  if (type(v) == "number") return `num(${string.format("%.17g", v as number)})`
+  if (type(v) == "string") return `str(${(v as string).length}:${(v as string).substring(0, 20)})`
+  return `${type(v)}(${tostring(v)})`
+}
+
+let hook: ((name: string, e: any) => void) | nil
+const noisy = new LuaSet<string>()
+for (const n of [
+  "on_tick",
+  "on_string_translated",
+  "on_chunk_generated",
+  "on_chunk_charted",
+  "on_player_changed_position",
+  "on_selected_entity_changed",
+  "on_player_cursor_stack_changed",
+  "on_player_main_inventory_changed",
+  "on_script_inventory_resized",
+  "on_object_destroyed",
+  "on_script_trigger_effect",
+  "on_trigger_created_entity",
+  "on_sector_scanned",
+  "on_ai_command_completed",
+]) {
+  noisy.add(n)
+}
+const prevHandlers = new LuaMap<any, any>()
+
+function startLog(label: string) {
+  out(`  -- events during: ${label}`)
+  hook = (name, e) => {
+    let extra = ""
+    if (e.entity != nil && e.entity.valid) extra += ` entity=${e.entity.name}(${e.entity.type})`
+    if (e.mod_name != nil) extra += ` mod_name=${e.mod_name}`
+    if (e.actions != nil) extra += ` actions=${brief(e.actions, 6)}`
+    out(`     ${name} player_index=${tostring(e.player_index)}${extra} || ${stackState()}`)
+  }
+}
+function endLog() {
+  hook = nil
+  out(`  -- after: ${stackState()}`)
+}
+
+function mk(name: string, x: number, y: number, extra?: object): LuaEntity {
+  const e = surface.create_entity({ name, position: { x, y }, force: "player", ...(extra as any) })
+  if (!e) error(`could not create ${name}`)
+  return e
+}
+
+describe("zz undo experiments", () => {
+  before_all(() => {
+    player = game.players[1]
+    helpers.write_file(FILE, `== undo experiments, factorio ${script.active_mods.base}, tick ${game.tick} ==\n`, false)
+    rec("player", {
+      connected: player.connected,
+      controller: player.controller_type,
+      editor: defines.controllers.editor,
+    })
+    surface = game.create_surface("undo-exp")
+    surface.generate_with_lab_tiles = true
+    surface.request_to_generate_chunks([0, 0], 4)
+    surface.force_generate_chunk_requests()
+    player.teleport([0, 0], surface)
+
+    for (const [name, id] of pairs(defines.events)) {
+      if (noisy.has(name) || string.find(name, "^on_gui")[0] != nil) continue
+      const prev = script.get_event_handler(id as any) as ((e: any) => void) | nil
+      prevHandlers.set(id, prev ?? false)
+      script.on_event(id as any, (e: any) => {
+        hook?.(name, e)
+        prev?.(e)
+      })
+    }
+  })
+  after_all(() => {
+    for (const [id, prev] of prevHandlers) script.on_event(id, prev == false ? nil : prev)
+    hook = nil
+    clearStacks()
+    player.cursor_stack?.clear()
+    player.teleport([0, 0], game.surfaces[1])
+    game.delete_surface(surface)
+  })
+
+  test("E1 script create/destroy with player + undo_index", () => {
+    out("\n## E1 script create/destroy")
+    const s = player.undo_redo_stack
+    clearStacks()
+    rec("initial", stackState())
+    const e1 = mk("iron-chest", 0.5, 0.5, { player, undo_index: 0 })
+    rec("create undo_index=0", stackState())
+    const e2 = mk("iron-chest", 2.5, 0.5, { player, undo_index: 1 })
+    rec("create undo_index=1", stackState())
+    const e3 = mk("iron-chest", 4.5, 0.5, { player })
+    rec("create player only (no undo_index)", stackState())
+    mk("iron-chest", 6.5, 0.5)
+    rec("create no player", stackState())
+    mk("iron-chest", 8.5, 0.5, { undo_index: 0 })
+    rec("create undo_index=0 but no player", stackState())
+    const e5 = mk("iron-chest", 10.5, 0.5, { player, undo_index: 0 })
+    rec("create undo_index=0 again (same tick)", stackState())
+    attempt("create undo_index=7 (out of range)", () => {
+      mk("iron-chest", 12.5, 0.5, { player, undo_index: 7 })
+      return stackState()
+    })
+    attempt("create undo_index=2 (older item)", () => {
+      mk("iron-chest", 14.5, 0.5, { player, undo_index: 2 })
+      return `${stackState()} item2=${brief(s.get_undo_item(2))}`
+    })
+    rec("full item 1", s.get_undo_item(1))
+
+    clearStacks()
+    e1.destroy({ player, undo_index: 0 })
+    rec("destroy undo_index=0", stackState())
+    e2.destroy({ player, undo_index: 1 })
+    rec("destroy undo_index=1", stackState())
+    e3.destroy({ player })
+    rec("destroy player only", stackState())
+    rec("full removed item", s.get_undo_item(1))
+
+    clearStacks()
+    startLog("order_deconstruction(force, player, 0) in editor")
+    const r = e5.order_deconstruction("player", player, 0)
+    endLog()
+    rec("order_deconstruction result", { r, valid: e5.valid, toBeDecon: e5.valid && e5.to_be_deconstructed() })
+
+    clearStacks()
+    const m1 = mk("iron-chest", 20.5, 0.5, { player, undo_index: 0 })
+    m1.destroy({ player, undo_index: 1 })
+    rec("create(0) then destroy(1) same entity", stackState())
+  })
+
+  test("E1b anchors: hidden / mod entities", () => {
+    out("\n## E1b anchors")
+    for (const name of ["bp100_undo-reference", "bp100_preview-entity-iron-chest", "bp100_paste-pole"]) {
+      clearStacks()
+      attempt(`create ${name} undo_index=0`, () => {
+        const e = mk(name, 30.5, 0.5, { player, undo_index: 0 })
+        const a = stackState()
+        e.destroy({ player, undo_index: 1 })
+        return `${a} ;; after destroy(1): ${stackState()}`
+      })
+    }
+    clearStacks()
+    attempt("create entity-ghost(iron-chest) undo_index=0, then destroy(1)", () => {
+      const e = mk("entity-ghost", 32.5, 0.5, { inner_name: "iron-chest", player, undo_index: 0 })
+      const a = stackState()
+      e.destroy({ player, undo_index: 1 })
+      return `${a} ;; after destroy(1): ${stackState()}`
+    })
+    clearStacks()
+    attempt("destroy of script-made entity on another surface (surface 1)", () => {
+      const e = game.surfaces[1].create_entity({ name: "iron-chest", position: [0.5, 0.5], force: "player" })!
+      e.destroy({ player, undo_index: 0 })
+      return stackState()
+    })
+    clearStacks()
+    attempt("destroy tree (not restorable)", () => {
+      const e = mk("tree-01", 34.5, 0.5, { force: "neutral" })
+      e.destroy({ player, undo_index: 0 })
+      return `${stackState()} full=${serpent.line(player.undo_redo_stack.get_undo_item(1))}`
+    })
+  })
+
+  test("E2 tag round trips", () => {
+    out("\n## E2 tags")
+    const s = player.undo_redo_stack
+    clearStacks()
+    mk("iron-chest", 0.5, 4.5, { player, undo_index: 0 })
+    const sparse = new LuaMap<number, string>()
+    sparse.set(1, "a")
+    sparse.set(3, "c")
+    const fromZero = new LuaMap<number, string>()
+    fromZero.set(0, "z")
+    fromZero.set(1, "a")
+    const strNum = new LuaMap<string | number, string>()
+    strNum.set("1", "string-one")
+    strNum.set(1, "number-one")
+    let deep: any = { leaf: true }
+    for (const _ of $range(1, 100)) deep = { d: deep }
+    let deeper: any = { leaf: true }
+    for (const _ of $range(1, 1000)) deeper = { d: deeper }
+    const boolKey = new LuaMap<any, any>()
+    boolKey.set(true, 1)
+    const cases: [string, unknown][] = [
+      ["sequence", [1, 2, 3]],
+      ["sparse {1,nil,3}", sparse],
+      ["numeric key 5 only", { [5]: "x" }],
+      ["float key", { [1.5]: "x" }],
+      ["keys from 0", fromZero],
+      ["mixed seq+hash", { [1]: "a", [2]: "b", x: "y" }],
+      ['both "1" and 1', strNum],
+      ["empty table", {}],
+      ["nested empties", { a: {}, b: [{}, []] }],
+      ["bools", { t: true, f: false }],
+      ["float", 1.5],
+      ["int-valued", 3],
+      ["2^53", 9007199254740992],
+      ["2^53+1 as float", 9007199254740993],
+      ["negative zero", -0],
+      ["1e308", 1e308],
+      ["huge", math.huge],
+      ["nan", 0 / 0],
+      ["string with NUL", "a\0b"],
+      ["empty string", ""],
+      ["depth 100", deep],
+      ["depth 1000", deeper],
+      ["bool key", boolKey],
+      ["function value", { f: () => 1 }],
+      ["LuaObject value", { p: player }],
+    ]
+    for (const [label, value] of cases) {
+      const [ok, err] = pcall(() => s.set_undo_tag(1, 1, "t", value as any))
+      if (!ok) {
+        out(`${label}: set ERROR ${tostring(err)}`)
+        continue
+      }
+      const back = s.get_undo_tag(1, 1, "t")
+      const inS = typed(value)
+      const outS = typed(back)
+      out(`${label}: ${inS == outS ? "SAME" : "CHANGED"}\n     in : ${inS.substring(0, 300)}\n     out: ${outS.substring(0, 300)}`)
+    }
+    attempt("tag name with dots/colon/unicode", () => {
+      s.set_undo_tag(1, 1, "bp100:data.x é", 1)
+      return typed(s.get_undo_tags(1, 1))
+    })
+    attempt("remove_undo_tag existing / missing", () => [
+      s.remove_undo_tag(1, 1, "t"),
+      s.remove_undo_tag(1, 1, "nope"),
+      typed(s.get_undo_tags(1, 1)),
+    ])
+    attempt("get_undo_tag missing", () => typed(s.get_undo_tag(1, 1, "nope")))
+    attempt("set_undo_tag action index out of range", () => s.set_undo_tag(1, 2, "t", 1))
+    attempt("set_undo_tag item index out of range", () => s.set_undo_tag(5, 1, "t", 1))
+    attempt("get_undo_item out of range", () => s.get_undo_item(5))
+    attempt("get_undo_item(0)", () => s.get_undo_item(0))
+    attempt("get_redo_item(1) when empty", () => s.get_redo_item(1))
+    attempt("tags mutate after get? (copy semantics)", () => {
+      s.set_undo_tag(1, 1, "m", { a: 1 })
+      const t = s.get_undo_tag(1, 1, "m") as any
+      t.a = 2
+      return typed(s.get_undo_tag(1, 1, "m"))
+    })
+  })
+
+  test("E3 tag size and timing", () => {
+    out("\n## E3 tag size / timing")
+    const s = player.undo_redo_stack
+    clearStacks()
+    mk("iron-chest", 0.5, 8.5, { player, undo_index: 0 })
+    for (const n of [1000, 10000, 100000, 1000000]) {
+      const big: any[] = []
+      for (const i of $range(1, n)) {
+        big.push({ name: "transport-belt", x: i + 0.5, y: i * 2 + 0.5, direction: 4, stage: 3 })
+      }
+      const p1 = helpers.create_profiler()
+      const [ok, err] = pcall(() => s.set_undo_tag(1, 1, "big", big))
+      p1.stop()
+      if (!ok) {
+        out(`n=${n}: set ERROR ${tostring(err)}`)
+        continue
+      }
+      helpers.write_file(FILE, ["", `n=${n} set_undo_tag: `, p1, "\n"], true)
+      const p2 = helpers.create_profiler()
+      const back = s.get_undo_tag(1, 1, "big") as any[]
+      p2.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_tag: `, p2, ` (len ${back.length})\n`], true)
+      const p3 = helpers.create_profiler()
+      const all = s.get_undo_tags(1, 1)
+      p3.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_tags: `, p3, ` (keys ${table_size(all)})\n`], true)
+      const p4 = helpers.create_profiler()
+      const item = s.get_undo_item(1)
+      p4.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_item(1) [1 action w/ big tag]: `, p4, ` (${item.length})\n`], true)
+      const p5 = helpers.create_profiler()
+      s.set_undo_tag(1, 1, "small", 1)
+      p5.stop()
+      helpers.write_file(FILE, ["", `n=${n} set small tag beside big: `, p5, "\n"], true)
+      const p6 = helpers.create_profiler()
+      const sm = s.get_undo_tag(1, 1, "small")
+      p6.stop()
+      helpers.write_file(FILE, ["", `n=${n} get small tag beside big: `, p6, ` ${tostring(sm)}\n`], true)
+      const p7 = helpers.create_profiler()
+      const str = helpers.table_to_json(big)
+      p7.stop()
+      helpers.write_file(FILE, ["", `n=${n} (reference) table_to_json: `, p7, ` (${str.length} bytes)\n`], true)
+    }
+    const long = string.rep("x", 10000000)
+    attempt("10MB string tag", () => {
+      s.set_undo_tag(1, 1, "long", long)
+      return (s.get_undo_tag(1, 1, "long") as string).length
+    })
+    s.remove_undo_tag(1, 1, "long")
+    s.remove_undo_tag(1, 1, "big")
+  })
+
+  test("E4 many actions in one item; stack limit", () => {
+    out("\n## E4 many actions / stack limit")
+    const s = player.undo_redo_stack
+    clearStacks()
+    for (const n of [1000, 5000]) {
+      clearStacks()
+      const ents: LuaEntity[] = []
+      const p0 = helpers.create_profiler()
+      for (const i of $range(1, n)) {
+        ents.push(mk("iron-chest", (i % 100) + 0.5, 20 + math.floor(i / 100) + 0.5, { player, undo_index: i == 1 ? 0 : 1 }))
+      }
+      p0.stop()
+      helpers.write_file(FILE, ["", `n=${n} create_entity x n with undo_index: `, p0, ` ; ${s.get_undo_item_count()} items\n`], true)
+      const p1 = helpers.create_profiler()
+      const item = s.get_undo_item(1)
+      p1.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_item(1): `, p1, ` (${item.length} actions)\n`], true)
+      const p2 = helpers.create_profiler()
+      for (const i of $range(1, n)) s.set_undo_tag(1, i, "k", { i, name: "x" })
+      p2.stop()
+      helpers.write_file(FILE, ["", `n=${n} set_undo_tag on each action: `, p2, "\n"], true)
+      const p3 = helpers.create_profiler()
+      let sum = 0
+      for (const i of $range(1, n)) sum += (s.get_undo_tag(1, i, "k") as any).i
+      p3.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_tag on each action: `, p3, ` sum=${sum}\n`], true)
+      const p4 = helpers.create_profiler()
+      const item2 = s.get_undo_item(1)
+      p4.stop()
+      helpers.write_file(FILE, ["", `n=${n} get_undo_item(1) with tags: `, p4, ` (${item2.length})\n`], true)
+      rec(`n=${n} first action order check (action 1, action n)`, [
+        brief([item2[0]]),
+        brief([item2[item2.length - 1]]),
+      ])
+      for (const e of ents) e.destroy()
+      rec(`n=${n} after destroying entities without player`, `${s.get_undo_item_count()} items, ${s.get_undo_item(1).length} actions`)
+    }
+
+    clearStacks()
+    let last = 0
+    let cap = -1
+    for (const i of $range(1, 3000)) {
+      const e = mk("iron-chest", 0.5, 12.5, { player, undo_index: 0 })
+      e.destroy()
+      const c = s.get_undo_item_count()
+      if (c == last) {
+        cap = c
+        break
+      }
+      last = c
+      if (i == 3000) cap = -c
+    }
+    rec("undo item count cap (negative = no cap reached)", cap)
+    if (cap > 0) {
+      s.set_undo_tag(cap, 1, "oldest", true)
+      mk("iron-chest", 0.5, 12.5, { player, undo_index: 0 }).destroy()
+      rec("after one more: count, oldest tag still at index cap?", [
+        s.get_undo_item_count(),
+        typed(s.get_undo_tags(cap, 1)),
+      ])
+    }
+    clearStacks()
+    mk("iron-chest", 0.5, 12.5, { player, undo_index: 0 })
+    s.remove_undo_action(1, 1)
+    rec("after removing the only action of an item", stackState())
+  })
+
+  test("E5 player-action API stand-ins: is the item on the stack when the event fires?", () => {
+    out("\n## E5 API stand-ins")
+    const cursor = player.cursor_stack!
+    clearStacks()
+
+    cursor.set_stack({ name: "iron-chest", count: 10 })
+    startLog("player.build_from_cursor (iron-chest)")
+    player.build_from_cursor({ position: { x: 0.5, y: 40.5 } })
+    endLog()
+    startLog("second build_from_cursor, same tick")
+    player.build_from_cursor({ position: { x: 2.5, y: 40.5 } })
+    endLog()
+    cursor.clear()
+
+    const chest = surface.find_entity("iron-chest", { x: 0.5, y: 40.5 })!
+    startLog("player.mine_entity(chest, true)")
+    const mined = player.mine_entity(chest, true)
+    endLog()
+    rec("mined", mined)
+
+    const ins = mk("inserter", 4.5, 40.5)
+    startLog("entity.rotate{by_player}")
+    ins.rotate({ by_player: player })
+    endLog()
+
+    const up = mk("iron-chest", 6.5, 40.5)
+    startLog("entity.order_upgrade{target=steel-chest, player} (editor)")
+    attempt("order_upgrade", () => up.order_upgrade({ target: "steel-chest", force: "player", player }))
+    endLog()
+
+    const a1 = mk("assembling-machine-2", 10.5, 40.5)
+    a1.set_recipe("iron-gear-wheel")
+    const a2 = mk("assembling-machine-2", 14.5, 40.5)
+    startLog("entity.copy_settings(src, player)")
+    a2.copy_settings(a1, player)
+    endLog()
+
+    const p1 = mk("small-electric-pole", 18.5, 40.5)
+    const p2 = mk("small-electric-pole", 20.5, 40.5)
+    startLog("wire connector connect_to (origin=player) then disconnect_from")
+    const c1 = p1.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+    const c2 = p2.get_wire_connector(defines.wire_connector_id.circuit_red, true)
+    c1.connect_to(c2, false, defines.wire_origin.player)
+    c1.disconnect_from(c2, defines.wire_origin.player)
+    endLog()
+
+    clearStacks()
+    cursor.set_stack("blueprint")
+    cursor.set_blueprint_entities([
+      { entity_number: 1, name: "iron-chest", position: { x: 0.5, y: 0.5 } },
+      { entity_number: 2, name: "inserter", position: { x: 1.5, y: 0.5 }, direction: 4 },
+      { entity_number: 3, name: "assembling-machine-2", position: { x: 4.5, y: 0.5 }, recipe: "copper-cable" },
+    ])
+    startLog("blueprint paste via build_from_cursor (empty ground, editor)")
+    player.build_from_cursor({ position: { x: 30.5, y: 40.5 } })
+    endLog()
+    rec("full item", player.undo_redo_stack.get_undo_item_count() > 0 ? brief(player.undo_redo_stack.get_undo_item(1), 10) : "-")
+    startLog("blueprint paste again over the same spot (normal mode)")
+    player.build_from_cursor({ position: { x: 30.5, y: 40.5 } })
+    endLog()
+    cursor.set_blueprint_entities([
+      { entity_number: 1, name: "steel-chest", position: { x: 0.5, y: 0.5 } },
+      { entity_number: 2, name: "inserter", position: { x: 1.5, y: 0.5 }, direction: 8 },
+      { entity_number: 3, name: "assembling-machine-2", position: { x: 4.5, y: 0.5 }, recipe: "iron-gear-wheel" },
+    ])
+    startLog("blueprint paste of changed bp over existing (build_mode=forced)")
+    player.build_from_cursor({ position: { x: 30.5, y: 40.5 }, build_mode: defines.build_mode.forced })
+    endLog()
+    rec("full item", player.undo_redo_stack.get_undo_item_count() > 0 ? brief(player.undo_redo_stack.get_undo_item(1), 10) : "-")
+    cursor.clear()
+
+    clearStacks()
+    mk("iron-chest", 40.5, 40.5)
+    mk("iron-chest", 42.5, 40.5)
+    startLog("surface.deconstruct_area{player} (editor)")
+    surface.deconstruct_area({ area: [[40, 40], [43, 41]], force: "player", player })
+    endLog()
+    rec("entities left in area", surface.find_entities([[40, 40], [43, 41]]).map((e) => `${e.name}/${e.type}`))
+
+    clearStacks()
+    startLog("surface.set_tiles with player, undo_index=0")
+    surface.set_tiles([{ name: "stone-path", position: [50, 40] }], true, true, true, false, player, 0)
+    endLog()
+    cursor.set_stack({ name: "concrete", count: 10 })
+    startLog("build_from_cursor with tile item")
+    player.build_from_cursor({ position: { x: 52.5, y: 40.5 } })
+    endLog()
+    cursor.clear()
+  })
+
+  test("E6 probe for an undo trigger", () => {
+    out("\n## E6 undo trigger probes")
+    const s = player.undo_redo_stack as any
+    const p = player as any
+    for (const name of ["undo", "redo", "apply_undo", "perform_undo", "trigger_undo", "undo_last", "pop_undo"]) {
+      attempt(`undo_redo_stack.${name}`, () => type(s[name]))
+      attempt(`player.${name}`, () => type(p[name]))
+    }
+    attempt("game.simulation", () => type((game as any).simulation))
+    attempt("game.simulation.control_press undo", () => (game as any).simulation.control_press({ control: "undo", notify: true }))
+    attempt("stack help()", () => s.help())
+    attempt("raise on_undo_applied via script.raise_event", () =>
+      script.raise_event(defines.events.on_undo_applied as any, { player_index: player.index, actions: [] } as any),
+    )
+  })
+})

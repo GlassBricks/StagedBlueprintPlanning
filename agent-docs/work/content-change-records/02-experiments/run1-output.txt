@@ -1,0 +1,241 @@
+== undo experiments, factorio 2.1.25, tick 2320 ==
+player: {connected = true, controller = 4, editor = 4}
+
+## E1 script create/destroy
+initial: "undo#=0 top=- redo#=0"
+create undo_index=0: "undo#=1 top=[1 actions: built-entity iron-chest@0.5,0.5 s2] redo#=0"
+create undo_index=1: "undo#=1 top=[2 actions: built-entity iron-chest@0.5,0.5 s2 | built-entity iron-chest@2.5,0.5 s2] redo#=0"
+create player only (no undo_index): "undo#=1 top=[3 actions: built-entity iron-chest@0.5,0.5 s2 | built-entity iron-chest@2.5,0.5 s2 | built-entity iron-chest@4.5,0.5 s2] redo#=0"
+create no player: "undo#=1 top=[3 actions: built-entity iron-chest@0.5,0.5 s2 | built-entity iron-chest@2.5,0.5 s2 | built-entity iron-chest@4.5,0.5 s2] redo#=0"
+create undo_index=0 but no player: "undo#=1 top=[3 actions: built-entity iron-chest@0.5,0.5 s2 | built-entity iron-chest@2.5,0.5 s2 | built-entity iron-chest@4.5,0.5 s2] redo#=0"
+create undo_index=0 again (same tick): "undo#=2 top=[1 actions: built-entity iron-chest@10.5,0.5 s2] redo#=0"
+create undo_index=7 (out of range): ERROR undo_index out of bounds: 7 > 2.
+create undo_index=2 (older item): ok "undo#=2 top=[1 actions: built-entity iron-chest@10.5,0.5 s2] redo#=0 item2=[4 actions: built-entity iron-chest@0.5,0.5 s2 | built-entity iron-chest@2.5,0.5 s2 | built-entity iron-chest@4.5,0.5 s2 | built-entity iron-chest@14.5,0.5 s2]"
+full item 1: {{surface_index = 2, target = {entity_number = 0, name = "iron-chest", position = {x = 10.5, y = 0.5}}, type = "built-entity"}}
+destroy undo_index=0: "undo#=1 top=[1 actions: removed-entity iron-chest@0.5,0.5 s2] redo#=0"
+destroy undo_index=1: "undo#=1 top=[2 actions: removed-entity iron-chest@0.5,0.5 s2 | removed-entity iron-chest@2.5,0.5 s2] redo#=0"
+destroy player only: "undo#=1 top=[3 actions: removed-entity iron-chest@0.5,0.5 s2 | removed-entity iron-chest@2.5,0.5 s2 | removed-entity iron-chest@4.5,0.5 s2] redo#=0"
+full removed item: {{insert_plan = {}, surface_index = 2, target = {entity_number = 0, name = "iron-chest", position = {x = 0.5, y = 0.5}}, type = "removed-entity"}, {insert_plan = {}, surface_index = 2, target = {entity_number = 0, name = "iron-chest", position = {x = 2.5, y = 0.5}}, type = "removed-entity"}, {insert_plan = {}, surface_index = 2, target = {entity_number = 0, name = "iron-chest", position = {x = 4.5, y = 0.5}}, type = "removed-entity"}}
+  -- events during: order_deconstruction(force, player, 0) in editor
+     script_raised_destroy player_index=nil entity=iron-chest(container) || undo#=0 top=- redo#=0
+  -- after: undo#=1 top=[1 actions: removed-entity iron-chest@10.5,0.5 s2] redo#=0
+order_deconstruction result: {r = true, toBeDecon = false, valid = false}
+create(0) then destroy(1) same entity: "undo#=1 top=[2 actions: built-entity iron-chest@20.5,0.5 | removed-entity iron-chest@20.5,0.5 s2] redo#=0"
+
+## E1b anchors
+create bp100_undo-reference undo_index=0: ERROR undo_index out of bounds: 1 > 0.
+create bp100_preview-entity-iron-chest undo_index=0: ERROR undo_index out of bounds: 1 > 0.
+create bp100_paste-pole undo_index=0: ERROR undo_index out of bounds: 1 > 0.
+create entity-ghost(iron-chest) undo_index=0, then destroy(1): ok "undo#=1 top=[1 actions: built-entity entity-ghost@32.5,0.5 s2] redo#=0 ;; after destroy(1): undo#=1 top=[2 actions: built-entity iron-chest@32.5,0.5 | removed-entity iron-chest@32.5,0.5 s2] redo#=0"
+destroy of script-made entity on another surface (surface 1): ok "undo#=1 top=[1 actions: removed-entity iron-chest@0.5,0.5 s1] redo#=0"
+destroy tree (not restorable): ERROR index out of bounds: 1 > 0.
+
+## E2 tags
+sequence: SAME
+     in : {[number:1]=num(1), [number:2]=num(2), [number:3]=num(3)}
+     out: {[number:1]=num(1), [number:2]=num(2), [number:3]=num(3)}
+sparse {1,nil,3}: CHANGED
+     in : {[number:1]=str(1:a), [number:3]=str(1:c)}
+     out: {[string:1]=str(1:a), [string:3]=str(1:c)}
+numeric key 5 only: CHANGED
+     in : {[number:5]=str(1:x)}
+     out: {[string:5]=str(1:x)}
+float key: CHANGED
+     in : {[number:1.5]=str(1:x)}
+     out: {[string:1.5]=str(1:x)}
+keys from 0: CHANGED
+     in : {[number:1]=str(1:a), [number:0]=str(1:z)}
+     out: {[string:1]=str(1:a), [string:0]=str(1:z)}
+mixed seq+hash: CHANGED
+     in : {[number:1]=str(1:a), [number:2]=str(1:b), [string:x]=str(1:y)}
+     out: {[string:1]=str(1:a), [string:2]=str(1:b), [string:x]=str(1:y)}
+both "1" and 1: set ERROR Duplicate key "1" in property tree at ROOT
+empty table: SAME
+     in : {}
+     out: {}
+nested empties: SAME
+     in : {[string:a]={}, [string:b]={[number:1]={}, [number:2]={}}}
+     out: {[string:a]={}, [string:b]={[number:1]={}, [number:2]={}}}
+bools: SAME
+     in : {[string:t]=boolean(true), [string:f]=boolean(false)}
+     out: {[string:t]=boolean(true), [string:f]=boolean(false)}
+float: SAME
+     in : num(1.5)
+     out: num(1.5)
+int-valued: SAME
+     in : num(3)
+     out: num(3)
+2^53: SAME
+     in : num(9007199254740992)
+     out: num(9007199254740992)
+2^53+1 as float: SAME
+     in : num(9007199254740992)
+     out: num(9007199254740992)
+negative zero: SAME
+     in : num(-0)
+     out: num(-0)
+1e308: SAME
+     in : num(0.99999999999999982e+308)
+     out: num(0.99999999999999982e+308)
+huge: SAME
+     in : num(inf)
+     out: num(inf)
+nan: SAME
+     in : num(nan)
+     out: num(nan)
+string with NUL: SAME
+     in : str(3:ab)
+     out: str(3:ab)
+empty string: SAME
+     in : str(0:)
+     out: str(0:)
+depth 100: SAME
+     in : {[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={...}}}}}}}}
+     out: {[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={...}}}}}}}}
+depth 1000: SAME
+     in : {[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={...}}}}}}}}
+     out: {[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={[string:d]={...}}}}}}}}
+bool key: set ERROR Values other than strings and numbers are not supported as keys
+
+At ROOT
+function value: set ERROR Value (function) can't be saved in property tree at ROOT.f
+LuaObject value: CHANGED
+     in : {[string:p]=userdata([LuaPlayer: index=1 name= controller=editor position={0.000, 0.000} surface=undo-exp connected=true])}
+     out: {}
+tag name with dots/colon/unicode: ok "{[string:bp100:data.x é]=num(1), [string:t]={}}"
+remove_undo_tag existing / missing: ok {true, false, "{[string:bp100:data.x é]=num(1)}"}
+get_undo_tag missing: ok "nil(nil)"
+set_undo_tag action index out of range: ERROR action index out of bounds: 2 > 1.
+set_undo_tag item index out of range: ERROR item index out of bounds: 5 > 1.
+get_undo_item out of range: ERROR index out of bounds: 5 > 1.
+get_undo_item(0): ERROR Given index value (0) is too small, allowed values are from 1 to 4294967296
+get_redo_item(1) when empty: ERROR index out of bounds: 1 > 0.
+tags mutate after get? (copy semantics): ok "{[string:a]=num(1)}"
+
+## E3 tag size / timing
+n=1000 set_undo_tag: Duration: 0.386687ms
+n=1000 get_undo_tag: Duration: 0.276907ms (len 1000)
+n=1000 get_undo_tags: Duration: 0.222888ms (keys 1)
+n=1000 get_undo_item(1) [1 action w/ big tag]: Duration: 0.309558ms (1)
+n=1000 set small tag beside big: Duration: 0.001220ms
+n=1000 get small tag beside big: Duration: 0.000750ms 1
+n=1000 (reference) table_to_json: Duration: 8.830283ms (70342 bytes)
+n=10000 set_undo_tag: Duration: 3.755072ms
+n=10000 get_undo_tag: Duration: 5.107592ms (len 10000)
+n=10000 get_undo_tags: Duration: 6.887868ms (keys 2)
+n=10000 get_undo_item(1) [1 action w/ big tag]: Duration: 5.687617ms (1)
+n=10000 set small tag beside big: Duration: 0.006530ms
+n=10000 get small tag beside big: Duration: 0.001410ms 1
+n=10000 (reference) table_to_json: Duration: 87.894094ms (723344 bytes)
+n=100000 set_undo_tag: Duration: 55.944545ms
+n=100000 get_undo_tag: Duration: 56.881029ms (len 100000)
+n=100000 get_undo_tags: Duration: 62.642645ms (keys 2)
+n=100000 get_undo_item(1) [1 action w/ big tag]: Duration: 86.380065ms (1)
+n=100000 set small tag beside big: Duration: 0.006440ms
+n=100000 get small tag beside big: Duration: 0.003070ms 1
+n=100000 (reference) table_to_json: Duration: 887.601523ms (7433346 bytes)
+n=1000000 set_undo_tag: Duration: 556.293507ms
+n=1000000 get_undo_tag: Duration: 632.349841ms (len 1000000)
+n=1000000 get_undo_tags: Duration: 918.919172ms (keys 2)
+n=1000000 get_undo_item(1) [1 action w/ big tag]: Duration: 903.644269ms (1)
+n=1000000 set small tag beside big: Duration: 0.007000ms
+n=1000000 get small tag beside big: Duration: 0.001370ms 1
+n=1000000 (reference) table_to_json: Duration: 8873.379018ms (76333348 bytes)
+10MB string tag: ok 10000000
+
+## E4 many actions / stack limit
+n=1000 create_entity x n with undo_index: Duration: 3.580213ms ; 1 items
+n=1000 get_undo_item(1): Duration: 0.964983ms (1000 actions)
+n=1000 set_undo_tag on each action: Duration: 0.462407ms
+n=1000 get_undo_tag on each action: Duration: 0.275048ms sum=500500
+n=1000 get_undo_item(1) with tags: Duration: 1.183121ms (1000)
+n=1000 first action order check (action 1, action n): {"[1 actions: built-entity iron-chest@1.5,20.5 s2 tags={k = {i = 1, name = \"x\"}}]", "[1 actions: built-entity iron-chest@0.5,30.5 s2 tags={k = {i = 1000, name = \"x\"}}]"}
+n=1000 after destroying entities without player: "1 items, 1000 actions"
+n=5000 create_entity x n with undo_index: Duration: 18.042894ms ; 1 items
+n=5000 get_undo_item(1): Duration: 4.852344ms (5000 actions)
+n=5000 set_undo_tag on each action: Duration: 2.202494ms
+n=5000 get_undo_tag on each action: Duration: 1.350250ms sum=12502500
+n=5000 get_undo_item(1) with tags: Duration: 6.390131ms (5000)
+n=5000 first action order check (action 1, action n): {"[1 actions: built-entity iron-chest@1.5,20.5 s2 tags={k = {i = 1, name = \"x\"}}]", "[1 actions: built-entity iron-chest@0.5,70.5 s2 tags={k = {i = 5000, name = \"x\"}}]"}
+n=5000 after destroying entities without player: "1 items, 5000 actions"
+undo item count cap (negative = no cap reached): 100
+after one more: count, oldest tag still at index cap?: {100, "nil(nil)"}
+after removing the only action of an item: "undo#=1 top=[0 actions: ] redo#=0"
+
+## E5 API stand-ins
+  -- events during: player.build_from_cursor (iron-chest)
+     on_pre_build player_index=1 || undo#=0 top=- redo#=0
+     on_built_entity player_index=1 entity=iron-chest(container) || undo#=1 top=[1 actions: built-entity iron-chest@0.5,40.5 s2] redo#=0
+  -- after: undo#=1 top=[1 actions: built-entity iron-chest@0.5,40.5 s2] redo#=0
+  -- events during: second build_from_cursor, same tick
+     on_pre_build player_index=1 || undo#=1 top=[1 actions: built-entity iron-chest@0.5,40.5 s2] redo#=0
+     on_built_entity player_index=1 entity=iron-chest(container) || undo#=2 top=[1 actions: built-entity iron-chest@2.5,40.5 s2] redo#=0
+  -- after: undo#=2 top=[1 actions: built-entity iron-chest@2.5,40.5 s2] redo#=0
+  -- events during: player.mine_entity(chest, true)
+     on_pre_player_mined_item player_index=1 entity=iron-chest(container) || undo#=2 top=[1 actions: built-entity iron-chest@2.5,40.5 s2] redo#=0
+     on_player_mined_entity player_index=1 entity=iron-chest(container) || undo#=2 top=[1 actions: built-entity iron-chest@2.5,40.5 s2] redo#=0
+     on_player_mined_item player_index=1 || undo#=2 top=[1 actions: built-entity iron-chest@2.5,40.5 s2] redo#=0
+  -- after: undo#=3 top=[1 actions: removed-entity iron-chest@0.5,40.5 s2] redo#=0
+mined: true
+  -- events during: entity.rotate{by_player}
+     on_player_rotated_entity player_index=1 entity=inserter(inserter) || undo#=4 top=[1 actions: rotated-entity inserter@4.5,40.5 s2] redo#=0
+  -- after: undo#=4 top=[1 actions: rotated-entity inserter@4.5,40.5 s2] redo#=0
+  -- events during: entity.order_upgrade{target=steel-chest, player} (editor)
+     on_player_mined_entity player_index=1 entity=iron-chest(container) || undo#=4 top=[2 actions: rotated-entity inserter@4.5,40.5 s2 | upgraded-entity steel-chest@6.5,40.5 s2] redo#=0
+     on_built_entity player_index=1 entity=steel-chest(container) || undo#=4 top=[2 actions: rotated-entity inserter@4.5,40.5 s2 | upgraded-entity steel-chest@6.5,40.5 s2] redo#=0
+order_upgrade: ok true
+  -- after: undo#=4 top=[2 actions: rotated-entity inserter@4.5,40.5 s2 | upgraded-entity steel-chest@6.5,40.5 s2] redo#=0
+  -- events during: entity.copy_settings(src, player)
+     on_pre_entity_settings_pasted player_index=1 || undo#=4 top=[2 actions: rotated-entity inserter@4.5,40.5 s2 | upgraded-entity steel-chest@6.5,40.5 s2] redo#=0
+     on_entity_settings_pasted player_index=1 || undo#=4 top=[2 actions: rotated-entity inserter@4.5,40.5 s2 | upgraded-entity steel-chest@6.5,40.5 s2] redo#=0
+  -- after: undo#=5 top=[1 actions: copy-entity-settings assembling-machine-2@14.5,40.5 s2] redo#=0
+  -- events during: wire connector connect_to (origin=player) then disconnect_from
+  -- after: undo#=5 top=[1 actions: copy-entity-settings assembling-machine-2@14.5,40.5 s2] redo#=0
+  -- events during: blueprint paste via build_from_cursor (empty ground, editor)
+     on_pre_build player_index=1 || undo#=0 top=- redo#=0
+     on_built_entity player_index=1 entity=iron-chest(container) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity entity-ghost@29.5,40.5 s2 | built-entity entity-ghost@32.5,40.5 s2] redo#=0
+     on_built_entity player_index=1 entity=inserter(inserter) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity entity-ghost@32.5,40.5 s2] redo#=0
+     on_built_entity player_index=1 entity=assembling-machine-2(assembling-machine) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+  -- after: undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+full item: "[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2]"
+  -- events during: blueprint paste again over the same spot (normal mode)
+     on_pre_build player_index=1 || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+     on_blueprint_settings_pasted player_index=1 entity=iron-chest(container) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+     on_blueprint_settings_pasted player_index=1 entity=inserter(inserter) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+     on_blueprint_settings_pasted player_index=1 entity=assembling-machine-2(assembling-machine) || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+  -- after: undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+  -- events during: blueprint paste of changed bp over existing (build_mode=forced)
+     on_pre_build player_index=1 || undo#=1 top=[3 actions: built-entity iron-chest@28.5,40.5 s2 | built-entity inserter@29.5,40.5 s2 | built-entity assembling-machine-2@32.5,40.5 s2] redo#=0
+     on_blueprint_settings_pasted player_index=1 entity=assembling-machine-2(assembling-machine) || undo#=2 top=[1 actions: copy-entity-settings assembling-machine-2@32.5,40.5 s2] redo#=0
+  -- after: undo#=2 top=[1 actions: copy-entity-settings assembling-machine-2@32.5,40.5 s2] redo#=0
+full item: "[1 actions: copy-entity-settings assembling-machine-2@32.5,40.5 s2]"
+  -- events during: surface.deconstruct_area{player} (editor)
+     script_raised_destroy player_index=nil entity=iron-chest(container) || undo#=0 top=- redo#=0
+     script_raised_destroy player_index=nil entity=iron-chest(container) || undo#=0 top=- redo#=0
+  -- after: undo#=1 top=[2 actions: removed-entity iron-chest@40.5,40.5 s2 | removed-entity iron-chest@42.5,40.5 s2] redo#=0
+entities left in area: {}
+  -- events during: surface.set_tiles with player, undo_index=0
+  -- after: undo#=1 top=[1 actions: built-tile stone-path@50,40 s2] redo#=0
+  -- events during: build_from_cursor with tile item
+     on_player_built_tile player_index=1 || undo#=2 top=[4 actions: built-tile concrete@52,40 s2 | built-tile concrete@53,40 s2 | built-tile concrete@52,41 s2 | built-tile concrete@53,41 s2] redo#=0
+  -- after: undo#=2 top=[4 actions: built-tile concrete@52,40 s2 | built-tile concrete@53,40 s2 | built-tile concrete@52,41 s2 | built-tile concrete@53,41 s2] redo#=0
+
+## E6 undo trigger probes
+undo_redo_stack.undo: ERROR LuaUndoRedoStack doesn't contain key undo.
+player.undo: ERROR LuaPlayer doesn't contain key undo.
+undo_redo_stack.redo: ERROR LuaUndoRedoStack doesn't contain key redo.
+player.redo: ERROR LuaPlayer doesn't contain key redo.
+undo_redo_stack.apply_undo: ERROR LuaUndoRedoStack doesn't contain key apply_undo.
+player.apply_undo: ERROR LuaPlayer doesn't contain key apply_undo.
+undo_redo_stack.perform_undo: ERROR LuaUndoRedoStack doesn't contain key perform_undo.
+player.perform_undo: ERROR LuaPlayer doesn't contain key perform_undo.
+undo_redo_stack.trigger_undo: ERROR LuaUndoRedoStack doesn't contain key trigger_undo.
+player.trigger_undo: ERROR LuaPlayer doesn't contain key trigger_undo.
+undo_redo_stack.undo_last: ERROR LuaUndoRedoStack doesn't contain key undo_last.
+player.undo_last: ERROR LuaPlayer doesn't contain key undo_last.
+undo_redo_stack.pop_undo: ERROR LuaUndoRedoStack doesn't contain key pop_undo.
+player.pop_undo: ERROR LuaPlayer doesn't contain key pop_undo.
+game.simulation: ok "nil"
+game.simulation.control_press undo: ERROR __bp100__/test/zz-undo-exp_test.lua:862: attempt to index field 'simulation' (a nil value)
+stack help(): ERROR LuaUndoRedoStack doesn't contain key help.
+raise on_undo_applied via script.raise_event: ERROR on_undo_applied (ID 194) (194) can't be raised through script.

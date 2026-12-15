@@ -1,0 +1,31 @@
+/* eslint-disable */
+// Research scratch (run 5): cost of one tag that is a single large dictionary.
+const FILE = "undo-exp.txt"
+test("zz undo dict tag timing", () => {
+  const player = game.players[1]
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  helpers.write_file(FILE, `== run 5, factorio ${script.active_mods.base} ==\n`, false)
+  const e = game.surfaces[1].create_entity({ name: "iron-chest", position: [300.5, 300.5], force: "player", player, undo_index: 0 })!
+  for (const n of [1000, 10000, 100000]) {
+    const strKeys = new LuaMap<string, number>()
+    for (const i of $range(1, n)) strKeys.set("k" + i, i)
+    const numKeys = new LuaMap<number, number>()
+    for (const i of $range(1, n)) numKeys.set(i * 2, i)
+    for (const [label, value] of [
+      ["dict with string keys", strKeys],
+      ["sparse numeric keys (become strings)", numKeys],
+    ] as [string, any][]) {
+      const p1 = helpers.create_profiler()
+      s.set_undo_tag(1, 1, "d", value)
+      p1.stop()
+      helpers.write_file(FILE, ["", `n=${n} ${label}: set_undo_tag `, p1, "\n"], true)
+      const p2 = helpers.create_profiler()
+      const back = s.get_undo_tag(1, 1, "d") as any
+      p2.stop()
+      helpers.write_file(FILE, ["", `n=${n} ${label}: get_undo_tag `, p2, ` (size ${table_size(back)})\n`], true)
+    }
+  }
+  s.remove_undo_item(1)
+  e.destroy()
+})

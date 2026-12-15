@@ -1,0 +1,180 @@
+/* eslint-disable */
+// Research scratch: observes Factorio's undo stack from Lua. Not part of the mod's test suite.
+import { LuaEntity, LuaPlayer, LuaSurface, UndoRedoAction } from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { Events } from "../lib"
+import { setupEntityIntegrationTest } from "./integration/integration-test-util"
+
+const FILE = "undo-exp.txt"
+let player: LuaPlayer
+let surface: LuaSurface
+
+function out(line: string) {
+  helpers.write_file(FILE, line + "\n", true)
+}
+function rec(label: string, value?: unknown) {
+  out(value == nil ? label : `${label}: ${serpent.line(value)}`)
+}
+function attempt(label: string, f: () => unknown) {
+  const [ok, res] = pcall(f)
+  out(`${label}: ${ok ? "ok " + serpent.line(res) : "ERROR " + tostring(res)}`)
+}
+function brief(item: UndoRedoAction[], max = 4): string {
+  const parts: string[] = []
+  for (const i of $range(1, math.min(item.length, max))) {
+    const a = item[i - 1] as any
+    const t = a.target
+    let s = a.type as string
+    if (t) s += ` ${t.name}@${t.position.x},${t.position.y}`
+    if (a.position) s += ` ${a.new_tile ?? a.previous_tile}@${a.position.x},${a.position.y}`
+    if (a.surface_index != nil) s += ` s${a.surface_index}`
+    if (a.tags != nil) s += ` tags=${serpent.line(a.tags)}`
+    parts.push(s)
+  }
+  return `[${item.length} actions: ${parts.join(" | ")}]`
+}
+function stackState(): string {
+  const s = player.undo_redo_stack
+  const uc = s.get_undo_item_count()
+  const rc = s.get_redo_item_count()
+  return `undo#=${uc} top=${uc > 0 ? brief(s.get_undo_item(1)) : "-"} redo#=${rc}`
+}
+function clearStacks() {
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  while (s.get_redo_item_count() > 0) s.remove_redo_item(1)
+}
+function typed(v: unknown, depth = 0): string {
+  if (type(v) == "table") {
+    if (depth > 6) return "{...}"
+    const parts: string[] = []
+    for (const [k, val] of pairs(v as Record<any, unknown>)) {
+      parts.push(`[${type(k)}:${tostring(k)}]=${typed(val, depth + 1)}`)
+    }
+    return `{${parts.join(", ")}}`
+  }
+  if (type(v) == "number") return `num(${string.format("%.17g", v as number)})`
+  if (type(v) == "string") return `str(${(v as string).length}:${(v as string).substring(0, 20)})`
+  return `${type(v)}(${tostring(v)})`
+}
+
+let hook: ((name: string, e: any) => void) | nil
+const noisy = new LuaSet<string>()
+for (const n of [
+  "on_tick",
+  "on_string_translated",
+  "on_chunk_generated",
+  "on_chunk_charted",
+  "on_player_changed_position",
+  "on_selected_entity_changed",
+  "on_player_cursor_stack_changed",
+  "on_player_main_inventory_changed",
+  "on_script_inventory_resized",
+  "on_object_destroyed",
+  "on_script_trigger_effect",
+  "on_trigger_created_entity",
+  "on_sector_scanned",
+  "on_ai_command_completed",
+]) {
+  noisy.add(n)
+}
+const prevHandlers = new LuaMap<any, any>()
+
+function startLog(label: string) {
+  out(`  -- events during: ${label}`)
+  hook = (name, e) => {
+    let extra = ""
+    if (e.entity != nil && e.entity.valid) extra += ` entity=${e.entity.name}(${e.entity.type})`
+    if (e.mod_name != nil) extra += ` mod_name=${e.mod_name}`
+    if (e.actions != nil) extra += ` actions=${brief(e.actions, 6)}`
+    out(`     ${name} player_index=${tostring(e.player_index)}${extra} || ${stackState()}`)
+  }
+}
+function endLog() {
+  hook = nil
+  out(`  -- after: ${stackState()}`)
+}
+
+function mk(name: string, x: number, y: number, extra?: object): LuaEntity {
+  const e = surface.create_entity({ name, position: { x, y }, force: "player", ...(extra as any) })
+  if (!e) error(`could not create ${name}`)
+  return e
+}
+
+describe("zz undo experiments", () => {
+  const ctx = setupEntityIntegrationTest()
+  before_each(() => {
+    player = game.players[1]
+  })
+  after_each(() => {
+    hook = nil
+    clearStacks()
+    player.cursor_stack?.clear()
+    if (player.controller_type != defines.controllers.editor) player.toggle_map_editor()
+    player.teleport([0, 0], game.surfaces[1])
+  })
+
+  test("R7 what the mod leaves on Factorio's undo stack today", () => {
+    helpers.write_file(FILE, `== run 3, factorio ${script.active_mods.base} ==\n`, false)
+    out("\n## R7 mod actions in a real project (6 stages)")
+    const s = player.undo_redo_stack
+    surface = ctx.surfaces[1]
+    player.teleport([0, 0], surface)
+    clearStacks()
+    const allItems = () => {
+      const n = s.get_undo_item_count()
+      const items: string[] = []
+      for (const i of $range(1, n)) items.push(brief(s.get_undo_item(i)))
+      return `${n} items (top first): ${items.join(" ;; ")}`
+    }
+    player.cursor_stack!.set_stack({ name: "inserter", count: 5 })
+    player.build_from_cursor({ position: { x: 10.5, y: 10.5 }, direction: 4 })
+    player.cursor_stack!.clear()
+    rec("after build_from_cursor on stage 2 surface", allItems())
+    rec("stage surface indices", ctx.surfaces.map((x) => x.index))
+    const entity = ctx.project.content.findCompatibleWithLuaEntity(
+      surface.find_entity("inserter", { x: 10.5, y: 10.5 })!,
+      nil,
+      2,
+    )!
+    rec("project entity firstStage", entity.firstStage)
+    Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
+      player_index: player.index,
+      item: Prototypes.StageMoveTool,
+      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 1)!],
+      tiles: [],
+      surface: ctx.surfaces[0],
+      area: { left_top: { x: 10, y: 10 }, right_bottom: { x: 11, y: 11 } },
+    })
+    rec("after bring-to-stage (mod undo registered)", allItems())
+    rec("full top item", s.get_undo_item(1))
+    Events.raiseFakeEventNamed("on_player_selected_area", {
+      player_index: player.index,
+      item: Prototypes.ForceDeleteTool,
+      entities: [ctx.wp.getWorldEntity(entity, 3)!],
+      tiles: [],
+      surface: ctx.surfaces[2],
+      area: { left_top: { x: 10, y: 10 }, right_bottom: { x: 11, y: 11 } },
+    })
+    rec("after force delete (mod undo registered)", allItems())
+    rec("player surface index", player.surface.index)
+  })
+
+  test("R8 cancel_deconstruct_area actions (god controller)", () => {
+    out("\n## R8 cancel_deconstruct_area")
+    surface = ctx.surfaces[0]
+    player.teleport([0, 0], game.surfaces[1])
+    const nauvis = game.surfaces[1]
+    clearStacks()
+    player.set_controller({ type: defines.controllers.god })
+    const a = nauvis.create_entity({ name: "iron-chest", position: [200.5, 200.5], force: "player" })!
+    const b = nauvis.create_entity({ name: "iron-chest", position: [202.5, 200.5], force: "player" })!
+    nauvis.deconstruct_area({ area: [[200, 200], [203, 201]], force: "player", player })
+    out("after deconstruct_area:\n" + serpent.block(player.undo_redo_stack.get_undo_item(1)))
+    nauvis.cancel_deconstruct_area({ area: [[200, 200], [203, 201]], force: "player", player })
+    rec("item count", player.undo_redo_stack.get_undo_item_count())
+    out("after cancel_deconstruct_area:\n" + serpent.block(player.undo_redo_stack.get_undo_item(1)))
+    a.destroy()
+    b.destroy()
+  })
+})

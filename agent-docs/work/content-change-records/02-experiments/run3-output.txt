@@ -1,0 +1,95 @@
+== run 3, factorio 2.1.25 ==
+
+## R7 mod actions in a real project (6 stages)
+after build_from_cursor on stage 2 surface: "1 items (top first): [1 actions: built-entity inserter@10.5,10.5 s3]"
+stage surface indices: {2, 3, 4, 5, 6, 7}
+project entity firstStage: 2
+after bring-to-stage (mod undo registered): "2 items (top first): [1 actions: removed-entity bp100_undo-reference@1,0 s3] ;; [1 actions: built-entity inserter@10.5,10.5 s3]"
+full top item: {{insert_plan = {}, surface_index = 3, target = {entity_number = 0, name = "bp100_undo-reference", position = {x = 1, y = 0}, variation = 1}, type = "removed-entity"}}
+after force delete (mod undo registered): "3 items (top first): [1 actions: removed-entity bp100_undo-reference@2,0 s3] ;; [1 actions: removed-entity bp100_undo-reference@1,0 s3] ;; [1 actions: built-entity]"
+player surface index: 3
+
+## R8 cancel_deconstruct_area
+after deconstruct_area:
+{
+  {
+    insert_plan = {},
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 200.5,
+        y = 200.5
+      }
+    },
+    type = "removed-entity"
+  },
+  {
+    insert_plan = {},
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 202.5,
+        y = 200.5
+      }
+    },
+    type = "removed-entity"
+  }
+}
+item count: 1
+after cancel_deconstruct_area:
+{
+  {
+    insert_plan = {},
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 200.5,
+        y = 200.5
+      }
+    },
+    type = "removed-entity"
+  },
+  {
+    insert_plan = {},
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 202.5,
+        y = 200.5
+      }
+    },
+    type = "removed-entity"
+  },
+  {
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 200.5,
+        y = 200.5
+      }
+    },
+    type = "built-entity"
+  },
+  {
+    surface_index = 1,
+    target = {
+      entity_number = 0,
+      name = "iron-chest",
+      position = {
+        x = 202.5,
+        y = 200.5
+      }
+    },
+    type = "built-entity"
+  }
+}
