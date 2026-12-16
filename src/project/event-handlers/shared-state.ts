@@ -32,7 +32,7 @@ declare global {
     confirmedModdedEntityOpen?: true
   }
 }
-declare const storage: StorageWithPlayer & {
+declare const storage: {
   worldListenerState: EventHandlerState
 }
 Events.on_init(() => {

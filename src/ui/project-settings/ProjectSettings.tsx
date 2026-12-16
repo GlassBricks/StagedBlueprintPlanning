@@ -3,7 +3,16 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaPlayer, OnGuiClickEvent, PlayerIndex } from "factorio:runtime"
-import { funcRef, ibind, onPlayerInitSince, Property, property, RegisterClass, registerFunctions } from "../../lib"
+import {
+  funcRef,
+  getPlayerData,
+  ibind,
+  onPlayerDataInitSince,
+  Property,
+  property,
+  RegisterClass,
+  registerFunctions,
+} from "../../lib"
 import { Component, Element, FactorioJsx, RenderContext, renderNamed } from "../../lib/factoriojsx"
 import { CollapseButton, DraggableSpace, ExpandButton, TitleBar } from "../../lib/factoriojsx/components"
 import { Migrations } from "../../lib/migration"
@@ -23,10 +32,8 @@ declare global {
     projectSettingsSelectedTab: Property<number>
   }
 }
-declare const storage: StorageWithPlayer
 
-onPlayerInitSince("0.23.0", (playerIndex) => {
-  const data = storage.players[playerIndex]
+onPlayerDataInitSince("0.23.0", (data) => {
   data.projectSettingsSelectedTab = property(1)
 })
 
@@ -84,7 +91,7 @@ class ProjectSettings extends Component<{
     this.project = props.project
     this.playerIndex = context.playerIndex
 
-    const selectedTabIndex = storage.players[this.playerIndex].projectSettingsSelectedTab
+    const selectedTabIndex = getPlayerData(this.playerIndex).projectSettingsSelectedTab
 
     return (
       <frame direction="vertical">
@@ -215,7 +222,7 @@ function renderGuiForProject(player: LuaPlayer, currentProject: Project | nil): 
     return renderPlaceholder(player)
   }
 
-  if (storage.players[player.index].compactProjectSettings) {
+  if (getPlayerData(player.index).compactProjectSettings) {
     renderCompactSettings(player, currentProject)
   } else {
     renderFullSettings(player, currentProject)
@@ -228,12 +235,12 @@ function updateGui(player: LuaPlayer) {
 }
 
 function expandSettings({ player_index }: OnGuiClickEvent) {
-  storage.players[player_index].compactProjectSettings = nil
+  getPlayerData(player_index).compactProjectSettings = nil
   updateGui(game.get_player(player_index)!)
 }
 
 function collapseSettings({ player_index }: OnGuiClickEvent) {
-  storage.players[player_index].compactProjectSettings = true
+  getPlayerData(player_index).compactProjectSettings = true
   updateGui(game.get_player(player_index)!)
 }
 

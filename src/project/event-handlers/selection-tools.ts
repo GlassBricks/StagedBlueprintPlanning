@@ -5,7 +5,7 @@ import {
   OnPlayerSelectedAreaEvent,
 } from "factorio:runtime"
 import { CustomInputs, Prototypes } from "../../constants"
-import { ProtectedEvents } from "../../lib"
+import { getPlayerData, ProtectedEvents } from "../../lib"
 import { addSelectionToolHandlers } from "../../lib/selection-tool"
 import { L_Interaction } from "../../locale"
 import { createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
@@ -21,7 +21,6 @@ declare global {
     blueprintToSetup?: LuaItemStack
   }
 }
-declare const storage: StorageWithPlayer
 
 function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   const stage = getStageAtSurface(e.surface.index)
@@ -132,12 +131,12 @@ function stagedCopyToolUsed(event: OnPlayerSelectedAreaEvent): void {
   } else {
     player.clear_cursor()
     player.opened = stack
-    storage.players[event.player_index].blueprintToSetup = stack
+    getPlayerData(event.player_index).blueprintToSetup = stack
   }
 }
 
 Events.on_gui_closed((e) => {
-  const playerData = storage.players[e.player_index]
+  const playerData = getPlayerData(e.player_index)
   const stack = playerData.blueprintToSetup
   if (!stack) return
   delete playerData.blueprintToSetup

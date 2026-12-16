@@ -6,7 +6,7 @@
 import { LuaPlayer, OnGuiClickEvent } from "factorio:runtime"
 import * as mod_gui from "mod-gui"
 import { Sprites } from "../constants"
-import { Events, funcRef, onPlayerInitSince, registerFunctions } from "../lib"
+import { Events, funcRef, getPlayerData, onPlayerInitSince, registerFunctions } from "../lib"
 import { destroy, FactorioJsx, renderNamed } from "../lib/factoriojsx"
 import { SimpleTitleBar } from "../lib/factoriojsx/components"
 import { Migrations } from "../lib/migration"
@@ -14,7 +14,6 @@ import { L_GuiProjectSelector } from "../locale"
 import { toggleAllProjects } from "./AllProjects"
 import { closeAllProjects } from "./AllProjectsDec"
 
-declare const storage: StorageWithPlayer
 declare global {
   interface PlayerData {
     confirmedEditorMode?: true
@@ -35,7 +34,7 @@ function ModButton() {
 function onModButtonClick(event: OnGuiClickEvent) {
   const playerIndex = event.player_index
   const player = game.get_player(playerIndex)!
-  const playerData = storage.players[playerIndex]
+  const playerData = getPlayerData(playerIndex)
   if (!playerData.confirmedEditorMode) {
     toggleConfirmEditorModeGui(player)
   } else {
@@ -79,7 +78,7 @@ function switchToEditorMode(event: OnGuiClickEvent) {
 }
 
 function openProjectListFirstTime(player: LuaPlayer) {
-  const playerData = storage.players[player.index]
+  const playerData = getPlayerData(player.index)
   playerData.confirmedEditorMode = true
   const frameFlow = mod_gui.get_frame_flow(player)
   destroy(frameFlow[EditorModeConfirmationName])
@@ -88,7 +87,7 @@ function openProjectListFirstTime(player: LuaPlayer) {
 }
 
 Events.on_player_toggled_map_editor((event) => {
-  const playerData = storage.players[event.player_index]
+  const playerData = getPlayerData(event.player_index)
   const player = game.get_player(event.player_index)!
   if (playerData.confirmedEditorMode || player.controller_type != defines.controllers.editor) return
   const frameFlow = mod_gui.get_frame_flow(player)

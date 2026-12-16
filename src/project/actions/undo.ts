@@ -5,7 +5,7 @@
 
 import { LuaEntity, LuaPlayer, PlayerIndex } from "factorio:runtime"
 import { Constants, Prototypes } from "../../constants"
-import { onPlayerInitSince } from "../../lib"
+import { getPlayerData, onPlayerDataInitSince } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
 import { Migrations } from "../../lib/migration"
 import floor = math.floor
@@ -21,10 +21,11 @@ declare global {
     nextUndoEntryIndex: number
   }
 }
-declare const storage: StorageWithPlayer
+declare const storage: {
+  futureUndoData?: LuaMap<number, UndoEntry>
+}
 
-onPlayerInitSince("0.18.0", (player) => {
-  const playerData = storage.players[player]
+onPlayerDataInitSince("0.18.0", (playerData) => {
   playerData.undoEntries = {}
   playerData.nextUndoEntryIndex = 1
 })
@@ -63,7 +64,7 @@ export function UndoHandler<T>(name: string, fn: UndoFn<T>): UndoHandler<T> {
 let _lastUndoIndex: number | nil
 
 function registerUndo(handlerName: string, player: LuaPlayer, data: unknown) {
-  const playerData = storage.players[player.index]
+  const playerData = getPlayerData(player.index)
   const index = playerData.nextUndoEntryIndex
   const entity = player.surface.create_entity({
     name: "entity-ghost",
@@ -125,7 +126,7 @@ function doUndoEntry(player: LuaPlayer, entry: UndoEntry): void {
   handler(player, entry.data)
 }
 function doUndoEntryAtIndex(playerIndex: PlayerIndex, undoIndex: number): void {
-  const playerData = storage.players[playerIndex]
+  const playerData = getPlayerData(playerIndex)
   const entry = playerData.undoEntries[undoIndex]
   if (!entry) return // ignore
   delete playerData.undoEntries[undoIndex]
@@ -164,9 +165,5 @@ export function performUndoAction(action: UndoAction): void {
 }
 
 Migrations.to("2.10.6", () => {
-  assume<{
-    futureUndoData?: LuaMap<number, UndoEntry>
-  }>(storage)
-
   delete storage.futureUndoData
 })

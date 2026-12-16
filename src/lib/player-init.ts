@@ -9,41 +9,61 @@ import { Mutable } from "./_util"
 import { Events } from "./Events"
 import { Migrations } from "./migration"
 
-declare const storage: Mutable<StorageWithPlayer>
-/**
- * Called when player is initialized (both during on_init and on_player_created).
- */
-export function onPlayerInit(action: (player: PlayerIndex) => void): void {
-  Events.onAll({
-    on_init() {
-      for (const [, player] of game.players) {
-        action(player.index)
-      }
-    },
-    on_player_created(e): void {
-      action(e.player_index)
-    },
-  })
+declare const storage: {
+  players?: Mutable<GlobalPlayerData>
 }
 
-export function onPlayerInitSince(version: VersionString, action: (player: PlayerIndex) => void): void {
-  function initForAllPlayers() {
-    for (const [, player] of game.players) {
-      action(player.index)
-    }
-  }
-  Migrations.early(version, initForAllPlayers)
-  Events.on_init(initForAllPlayers)
-  Events.on_player_created((e) => {
-    action(e.player_index)
-  })
+const playerDataInitializers: Array<(data: PlayerData) => void> = []
+
+/**
+ * Gets the player's data, initializing it if needed.
+ *
+ * Other mods may cause player events to be raised before this mod receives on_player_created.
+ */
+export function getPlayerData(index: PlayerIndex): PlayerData {
+  const players = (storage.players ??= {})
+  const existing = players[index]
+  if (existing) return existing
+
+  if (!game.get_player(index)) error(`Player ${index} does not exist`)
+  const data = {} as PlayerData
+  players[index] = data
+  for (const initialize of playerDataInitializers) initialize(data)
+  return data
 }
+
+function forAllPlayers(action: (player: PlayerIndex) => void): void {
+  for (const [, player] of game.players) action(player.index)
+}
+
+/** Registers an initializer for fields of new player data. */
+export function onPlayerDataInit(initialize: (data: PlayerData) => void): void {
+  playerDataInitializers.push(initialize)
+}
+
+/** Like {@link onPlayerDataInit}, but also initializes existing players when migrating from before the given version. */
+export function onPlayerDataInitSince(version: VersionString, initialize: (data: PlayerData) => void): void {
+  onPlayerDataInit(initialize)
+  Migrations.early(version, () => forAllPlayers((index) => initialize(getPlayerData(index))))
+}
+
+/**
+ * Runs an action for each player: during on_init, on_player_created, and when migrating from before the given version.
+ *
+ * To initialize player data, use {@link onPlayerDataInitSince} instead.
+ */
+export function onPlayerInitSince(version: VersionString, action: (player: PlayerIndex) => void): void {
+  Migrations.early(version, () => forAllPlayers(action))
+  Events.on_init(() => forAllPlayers(action))
+  Events.on_player_created((e) => action(e.player_index))
+}
+
 Events.on_init(() => {
-  storage.players = {}
-})
-onPlayerInit((index) => {
   storage.players ??= {}
-  ;(storage.players as Mutable<GlobalPlayerData>)[index] = {} as PlayerData
+  forAllPlayers(getPlayerData)
+})
+Events.on_player_created((e) => {
+  getPlayerData(e.player_index)
 })
 
 const playerRemovedHandlers: Array<(playerIndex: PlayerIndex) => void> = []
@@ -57,5 +77,5 @@ Events.on_player_removed((e) => {
   for (const handler of playerRemovedHandlers) {
     handler(index)
   }
-  if (storage.players != nil) delete (storage.players as Mutable<GlobalPlayerData>)[index]
+  if (storage.players) delete storage.players[index]
 })

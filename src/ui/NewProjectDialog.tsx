@@ -13,7 +13,7 @@ import {
   TextFieldGuiElement,
 } from "factorio:runtime"
 import { OtherConstants } from "../constants"
-import { ibind, RegisterClass } from "../lib"
+import { getPlayerData, ibind, RegisterClass } from "../lib"
 import { Component, destroy, Element, FactorioJsx, renderOpened } from "../lib/factoriojsx"
 import { Confirmable, HorizontalPusher, SimpleTitleBar } from "../lib/factoriojsx/components"
 import { L_GuiProjectSelector } from "../locale"
@@ -71,8 +71,6 @@ class SpacePlatformSettingsSelect extends Component<SpacePlatformSettingsProps> 
     return nil
   }
 }
-
-declare const storage: StorageWithPlayer
 
 interface NewProjectDialogProps {
   playerIndex: PlayerIndex
@@ -211,7 +209,7 @@ export class NewProjectDialog extends Confirmable<NewProjectDialogProps> {
     }
 
     const project = createProject(projectName, numStages, surfaceSettings)
-    storage.players[player.index].compactProjectSettings = nil
+    getPlayerData(player.index).compactProjectSettings = nil
 
     teleportToProject(player, project)
     bringSettingsWindowToFront(player)

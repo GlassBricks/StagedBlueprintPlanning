@@ -6,7 +6,7 @@
 import { BlueprintEntity, BoundingBox, LuaInventory, LuaItemStack, LuaPlayer } from "factorio:runtime"
 import { Entity } from "../entity/Entity"
 import { serializeStageProperties, StageInfoExport, toExportStageDiffs } from "../import-export/entity"
-import { isEmpty, Mutable } from "../lib"
+import { getPlayerData, isEmpty, Mutable } from "../lib"
 import { Stage } from "../project/Project"
 
 declare global {
@@ -14,14 +14,13 @@ declare global {
     tempBpInventory?: LuaInventory
   }
 }
-declare const storage: StorageWithPlayer
 
 export interface BpStagedInfoTags<E extends Entity = Entity> {
   bp100: StageInfoExport<E>
 }
 
 export function createBlueprintWithStageInfo(player: LuaPlayer, stage: Stage, area: BoundingBox): LuaItemStack | nil {
-  const inventory = (storage.players[player.index].tempBpInventory ??= game.create_inventory(1))
+  const inventory = (getPlayerData(player.index).tempBpInventory ??= game.create_inventory(1))
   const stack = inventory[0]
   stack.clear()
   stack.set_stack("blueprint")

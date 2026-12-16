@@ -1,15 +1,14 @@
 import { LuaPlayer } from "factorio:runtime"
 import { BobInserterChangedPositionEvent } from "../../declarations/mods"
-import { ProjectEntity, isWorldEntityProjectEntity } from "../../entity/ProjectEntity"
+import { isWorldEntityProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { hasMayHaveModdedGui } from "../../entity/prototype-info"
 import { getRegisteredProjectEntity } from "../../entity/registration"
-import { ProtectedEvents } from "../../lib"
+import { getPlayerData, ProtectedEvents } from "../../lib"
 import { withTileEventsDisabled } from "../../tiles/tile-events"
 import { getStageAtSurface } from "../project-refs"
 import { luaEntityPossiblyUpdated } from "./shared-state"
 
 const Events = ProtectedEvents
-declare const storage: StorageWithPlayer
 
 Events.on_chunk_generated((e) => {
   const stage = getStageAtSurface(e.surface.index)
@@ -54,7 +53,7 @@ Events.onInitOrLoad(() => {
 Events.on_gui_closed((e) => {
   const entity = e.entity
 
-  const playerData = storage.players[e.player_index]
+  const playerData = getPlayerData(e.player_index)
   const oldEntity = playerData.possiblyOpenedModdedEntity
   if (e.gui_type == defines.gui_type.custom && oldEntity && playerData.confirmedModdedEntityOpen) {
     if (oldEntity.original.valid) {
@@ -94,7 +93,7 @@ Events.on_gui_closed((e) => {
   }
 })
 Events.on_gui_opened((e) => {
-  const playerData = storage.players[e.player_index]
+  const playerData = getPlayerData(e.player_index)
   if (
     playerData.possiblyOpenedModdedEntity &&
     (e.element || (playerData.confirmedModdedEntityOpen && e.entity == playerData.possiblyOpenedModdedEntity.original))
@@ -107,7 +106,7 @@ Events.on_gui_opened((e) => {
 })
 
 export function getCurrentlyOpenedModdedGui(player: LuaPlayer): ProjectEntity | nil {
-  const playerData = storage.players[player.index]
+  const playerData = getPlayerData(player.index)
   const entity = playerData.possiblyOpenedModdedEntity
   if (!entity || !playerData.confirmedModdedEntityOpen) return nil
   const stage = getStageAtSurface(entity.surface.index)

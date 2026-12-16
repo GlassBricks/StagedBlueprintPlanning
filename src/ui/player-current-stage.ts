@@ -5,7 +5,7 @@
 
 import { LuaPlayer, LuaSurface, PlayerIndex, SurfaceIndex } from "factorio:runtime"
 import { StageNumber } from "../entity/ProjectEntity"
-import { Events, globalEvent, MutableProperty, onPlayerInit, Property, property } from "../lib"
+import { Events, getPlayerData, globalEvent, MutableProperty, onPlayerDataInit, Property, property } from "../lib"
 import { Position } from "../lib/geometry"
 import { getProjectPlayerData } from "../project/player-project-data"
 import { Project, Stage } from "../project/Project"
@@ -22,27 +22,23 @@ declare global {
     lastProjectSurface?: LuaSurface
   }
 }
-declare const storage: StorageWithPlayer
 
 export function playerCurrentStage(index: PlayerIndex): Property<Stage | nil> {
-  return storage.players[index].currentStage
+  return getPlayerData(index).currentStage
 }
 const PlayerChangedStageEvent = globalEvent<[player: LuaPlayer, stage: Stage | nil, oldStage: Stage | nil]>()
 export { PlayerChangedStageEvent }
 
 function updatePlayer(player: LuaPlayer): void {
-  const data = storage.players[player.index]
-  if (data == nil) return
-
-  const curStage = data.currentStage
+  const curStage = getPlayerData(player.index).currentStage
   const newStage = getStageAtSurface(player.surface_index)
   const oldStage = curStage.get()
   if (newStage == oldStage) return
   curStage.set(newStage)
   PlayerChangedStageEvent.raise(player, newStage, oldStage)
 }
-onPlayerInit((index) => {
-  storage.players[index].currentStage = property(nil)
+onPlayerDataInit((data) => {
+  data.currentStage = property(nil)
 })
 
 Events.on_player_changed_surface((e) => updatePlayer(game.get_player(e.player_index)!))
@@ -97,28 +93,26 @@ export function teleportToProject(player: LuaPlayer, project: Project): void {
 }
 
 export function recordPlayerLastPosition(player: LuaPlayer): void {
-  const globalPlayerData = storage.players[player.index]
+  const globalPlayerData = getPlayerData(player.index)
   const currentStage = getStageAtSurface(player.surface_index)
-  if (currentStage) {
-    const playerData = getProjectPlayerData(player.index, currentStage.project)
-    if (!playerData) return
-    playerData.lastStage = currentStage.stageNumber
-    playerData.lastPosition = player.render_position
-  } else if (globalPlayerData != nil) {
+  if (!currentStage) {
     globalPlayerData.lastNonProjectLocation = {
       surface: player.surface,
       position: player.render_position,
     }
+    return
   }
-  if (globalPlayerData != nil) {
-    if (currentStage) globalPlayerData.lastProjectSurface = player.surface
-  }
+  const playerData = getProjectPlayerData(player.index, currentStage.project)
+  if (!playerData) return
+  playerData.lastStage = currentStage.stageNumber
+  playerData.lastPosition = player.render_position
+  globalPlayerData.lastProjectSurface = player.surface
 }
 
 export function exitProject(player: LuaPlayer): void {
   recordPlayerLastPosition(player)
-  const data = storage.players[player.index]
-  if (data?.lastNonProjectLocation?.surface.valid) {
+  const data = getPlayerData(player.index)
+  if (data.lastNonProjectLocation?.surface.valid) {
     player.teleport(data.lastNonProjectLocation.position, data.lastNonProjectLocation.surface)
   } else {
     player.teleport([0, 0], 1 as SurfaceIndex)
@@ -126,8 +120,8 @@ export function exitProject(player: LuaPlayer): void {
 }
 
 export function enterLastProject(player: LuaPlayer): void {
-  const data = storage.players[player.index]
-  if (data?.lastProjectSurface?.valid) {
+  const data = getPlayerData(player.index)
+  if (data.lastProjectSurface?.valid) {
     const stage = getStageAtSurface(data.lastProjectSurface.index)
     if (stage) {
       teleportToStage(player, stage)

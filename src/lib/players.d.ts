@@ -9,7 +9,7 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
   interface PlayerData {}
   type GlobalPlayerData = {
-    readonly [P in PlayerIndex]: PlayerData
+    readonly [P in PlayerIndex]: PlayerData | nil
   }
   interface StorageWithPlayer {
     readonly players: GlobalPlayerData

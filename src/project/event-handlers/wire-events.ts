@@ -1,11 +1,9 @@
 import { LuaPlayer, PlayerIndex } from "factorio:runtime"
 import { CustomInputs } from "../../constants"
-import { ProtectedEvents } from "../../lib"
+import { getPlayerData, ProtectedEvents } from "../../lib"
 import { getStageAtEntity, getState } from "./shared-state"
 
 const Events = ProtectedEvents
-
-declare const storage: StorageWithPlayer
 
 function markPlayerAffectedWires(player: LuaPlayer): void {
   const entity = player.selected
@@ -13,7 +11,7 @@ function markPlayerAffectedWires(player: LuaPlayer): void {
   const stage = getStageAtEntity(entity)
   if (!stage) return
 
-  const data = storage.players[player.index]
+  const data = getPlayerData(player.index)
   const existingEntity = data.lastWireAffectedEntity
   if (existingEntity && existingEntity != entity) {
     stage.actions.onWiresPossiblyUpdated(entity, stage.stageNumber, player.index)
@@ -22,7 +20,7 @@ function markPlayerAffectedWires(player: LuaPlayer): void {
 }
 
 function clearPlayerAffectedWires(index: PlayerIndex): void {
-  const data = storage.players[index]
+  const data = getPlayerData(index)
   const entity = data.lastWireAffectedEntity
   if (entity) {
     data.lastWireAffectedEntity = nil

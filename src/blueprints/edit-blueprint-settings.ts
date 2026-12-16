@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaInventory, LuaItemStack, LuaPlayer, LuaSurface, PlayerIndex } from "factorio:runtime"
-import { Events, isEmpty, MutableProperty } from "../lib"
+import { Events, getPlayerData, isEmpty, MutableProperty } from "../lib"
 import { BBox, Pos, Position } from "../lib/geometry"
 import { L_Interaction } from "../locale"
 import { BlueprintSettingsTable, BlueprintTakeSettings, StageBlueprintSettingsTable } from "./blueprint-settings"
@@ -21,11 +21,10 @@ declare global {
     blueprintEditInfo?: BlueprintEditInfo
   }
 }
-declare const storage: StorageWithPlayer
 
 function clearOpenedItem(playerIndex: PlayerIndex): void {
-  const data = storage.players[playerIndex]
-  if (data && data.blueprintEditInfo) {
+  const data = getPlayerData(playerIndex)
+  if (data.blueprintEditInfo) {
     const inventory = data.blueprintEditInfo.blueprintInventory
     if (inventory && inventory.valid) inventory.destroy()
     data.blueprintEditInfo = nil
@@ -81,7 +80,7 @@ export function editInItemBlueprintSettings(
     blueprint.blueprint_description = stageSettings.description.get()
   }
 
-  storage.players[player.index].blueprintEditInfo = {
+  getPlayerData(player.index).blueprintEditInfo = {
     blueprintInventory: inventory,
     settings,
     stageSettings,
@@ -171,7 +170,7 @@ function tryUpdateSettings(playerIndex: PlayerIndex, info: BlueprintEditInfo): v
 
 Events.on_gui_closed((e) => {
   const playerIndex = e.player_index
-  const data = storage.players[playerIndex]
+  const data = getPlayerData(playerIndex)
   const info = data.blueprintEditInfo
   if (!info) return
   delete data.blueprintEditInfo

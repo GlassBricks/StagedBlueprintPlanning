@@ -15,6 +15,7 @@ import { teleportToProject } from "../ui/player-current-stage"
 
 declare const storage: {
   printEvents?: boolean
+  players?: GlobalPlayerData
 }
 
 Events.on_player_created((p) => {
@@ -48,6 +49,7 @@ if ("factorio-test" in script.active_mods) {
     for (const [, surface] of game.surfaces) {
       if (surface.index != 1) game.delete_surface(surface)
     }
+    storage.players = nil
     Events.raiseFakeEventNamed("on_init", nil!)
     storage.printEvents = oldGlobal.printEvents
   }

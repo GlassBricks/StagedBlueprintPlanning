@@ -591,14 +591,22 @@ const name = myRegistry.nameOf(itemInstance) // Throws if not registered
 ### Core API
 
 ```typescript
-// Run on player init (both on_init for existing players and on_player_created)
-onPlayerInit((playerIndex) => {
-  storage.players[playerIndex].myData = { count: 0 }
+// Access player data; initializes it if it does not exist yet
+getPlayerData(playerIndex).myData
+
+// Initialize fields of new player data
+onPlayerDataInit((data) => {
+  data.myData = { count: 0 }
 })
 
-// Run on player init for version migrations
+// Same, and also initialize existing players when migrating from before this version
+onPlayerDataInitSince("2.0.0", (data) => {
+  data.newFeature = true
+})
+
+// Side effects (e.g. rendering GUI) on on_init, on_player_created, and migration
 onPlayerInitSince("2.0.0", (playerIndex) => {
-  storage.players[playerIndex].newFeature = true
+  renderSomething(playerIndex)
 })
 
 // Player removal
@@ -615,7 +623,7 @@ onPlayerRemoved((playerIndex) => {
 ### Usage Notes
 
 - Automatically sets up `storage.players` table
-- Each player gets a `PlayerData` entry
+- Each player gets a `PlayerData` entry, created on first access. Other mods may cause player events before our `on_player_created`, so always use `getPlayerData`, not `storage.players`
 - `onPlayerInitSince` runs migration for all players on version upgrade
 
 ---

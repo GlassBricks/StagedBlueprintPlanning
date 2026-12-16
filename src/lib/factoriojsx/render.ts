@@ -18,7 +18,7 @@ import { isEmpty, PRecord } from "../_util"
 import { isMutableProperty, MutableProperty, Property, SimpleObserver, Subscription } from "../event"
 import { Events } from "../Events"
 import { Migrations } from "../migration"
-import { onPlayerInit } from "../player-init"
+import { getPlayerData, onPlayerDataInit } from "../player-init"
 import { protectedAction } from "../protected-action"
 import { assertIsRegisteredClass, bind, Func, funcRef, registerFunctions, SelflessFun } from "../references"
 import {
@@ -148,8 +148,8 @@ declare global {
   }
 }
 declare const storage: StorageWithPlayer
-onPlayerInit((index) => {
-  storage.players[index].guiElements = {}
+onPlayerDataInit((data) => {
+  data.guiElements = {}
 })
 
 const type = _G.type
@@ -329,7 +329,7 @@ function renderElement(
   callOnMount(context, factorioElement)
   const { subscriptionContext: subscription, componentInstance } = context
   if (componentInstance || (subscription && subscription.hasActions()) || !isEmpty(events)) {
-    storage.players[factorioElement.player_index].guiElements[factorioElement.index] = {
+    getPlayerData(factorioElement.player_index).guiElements[factorioElement.index] = {
       element: factorioElement,
       events,
       subscription,
@@ -411,7 +411,7 @@ export function renderOpened(player: LuaPlayer, spec: Element): LuaGuiElement | 
  * @param element
  */
 export function getComponentInstance<T extends Component<any>>(element: LuaGuiElement): T | nil {
-  const guiElement = storage.players[element.player_index].guiElements[element.index]
+  const guiElement = getPlayerData(element.player_index).guiElements[element.index]
   if (guiElement) {
     return guiElement.componentInstance as T
   }
@@ -420,14 +420,14 @@ export function getComponentInstance<T extends Component<any>>(element: LuaGuiEl
 
 function getInstance(element: BaseGuiElement): ElementInstance | nil {
   if (!element.valid) return nil
-  return storage.players[element.player_index].guiElements[element.index]
+  return getPlayerData(element.player_index).guiElements[element.index]
 }
 
 export function destroy(element: BaseGuiElement | nil, destroyElement = true): void {
   if (!element || !element.valid) return
   // is lua gui element
   const { player_index, index } = element
-  const guiElements = storage.players[player_index].guiElements
+  const guiElements = getPlayerData(player_index).guiElements
   const instance = guiElements[index]
   if (!instance) {
     for (const child of element.children) {

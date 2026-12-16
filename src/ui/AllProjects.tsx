@@ -43,7 +43,7 @@ import { exitProject, PlayerChangedStageEvent, playerCurrentStage, teleportToPro
 import { bringSettingsWindowToFront } from "./project-settings"
 import mouse_button_type = defines.mouse_button_type
 
-declare const storage: StorageWithPlayer & {
+declare const storage: {
   researchTechPromptDismissed?: true
 }
 

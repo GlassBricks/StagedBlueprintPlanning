@@ -2,6 +2,8 @@
 Version: 2.15.4
 Date: ????
   Changes:
+  Bugfixes:
+    - Fixed possible crashes when other mods or the scenario raise player events before this mod has initialized.
 ---------------------------------------------------------------------------------------------------
 Version: 2.15.3
 Date: 2026-06-27

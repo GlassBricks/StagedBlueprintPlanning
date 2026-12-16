@@ -5,7 +5,7 @@
 
 import { PlayerIndex } from "factorio:runtime"
 import { StageNumber } from "../entity/ProjectEntity"
-import { onPlayerInit } from "../lib"
+import { getPlayerData, onPlayerDataInit } from "../lib"
 import { Position } from "../lib/geometry"
 import { Project, ProjectId } from "./Project"
 import { projectDeleted } from "./ProjectList"
@@ -22,19 +22,18 @@ declare global {
     projectPlayerData: LuaMap<ProjectId, ProjectPlayerData>
   }
 }
-declare const storage: StorageWithPlayer
-onPlayerInit((index) => {
-  storage.players[index].projectPlayerData = new LuaMap()
+onPlayerDataInit((data) => {
+  data.projectPlayerData = new LuaMap()
 })
 
 projectDeleted.addListener((project) => {
   for (const [, player] of game.players) {
-    storage.players[player.index].projectPlayerData.delete(project.id)
+    getPlayerData(player.index).projectPlayerData.delete(project.id)
   }
 })
 export function getProjectPlayerData(player: PlayerIndex, project: Project): ProjectPlayerData | nil {
   if (!project.valid) return nil
-  const map = storage.players[player].projectPlayerData
+  const map = getPlayerData(player).projectPlayerData
   const id = project.id
   if (!map.has(id)) map.set(id, {})
   return map.get(id)
