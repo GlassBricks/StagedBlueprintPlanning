@@ -17,6 +17,11 @@ const banana: SoundPrototype = {
 
 data.extend([banana])
 
+data.extend([
+  { type: "custom-event", name: Prototypes.OnStageBlueprintSetup },
+  { type: "custom-event", name: Prototypes.OnStageBlueprintExport },
+])
+
 // styles
 
 // local styles = data.raw["gui-style"].default

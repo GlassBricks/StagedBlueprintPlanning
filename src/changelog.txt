@@ -2,6 +2,7 @@
 Version: 2.15.5
 Date: ????
   Changes:
+    - Added custom events for other mods to tag entities during stage blueprint setup and modify finished blueprints before export. (bp100_on_stage_blueprint_export)
 ---------------------------------------------------------------------------------------------------
 Version: 2.15.4
 Date: 2026-12-15

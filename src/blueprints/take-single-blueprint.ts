@@ -10,12 +10,14 @@ import {
   LuaItemStack,
   LuaSurface,
   MapPosition,
+  PlayerIndex,
   UnitNumber,
 } from "factorio:runtime"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { addItemRequests, filterOutInventories, getInventoriesFromRequests } from "../entity/item-requests"
 import { isEmpty, Mutable, PRecord } from "../lib"
 import { BBox, Pos, Position } from "../lib/geometry"
+import { onStageBlueprintSetup } from "./blueprint-events"
 import { BlueprintTakeSettings, getIconsFromSettings } from "./blueprint-settings"
 
 export const FirstEntityOriginalPositionTag = "bp100_FirstEntityOriginalPosition"
@@ -111,6 +113,7 @@ export interface TakeSingleBlueprintParams {
   additionalSettings?: ReadonlyLuaMap<UnitNumber, UnstagedEntityProps>
   setOrigPositionTag?: boolean
   stageName?: string
+  playerIndex?: PlayerIndex
 }
 
 export interface BlueprintTakeResult {
@@ -168,6 +171,7 @@ export function takeSingleBlueprint({
   additionalSettings, // todo
   setOrigPositionTag,
   stageName,
+  playerIndex,
 }: TakeSingleBlueprintParams): BlueprintTakeResult | nil {
   stack.set_stack("blueprint")
   stack.clear_blueprint()
@@ -184,6 +188,12 @@ export function takeSingleBlueprint({
     return nil
   }
 
+  // Tag entities before reading them back: filtering can change their blueprint numbers.
+  const hasEntities = !isEmpty(bpMapping)
+  if (playerIndex != nil && hasEntities) {
+    script.raise_event(onStageBlueprintSetup, { player_index: playerIndex, stack, mapping: bpMapping })
+  }
+
   const { snapToGrid, additionalWhitelist, blacklist, absoluteSnapping } = params
   let { positionOffset, positionRelativeToGrid } = params
 
@@ -192,7 +202,7 @@ export function takeSingleBlueprint({
   let finalFirstEntityOrigPosition: MapPosition | nil
   let effectivePositionOffset: Position | nil
 
-  if (!isEmpty(bpMapping)) {
+  if (hasEntities) {
     let entitiesAdjusted = false
     const firstEntityOriginalPosition = bpMapping[1].position
     finalFirstEntityOrigPosition = firstEntityOriginalPosition
