@@ -10,6 +10,7 @@ import {
   submitProjectBlueprintBookTask,
   takeStageBlueprint,
 } from "../../blueprints/blueprint-creation"
+import { onStageBlueprintExport, onStageBlueprintSetup } from "../../blueprints/blueprint-events"
 import { createStageReference, getReferencedStage } from "../../blueprints/stage-reference"
 import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
@@ -40,6 +41,66 @@ function createEntity(stage: Stage, pos: MapPositionArray = [0.5, 0.5], name: st
   )
 }
 
+test("setup tags follow the mapped entity through filtering, export sees the finished page", () => {
+  const stage = project.getStage(1)!
+  createEntity(stage)
+  const kept = createEntity(stage, [1.5, 0.5], "steel-chest")
+  stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest"))
+  stage.getSettings().stageBlueprintSettings.description.set("Stage notes")
+  const stack = player.cursor_stack!
+  const events: string[] = []
+  after_test(() => {
+    script.on_event(onStageBlueprintSetup, nil)
+    script.on_event(onStageBlueprintExport, nil)
+  })
+  script.on_event(onStageBlueprintSetup, (event) => {
+    events.push("setup")
+    expect(event.player_index).toBe(player.index)
+    for (const [number, entity] of pairs(event.mapping)) {
+      if (entity == kept) event.stack.set_blueprint_entity_tag(number, "test", "kept")
+    }
+  })
+  script.on_event(onStageBlueprintExport, (event) => {
+    events.push("export")
+    expect(event.player_index).toBe(player.index)
+    expect(event.stack.blueprint_description).toBe("Stage notes")
+    expect(event.stack.get_blueprint_entities()!).toHaveLength(1)
+    expect(event.stack.get_blueprint_entity_tag(1, "test")).toBe("kept")
+    event.stack.label = "Processed"
+  })
+
+  takeStageBlueprint(stage, player)
+  expect(events).toEqual(["setup", "export"])
+  expect(stack.label).toBe("Processed")
+
+  stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest", "steel-chest"))
+  expect(takeStageBlueprint(stage, player)).toBe(false)
+  expect(events).toEqual(["setup", "export", "setup"])
+})
+
+test("export changes are copied to repeated stage references without changing the template", () => {
+  const stage = project.getStage(1)!
+  createEntity(stage)
+  const template = project.settings.blueprintBookTemplate
+    .getOrCreate(project, project.settings.projectName.get())
+    .get_inventory(defines.inventory.item_main)!
+  createStageReference(template[1], stage)
+
+  let count = 0
+  after_test(() => script.on_event(onStageBlueprintExport, nil))
+  script.on_event(onStageBlueprintExport, ({ stack }) => {
+    stack.label = `Processed ${++count}`
+  })
+  const book = player.cursor_stack!
+  submitProjectBlueprintBookTask(project, player)
+  runEntireCurrentTask()
+
+  const pages = book.get_inventory(defines.inventory.item_main)!
+  expect(pages[0].label).toBe("Processed 1")
+  expect(pages[1].label).toBe("Processed 1")
+  expect(getReferencedStage(template[1])).toBe(stage)
+})
+
 test("can take single blueprint using stage settings", () => {
   project.settings.defaultBlueprintSettings.snapToGrid.set(Pos(2, 3))
   project.settings.defaultBlueprintSettings.positionRelativeToGrid.set(Pos(4, 5))
@@ -48,13 +109,13 @@ test("can take single blueprint using stage settings", () => {
   stage.getSettings().stageBlueprintSettings.description.set("Test")
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage, stack)
+  const ret = takeStageBlueprint(stage, player)
 
   expect(ret).toBe(false)
 
   createEntity(stage)
 
-  const ret2 = takeStageBlueprint(stage, stack)
+  const ret2 = takeStageBlueprint(stage, player)
   expect(ret2).toBe(true)
 
   expect(stack.blueprint_snap_to_grid).toEqual(Pos(2, 3))
@@ -75,16 +136,16 @@ describe("customBlueprintName()", () => {
     createEntity(stage)
 
     const stack = player.cursor_stack!
-    takeStageBlueprint(stage, stack)
+    takeStageBlueprint(stage, player)
     expect(stack.label).toEqual(project.settings.getStageName(1))
 
     stage.getSettings().blueprintOverrideSettings.customBlueprintName.set("")
-    takeStageBlueprint(stage, stack)
+    takeStageBlueprint(stage, player)
     // Factorio treats empty string label as nil
     expect(stack.label).toBeNil()
 
     stage.getSettings().blueprintOverrideSettings.customBlueprintName.set("My Custom Name")
-    takeStageBlueprint(stage, stack)
+    takeStageBlueprint(stage, player)
     expect(stack.label).toEqual("My Custom Name")
   })
 })
@@ -136,7 +197,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   overrideSettings.positionOffset.set(Pos(0, 0))
   overrideSettings.additionalWhitelist.set(newLuaSet("steel-chest"))
 
-  const ret = takeStageBlueprint(stage3, stack)
+  const ret = takeStageBlueprint(stage3, player)
   expect(ret).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
@@ -155,7 +216,7 @@ test("excludes entities from future blueprints when excludeFromFutureBlueprints 
 
   const stack = player.cursor_stack!
 
-  const ret = takeStageBlueprint(stage3, stack)
+  const ret = takeStageBlueprint(stage3, player)
   expect(ret).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
@@ -165,7 +226,7 @@ test("excludes entities from future blueprints when excludeFromFutureBlueprints 
   )
 
   // should still ben in stage1 blueprint
-  const ret2 = takeStageBlueprint(stage1, stack)
+  const ret2 = takeStageBlueprint(stage1, player)
   expect(ret2).toBe(true)
   const entities2 = stack.get_blueprint_entities()!
   expect(entities2).toHaveLength(1)
@@ -187,7 +248,7 @@ test("includes entity with only unstaged value when stageLimit is active", () =>
   overrides.snapToGrid.set(Pos(2, 2))
   overrides.positionOffset.set(Pos(0, 0))
 
-  const ret = takeStageBlueprint(stage3, stack)
+  const ret = takeStageBlueprint(stage3, player)
   expect(ret).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
@@ -201,7 +262,7 @@ test("creates blueprint book with all stages", () => {
   }
 
   const stack = player.cursor_stack!
-  submitProjectBlueprintBookTask(project, stack)
+  submitProjectBlueprintBookTask(project, player)
   on_tick(() => {
     if (isTaskRunning()) return
 
@@ -228,6 +289,21 @@ test("exports blueprint book to file", () => {
   cancelCurrentTask()
 })
 
+test("file export raises events for generated pages before the temporary book is destroyed", () => {
+  createEntity(project.getStage(4)!)
+  const labels: string[] = []
+  after_test(() => script.on_event(onStageBlueprintExport, nil))
+  script.on_event(onStageBlueprintExport, (event) => {
+    expect(event.player_index).toBe(player.index)
+    labels.push(event.stack.label!)
+  })
+
+  exportBlueprintBookToFile(project, player)
+  runEntireCurrentTask()
+
+  expect(labels).toEqual([project.settings.getStageName(4)])
+})
+
 test("creates blueprint book using template", () => {
   for (const i of $range(1, project.settings.stageCount())) {
     createEntity(project.getStage(i)!, [i + 0.5, i + 0.5])
@@ -243,7 +319,7 @@ test("creates blueprint book using template", () => {
   templateInv.insert("deconstruction-planner")
 
   const stack = player.cursor_stack!
-  submitProjectBlueprintBookTask(project, stack)
+  submitProjectBlueprintBookTask(project, player)
   runEntireCurrentTask()
 
   // make sure template not changed
@@ -277,7 +353,7 @@ test("blueprint with unstaged values includes item requests", () => {
   projectEntity._asMut().setUnstagedValue(2, unstagedValue)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage2, stack)
+  const ret = takeStageBlueprint(stage2, player)
 
   expect(ret).toBe(true)
 
@@ -299,7 +375,7 @@ test("excludes entity marked as excludedFromBlueprints", () => {
   project.content.setEntityExcludedFromBlueprints(e1Project, 1, true)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage1, stack)
+  const ret = takeStageBlueprint(stage1, player)
   expect(ret).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
@@ -315,13 +391,13 @@ test("exclusion at one stage does not affect other stages", () => {
   project.content.setEntityExcludedFromBlueprints(e1Project, 2, true)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage1, stack)
+  const ret = takeStageBlueprint(stage1, player)
   expect(ret).toBe(true)
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
   expect(entities[0].position).toEqual(e1.position)
 
-  const ret2 = takeStageBlueprint(stage2, stack)
+  const ret2 = takeStageBlueprint(stage2, player)
   expect(ret2).toBe(false)
 })
 
@@ -333,7 +409,7 @@ test("does not error when taking empty blueprint", () => {
   const stack = player.cursor_stack!
   stage2.getSettings().stageBlueprintSettings.description.set("Test description")
 
-  const ret = takeStageBlueprint(stage2, stack)
+  const ret = takeStageBlueprint(stage2, player)
 
   expect(stack.is_blueprint_setup()).toBe(false)
   expect(ret).toBe(false)

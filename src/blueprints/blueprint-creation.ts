@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LocalisedString, LuaInventory, LuaItemStack, LuaPlayer, UnitNumber } from "factorio:runtime"
+import { LocalisedString, LuaInventory, LuaItemStack, LuaPlayer, PlayerIndex, UnitNumber } from "factorio:runtime"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { isEmpty, RegisterClass } from "../lib"
@@ -13,6 +13,7 @@ import { L_GuiBlueprintBookTask, L_GuiProjectSettings } from "../locale"
 import { Project, Stage } from "../project/Project"
 import { showBlueprintString } from "../ui/blueprint-string"
 import { getCurrentValues } from "../utils/properties-obj"
+import { onStageBlueprintExport } from "./blueprint-events"
 import {
   BlueprintTakeSettings,
   getDefaultBlueprintSettings,
@@ -37,6 +38,7 @@ class Ref<T extends AnyNotNil> {
 
 interface ProjectBlueprintPlan {
   project: Project
+  playerIndex?: PlayerIndex // Absent for tasks saved before export events were added.
   stagePlans: LuaMap<StageNumber, StageBlueprintPlan>
 
   excludeFromFutureBlueprintStages: LuaSet<StageNumber>
@@ -182,6 +184,7 @@ class TakeStageBlueprintStep implements BlueprintStep {
 
   run(): void {
     const { stage, bbox } = this.stagePlan
+    const { playerIndex } = this.stagePlan.projectPlan
     const stageName = stage.getSettings().name.get()
     const result = takeSingleBlueprint({
       stack: this.actualStack,
@@ -191,12 +194,17 @@ class TakeStageBlueprintStep implements BlueprintStep {
       unitNumberFilter: this.stagePlan.unitNumberFilter,
       additionalSettings: this.stagePlan.additionalSettings,
       stageName,
+      playerIndex,
     })
     this.stagePlan.result = result
     if (this.actualStack.is_blueprint && this.actualStack.is_blueprint_setup()) {
       const customName = this.overrideableSettings.customBlueprintName
       this.actualStack.label = customName ?? stageName
       this.actualStack.blueprint_description = this.stageSettings.description
+      // Repeated references in a book should copy the same finished blueprint.
+      if (result && playerIndex != nil) {
+        script.raise_event(onStageBlueprintExport, { player_index: playerIndex, stack: this.actualStack })
+      }
     }
 
     if (this.stagePlan.additionalBpStacks) {
@@ -321,6 +329,8 @@ class BlueprintCreationTask extends EnumeratedItemsTask<BlueprintStep> {
 }
 
 class BlueprintingTaskBuilder {
+  constructor(private readonly playerIndex: PlayerIndex) {}
+
   private inventory?: LuaInventory
   private projectPlans = new LuaMap<Project, ProjectBlueprintPlan>()
   private tasks: BlueprintStep[] = []
@@ -329,6 +339,7 @@ class BlueprintingTaskBuilder {
     if (!this.projectPlans.has(project)) {
       const plan: ProjectBlueprintPlan = {
         project,
+        playerIndex: this.playerIndex,
         stagePlans: new LuaMap(),
         excludeFromFutureBlueprintStages: new LuaSet(),
       }
@@ -487,8 +498,10 @@ class BlueprintingTaskBuilder {
   }
 }
 
-export function takeStageBlueprint(stage: Stage, stack: LuaItemStack): boolean {
-  const builder = new BlueprintingTaskBuilder()
+export function takeStageBlueprint(stage: Stage, player: LuaPlayer): boolean {
+  const stack = player.cursor_stack
+  if (!stack) return false
+  const builder = new BlueprintingTaskBuilder(player.index)
   const plan = builder.queueBlueprintTask(stage, stack)
   const task = builder.addAllBpTasks().build(nil)
   runEntireTask(task)
@@ -546,14 +559,16 @@ function addBlueprintBookTasks(project: Project, builder: BlueprintingTaskBuilde
   }
 }
 
-export function submitProjectBlueprintBookTask(project: Project, stack: LuaItemStack): void {
-  const builder = new BlueprintingTaskBuilder()
+export function submitProjectBlueprintBookTask(project: Project, player: LuaPlayer): void {
+  const stack = player.cursor_stack
+  if (!stack) return
+  const builder = new BlueprintingTaskBuilder(player.index)
   addBlueprintBookTasks(project, builder, stack)
   submitTask(builder.build([L_GuiBlueprintBookTask.AssemblingBlueprintBook]))
 }
 
 export function exportBlueprintBookToFile(project: Project, player: LuaPlayer): string | nil {
-  const builder = new BlueprintingTaskBuilder()
+  const builder = new BlueprintingTaskBuilder(player.index)
   const stack = builder.getNewTempStack()
   stack.set_stack("blueprint-book")
 
@@ -573,7 +588,7 @@ export function exportBlueprintBookToFile(project: Project, player: LuaPlayer): 
 }
 
 export function exportBlueprintBookToString(project: Project, player: LuaPlayer): void {
-  const builder = new BlueprintingTaskBuilder()
+  const builder = new BlueprintingTaskBuilder(player.index)
   const stack = builder.getNewTempStack()
   stack.set_stack("blueprint-book")
 
