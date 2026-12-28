@@ -43,7 +43,7 @@ test("getSurface() returns correct surface by stage number", () => {
 
 test("getSurface() returns nil for invalid stage", () => {
   expect(surfaces.getSurface(4)).toBeNil()
-  expect(surfaces.getSurface(0 as any)).toBeNil()
+  expect(surfaces.getSurface(0)).toBeNil()
 })
 
 test("surfaceCount() returns correct count", () => {

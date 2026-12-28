@@ -44,9 +44,11 @@ export class PlanetSelect extends Component<PlanetSelectProps> {
       onMount(this)
     }
 
-    const basePlanetNames = this.planets.map(
-      (planet): LocalisedString => ["", `[planet=${planet.name}]`, planet.localised_name],
-    )
+    const basePlanetNames = this.planets.map((planet): LocalisedString => [
+      "",
+      `[planet=${planet.name}]`,
+      planet.localised_name,
+    ])
     const planetNames: LocalisedString[] = allowNone
       ? (["<None>"] as LocalisedString[]).concat(basePlanetNames)
       : basePlanetNames
