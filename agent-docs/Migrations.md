@@ -21,7 +21,7 @@ Use `Migrations.to($CURRENT_VERSION, ...)` as the version placeholder. A build s
 ## Migration placement
 
 - For project data: place in `src/project/index.ts`
-- For GUI cleanup: place in UI files (`src/ui/*.ts`, `src/lib/factoriojsx/render.ts`), using `fromAny`.
+- For GUI cleanup: place in UI files (`src/ui/*.ts`), using `fromAny`.
 - Otherwise: place next to related code
 
 ## Pattern: Old Interface Cast

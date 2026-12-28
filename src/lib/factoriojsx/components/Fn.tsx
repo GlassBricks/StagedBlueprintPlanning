@@ -8,7 +8,6 @@ import { Property } from "../../event"
 import { Func, ibind, RegisterClass } from "../../index"
 import {
   Component,
-  destroyChildren,
   Element,
   ElemProps,
   FactorioJsx,
@@ -41,8 +40,9 @@ export class Fn<T, U extends FactorioJsxElementType> extends Component<FuncProps
   }
 
   onChange(value: T): void {
+    if (!this.element.valid) return
     const spec = this.map.invoke(value)
-    destroyChildren(this.element)
+    this.element.clear()
     if (spec) renderMultiple(spec, this.element)
   }
 }

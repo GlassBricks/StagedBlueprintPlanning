@@ -11,7 +11,7 @@ import {
   LuaGuiElement,
   OnGuiClickEvent,
 } from "factorio:runtime"
-import { cleanGuiInstances, destroy, Element, FactorioElement, GuiEvent, render } from "../factoriojsx"
+import { destroy, Element, FactorioElement, GuiEvent, render } from "../factoriojsx"
 import { getPlayer } from "./misc"
 
 const ROOT_TAG = "test-root-element"
@@ -27,10 +27,6 @@ export function makeTestRoot(element: BaseGuiElement): void {
   }
   after_test(() => {
     destroy(element)
-    const count = cleanGuiInstances()
-    if (count > 0) {
-      error(`${count} GUI instances were not cleaned up`)
-    }
   })
 }
 

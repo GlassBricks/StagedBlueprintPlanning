@@ -35,7 +35,8 @@ export interface RenderContext {
   onMount(callback: (this: unknown, firstElement: LuaGuiElement) => void): void
 
   /**
-   * This is closed when the element is destroyed.
+   * This is closed shortly after (up to a tick or so) the element is destroyed, not immediately.
+   * Observers must check that the element is still valid.
    */
   getSubscription(): Subscription
 

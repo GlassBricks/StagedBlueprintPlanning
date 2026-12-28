@@ -10,7 +10,6 @@ import { Events, ibind, RegisterClass, Subscription } from "../lib"
 import {
   Component,
   destroy,
-  destroyChildren,
   Element,
   FactorioJsx,
   RenderContext,
@@ -68,7 +67,8 @@ class StageReferencePanel extends Component<{
 
   private setup() {
     const table = this.element
-    destroyChildren(table)
+    if (!table.valid) return
+    table.clear()
     for (const stage of this.project.getAllStages()) {
       renderMultiple(
         <>

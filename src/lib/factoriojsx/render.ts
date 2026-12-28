@@ -12,13 +12,13 @@ import {
   LuaPlayer,
   LuaStyle,
   PlayerIndex,
+  RegistrationNumber,
   SliderGuiElement,
 } from "factorio:runtime"
 import { isEmpty, PRecord } from "../_util"
 import { isMutableProperty, MutableProperty, Property, SimpleObserver, Subscription } from "../event"
 import { Events } from "../Events"
 import { Migrations } from "../migration"
-import { getPlayerData, onPlayerDataInit } from "../player-init"
 import { protectedAction } from "../protected-action"
 import { assertIsRegisteredClass, bind, Func, funcRef, registerFunctions, SelflessFun } from "../references"
 import {
@@ -142,14 +142,31 @@ function isLuaGuiElement(element: unknown): element is LuaGuiElement {
   return type(element) == "userdata" && (element as LuaGuiElement).object_name == "LuaGuiElement"
 }
 
-declare global {
-  interface PlayerData {
-    guiElements: PRecord<GuiElementIndex, ElementInstance>
-  }
+declare const storage: StorageWithPlayer & {
+  guiElements?: PRecord<RegistrationNumber, ElementInstance>
 }
-declare const storage: StorageWithPlayer
-onPlayerDataInit((data) => {
-  data.guiElements = {}
+
+/** Idempotent: returns the same number if the element is already registered. */
+function getRegistrationNumber(element: BaseGuiElement): RegistrationNumber {
+  const [registrationNumber] = script.register_on_object_destroyed(element as LuaGuiElement)
+  return registrationNumber as RegistrationNumber
+}
+
+function setInstance(element: BaseGuiElement, instance: ElementInstance): void {
+  const guiElements = (storage.guiElements ??= {})
+  guiElements[getRegistrationNumber(element)] = instance
+}
+
+function getInstance(element: BaseGuiElement): ElementInstance | nil {
+  if (!element.valid) return nil
+  return storage.guiElements?.[getRegistrationNumber(element)]
+}
+
+Events.on_object_destroyed((e) => {
+  const instance = storage.guiElements?.[e.registration_number]
+  if (!instance) return
+  delete storage.guiElements![e.registration_number]
+  instance.subscription?.tryClose()
 })
 
 const type = _G.type
@@ -329,13 +346,13 @@ function renderElement(
   callOnMount(context, factorioElement)
   const { subscriptionContext: subscription, componentInstance } = context
   if (componentInstance || (subscription && subscription.hasActions()) || !isEmpty(events)) {
-    getPlayerData(factorioElement.player_index).guiElements[factorioElement.index] = {
+    setInstance(factorioElement, {
       element: factorioElement,
       events,
       subscription,
       componentInstance,
       styleMod: hasChangingStyle ? styleMod : nil,
-    }
+    })
   }
   return factorioElement
 }
@@ -411,51 +428,11 @@ export function renderOpened(player: LuaPlayer, spec: Element): LuaGuiElement | 
  * @param element
  */
 export function getComponentInstance<T extends Component<any>>(element: LuaGuiElement): T | nil {
-  const guiElement = getPlayerData(element.player_index).guiElements[element.index]
-  if (guiElement) {
-    return guiElement.componentInstance as T
-  }
-  return nil
+  return getInstance(element)?.componentInstance as T | nil
 }
 
-function getInstance(element: BaseGuiElement): ElementInstance | nil {
-  if (!element.valid) return nil
-  return getPlayerData(element.player_index).guiElements[element.index]
-}
-
-export function destroy(element: BaseGuiElement | nil, destroyElement = true): void {
-  if (!element || !element.valid) return
-  // is lua gui element
-  const { player_index, index } = element
-  const guiElements = getPlayerData(player_index).guiElements
-  const instance = guiElements[index]
-  if (!instance) {
-    for (const child of element.children) {
-      destroy(child, false)
-    }
-    if (destroyElement) {
-      element.destroy()
-    }
-    return
-  }
-
-  const { subscription } = instance
-  if (element.valid) {
-    for (const child of element.children) {
-      destroy(child, false)
-    }
-  }
-  subscription?.tryClose()
-  if (destroyElement && element.valid) element.destroy()
-  guiElements[index] = nil!
-}
-
-export function destroyChildren(element: BaseGuiElement): void {
-  if (!element.valid) return
-  for (const child of element.children) {
-    destroy(child, false)
-  }
-  element.clear()
+export function destroy(element: BaseGuiElement | nil): void {
+  if (element?.valid) element.destroy()
 }
 
 const guiEventNames: LuaSet<GuiEventName> = keySet<Record<GuiEventName, true>>()
@@ -474,29 +451,22 @@ for (const name of guiEventNames) {
   })
 }
 
-export function cleanGuiInstances(): number {
-  let count = 0
+export function moveGuiElements(): void {
+  interface OldPlayerData {
+    guiElements?: PRecord<GuiElementIndex, ElementInstance>
+  }
   for (const [, data] of pairs(storage.players)) {
-    for (const [, instance] of pairs(data.guiElements)) {
-      const element = instance.element
-      if (!element.valid) {
-        destroy(element)
-        count++
+    const oldData = data as OldPlayerData
+    if (!oldData.guiElements) continue
+    for (const [, instance] of pairs(oldData.guiElements)) {
+      if (instance.element.valid) {
+        setInstance(instance.element, instance)
+      } else {
+        instance.subscription?.tryClose()
       }
     }
+    delete oldData.guiElements
   }
-  return count
 }
 
-if (script.active_mods.debugadapter != nil) {
-  commands.add_command("clean-gui-instances", "", () => {
-    const count = cleanGuiInstances()
-    if (count > 0) {
-      game.print(`found ${count} invalid gui elements`)
-    } else {
-      game.print("No improperly destroyed GUI elements found")
-    }
-  })
-}
-
-Migrations.fromAny(cleanGuiInstances)
+Migrations.early($CURRENT_VERSION, moveGuiElements)

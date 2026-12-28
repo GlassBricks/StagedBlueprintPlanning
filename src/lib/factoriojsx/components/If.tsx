@@ -8,7 +8,7 @@
 import { FlowGuiElementMembers } from "factorio:runtime"
 import { Property } from "../../event"
 import { Func, ibind, RegisterClass } from "../../index"
-import { Component, destroyChildren, Element, ElemProps, FactorioJsx, RenderContext, renderMultiple } from "../index"
+import { Component, Element, ElemProps, FactorioJsx, RenderContext, renderMultiple } from "../index"
 
 export type IfProps = {
   condition: Property<boolean>
@@ -37,7 +37,8 @@ export class If extends Component<IfProps> {
   }
 
   onChange(value: boolean): void {
-    destroyChildren(this.element)
+    if (!this.element.valid) return
+    this.element.clear()
     const spec = value ? this.then.invoke() : this.else && this.else.invoke()
     if (spec) {
       renderMultiple(spec, this.element)

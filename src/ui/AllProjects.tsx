@@ -10,7 +10,6 @@ import { bind, ibind, RegisterClass } from "../lib"
 import {
   Component,
   destroy,
-  destroyChildren,
   Element,
   EmptyProps,
   FactorioJsx,
@@ -261,7 +260,7 @@ class AllProjects extends Component {
     if (!element || !element.valid) return
     const flow = element.children.find((c) => c.tags.projectId == project.id)
     if (flow) {
-      destroyChildren(flow)
+      flow.clear()
       render(this.projectButton(project), flow)
     }
   }

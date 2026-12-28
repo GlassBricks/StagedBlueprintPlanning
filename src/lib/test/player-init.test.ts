@@ -26,7 +26,7 @@ describe("getPlayerData", () => {
     storage.players = {}
     const data = getPlayerData(playerIndex)
     expect(storage.players[playerIndex]).toBe(data)
-    expect(data.guiElements).toEqual({})
+    expect(data.projectPlayerData).toEqual(new LuaMap())
   })
 
   test("works if storage.players does not exist", () => {

@@ -43,3 +43,20 @@ test("then and else", () => {
   condition.set(true)
   expect(findAllLabels(component)).toEqual(["true"])
 })
+
+test("nested If on the same condition does not error when the outer one re-renders", () => {
+  const component = testRender(
+    <If
+      condition={condition}
+      then={{ invoke: () => <If condition={condition} then={{ invoke: () => <label caption="inner" /> }} /> }}
+      else={{ invoke: () => <label caption="false" /> }}
+    />,
+  )
+  expect(findAllLabels(component)).toEqual(["inner"])
+
+  condition.set(false)
+  expect(findAllLabels(component)).toEqual(["false"])
+
+  condition.set(true)
+  expect(findAllLabels(component)).toEqual(["inner"])
+})

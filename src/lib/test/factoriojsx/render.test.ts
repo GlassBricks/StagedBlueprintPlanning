@@ -11,6 +11,7 @@ import {
   OnGuiTextChangedEvent,
 } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
+import { PRecord } from "../../_util"
 import { _numObservers, property } from "../../event"
 import {
   ButtonElement,
@@ -23,6 +24,7 @@ import {
   FunctionalComponent,
   getComponentInstance,
   GuiEventHandler,
+  moveGuiElements,
   RenderContext,
   SliderElement,
   TabbedPaneElement,
@@ -31,6 +33,11 @@ import {
 } from "../../factoriojsx"
 import { RegisterClass } from "../../references"
 import { testRender } from "../gui"
+
+declare const storage: {
+  players: GlobalPlayerData
+  guiElements?: PRecord<number, { element: BaseGuiElement }>
+}
 
 describe("create()", () => {
   test("Sets spec property", () => {
@@ -240,7 +247,9 @@ describe("destroy()", () => {
     const element = testRender(spec).element
     expect(_numObservers(source)).toEqual(1)
     destroy(element)
-    expect(_numObservers(source)).toEqual(0)
+    after_ticks(2, () => {
+      expect(_numObservers(source)).toEqual(0)
+    })
   })
 
   test("calling destroy ends child subscriptions", () => {
@@ -263,8 +272,24 @@ describe("destroy()", () => {
 
     expect(_numObservers(source)).toEqual(1)
     destroy(element)
-    expect(_numObservers(source)).toEqual(0)
+    after_ticks(2, () => {
+      expect(_numObservers(source)).toEqual(0)
+    })
   })
+})
+
+test("moveGuiElements() moves instances from player data", () => {
+  const element = testRender({ type: "label", caption: property("hi") }).element
+  const oldData = storage.players[element.player_index] as { guiElements?: typeof storage.guiElements }
+  const instances = storage.guiElements
+  oldData.guiElements = instances
+  storage.guiElements = nil
+
+  moveGuiElements()
+
+  const [registrationNumber] = script.register_on_object_destroyed(element)
+  expect(storage.guiElements![registrationNumber]).toBe(instances![registrationNumber])
+  expect(oldData.guiElements).toBeNil()
 })
 
 test("events", () => {
@@ -381,7 +406,9 @@ test("context onDestroy", () => {
   const element = testRender(spec).element
   expect(fn).not.toHaveBeenCalled()
   destroy(element)
-  expect(fn).toHaveBeenCalled()
+  after_ticks(2, () => {
+    expect(fn).toHaveBeenCalled()
+  })
 })
 
 describe("Class component", () => {
@@ -451,7 +478,9 @@ describe("Class component", () => {
     expect(results).toEqual(["constructed", "render", "cb flow", "onMount"])
     results.length = 0
     destroy(element)
-    expect(results).toEqual(["destroyed"])
+    after_ticks(2, () => {
+      expect(results).toEqual(["destroyed"])
+    })
   })
 
   test("create2", () => {
@@ -465,7 +494,9 @@ describe("Class component", () => {
     expect(results).toEqual(["constructed2", "render2", "constructed", "render", "cb flow", "onMount", "onMount2"])
     results.length = 0
     destroy(element)
-    expect(results).toEqual(["destroyed2", "destroyed"])
+    after_ticks(2, () => {
+      expect(results).toEqual(["destroyed2", "destroyed"])
+    })
   })
 
   test("unregistered components give error", () => {
@@ -544,7 +575,9 @@ describe("function component", () => {
     expect(results).toEqual(["render", "flow", "mountA", "mountB"])
     results.length = 0
     destroy(element)
-    expect(results).toEqual(["destroyed"])
+    after_ticks(2, () => {
+      expect(results).toEqual(["destroyed"])
+    })
   })
 
   test("render 2", () => {
@@ -558,7 +591,9 @@ describe("function component", () => {
     expect(results).toEqual(["render2", "render", "flow", "mount2A", "mount2B", "mountA", "mountB"])
     results.length = 0
     destroy(element)
-    expect(results).toEqual(["destroyed2", "destroyed"])
+    after_ticks(2, () => {
+      expect(results).toEqual(["destroyed2", "destroyed"])
+    })
   })
 })
 
