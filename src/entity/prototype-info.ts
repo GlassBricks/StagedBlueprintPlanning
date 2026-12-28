@@ -266,8 +266,12 @@ export function isTrainEntity(entityName: string): boolean {
   const type = nameToType.get(entityName)
   return type != nil && trainTypes.has(type)
 }
-export function isPersistentEntity(entityName: string): boolean {
+export function isSpacePlatformHub(entityName: string): boolean {
   return nameToType.get(entityName) == "space-platform-hub"
+}
+/** If true, the entity's stage range cannot be changed. */
+export function isPersistentEntity(entityName: string): boolean {
+  return isSpacePlatformHub(entityName)
 }
 export function getEntityType(entityName: string): EntityType | nil {
   return nameToType.get(entityName)

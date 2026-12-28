@@ -1,7 +1,13 @@
 ---------------------------------------------------------------------------------------------------
 Version: 2.15.5
 Date: ????
+  Features:
+    - Importing a blueprint book that contains a space platform hub now creates a space platform project. (#77)
   Changes:
+    - Importing a blueprint book now also imports tiles.
+  Bugfixes:
+    - Fixed that importing a blueprint book ignored changes to entity settings (such as recipes) in later stages.
+    - Fixed that upgrading both the type and quality of an entity at once would ignore the quality change.
 ---------------------------------------------------------------------------------------------------
 Version: 2.15.4
 Date: 2026-12-15
