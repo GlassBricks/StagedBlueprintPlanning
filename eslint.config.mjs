@@ -18,7 +18,15 @@ const compat = new FlatCompat({
 
 export default tseslint.config(
   {
-    ignores: ["**/tstlPlugin/", "**/factorio-test-data-dir/", "**/out/", "**/*.js", "**/*.mjs", "**/node_modules"],
+    ignores: [
+      ".claude/worktrees/",
+      "**/tstlPlugin/",
+      "**/factorio-test-data-dir/",
+      "**/out/",
+      "**/*.js",
+      "**/*.mjs",
+      "**/node_modules",
+    ],
   },
   tseslint.configs.recommendedTypeChecked,
   ...compat.extends("eslint:recommended", "plugin:eslint-comments/recommended", "plugin:prettier/recommended"),
