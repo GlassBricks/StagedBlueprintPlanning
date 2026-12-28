@@ -495,7 +495,9 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   applyUpgradeAtStage(stage: StageNumber, newValue: NameAndQuality): boolean {
-    return this.setPropAtStage(stage, "name", newValue.name) || this.setPropAtStage(stage, "quality", newValue.quality)
+    const nameChanged = this.setPropAtStage(stage, "name", newValue.name)
+    const qualityChanged = this.setPropAtStage(stage, "quality", newValue.quality)
+    return nameChanged || qualityChanged
   }
 
   private trimDiffs(stage: StageNumber, diff: StageDiff<T>): void {

@@ -336,6 +336,14 @@ describe("setPropAtStage", () => {
   })
 })
 
+describe("applyUpgradeAtStage", () => {
+  test("can change both name and quality", () => {
+    expect(projectEntity.applyUpgradeAtStage(3, { name: "bulk-inserter", quality: "rare" })).toBe(true)
+    expect(projectEntity.getUpgradeAtStage(3)).toEqual({ name: "bulk-inserter", quality: "rare" })
+    expect(projectEntity.getUpgradeAtStage(2)).toEqual({ name: "fast-inserter" })
+  })
+})
+
 describe("moving stage diff props", () => {
   test("resetValue removes stage diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
