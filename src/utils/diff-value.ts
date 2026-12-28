@@ -4,7 +4,9 @@
 
 import { deepCompare, Events, registerFunctions } from "../lib"
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 declare const NilPlaceholder: unique symbol
+
 export type NilPlaceholder = typeof NilPlaceholder
 declare const storage: {
   nilPlaceholder: NilPlaceholder

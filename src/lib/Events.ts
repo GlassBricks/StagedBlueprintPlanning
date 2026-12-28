@@ -49,6 +49,12 @@ export interface EventsRegistration extends ShorthandRegister {
   registerEarly<E extends EventId<any, any> | string>(event: E, f: (data: EventDataOf<E>) => void): void
 }
 
+// slight hack to not need to update many call sites with this
+type AreaEventDetails = "position" | "cursor_position" | "selection_mode"
+type FakeEventData<T> = T extends { position: MapPosition; cursor_position: MapPosition }
+  ? Omit<T, keyof EventData | "quality" | AreaEventDetails> & Partial<Pick<T, keyof T & AreaEventDetails>>
+  : Omit<T, keyof EventData | "quality">
+
 /** @noSelf */
 export interface EventsObj extends EventsRegistration {
   clearHandlers<E extends EventId<any, any> | string>(event: E): void
@@ -63,14 +69,8 @@ export interface EventsObj extends EventsRegistration {
       cursor_position?: MapPosition
     },
   ): void
-  raiseFakeEvent<E extends EventId<any, any> | string>(
-    event: E,
-    data: Omit<EventDataOf<E>, keyof EventData | "quality">,
-  ): void
-  raiseFakeEventNamed<E extends keyof NamedEventTypes>(
-    event: E,
-    data: Omit<NamedEventTypes[E], keyof EventData | "quality">,
-  ): void
+  raiseFakeEvent<E extends EventId<any, any> | string>(event: E, data: FakeEventData<EventDataOf<E>>): void
+  raiseFakeEventNamed<E extends keyof NamedEventTypes>(event: E, data: FakeEventData<NamedEventTypes[E]>): void
 }
 
 export const scriptEventIds: Record<keyof ScriptEvents, symbol> = {

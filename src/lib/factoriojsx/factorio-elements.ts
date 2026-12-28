@@ -30,7 +30,7 @@ import {
   MapPosition,
   MapPositionArray,
   MinimapGuiElement,
-  MouseButtonFlagsWrite,
+  MouseButtonFlags,
   OnGuiCheckedStateChangedEvent,
   OnGuiClickEvent,
   OnGuiClosedEvent,
@@ -67,7 +67,9 @@ import {
   Tags,
   TextBoxGuiElement,
   TextFieldGuiElement,
+  ZoomLimits,
   double,
+  float,
   int16,
   int32,
   nil,
@@ -97,7 +99,7 @@ export interface BaseElement {
 
 export interface ButtonElement extends BaseElement {
   type: "button"
-  mouse_button_filter?: MaybeProperty<MouseButtonFlagsWrite>
+  mouse_button_filter?: MaybeProperty<MouseButtonFlags>
   auto_toggle?: MaybeProperty<boolean>
   toggled?: MaybeProperty<boolean>
   onCreate?: OnCreateHandler<ButtonGuiElement>
@@ -111,8 +113,10 @@ export interface SpriteButtonElement extends BaseElement {
   clicked_sprite?: MaybeProperty<SpritePath>
   quality?: MaybeProperty<QualityID | nil>
   number?: MaybeProperty<double | nil>
+  secondary_number?: MaybeProperty<double | nil>
   show_percent_for_small_numbers?: MaybeProperty<boolean>
-  mouse_button_filter?: MaybeProperty<MouseButtonFlagsWrite>
+  opacity?: MaybeProperty<float>
+  mouse_button_filter?: MaybeProperty<MouseButtonFlags>
   auto_toggle?: MaybeProperty<boolean>
   toggled?: MaybeProperty<boolean>
   onCreate?: OnCreateHandler<SpriteButtonGuiElement>
@@ -204,6 +208,7 @@ export interface SpriteElement extends BaseElement {
   type: "sprite"
   sprite?: MaybeProperty<SpritePath>
   resize_to_sprite?: MaybeProperty<boolean>
+  opacity?: MaybeProperty<float>
   onCreate?: OnCreateHandler<SpriteGuiElement>
   styleMod?: SpriteStyleMod
 }
@@ -242,6 +247,7 @@ export interface CameraElement extends BaseElement {
   position: MaybeProperty<MapPosition | MapPositionArray>
   surface_index?: MaybeProperty<SurfaceIndex>
   zoom?: MaybeProperty<double>
+  zoom_limits?: MaybeProperty<ZoomLimits>
   entity?: MaybeProperty<LuaEntity | nil>
   onCreate?: OnCreateHandler<CameraGuiElement>
   styleMod?: BaseStyleMod

@@ -24,8 +24,6 @@ describe("blueprinting", () => {
     const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
     const stack = ctx.player.cursor_stack!
     stack.set_stack("blueprint")
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
     stack.set_blueprint_entities([
       bpEntity,
       {
@@ -35,6 +33,8 @@ describe("blueprinting", () => {
         direction: direction.south,
       },
     ])
+    stack.blueprint_snap_to_grid = [1, 1]
+    stack.blueprint_absolute_snapping = true
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
@@ -55,8 +55,6 @@ describe("blueprinting", () => {
     })
     const stack = ctx.player.cursor_stack!
     stack.set_stack("blueprint")
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
     stack.set_blueprint_entities([
       {
         entity_number: 1,
@@ -66,6 +64,8 @@ describe("blueprinting", () => {
         direction: direction.east,
       },
     ])
+    stack.blueprint_snap_to_grid = [1, 1]
+    stack.blueprint_absolute_snapping = true
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
@@ -88,8 +88,6 @@ describe("blueprinting", () => {
     })
     const stack = ctx.player.cursor_stack!
     stack.set_stack("blueprint")
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
     stack.set_blueprint_entities([
       {
         entity_number: 1,
@@ -99,6 +97,8 @@ describe("blueprinting", () => {
         direction: direction.east,
       },
     ])
+    stack.blueprint_snap_to_grid = [1, 1]
+    stack.blueprint_absolute_snapping = true
 
     ctx.player.teleport([0, 0], ctx.surfaces[1])
     ctx.player.build_from_cursor({
@@ -135,9 +135,9 @@ describe("blueprinting", () => {
     const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
     const stack = ctx.player.cursor_stack!
     stack.set_stack("blueprint")
+    stack.set_blueprint_entities([entity1, entity2])
     stack.blueprint_snap_to_grid = [1, 1]
     stack.blueprint_absolute_snapping = true
-    stack.set_blueprint_entities([entity1, entity2])
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
@@ -160,9 +160,9 @@ describe("blueprinting", () => {
         }
         const stack = ctx.player.cursor_stack!
         stack.set_stack("blueprint")
+        stack.set_blueprint_entities([entity])
         stack.blueprint_snap_to_grid = [2, 2]
         stack.blueprint_absolute_snapping = true
-        stack.set_blueprint_entities([entity])
 
         const pos = Pos(5, 5)
         ctx.player.teleport([0, 0], ctx.surfaces[0])
