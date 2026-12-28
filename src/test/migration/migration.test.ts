@@ -1,0 +1,141 @@
+// SPDX-FileCopyrightText: 2026 GlassBricks
+//
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+import { AssemblingMachineBlueprintEntity, InserterBlueprintEntity } from "factorio:runtime"
+import * as mod_gui from "mod-gui"
+import expect from "tstl-expect"
+import { ProjectEntity } from "../../entity/ProjectEntity"
+import { Pos, Position } from "../../lib/geometry"
+import { ElementWrapper } from "../../lib/test/gui"
+import { getPlayer } from "../../lib/test/misc"
+import { _simulateUndo } from "../../project/actions"
+import { getAllProjects, Project } from "../../project/Project"
+import { getStageAtSurface } from "../../project/project-refs"
+import { AllProjectsName } from "../../ui/AllProjectsDec"
+import { ModButtonName } from "../../ui/mod-button"
+import { applyDiffViaWorld, assertEntityCorrect } from "../integration/integration-test-util"
+import type { FixturePart, MigrationFixture } from "./fixture"
+
+declare const storage: {
+  migrationFixture?: MigrationFixture
+  players: GlobalPlayerData
+}
+
+function getFixture(): MigrationFixture {
+  return storage.migrationFixture ?? error("Not a migration fixture save. Use `bun run test:migration`.")
+}
+
+function testPart(part: FixturePart, name: string, check: (project: Project) => void): void {
+  test(`${part}: ${name}`, () => {
+    if (!getFixture().parts.includes(part)) {
+      log(`Skipped: this save has no "${part}" part`)
+      return
+    }
+    const project = getAllProjects().find((p) => p.settings.projectName.get() == part)
+    check(project ?? error(`Project "${part}" is missing`))
+  })
+}
+
+function findEntity<T extends ProjectEntity>(project: Project, name: string, position: Position): T {
+  const entity = project.content.findCompatibleEntity(name, position, nil, 1)
+  return (entity ?? error(`No ${name} in ${project.settings.projectName.get()}`)) as T
+}
+
+function getAssembler(project: Project): ProjectEntity<AssemblingMachineBlueprintEntity> {
+  return findEntity(project, "assembling-machine-1", Pos(0.5, 0.5))
+}
+
+function assertProjectCorrect(project: Project): void {
+  for (const stage of project.getAllStages()) {
+    const surface = stage.getSurface()
+    expect(surface.valid).toBe(true)
+    expect(getStageAtSurface(surface.index)).toBe(stage)
+  }
+  for (const entity of project.content.allEntities()) {
+    assertEntityCorrect(project, entity, false, project.worldPresentation)
+  }
+}
+
+// These share one world, and run in order.
+tags("migration")
+describe("migrated save", () => {
+  test("has fixture parts", () => {
+    expect(getFixture().parts.length).toBeGreaterThan(0)
+  })
+
+  testPart("trains", "isNewRollingStock is removed", (project) => {
+    const locomotive = findEntity(project, "locomotive", Pos(1, 0))
+    expect((locomotive as { isNewRollingStock?: true }).isNewRollingStock).toBeNil()
+  })
+
+  testPart("general", "entity changes are kept", (project) => {
+    const assembler = getAssembler(project)
+    expect(assembler.getValueAtStage(1)?.recipe).toBe("iron-gear-wheel")
+    expect(assembler.getValueAtStage(2)?.recipe).toBe("copper-cable")
+    expect(assembler.lastStage).toBe(2)
+
+    const pole1 = findEntity(project, "medium-electric-pole", Pos(5.5, 0.5))
+    const pole2 = findEntity(project, "medium-electric-pole", Pos(5.5, 3.5))
+    expect(pole1.wireConnections?.get(pole2)).toBeAny()
+  })
+
+  testPart("general", "tiles and blueprint settings are kept", (project) => {
+    const tile = project.content.tiles.get(10, 0)!
+    expect(tile.getTileAtStage(1)).toBe("concrete")
+    expect(tile.getTileAtStage(2)).toBe("stone-path")
+
+    const appendsNumbers = project
+      .getAllStages()
+      .map((stage) => stage.getBlueprintSettingsView().appendStageNumbersToIcons.get())
+    expect(appendsNumbers).toEqual([true, false, true])
+  })
+
+  testPart("player", "GUI elements are moved out of player data", () => {
+    for (const [, data] of pairs(storage.players)) {
+      expect((data as { guiElements?: unknown }).guiElements).toBeNil()
+    }
+  })
+
+  test("all projects are correct", () => {
+    for (const project of getAllProjects()) assertProjectCorrect(project)
+  })
+
+  testPart("player", "mod button from before migrating still works", (project) => {
+    const player = getPlayer()
+    expect(getStageAtSurface(player.surface_index)?.project).toBe(project)
+    const otherProject = getAllProjects().find((p) => p != project)!
+
+    new ElementWrapper(mod_gui.get_button_flow(player)[ModButtonName]!).click()
+    new ElementWrapper(mod_gui.get_frame_flow(player)[AllProjectsName]!)
+      .find("button", (button) => button.caption == otherProject.settings.projectName.get())
+      .click()
+
+    expect(getStageAtSurface(player.surface_index)?.project).toBe(otherProject)
+  })
+
+  testPart("player", "undo from before migrating, then edit the entity", (project) => {
+    const player = getPlayer()
+    expect(project.content.countNumEntities()).toBe(0)
+    _simulateUndo(player, storage.players[player.index]!.nextUndoEntryIndex - 1)
+
+    const inserter = findEntity<ProjectEntity<InserterBlueprintEntity>>(project, "inserter", Pos(0.5, 0.5))
+    applyDiffViaWorld(project.worldPresentation, inserter, 2, (entity) => {
+      entity.inserter_stack_size_override = 2
+    })
+    expect(project.worldPresentation.getWorldEntity(inserter, 3)!.inserter_stack_size_override).toBe(2)
+    assertProjectCorrect(project)
+  })
+
+  testPart("general", "insert a stage", (project) => {
+    project.insertStage(2)
+
+    expect(project.settings.stageCount()).toBe(4)
+    const assembler = getAssembler(project)
+    expect(assembler.getValueAtStage(2)?.recipe).toBe("iron-gear-wheel")
+    expect(assembler.getValueAtStage(3)?.recipe).toBe("copper-cable")
+    expect(assembler.lastStage).toBe(3)
+    expect(project.content.tiles.get(10, 0)!.getTileAtStage(3)).toBe("stone-path")
+    assertProjectCorrect(project)
+  })
+})

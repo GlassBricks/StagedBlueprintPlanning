@@ -12,8 +12,10 @@ import { createProject, Project } from "../project/Project"
 import { deleteAllFreeSurfaces } from "../project/surfaces"
 import { getProjectEntityOfEntity } from "../ui/entity-util"
 import { teleportToProject } from "../ui/player-current-stage"
+import type { MigrationFixture } from "./migration/fixture"
 
 declare const storage: {
+  migrationFixture?: MigrationFixture
   printEvents?: boolean
   players?: GlobalPlayerData
 }
@@ -55,7 +57,7 @@ if ("factorio-test" in script.active_mods) {
   }
 
   commands.add_command("reinit", "", reinit)
-  const tagBlacklist: string[] = []
+  const tagBlacklist: string[] = ["migration"]
 
   const testFiles = getProjectFilesMatchingRegex("\\.test\\.tsx?$")
   const testNames = testFiles.map((x) => string.gsub(x, "%.", "_")[0])
@@ -64,6 +66,7 @@ if ("factorio-test" in script.active_mods) {
     // test_pattern: "test/project/event%-handlers",
     load_luassert: false,
     before_test_run() {
+      if (storage.migrationFixture) return
       reinit()
       const force = game.forces.player
       force.enable_all_technologies()
@@ -75,6 +78,7 @@ if ("factorio-test" in script.active_mods) {
       getLastDebugPrintCall()
     },
     after_test_run() {
+      if (storage.migrationFixture) return
       // game.speed = __DebugAdapter ? 1 : 1 / 6
       const result = remote.call("factorio-test", "getResults") as {
         status?: "passed" | "failed" | "todo"

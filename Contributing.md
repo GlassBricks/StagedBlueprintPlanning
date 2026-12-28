@@ -54,6 +54,10 @@ These are currently located in `src/test` or `src/lib/test`.
 
 These are automatically picked up by a custom tstl-plugin to be registered with factorio-test.
 
+`bun run test:migration` tests loading saves made by old releases of this mod, which it downloads from the mod portal. This needs a Factorio login and `unzip`. See [Migrations.md](agent-docs/Migrations.md#testing-migrations).
+
+`bun run test:all` runs both.
+
 ## Scripts
 
 These scripts generate some source files:

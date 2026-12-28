@@ -1,46 +1,30 @@
 # Storage Migrations
 
-When updating data structures in Factorio's `storage` global, a migration transforms existing save data to the new format.
+A migration transforms data in existing saves when the shape of anything in `storage` changes. Changing only a class's methods usually needs none.
 
-Migrations are needed when **data shape** changes, possibly not needed when metatable (prototype) changes.
+## Writing a migration
 
-Metatables from `@RegisterClass` are restored before migrations run, so stored objects already have their methods available.
+The API is in `src/lib/migration.ts`; `src/project/index.ts` has many examples.
 
-## API
-
-See `src/lib/migration.ts` for the migration framework and available functions.
-
-Use `Migrations.to($CURRENT_VERSION, ...)` as the version placeholder. A build script substitutes the real version from `src/info.json`. Sorted by `(priority, version, registrationOrder)`.
+- For the version, write `$CURRENT_VERSION` (global variable declared in index.ts) literally. `scripts/subst-current-version.ts` replaces it with the real version at release.
+- To access old fields, declare an interface with the old data shape, and cast stored objects to it.
+- Placement:
+  - Project data: `src/project/index.ts`
+  - GUI cleanup or refresh: the relevant file in `src/ui/`, using `Migrations.fromAny`
+  - Otherwise: next to the related code
 
 ## Metatables
 
-- `@RegisterClass(name)` calls `script.register_metatable(name, prototype)`, which tells Factorio to restore metatables on deserialized objects before `on_configuration_changed` fires.
-- Registration names are stable identifiers. If a name changes, Factorio won't restore the metatable. Prefer not to change.
-  - If needed, use an early migration to call `setmetatable(obj, Foo.prototype)` manually.
+Factorio restores the metatables of `@RegisterClass(name)` classes before migrations run, so stored objects already have their current methods.
 
-## Migration placement
+It finds them by registration name, so avoid changing the name. If you must, call `setmetatable(obj, Foo.prototype)` on the stored objects in a `Migrations.early` migration, which runs before the `Migrations.to` ones.
 
-- For project data: place in `src/project/index.ts`
-- For GUI cleanup: place in UI files (`src/ui/*.ts`), using `fromAny`.
-- Otherwise: place next to related code
+## Testing migrations
 
-## Pattern: Old Interface Cast
+`bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside each supported old release of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. If creating a save fails, see `scripts/migration-release.ts`.
 
-Define an interface representing the old data shape, then cast stored objects for type-safe access during transformation:
+### When adding a migration
 
-```typescript
-Migrations.to("2.4.0", () => {
-  interface OldStage {
-    stageBlueprintSettings?: BlueprintSettingsOverrideTable
-  }
-  for (const project of getAllProjects()) {
-    for (const stage of project.getAllStages()) {
-      const oldStage = stage as unknown as OldStage
-      assume<Mutable<Stage>>(stage)
-      stage.blueprintOverrideSettings = oldStage.stageBlueprintSettings!
-      delete oldStage.stageBlueprintSettings
-      stage.stageBlueprintSettings = createStageBlueprintSettingsTable()
-    }
-  }
-})
-```
+1. Ensure test coverage via `fixture.ts` and `migration.test.ts`.
+2. In `scripts/test-migration.ts`, add the last release before the migration to `olderVersions`, unless a listed version stores the same state.
+3. Check with `bun run test:migration`

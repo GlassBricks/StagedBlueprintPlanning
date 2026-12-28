@@ -103,7 +103,7 @@ function rerenderModButton(player: LuaPlayer) {
   renderNamed(<ModButton />, flow, ModButtonName)
 }
 
-const ModButtonName = script.mod_name + ":all-projects"
+export const ModButtonName = script.mod_name + ":all-projects"
 onPlayerInitSince("0.15.1", (playerIndex) => {
   const player = game.get_player(playerIndex)!
   rerenderModButton(player)

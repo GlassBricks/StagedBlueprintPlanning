@@ -11,6 +11,7 @@ bun run build:test        # Full build (run once initially, or after clean)
 bun run build:release     # Production build
 bun run test              # Run tests (incremental build)
 bun run test:rebuild      # Clean, rebuild, and test
+bun run test:migration    # Test migrating saves from old releases (see agent-docs/Migrations.md)
 bunx factorio-test run "filter1" "foo%-test > block name" # Run specific test(s) (Lua patterns: escape - as %-)
 bun run format:fix        # Prettier
 bun run lint              # ESLint

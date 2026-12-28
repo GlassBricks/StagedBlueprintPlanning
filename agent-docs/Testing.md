@@ -2,6 +2,8 @@
 
 Framework: factorio-test; assertions via tstl-expect (Jest-like API).
 
+`bun run test` skips tests tagged `migration`. They need a save from an old release: use `bun run test:migration`, see `agent-docs/Migrations.md`.
+
 ## Debugging failures
 
 - `print()`, `localised_print()`, `debugPrint()` is included in test failure output. Add `--verbose` to see it for passing tests.

@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/TypeScriptToLua/TypeScriptToLua/master/tsconfig-schema.json",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "factorio-test-data-dir/migration/fixture"
+  },
+  "include": ["src/test/migration/fixture.ts", "src/control.ts", "src/**/*.d.ts", "tstlPlugin/*.d.ts"],
+  "tstl": {
+    "sourceMapTraceback": false,
+    "luaLibImport": "inline"
+  }
+}
