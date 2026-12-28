@@ -13,6 +13,8 @@ export const enum Settings {
 }
 
 export const enum Prototypes {
+  OnPlayerSetupBlueprint = "bp100_on_player_setup_blueprint",
+
   PreviewEntityPrefix = "bp100_preview-entity-",
   UndoReference = "bp100_undo-reference",
 

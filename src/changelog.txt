@@ -5,6 +5,7 @@ Date: ????
     - Importing a blueprint book that contains a space platform hub now creates a space platform project. (#77)
   Changes:
     - Importing a blueprint book now also imports tiles.
+    - Other mods can now modify exported stage blueprints, using a new custom event. See the mod description for details.
   Bugfixes:
     - Fixed that importing a blueprint book ignored changes to entity settings (such as recipes) in later stages.
     - Fixed that upgrading both the type and quality of an entity at once would ignore the quality change.

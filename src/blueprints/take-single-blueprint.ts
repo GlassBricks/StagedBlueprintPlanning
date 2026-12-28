@@ -116,6 +116,7 @@ export interface TakeSingleBlueprintParams {
 export interface BlueprintTakeResult {
   effectivePositionOffset?: Position
   entities: PRecord<number, BlueprintEntity>
+  /** Entity numbers in the final (filtered) blueprint, to source entities. */
   bpMapping: Record<number, LuaEntity>
 }
 
@@ -154,6 +155,20 @@ function addItemRequestsToBlueprint(
   }
 
   return changed
+}
+
+function renumberMapping(
+  bpMapping: Record<number, LuaEntity>,
+  keptEntities: PRecord<number, BlueprintEntity>,
+): Record<number, LuaEntity> {
+  const result: Record<number, LuaEntity> = {}
+  let newNumber = 0
+  for (const oldNumber of $range(1, table_size(bpMapping))) {
+    if (keptEntities[oldNumber] == nil) continue
+    newNumber++
+    result[newNumber] = bpMapping[oldNumber]
+  }
+  return result
 }
 
 /**
@@ -258,6 +273,6 @@ export function takeSingleBlueprint({
   return {
     effectivePositionOffset,
     entities,
-    bpMapping,
+    bpMapping: renumberMapping(bpMapping, entities),
   }
 }

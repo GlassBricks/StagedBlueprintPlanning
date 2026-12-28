@@ -296,9 +296,7 @@ export class BlueprintSettingsTab extends Component<{ project: Project }> {
   private exportBlueprintBook() {
     const player = game.get_player(this.playerIndex)
     if (!player || !player.clear_cursor()) return
-    const stack = player.cursor_stack
-    if (!stack) return
-    submitProjectBlueprintBookTask(this.project, stack)
+    submitProjectBlueprintBookTask(this.project, player)
   }
 
   private editBlueprintBookTemplate() {

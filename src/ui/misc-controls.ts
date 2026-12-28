@@ -34,9 +34,7 @@ Events.on(CustomInputs.GetStageBlueprint, (e) => {
 
 Events.on(CustomInputs.GetBlueprintBook, (e) => {
   const project = playerCurrentStage(e.player_index).get()?.project
-  const player = game.get_player(e.player_index)!
+  const player = game.get_player(e.player_index)
   if (!player || !player.clear_cursor()) return
-  const stack = player.cursor_stack
-  if (!stack) return
-  if (project) submitProjectBlueprintBookTask(project, stack)
+  if (project) submitProjectBlueprintBookTask(project, player)
 })

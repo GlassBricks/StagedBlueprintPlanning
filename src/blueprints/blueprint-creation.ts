@@ -3,7 +3,17 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LocalisedString, LuaInventory, LuaItemStack, LuaPlayer, UnitNumber } from "factorio:runtime"
+import {
+  CustomEventId,
+  LocalisedString,
+  LuaInventory,
+  LuaItemStack,
+  LuaPlayer,
+  PlayerIndex,
+  UnitNumber,
+} from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { StagedBlueprintSetupEvent } from "../declarations/bp100-events"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { isEmpty, RegisterClass } from "../lib"
@@ -23,6 +33,9 @@ import { getReferencedStage } from "./stage-reference"
 import { BlueprintTakeResult, takeSingleBlueprint } from "./take-single-blueprint"
 import max = math.max
 
+export const onPlayerSetupBlueprint = prototypes.custom_event[Prototypes.OnPlayerSetupBlueprint]
+  .event_id as CustomEventId<StagedBlueprintSetupEvent>
+
 class Ref<T extends AnyNotNil> {
   private value?: T
   set(value: T) {
@@ -37,6 +50,7 @@ class Ref<T extends AnyNotNil> {
 
 interface ProjectBlueprintPlan {
   project: Project
+  playerIndex?: PlayerIndex // Absent in tasks saved by versions before 2.15.5
   stagePlans: LuaMap<StageNumber, StageBlueprintPlan>
 
   excludeFromFutureBlueprintStages: LuaSet<StageNumber>
@@ -198,12 +212,25 @@ class TakeStageBlueprintStep implements BlueprintStep {
       this.actualStack.label = customName ?? stageName
       this.actualStack.blueprint_description = this.stageSettings.description
     }
+    if (result) this.raiseSetupEvent(result)
 
     if (this.stagePlan.additionalBpStacks) {
       for (const stack of this.stagePlan.additionalBpStacks) {
         stack.set_stack(this.actualStack)
       }
     }
+  }
+
+  private raiseSetupEvent(result: BlueprintTakeResult): void {
+    const { stage, bbox, projectPlan } = this.stagePlan
+    if (projectPlan.playerIndex == nil) return
+    script.raise_event(onPlayerSetupBlueprint, {
+      player_index: projectPlan.playerIndex,
+      surface: stage.getSurface(),
+      area: bbox,
+      stack: this.actualStack,
+      entity_mapping: result.bpMapping,
+    })
   }
 
   title(): LocalisedString {
@@ -321,6 +348,8 @@ class BlueprintCreationTask extends EnumeratedItemsTask<BlueprintStep> {
 }
 
 class BlueprintingTaskBuilder {
+  constructor(private readonly playerIndex: PlayerIndex) {}
+
   private inventory?: LuaInventory
   private projectPlans = new LuaMap<Project, ProjectBlueprintPlan>()
   private tasks: BlueprintStep[] = []
@@ -329,6 +358,7 @@ class BlueprintingTaskBuilder {
     if (!this.projectPlans.has(project)) {
       const plan: ProjectBlueprintPlan = {
         project,
+        playerIndex: this.playerIndex,
         stagePlans: new LuaMap(),
         excludeFromFutureBlueprintStages: new LuaSet(),
       }
@@ -487,8 +517,10 @@ class BlueprintingTaskBuilder {
   }
 }
 
-export function takeStageBlueprint(stage: Stage, stack: LuaItemStack): boolean {
-  const builder = new BlueprintingTaskBuilder()
+export function takeStageBlueprint(stage: Stage, player: LuaPlayer): boolean {
+  const stack = player.cursor_stack
+  if (!stack) return false
+  const builder = new BlueprintingTaskBuilder(player.index)
   const plan = builder.queueBlueprintTask(stage, stack)
   const task = builder.addAllBpTasks().build(nil)
   runEntireTask(task)
@@ -546,14 +578,16 @@ function addBlueprintBookTasks(project: Project, builder: BlueprintingTaskBuilde
   }
 }
 
-export function submitProjectBlueprintBookTask(project: Project, stack: LuaItemStack): void {
-  const builder = new BlueprintingTaskBuilder()
+export function submitProjectBlueprintBookTask(project: Project, player: LuaPlayer): void {
+  const stack = player.cursor_stack
+  if (!stack) return
+  const builder = new BlueprintingTaskBuilder(player.index)
   addBlueprintBookTasks(project, builder, stack)
   submitTask(builder.build([L_GuiBlueprintBookTask.AssemblingBlueprintBook]))
 }
 
 export function exportBlueprintBookToFile(project: Project, player: LuaPlayer): string | nil {
-  const builder = new BlueprintingTaskBuilder()
+  const builder = new BlueprintingTaskBuilder(player.index)
   const stack = builder.getNewTempStack()
   stack.set_stack("blueprint-book")
 
@@ -573,7 +607,7 @@ export function exportBlueprintBookToFile(project: Project, player: LuaPlayer): 
 }
 
 export function exportBlueprintBookToString(project: Project, player: LuaPlayer): void {
-  const builder = new BlueprintingTaskBuilder()
+  const builder = new BlueprintingTaskBuilder(player.index)
   const stack = builder.getNewTempStack()
   stack.set_stack("blueprint-book")
 

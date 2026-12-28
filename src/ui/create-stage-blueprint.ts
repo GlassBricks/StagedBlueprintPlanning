@@ -11,10 +11,8 @@ import { playerCurrentStage } from "./player-current-stage"
 export function createStageBlueprint(player: LuaPlayer): void {
   const stage = playerCurrentStage(player.index).get()
   if (!stage) return
-  if (!player || !player.clear_cursor()) return
-  const stack = player.cursor_stack
-  if (!stack) return
-  const successful = takeStageBlueprint(stage, stack)
+  if (!player.clear_cursor() || !player.cursor_stack) return
+  const successful = takeStageBlueprint(stage, player)
   if (!successful) {
     player.create_local_flying_text({
       text: [L_Interaction.BlueprintEmpty],
