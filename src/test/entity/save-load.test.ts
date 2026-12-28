@@ -1250,8 +1250,7 @@ test("canBeAnyDirection", () => {
   expect(canBeAnyDirection(entity2)).toBe(false)
 })
 
-const describeIfEE = "EditorExtensions" in script.active_mods ? describe : describe.skip
-describeIfEE("EditorExtensions support", () => {
+describe("EditorExtensions support", () => {
   test("can create and update infinity loader", () => {
     const loader = createEntity(
       surface,

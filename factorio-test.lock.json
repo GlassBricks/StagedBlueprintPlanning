@@ -1,0 +1,7 @@
+{
+  "lockVersion": 1,
+  "mods": {
+    "EditorExtensions": "2.7.1",
+    "flib": "0.17.2"
+  }
+}
