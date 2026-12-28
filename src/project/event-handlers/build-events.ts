@@ -18,7 +18,7 @@ import {
   onPreBlueprintPasteNative,
   setToBeFastReplaced,
 } from "./blueprint-paste"
-import { getInnerName, getState } from "./shared-state"
+import { getInnerName, getState, trackIfPendingAutomatic } from "./shared-state"
 
 const Events = ProtectedEvents
 
@@ -184,6 +184,8 @@ Events.on_built_entity((e) => {
   if (!isWorldEntityProjectEntity(entity)) {
     return
   }
+
+  trackIfPendingAutomatic(entity)
 
   // A blueprint paste that creates a new entity raises on_built_entity (not on_blueprint_settings_pasted).
   // Stage info (bp100) and item requests ride along in the blueprint entity tags.

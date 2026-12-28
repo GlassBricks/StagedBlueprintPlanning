@@ -9,6 +9,8 @@ Date: ????
   Bugfixes:
     - Fixed that importing a blueprint book ignored changes to entity settings (such as recipes) in later stages.
     - Fixed that upgrading both the type and quality of an entity at once would ignore the quality change.
+    - Fixed that a train could be set to manual mode when adding a schedule.
+    - Fixed that trains with a schedule were set to automatic when rebuilding a stage.
 ---------------------------------------------------------------------------------------------------
 Version: 2.15.4
 Date: 2026-12-15

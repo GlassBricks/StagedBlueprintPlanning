@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { CarBlueprintEntity } from "factorio:runtime"
+import { BlueprintEntity, CarBlueprintEntity, LuaEntity, LuaTrain } from "factorio:runtime"
 import expect from "tstl-expect"
 import { MovableProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
@@ -233,21 +233,109 @@ test("rebuilding stage places wagon and elevated rails correctly", () => {
   expect(wagon2).not.toBeNil()
 })
 
-test("newly created train does not get set to automatic", () => {
-  const bp =
-    "0eNqtlNtuwyAMht/F16QqTUiavMpURTRlKRqBCkgPqvLugyRtt7WVfLE7bOzvx4B9ha3qxcFK7aG6gmyMdlB9XMHJVnMVfZp3AiqwXCoYCEi9E2eo6LAhILSXXoopYzQute67rbAhgNwyfUjVifPmAAQOxoUUoyM5YJKCwCXSCOykFc20RVcEnOeTAefGch2knyRWdwkXNdq9T8ZTvlNJf6tkL5ApGsmwyAyNTLFIhkZSLDK/I5VpTGe8PIpn3nJRpsWjcqH5VolamVY6LxtXn/Yy2J05St1C9cmVEwSMlUFsfs3lomAv5AtsReiC1lgi+tZLLBH9Nejyjmy4bU1y4m2IfQIW/3DtKxZ79xhcxgaO7pV6dSKKLRLdUhTdpiUaiW5T+ua/hOHlmr3Y9WqeXo9fH+38x34khUxjd/Nk/DuYNsOI86b5qsP81JPKLTh4x+7a8rigy1jO7I3PP7nzSJBedIH6GMgEjsK6UYvlqzIrS8YYXWd5NgzfVMfqjA=="
-  const stack = ctx.player.cursor_stack!
-  stack.set_stack("blueprint")
-  stack.import_stack(bp)
+describe("automatic mode of new trains", () => {
+  const locomotiveNumber = 100
 
-  ctx.player.teleport([0, 0], ctx.surfaces[0])
-  ctx.player.build_from_cursor({ position: pos, direction: 0 })
+  function setTrainBlueprint(fuel: boolean): void {
+    const entities: BlueprintEntity[] = []
+    for (const x of $range(-19, 19, 2)) {
+      entities.push({ entity_number: entities.length + 1, name: "straight-rail", position: { x, y: 1 }, direction: 4 })
+    }
+    entities.push({
+      entity_number: locomotiveNumber,
+      name: "locomotive",
+      position: { x: 5, y: 1 },
+      orientation: 0.25,
+      schedule: { records: [{ station: "A" }, { station: "B" }] },
+      items: fuel ? [{ id: { name: "coal" }, items: { in_inventory: [{ inventory: 1, stack: 0, count: 20 }] } }] : nil,
+    })
+    const stack = ctx.player.cursor_stack!
+    stack.set_stack("blueprint")
+    stack.set_blueprint_entities(entities)
+  }
 
-  const train = ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]
-  train.train!.manual_mode = false
-  expect(train).toBeAny()
-  after_ticks(2, () => {
-    expect(train.train?.manual_mode).toBe(true)
-    expect(train.train?.speed).toBe(0)
+  function pasteTrain(fuel: boolean): void {
+    setTrainBlueprint(fuel)
+    ctx.player.teleport([0, 0], ctx.surfaces[0])
+    ctx.player.build_from_cursor({ position: Pos(0, 0), direction: 0 })
+  }
+
+  function findTrain(): LuaTrain | nil {
+    return ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]?.train
+  }
+
+  function expectStopped(): void {
+    const train = findTrain()!
+    expect(train.schedule).not.toBeNil()
+    expect(train.manual_mode).toBe(true)
+    expect(train.speed).toBe(0)
+  }
+
+  test.each([false, true])("pasted train stays in manual mode, with fuel request: %s", (fuel) => {
+    pasteTrain(fuel)
+    after_ticks(2, expectStopped)
+  })
+
+  test("train built by robots stays in manual mode after fuel is delivered", () => {
+    const surface = ctx.surfaces[0]
+    ctx.player.set_controller({ type: defines.controllers.god })
+    after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+
+    const create = (name: string, x: number, y: number): LuaEntity =>
+      surface.create_entity({ name, position: { x, y }, force: "player" })!
+    create("electric-energy-interface", -4, -14)
+    create("substation", 0, -14)
+    const roboport = create("roboport", 4, -14)
+    roboport.energy = 1e8
+    roboport.insert({ name: "construction-robot", count: 50 })
+    const chest = create("passive-provider-chest", 0, -10)
+    chest.insert({ name: "rail", count: 100 })
+    chest.insert({ name: "locomotive", count: 1 })
+    chest.insert({ name: "coal", count: 50 })
+
+    pasteTrain(true)
+    expect(findTrain()).toBeNil()
+
+    async(2000)
+    let ticksSinceFueled = 0
+    on_tick(() => {
+      const locomotive = findTrain()?.front_stock
+      if (!locomotive || locomotive.get_fuel_inventory()!.is_empty()) return
+      ticksSinceFueled++
+      if (ticksSinceFueled < 5) return
+      expectStopped()
+      done()
+    })
+  })
+
+  test("rebuilt train stays in manual mode", () => {
+    pasteTrain(false)
+    after_ticks(2, () => {
+      expectStopped()
+      ctx.wp.rebuildStage(1)
+      after_ticks(2, expectStopped)
+    })
+  })
+
+  test("hand-placed train can be set to automatic before adding a schedule", () => {
+    const train = createRollingStock(ctx.surfaces[0], nil, true).train!
+    train.manual_mode = false
+    after_ticks(2, () => {
+      train.schedule = { current: 1, records: [{ station: "A" }, { station: "B" }] }
+      after_ticks(2, () => {
+        expect(train.manual_mode).toBe(false)
+      })
+    })
+  })
+
+  test("pasted train can be set to automatic afterwards", () => {
+    pasteTrain(false)
+    after_ticks(2, () => {
+      expectStopped()
+      findTrain()!.manual_mode = false
+      after_ticks(2, () => {
+        expect(findTrain()!.manual_mode).toBe(false)
+      })
+    })
   })
 })

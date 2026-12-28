@@ -19,6 +19,8 @@ export interface EventHandlerState {
   preMinedItemCalled?: boolean
 
   accumulatedUndoActions?: UndoAction[]
+
+  locomotivesPendingAutomatic?: LuaSet<UnitNumber>
 }
 
 let state: EventHandlerState
@@ -63,11 +65,22 @@ export function getInnerName(entity: LuaEntity): string {
   return entity.name
 }
 
+/**
+ * The game switches a train built with a schedule to automatic: in the same tick, or only once its requested fuel is
+ * delivered. Setting `manual_mode` before then does not prevent it, so on_train_changed_state reverts it afterwards.
+ */
+export function trackIfPendingAutomatic(entity: LuaEntity): void {
+  if (entity.type != "locomotive" || entity.train?.schedule == nil) return
+  const pending = (state.locomotivesPendingAutomatic ??= new LuaSet())
+  pending.add(entity.unit_number!)
+}
+
 export function luaEntityCreated(entity: LuaEntity, player: PlayerIndex | nil): void {
   if (!entity.valid) return
   const stage = getStageAtSurface(entity.surface_index)
   if (!stage) return
   if (isWorldEntityProjectEntity(entity)) {
+    trackIfPendingAutomatic(entity)
     stage.actions.onEntityCreated(entity, stage.stageNumber, player)
   }
 }

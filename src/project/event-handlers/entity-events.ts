@@ -2,6 +2,7 @@ import { UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
 import { handleTileMined } from "../../tiles/tile-events"
 import {
+  getStageAtEntity,
   luaEntityCreated,
   luaEntityDeleted,
   luaEntityDied,
@@ -9,6 +10,7 @@ import {
   luaEntityPossiblyUpdated,
   luaEntityRotated,
   maybeDestroyObjectForStage,
+  trackIfPendingAutomatic,
 } from "./shared-state"
 
 import "../../tiles/tile-events"
@@ -17,7 +19,11 @@ const Events = ProtectedEvents
 const modName = script.mod_name
 
 Events.script_raised_built((e) => {
-  if (e.mod_name != modName) luaEntityCreated(e.entity, nil)
+  if (e.mod_name != modName) {
+    luaEntityCreated(e.entity, nil)
+  } else if (getStageAtEntity(e.entity)) {
+    trackIfPendingAutomatic(e.entity)
+  }
 })
 Events.on_robot_built_entity((e) => luaEntityCreated(e.entity, nil))
 Events.on_space_platform_built_entity((e) => luaEntityCreated(e.entity, nil))

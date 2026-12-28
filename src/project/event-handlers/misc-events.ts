@@ -1,12 +1,11 @@
-import { LuaPlayer } from "factorio:runtime"
+import { LuaPlayer, UnitNumber } from "factorio:runtime"
 import { BobInserterChangedPositionEvent } from "../../declarations/mods"
 import { isWorldEntityProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { hasMayHaveModdedGui } from "../../entity/prototype-info"
-import { getRegisteredProjectEntity } from "../../entity/registration"
 import { getPlayerData, ProtectedEvents } from "../../lib"
 import { withTileEventsDisabled } from "../../tiles/tile-events"
 import { getStageAtSurface } from "../project-refs"
-import { luaEntityPossiblyUpdated } from "./shared-state"
+import { getState, luaEntityPossiblyUpdated } from "./shared-state"
 
 const Events = ProtectedEvents
 
@@ -121,30 +120,27 @@ Events.on_surface_cleared((e) => {
   stage.actions.onSurfaceCleared(stage.stageNumber)
 })
 
-const reverseMap: Record<defines.train_state, string> = {}
-for (const [k, v] of pairs(defines.train_state)) {
-  reverseMap[v] = k
-}
 Events.on_train_changed_state((e) => {
   if (e.old_state != defines.train_state.no_schedule) return
-  const stocks = e.train.locomotives
-  let shouldStop = false
-  function checkLocomotive(locomotive: import("factorio:runtime").LuaEntity) {
-    const projectEntity = getRegisteredProjectEntity(locomotive)
-    const mut = projectEntity?._asMut()
-    if (mut?.isNewRollingStock) {
-      shouldStop = true
-      mut.isNewRollingStock = nil
-    }
+  const pending = getState().locomotivesPendingAutomatic
+  if (!pending) return
+
+  const { train } = e
+  const { front_movers, back_movers } = train.locomotives
+  let isPending = false
+  for (const locomotive of [...front_movers, ...back_movers]) {
+    const unitNumber = locomotive.unit_number!
+    if (!pending.has(unitNumber)) continue
+    pending.delete(unitNumber)
+    isPending = true
   }
-  for (const locomotive of stocks.front_movers) {
-    checkLocomotive(locomotive)
-  }
-  for (const locomotive of stocks.back_movers) {
-    checkLocomotive(locomotive)
-  }
-  if (shouldStop) {
-    e.train.manual_mode = true
-    e.train.speed = 0
-  }
+  if (!isPending) return
+
+  train.manual_mode = true
+  train.speed = 0
+})
+
+Events.on_object_destroyed((e) => {
+  if (e.type != defines.target_type.entity) return
+  getState().locomotivesPendingAutomatic?.delete(e.useful_id as UnitNumber)
 })

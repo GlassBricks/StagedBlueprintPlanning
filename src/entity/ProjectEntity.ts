@@ -115,7 +115,6 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   direction: defines.direction
 
   isSettingsRemnant: true | nil
-  isNewRollingStock: true | nil
 
   // values and diffs
   adjustValueAtStage(stage: StageNumber, value: T): boolean
@@ -191,7 +190,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
   direction: defines.direction
 
   isSettingsRemnant: true | nil
-  isNewRollingStock: true | nil
 
   wireConnections?: LuaMap<ProjectEntity, LuaSet<ProjectWireConnection>>
 

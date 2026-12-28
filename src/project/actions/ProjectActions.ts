@@ -146,10 +146,6 @@ export class ProjectActions {
 
     UgActions.fixNewUndergroundBelt(this.content, internalEntity, entity, stage)
 
-    if (internalEntity.getType() == "locomotive") {
-      internalEntity.isNewRollingStock = true
-    }
-
     const projectEntity: ProjectEntity = internalEntity
     this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, entity)
     this.content.addEntity(projectEntity)

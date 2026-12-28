@@ -347,3 +347,14 @@ Migrations.to("2.14.4", () => {
     ;(project.actions as { projectId: ProjectId }).projectId = project.id
   }
 })
+
+Migrations.to($CURRENT_VERSION, () => {
+  interface OldProjectEntity {
+    isNewRollingStock?: true
+  }
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) {
+      delete (entity as unknown as OldProjectEntity).isNewRollingStock
+    }
+  }
+})
