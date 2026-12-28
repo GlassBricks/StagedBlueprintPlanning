@@ -35,6 +35,13 @@ export function getDefaultSurfaceSettings(): NormalSurfaceSettings {
   }
 }
 
+export function getFirstStarterPack(): string | nil {
+  const starterPacks = prototypes.get_item_filtered([{ filter: "type", type: "space-platform-starter-pack" }])
+  // only way to iterate, ig
+  for (const [pack] of starterPacks) return pack
+  return nil
+}
+
 export function applySurfaceSettings(settings: NormalSurfaceSettings, surface: LuaSurface): void {
   surface.generate_with_lab_tiles = settings.generate_with_lab_tiles
 

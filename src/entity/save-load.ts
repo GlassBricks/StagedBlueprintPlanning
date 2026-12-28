@@ -41,6 +41,7 @@ import { NameAndQuality, ProjectEntity, UndergroundBeltProjectEntity } from "./P
 import {
   elevatedRailTypes,
   getPrototypeRotationType,
+  isSpacePlatformHub,
   movableTypes,
   OnPrototypeInfoLoaded,
   PrototypeInfo,
@@ -490,11 +491,7 @@ export function saveEntity(entity: LuaEntity, items?: BlueprintInsertPlan[]): Nu
   const bpEntity = blueprintEntity(entity)
   if (!bpEntity) return $multi()
 
-  if (entity.type == "space-platform-hub") {
-    assume<SpacePlatformHubBlueprintEntity>(bpEntity)
-    fixPlatformRequests(bpEntity)
-  }
-  const [result] = removeExtraProperties(bpEntity)
+  const [result] = normalizeBlueprintEntity(bpEntity)
   // ignore non-module requests gotten via blueprint. Use either authoritative blueprint, or item-request-proxy, for those instead
   const nonModuleRequests: BlueprintInsertPlan[] | nil =
     items != nil ? partitionModulesAndRemoveGridRequests(items, entity.name)[1] : getNonModuleRequests(entity)
@@ -502,6 +499,15 @@ export function saveEntity(entity: LuaEntity, items?: BlueprintInsertPlan[]): Nu
     items: nonModuleRequests,
   }
   return $multi(result, unstagedProps)
+}
+
+/** Modifies the given entity. */
+export function normalizeBlueprintEntity(bpEntity: Mutable<BlueprintEntity>): EntityResult {
+  if (isSpacePlatformHub(bpEntity.name)) {
+    assume<SpacePlatformHubBlueprintEntity>(bpEntity)
+    fixPlatformRequests(bpEntity)
+  }
+  return removeExtraProperties(bpEntity)
 }
 
 function fixPlatformRequests(bpEntity: SpacePlatformHubBlueprintEntity): void {

@@ -18,7 +18,7 @@ import { Component, destroy, Element, FactorioJsx, renderOpened } from "../lib/f
 import { Confirmable, HorizontalPusher, SimpleTitleBar } from "../lib/factoriojsx/components"
 import { L_GuiProjectSelector } from "../locale"
 import { createProject } from "../project/Project"
-import { SpacePlatformSettings, SurfaceSettings } from "../project/surfaces"
+import { getFirstStarterPack, SpacePlatformSettings, SurfaceSettings } from "../project/surfaces"
 import { closeAllProjects } from "./AllProjectsDec"
 import { MapGenSettingsForm, PlanetSelect } from "./MapGenSettings"
 import { teleportToProject } from "./player-current-stage"
@@ -89,19 +89,7 @@ export class NewProjectDialog extends Confirmable<NewProjectDialogProps> {
   override render(props: NewProjectDialogProps): Element {
     this.playerIndex = props.playerIndex
 
-    const starterPacks = prototypes.get_item_filtered([
-      {
-        filter: "type",
-        type: "space-platform-starter-pack",
-      },
-    ])
-    let firstStarterPack: string | nil
-    // only way to iterate, ig
-    for (const [pack] of starterPacks) {
-      firstStarterPack = pack
-      break
-    }
-
+    const firstStarterPack = getFirstStarterPack()
     const includePlatforms = script.feature_flags.space_travel && firstStarterPack != nil
 
     const mapGenSettingsForm = (
@@ -154,7 +142,7 @@ export class NewProjectDialog extends Confirmable<NewProjectDialogProps> {
               {mapGenSettingsForm}
               <tab caption={[L_GuiProjectSelector.SpacePlatformStarterPack, firstStarterPack]} />
               <SpacePlatformSettingsSelect
-                firstStarterPack={firstStarterPack!}
+                firstStarterPack={firstStarterPack}
                 onMount={(component) => (this.spacePlatformSelect = component)}
               />
             </tabbed-pane>

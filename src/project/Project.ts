@@ -6,7 +6,7 @@ import { LuaSurface, SurfaceIndex } from "factorio:runtime"
 import { BlueprintSettingsTable } from "../blueprints/blueprint-settings"
 import { MutableProjectContent, newProjectContent } from "../entity/ProjectContent"
 import { StageNumber } from "../entity/ProjectEntity"
-import { Events, Mutable, RegisterClass, SimpleEvent, SimpleSubscribable } from "../lib"
+import { Events, isEmpty, Mutable, RegisterClass, SimpleEvent, SimpleSubscribable } from "../lib"
 import { BBox } from "../lib/geometry"
 
 import { ProjectActions } from "./actions"
@@ -292,6 +292,7 @@ function initSpacePlatform(project: ProjectImpl): void {
     }
   }
 
+  if (!isEmpty(project.content.tiles)) return
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
   for (const tile of tiles) {
