@@ -4,6 +4,10 @@ A factorio mod for designing advanced staged blueprints, e.g. for 100% speedruns
 
 For more info, see the mod portal page (https://mods.factorio.com/mod/bp100).
 
+## For mod developers
+
+If your mod reads or edits blueprints as they are created, see [docs/modding.md](docs/modding.md) for the custom event raised for blueprints exported by this mod.
+
 ## Contributing
 
 If you're interested in contributing to this project yourself (or just want to play around), see the setup instructions in [Contributing.md](Contributing.md).

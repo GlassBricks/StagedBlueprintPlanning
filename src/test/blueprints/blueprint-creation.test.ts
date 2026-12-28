@@ -3,15 +3,16 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, LuaPlayer, MapPositionArray } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity, LuaPlayer, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
 import {
   exportBlueprintBookToFile,
+  onPlayerSetupBlueprint,
   submitProjectBlueprintBookTask,
   takeStageBlueprint,
 } from "../../blueprints/blueprint-creation"
-import { onStageBlueprintExport, onStageBlueprintSetup } from "../../blueprints/blueprint-events"
 import { createStageReference, getReferencedStage } from "../../blueprints/stage-reference"
+import { StagedBlueprintSetupEvent } from "../../declarations/bp100-events"
 import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { checkForCircuitWireUpdates, checkForEntityUpdates } from "../../project/event-handlers"
@@ -41,64 +42,93 @@ function createEntity(stage: Stage, pos: MapPositionArray = [0.5, 0.5], name: st
   )
 }
 
-test("setup tags follow the mapped entity through filtering, export sees the finished page", () => {
-  const stage = project.getStage(1)!
-  createEntity(stage)
-  const kept = createEntity(stage, [1.5, 0.5], "steel-chest")
-  stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest"))
-  stage.getSettings().stageBlueprintSettings.description.set("Stage notes")
-  const stack = player.cursor_stack!
-  const events: string[] = []
-  after_test(() => {
-    script.on_event(onStageBlueprintSetup, nil)
-    script.on_event(onStageBlueprintExport, nil)
-  })
-  script.on_event(onStageBlueprintSetup, (event) => {
-    events.push("setup")
-    expect(event.player_index).toBe(player.index)
-    for (const [number, entity] of pairs(event.mapping)) {
-      if (entity == kept) event.stack.set_blueprint_entity_tag(number, "test", "kept")
+describe("on_player_setup_blueprint custom event", () => {
+  // Errors in handlers are caught by protectedAction, so assert outside of handlers.
+  function onSetupBlueprint(handler: (event: StagedBlueprintSetupEvent) => void): void {
+    script.on_event(onPlayerSetupBlueprint, handler)
+    after_test(() => script.on_event(onPlayerSetupBlueprint, nil))
+  }
+
+  test("entity_mapping matches blueprint entities after filtering", () => {
+    const stage = project.getStage(1)!
+    const names = ["iron-chest", "steel-chest", "iron-chest", "transport-belt"]
+    // placed in reverse, so creation order differs from blueprint order
+    for (const i of $range(names.length - 1, 0, -1)) {
+      createEntity(stage, [i + 0.5, 0.5], names[i])
+    }
+    stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest"))
+
+    const raised: { entities: BlueprintEntity[]; mapping: Readonly<Record<number, LuaEntity>> }[] = []
+    onSetupBlueprint(({ stack, entity_mapping }) => {
+      raised.push({ entities: stack.get_blueprint_entities()!, mapping: entity_mapping })
+    })
+
+    expect(takeStageBlueprint(stage, player)).toBe(true)
+    expect(raised).toHaveLength(1)
+    const { entities, mapping } = raised[0]
+    expect(entities).toHaveLength(2)
+    expect(table_size(mapping)).toBe(2)
+    const offset = Pos.minus(entities[0].position, mapping[1].position)
+    for (const entity of entities) {
+      const source = mapping[entity.entity_number]
+      expect(source.name).toBe(entity.name)
+      expect(Pos.minus(entity.position, source.position)).toEqual(offset)
     }
   })
-  script.on_event(onStageBlueprintExport, (event) => {
-    events.push("export")
+
+  test("is raised with the finished blueprint, and changes are kept", () => {
+    const stage = project.getStage(1)!
+    createEntity(stage)
+    const kept = createEntity(stage, [1.5, 0.5], "steel-chest")
+    stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest"))
+    stage.getSettings().stageBlueprintSettings.description.set("Stage notes")
+
+    const events: StagedBlueprintSetupEvent[] = []
+    const labels: (string | nil)[] = []
+    const descriptions: string[] = []
+    onSetupBlueprint((event) => {
+      const { stack } = event
+      events.push(event)
+      labels.push(stack.label)
+      descriptions.push(stack.blueprint_description)
+      stack.label = "Processed"
+    })
+
+    expect(takeStageBlueprint(stage, player)).toBe(true)
+    expect(events).toHaveLength(1)
+    const event = events[0]
     expect(event.player_index).toBe(player.index)
-    expect(event.stack.blueprint_description).toBe("Stage notes")
-    expect(event.stack.get_blueprint_entities()!).toHaveLength(1)
-    expect(event.stack.get_blueprint_entity_tag(1, "test")).toBe("kept")
-    event.stack.label = "Processed"
+    expect(event.surface).toEqual(stage.getSurface())
+    expect(event.area).toEqual(stage.getBlueprintBBox())
+    expect(event.entity_mapping).toEqual({ 1: kept })
+    expect(labels).toEqual([project.settings.getStageName(1)])
+    expect(descriptions).toEqual(["Stage notes"])
+
+    expect(player.cursor_stack!.label).toBe("Processed")
   })
 
-  takeStageBlueprint(stage, player)
-  expect(events).toEqual(["setup", "export"])
-  expect(stack.label).toBe("Processed")
+  test("is raised once for repeated stage references, without changing the template", () => {
+    const stage = project.getStage(1)!
+    createEntity(stage)
+    const template = project.settings.blueprintBookTemplate
+      .getOrCreate(project, project.settings.projectName.get())
+      .get_inventory(defines.inventory.item_main)!
+    createStageReference(template[1], stage)
 
-  stage.getSettings().blueprintOverrideSettings.blacklist.set(newLuaSet("iron-chest", "steel-chest"))
-  expect(takeStageBlueprint(stage, player)).toBe(false)
-  expect(events).toEqual(["setup", "export", "setup"])
-})
+    const stageSurfaceIndex = stage.getSurface().index
+    let calls = 0
+    onSetupBlueprint(({ stack, surface }) => {
+      if (surface.index == stageSurfaceIndex) stack.label = `Processed ${++calls}`
+    })
+    submitProjectBlueprintBookTask(project, player)
+    runEntireCurrentTask()
 
-test("export changes are copied to repeated stage references without changing the template", () => {
-  const stage = project.getStage(1)!
-  createEntity(stage)
-  const template = project.settings.blueprintBookTemplate
-    .getOrCreate(project, project.settings.projectName.get())
-    .get_inventory(defines.inventory.item_main)!
-  createStageReference(template[1], stage)
-
-  let count = 0
-  after_test(() => script.on_event(onStageBlueprintExport, nil))
-  script.on_event(onStageBlueprintExport, ({ stack }) => {
-    stack.label = `Processed ${++count}`
+    const pages = player.cursor_stack!.get_inventory(defines.inventory.item_main)!
+    expect(calls).toBe(1)
+    expect(pages[0].label).toBe("Processed 1")
+    expect(pages[1].label).toBe("Processed 1")
+    expect(getReferencedStage(template[1])).toBe(stage)
   })
-  const book = player.cursor_stack!
-  submitProjectBlueprintBookTask(project, player)
-  runEntireCurrentTask()
-
-  const pages = book.get_inventory(defines.inventory.item_main)!
-  expect(pages[0].label).toBe("Processed 1")
-  expect(pages[1].label).toBe("Processed 1")
-  expect(getReferencedStage(template[1])).toBe(stage)
 })
 
 test("can take single blueprint using stage settings", () => {
@@ -287,21 +317,6 @@ test("exports blueprint book to file", () => {
   expect(result).toEqual("staged-blueprints/test")
 
   cancelCurrentTask()
-})
-
-test("file export raises events for generated pages before the temporary book is destroyed", () => {
-  createEntity(project.getStage(4)!)
-  const labels: string[] = []
-  after_test(() => script.on_event(onStageBlueprintExport, nil))
-  script.on_event(onStageBlueprintExport, (event) => {
-    expect(event.player_index).toBe(player.index)
-    labels.push(event.stack.label!)
-  })
-
-  exportBlueprintBookToFile(project, player)
-  runEntireCurrentTask()
-
-  expect(labels).toEqual([project.settings.getStageName(4)])
 })
 
 test("creates blueprint book using template", () => {

@@ -133,6 +133,10 @@ Custom pap generation settings (such as planet settings, or set-seed) can be spe
 
 If the space age mod is enabled, **space platforms** projects are also supported.
 
+## For Mod Developers
+
+If your mod reads or edits blueprints as they are created, note that blueprints exported by this mod don't raise `on_player_setup_blueprint`. A similar custom event is available instead; see [the modding docs](https://github.com/GlassBricks/StagedBlueprintPlanning/blob/main/docs/modding.md).
+
 ## Troubleshooting
 
 If you run into issues or inconsistencies, try one of:

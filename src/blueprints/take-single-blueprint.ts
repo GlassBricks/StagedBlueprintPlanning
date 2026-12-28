@@ -10,14 +10,12 @@ import {
   LuaItemStack,
   LuaSurface,
   MapPosition,
-  PlayerIndex,
   UnitNumber,
 } from "factorio:runtime"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { addItemRequests, filterOutInventories, getInventoriesFromRequests } from "../entity/item-requests"
 import { isEmpty, Mutable, PRecord } from "../lib"
 import { BBox, Pos, Position } from "../lib/geometry"
-import { onStageBlueprintSetup } from "./blueprint-events"
 import { BlueprintTakeSettings, getIconsFromSettings } from "./blueprint-settings"
 
 export const FirstEntityOriginalPositionTag = "bp100_FirstEntityOriginalPosition"
@@ -113,12 +111,12 @@ export interface TakeSingleBlueprintParams {
   additionalSettings?: ReadonlyLuaMap<UnitNumber, UnstagedEntityProps>
   setOrigPositionTag?: boolean
   stageName?: string
-  playerIndex?: PlayerIndex
 }
 
 export interface BlueprintTakeResult {
   effectivePositionOffset?: Position
   entities: PRecord<number, BlueprintEntity>
+  /** Entity numbers in the final (filtered) blueprint, to source entities. */
   bpMapping: Record<number, LuaEntity>
 }
 
@@ -159,6 +157,20 @@ function addItemRequestsToBlueprint(
   return changed
 }
 
+function renumberMapping(
+  bpMapping: Record<number, LuaEntity>,
+  keptEntities: PRecord<number, BlueprintEntity>,
+): Record<number, LuaEntity> {
+  const result: Record<number, LuaEntity> = {}
+  let newNumber = 0
+  for (const oldNumber of $range(1, table_size(bpMapping))) {
+    if (keptEntities[oldNumber] == nil) continue
+    newNumber++
+    result[newNumber] = bpMapping[oldNumber]
+  }
+  return result
+}
+
 /**
  * If forEdit is true, sets the first entity's original position tag.
  */
@@ -171,7 +183,6 @@ export function takeSingleBlueprint({
   additionalSettings, // todo
   setOrigPositionTag,
   stageName,
-  playerIndex,
 }: TakeSingleBlueprintParams): BlueprintTakeResult | nil {
   stack.set_stack("blueprint")
   stack.clear_blueprint()
@@ -188,12 +199,6 @@ export function takeSingleBlueprint({
     return nil
   }
 
-  // Tag entities before reading them back: filtering can change their blueprint numbers.
-  const hasEntities = !isEmpty(bpMapping)
-  if (playerIndex != nil && hasEntities) {
-    script.raise_event(onStageBlueprintSetup, { player_index: playerIndex, stack, mapping: bpMapping })
-  }
-
   const { snapToGrid, additionalWhitelist, blacklist, absoluteSnapping } = params
   let { positionOffset, positionRelativeToGrid } = params
 
@@ -202,7 +207,7 @@ export function takeSingleBlueprint({
   let finalFirstEntityOrigPosition: MapPosition | nil
   let effectivePositionOffset: Position | nil
 
-  if (hasEntities) {
+  if (!isEmpty(bpMapping)) {
     let entitiesAdjusted = false
     const firstEntityOriginalPosition = bpMapping[1].position
     finalFirstEntityOrigPosition = firstEntityOriginalPosition
@@ -268,6 +273,6 @@ export function takeSingleBlueprint({
   return {
     effectivePositionOffset,
     entities,
-    bpMapping,
+    bpMapping: renumberMapping(bpMapping, entities),
   }
 }

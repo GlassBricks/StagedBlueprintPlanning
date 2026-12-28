@@ -3,7 +3,17 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LocalisedString, LuaInventory, LuaItemStack, LuaPlayer, PlayerIndex, UnitNumber } from "factorio:runtime"
+import {
+  CustomEventId,
+  LocalisedString,
+  LuaInventory,
+  LuaItemStack,
+  LuaPlayer,
+  PlayerIndex,
+  UnitNumber,
+} from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { StagedBlueprintSetupEvent } from "../declarations/bp100-events"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { isEmpty, RegisterClass } from "../lib"
@@ -13,7 +23,6 @@ import { L_GuiBlueprintBookTask, L_GuiProjectSettings } from "../locale"
 import { Project, Stage } from "../project/Project"
 import { showBlueprintString } from "../ui/blueprint-string"
 import { getCurrentValues } from "../utils/properties-obj"
-import { onStageBlueprintExport } from "./blueprint-events"
 import {
   BlueprintTakeSettings,
   getDefaultBlueprintSettings,
@@ -23,6 +32,9 @@ import {
 import { getReferencedStage } from "./stage-reference"
 import { BlueprintTakeResult, takeSingleBlueprint } from "./take-single-blueprint"
 import max = math.max
+
+export const onPlayerSetupBlueprint = prototypes.custom_event[Prototypes.OnPlayerSetupBlueprint]
+  .event_id as CustomEventId<StagedBlueprintSetupEvent>
 
 class Ref<T extends AnyNotNil> {
   private value?: T
@@ -38,7 +50,7 @@ class Ref<T extends AnyNotNil> {
 
 interface ProjectBlueprintPlan {
   project: Project
-  playerIndex?: PlayerIndex // Absent for tasks saved before export events were added.
+  playerIndex?: PlayerIndex // Absent in tasks saved by versions before 2.15.5
   stagePlans: LuaMap<StageNumber, StageBlueprintPlan>
 
   excludeFromFutureBlueprintStages: LuaSet<StageNumber>
@@ -184,7 +196,6 @@ class TakeStageBlueprintStep implements BlueprintStep {
 
   run(): void {
     const { stage, bbox } = this.stagePlan
-    const { playerIndex } = this.stagePlan.projectPlan
     const stageName = stage.getSettings().name.get()
     const result = takeSingleBlueprint({
       stack: this.actualStack,
@@ -194,24 +205,32 @@ class TakeStageBlueprintStep implements BlueprintStep {
       unitNumberFilter: this.stagePlan.unitNumberFilter,
       additionalSettings: this.stagePlan.additionalSettings,
       stageName,
-      playerIndex,
     })
     this.stagePlan.result = result
     if (this.actualStack.is_blueprint && this.actualStack.is_blueprint_setup()) {
       const customName = this.overrideableSettings.customBlueprintName
       this.actualStack.label = customName ?? stageName
       this.actualStack.blueprint_description = this.stageSettings.description
-      // Repeated references in a book should copy the same finished blueprint.
-      if (result && playerIndex != nil) {
-        script.raise_event(onStageBlueprintExport, { player_index: playerIndex, stack: this.actualStack })
-      }
     }
+    if (result) this.raiseSetupEvent(result)
 
     if (this.stagePlan.additionalBpStacks) {
       for (const stack of this.stagePlan.additionalBpStacks) {
         stack.set_stack(this.actualStack)
       }
     }
+  }
+
+  private raiseSetupEvent(result: BlueprintTakeResult): void {
+    const { stage, bbox, projectPlan } = this.stagePlan
+    if (projectPlan.playerIndex == nil) return
+    script.raise_event(onPlayerSetupBlueprint, {
+      player_index: projectPlan.playerIndex,
+      surface: stage.getSurface(),
+      area: bbox,
+      stack: this.actualStack,
+      entity_mapping: result.bpMapping,
+    })
   }
 
   title(): LocalisedString {

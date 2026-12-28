@@ -5,7 +5,6 @@
 
 import { LuaEntity, LuaPlayer, LuaSurface, SurfaceIndex } from "factorio:runtime"
 import expect from "tstl-expect"
-import { onStageBlueprintSetup } from "../../blueprints/blueprint-events"
 import {
   BlueprintSettingsTable,
   createBlueprintSettingsTable,
@@ -51,11 +50,6 @@ describe("in-item blueprint settings", () => {
   })
 
   test("can edit settings", () => {
-    let setupCalled = false
-    after_test(() => script.on_event(onStageBlueprintSetup, nil))
-    script.on_event(onStageBlueprintSetup, () => {
-      setupCalled = true
-    })
     const stack = editInItemBlueprintSettings(
       player,
       settings,
@@ -65,7 +59,6 @@ describe("in-item blueprint settings", () => {
       "Test",
     )!
     expect(stack).toBeAny()
-    expect(setupCalled).toBe(false)
     expect(stack.valid_for_read && stack.is_blueprint).toBe(true)
     const entities = stack.get_blueprint_entities()!
     expect(entities).toHaveLength(2)
