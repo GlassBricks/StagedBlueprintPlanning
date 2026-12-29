@@ -3,11 +3,13 @@ Version: 2.16.2
 Date: ????
   Minor features:
     - Deleting an entity with the button in the entity info GUI can now be undone.
+    - Excluding entities from blueprints, and cancelling that, can now be undone.
   Changes:
     - Undoing a stage move, a last stage change, or a stage delete now also restores the changes in other stages that it removed.
     - Undoing a stage move, a last stage change, or a force delete now does nothing if another entity is in the way, if the entity was deleted, or if stages were inserted or deleted since. Undoing a stage move no longer shows a message.
     - Undo items made by this mod before this update no longer do anything.
     - Undoing the deletion of an entity now restores everything about it: changes in later stages, last stage, exclusions from blueprints, and wires.
+    - The blueprint exclusion tool now ignores entities in stages before their first stage.
     - Removed settings remnants, as undo now replaces them. Building over a mined entity no longer restores its settings. Settings remnants in existing saves are deleted.
     - Imported and pasted entities no longer keep changes that have no effect, or that are in stages where the entity does not exist. Such changes are also removed from existing saves.
   Bugfixes:

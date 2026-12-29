@@ -159,25 +159,19 @@ addSelectionToolHandlers(Prototypes.ForceDeleteTool, {
   onAltSelected: forceDeleteToolUsed,
 })
 
-function onExcludeFromBlueprintsSelected(e: OnPlayerSelectedAreaEvent): void {
+function excludeFromBlueprintsToolUsed(e: OnPlayerSelectedAreaEvent, excluded: boolean): void {
   const stage = getStageAtSurface(e.surface.index)
   if (!stage) return
-  for (const entity of e.entities) {
-    stage.actions.onExcludeFromBlueprintsUsed(entity, stage.stageNumber, true)
-  }
-}
-
-function onExcludeFromBlueprintsAltSelected(e: OnPlayerSelectedAreaEvent): void {
-  const stage = getStageAtSurface(e.surface.index)
-  if (!stage) return
-  for (const entity of e.entities) {
-    stage.actions.onExcludeFromBlueprintsUsed(entity, stage.stageNumber, false)
-  }
+  const { stageNumber, actions } = stage
+  const records = collectRecords(e.entities, (entity) =>
+    actions.onExcludeFromBlueprintsUsed(entity, stageNumber, excluded),
+  )
+  pushModItem(stage.project, e.player_index, records)
 }
 
 addSelectionToolHandlers(Prototypes.ExcludeFromBlueprintsTool, {
-  onSelected: onExcludeFromBlueprintsSelected,
-  onAltSelected: onExcludeFromBlueprintsAltSelected,
+  onSelected: (e) => excludeFromBlueprintsToolUsed(e, true),
+  onAltSelected: (e) => excludeFromBlueprintsToolUsed(e, false),
 })
 
 function cutToolUsed(event: OnPlayerSelectedAreaEvent): void {
