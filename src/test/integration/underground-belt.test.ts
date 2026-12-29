@@ -301,6 +301,11 @@ describe("underground belt inconsistencies", () => {
       ctx.wp.updateAllHighlights(rightUnderground)
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
+    test("the broken underground stays broken if every stage is updated, as its neighbour is right", () => {
+      ctx.project.actions.transactions.markDirty(rightUnderground)
+      ctx.assertEntityCorrect(leftUnderground, false)
+      ctx.assertEntityCorrect(rightUnderground, 1)
+    })
     test("flipping an underground with a pair with error project.updates highlight on pair", () => {
       ctx.wp.getWorldEntity(leftUnderground, 1)!.rotate({ by_player: ctx.player })
       expect(leftUnderground).toMatchTable({
@@ -315,6 +320,19 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(leftUnderground, false)
       ctx.assertEntityCorrect(rightUnderground, false)
     })
+    if (!hasMiddle) {
+      test("flipping the broken underground at a higher stage is reverted, and it stays broken", () => {
+        ctx.wp.getWorldEntity(rightUnderground, 2)!.rotate({ by_player: ctx.player })
+        expect(leftUnderground).toMatchTable({ firstValue: { type: "input" }, direction: defines.direction.east })
+        expect(rightUnderground).toMatchTable({ firstValue: { type: "input" }, direction: defines.direction.west })
+        for (const stage of [1, 2]) {
+          expect(ctx.wp.getWorldEntity(leftUnderground, stage)).toMatchTable({ belt_to_ground_type: "input" })
+          expect(ctx.wp.getWorldEntity(rightUnderground, stage)).toMatchTable({ belt_to_ground_type: "output" })
+        }
+        ctx.assertEntityCorrect(leftUnderground, false)
+        ctx.assertEntityCorrect(rightUnderground, 1)
+      })
+    }
     test("flipping pair with broken underground at higher stage still disallows rotation", () => {
       const leftWorldEntity2 = ctx.wp.getWorldEntity(leftUnderground, 2)!
       leftWorldEntity2.rotate({ by_player: ctx.player })

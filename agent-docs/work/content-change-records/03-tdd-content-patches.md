@@ -602,7 +602,7 @@ undo of "fast-inserter over inserter"
 // src/project/ProjectTransactions.ts
 export class ProjectTransactions implements ContentObserver {
   constructor(world: WorldUpdater)
-  transaction(fn: () => void): void
+  transaction<T>(fn: () => T): T
   flush(): void
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void
   /** Without a stage: every stage. */
@@ -640,8 +640,8 @@ flush():
   world, because the content is not rolled back.
 - Discarding a stage inside a transaction raises an error: the stage numbers gathered so far would be wrong.
 - Deleting an entity also sets `wiresChanged`, for an entity deleted and put back in one transaction.
-- `onFlush` destroys first, then updates entities, then wires, then highlights, as
-  `rebuildAllEntitiesTogether` does for a train today.
+- `onFlush` destroys first, then updates entities, then wires, then highlights. So all carriages of a train are gone
+  before any is built again.
 - `worldUpdatesBlocked` makes `onFlush` skip what the observer callbacks skip today.
 - `batch` and its bookkeeping leave `ProjectContent`; its five callers use `transaction`.
 

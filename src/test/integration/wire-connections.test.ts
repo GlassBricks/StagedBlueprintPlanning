@@ -45,6 +45,15 @@ describe("poles and wire connections", () => {
     ctx.assertEntityCorrect(pole2, false)
   })
 
+  test("saves initial cable connections to poles in the same and in a higher stage", () => {
+    const sameStage = setupPole(3, { position: pos.minus(Pos(0, 7)) })
+    const higherStage = setupPole(4, { position: pos.plus(Pos(0, 7)) })
+    const pole = setupPole(3, { position: pos })
+    expect(pole.wireConnections?.get(sameStage)).toBeAny()
+    expect(pole.wireConnections?.get(higherStage)).toBeAny()
+    for (const each of [sameStage, higherStage, pole]) ctx.assertEntityCorrect(each, false)
+  })
+
   function disconnectPole(pole1: LuaEntity, pole2: LuaEntity) {
     pole1
       .get_wire_connector(defines.wire_connector_id.pole_copper, false)!
@@ -165,6 +174,33 @@ describe("circuit connections", () => {
     ctx.assertEntityCorrect(pole1, false)
     ctx.assertEntityCorrect(pole2, false)
     ctx.assertEntityCorrect(pole3, false)
+  })
+
+  test("paste changed settings and a wire over existing entities", () => {
+    const name = "iron-chest"
+    const { circuit_red } = defines.wire_connector_id
+    const pos2 = pos.plus(Pos(3, 0))
+    const entity1 = ctx.buildEntity(2, { name, position: pos })
+    const entity2 = ctx.buildEntity(2, { name, position: pos2 })
+
+    const stack = ctx.player.cursor_stack!
+    stack.set_stack("blueprint")
+    const settings = { name, bar: 5 }
+    stack.set_blueprint_entities([
+      { ...settings, entity_number: 1, position: pos, wires: [[1, circuit_red, 2, circuit_red]] },
+      { ...settings, entity_number: 2, position: pos2, wires: [[2, circuit_red, 1, circuit_red]] },
+    ])
+    ctx.player.teleport([0, 0], ctx.surfaces[2])
+    ctx.player.build_from_cursor({ position: pos.plus(Pos(1.5, 0)) })
+
+    for (const entity of [entity1, entity2]) expect(entity.getStageDiff(3)).toMatchTable({ bar: 5 })
+    expect(entity1.wireConnections?.get(entity2)).toBeAny()
+    for (const stage of $range(2, 6)) {
+      const connector = ctx.wp.getWorldEntity(entity1, stage)!.get_wire_connector(circuit_red, false)
+      expect(connector?.connections.map((connection) => connection.target.owner)).toEqual([
+        ctx.wp.getWorldEntity(entity2, stage),
+      ])
+    }
   })
 
   test("paste new poles with wires creates wire connections", () => {

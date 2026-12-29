@@ -81,13 +81,11 @@ export class ProjectActions {
     stage: StageNumber,
     byPlayer: PlayerIndex | nil,
   ): FirstStageRecord | nil {
-    this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, luaEntity)
-    if (stage >= projectEntity.firstStage) {
-      this.worldPresenter.refreshEntity(projectEntity, stage)
-      return nil
-    } else {
-      return this.onPreviewReplaced(projectEntity, stage, byPlayer)
-    }
+    return this.transactions.transaction(() => {
+      this.transactions.adopt(projectEntity, stage, luaEntity)
+      if (stage < projectEntity.firstStage) return this.onPreviewReplaced(projectEntity, stage, byPlayer)
+      this.transactions.markDirty(projectEntity, stage)
+    })
   }
 
   private onPreviewReplaced(
@@ -98,7 +96,7 @@ export class ProjectActions {
     const oldStage = entity.firstStage
     const [, record] = this.content.setEntityFirstStage(entity, stage)
     if (!record) {
-      this.worldPresenter.rebuildEntity(entity, stage)
+      this.transactions.markForRebuild(entity, stage)
       return nil
     }
 
@@ -138,9 +136,10 @@ export class ProjectActions {
     UgActions.fixNewUndergroundBelt(this.content, internalEntity, entity, stage)
 
     const projectEntity: ProjectEntity = internalEntity
-    this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, entity)
-    this.content.addEntity(projectEntity)
-    this.saveWiresOfAddedEntity(projectEntity, stage)
+    this.transactions.transaction(() => {
+      this.content.addEntity(projectEntity)
+      this.adoptAddedEntity(projectEntity, stage, entity)
+    })
 
     return projectEntity
   }
@@ -152,18 +151,17 @@ export class ProjectActions {
 
     UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
 
-    // Before it is in the content, which would otherwise build another world entity.
-    this.worldPresenter.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
-    if (!this.content.undo(record)) {
-      this.worldPresenter.forgetWorldEntity(entity, stage)
-      return false
-    }
-    this.saveWiresOfAddedEntity(entity, stage)
-    return true
+    return this.transactions.transaction(() => {
+      if (!this.content.undo(record)) return false
+      this.adoptAddedEntity(entity, stage, luaEntity)
+      return true
+    })
   }
 
-  /** Saves the wires that Factorio connected by itself. */
-  private saveWiresOfAddedEntity(entity: ProjectEntity, stage: StageNumber): void {
+  /** Also saves the wires that Factorio connected by itself, for which the world entities of later stages must exist. */
+  private adoptAddedEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
+    this.transactions.adopt(entity, stage, luaEntity)
+    this.transactions.flush()
     saveWireConnections(this.content, entity, stage, entity.lastStageWith(this.settings), this.worldPresenter)
   }
 
@@ -178,7 +176,8 @@ export class ProjectActions {
     const firstStage = projectEntity.firstStage
     if (firstStage != stage) {
       if (firstStage < stage) {
-        this.worldPresenter.rebuildEntity(projectEntity, stage)
+        // The old world entity still exists while the event runs.
+        this.transactions.markForRebuild(projectEntity, stage)
       }
       return nil
     }
@@ -203,19 +202,21 @@ export class ProjectActions {
       return this.handlePasteValue(entity, stage, previousDirection, byPlayer, stagedInfo, items)
     }
 
-    const projectEntity = this.getCompatibleAtCurrentStageOrAdd(
-      entity,
-      stage,
-      previousDirection,
-      byPlayer,
-      stagedInfo,
-      items,
-    )
-    if (!projectEntity) return
+    return this.transactions.transaction(() => {
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(
+        entity,
+        stage,
+        previousDirection,
+        byPlayer,
+        stagedInfo,
+        items,
+      )
+      if (!projectEntity) return
 
-    const result = this.tryUpdateEntityFromWorld(projectEntity, stage, items)
-    notifyIfUpdateError(result, projectEntity, byPlayer)
-    return projectEntity
+      const result = this.tryUpdateEntityFromWorld(projectEntity, stage, items)
+      notifyIfUpdateError(result, projectEntity, byPlayer)
+      return projectEntity
+    })
   }
 
   private handlePasteValue(
@@ -232,12 +233,17 @@ export class ProjectActions {
       return nil
     }
 
-    this.worldPresenter.replaceWorldOrPreviewEntity(compatible, stage, entity)
-    const result = this.setValueFromStagedInfo(compatible, stagedInfo, items, entity)
-    notifyIfMoveError(result, compatible, byPlayer)
+    this.transactions.transaction(() => {
+      this.transactions.adopt(compatible, stage, entity)
+      const result = this.setValueFromStagedInfo(compatible, stagedInfo, items, entity)
+      // The world has what was pasted, but the content does not.
+      if (result != StageMoveResult.Updated) this.transactions.markDirty(compatible, stage)
+      notifyIfMoveError(result, compatible, byPlayer)
+    })
     return compatible
   }
 
+  /** Adopts `worldEntity`, so what follows must be in the same transaction. */
   private getCompatibleAtCurrentStageOrAdd(
     worldEntity: LuaEntity,
     stage: StageNumber,
@@ -257,7 +263,7 @@ export class ProjectActions {
       return nil
     }
 
-    this.worldPresenter.replaceWorldOrPreviewEntity(compatible, stage, worldEntity)
+    this.transactions.adopt(compatible, stage, worldEntity)
     return compatible
   }
 
@@ -328,7 +334,7 @@ export class ProjectActions {
             this.content.setInserterPositions(entity, pickup, drop)
           }
         } else {
-          this.worldPresenter.refreshEntity(entity, stage)
+          this.transactions.markDirty(entity, stage)
           result = EntityUpdateResult.CannotRotate
           return
         }
@@ -348,7 +354,7 @@ export class ProjectActions {
       }
 
       if (entity.getUnstagedValue(stage)?.items) {
-        this.worldPresenter.refreshEntity(entity, stage)
+        this.transactions.markDirty(entity, stage)
       }
     })
     return result
@@ -383,10 +389,10 @@ export class ProjectActions {
     previousDirection: defines.direction,
     byPlayer: PlayerIndex | nil,
   ): void {
-    const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, previousDirection, byPlayer)
-    if (projectEntity) {
-      this.handleRotate(projectEntity, stage, byPlayer)
-    }
+    this.transactions.transaction(() => {
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, previousDirection, byPlayer)
+      if (projectEntity) this.handleRotate(projectEntity, stage, byPlayer)
+    })
   }
 
   private handleRotate(projectEntity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
@@ -394,6 +400,8 @@ export class ProjectActions {
     notifyIfUpdateError(result, projectEntity, byPlayer)
 
     if (projectEntity.isUndergroundBelt()) {
+      // The rotation can replace the world entity, and change what it is paired with.
+      this.transactions.flush()
       const freshWorldEntity = this.worldPresenter.getWorldEntity(projectEntity, stage)
       if (!freshWorldEntity) return
       const worldPair = freshWorldEntity.underground_belt_neighbour
@@ -413,18 +421,20 @@ export class ProjectActions {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
     if (!projectEntity || !projectEntity.isUndergroundBelt()) return
     if (!entity.rotate()) return
-    this.handleRotate(projectEntity, stage, byPlayer)
+    this.transactions.transaction(() => this.handleRotate(projectEntity, stage, byPlayer))
   }
 
   // === Wires ===
 
   onWiresPossiblyUpdated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
-    const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
-    if (!projectEntity) return
-    const result = this.updateWiresFromWorld(projectEntity, stage)
-    if (result != "updated" && result != "no-change") {
-      assertNever(result)
-    }
+    this.transactions.transaction(() => {
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
+      if (!projectEntity) return
+      const result = this.updateWiresFromWorld(projectEntity, stage)
+      if (result != "updated" && result != "no-change") {
+        assertNever(result)
+      }
+    })
   }
 
   private updateWiresFromWorld(entity: ProjectEntity, stage: StageNumber): WireUpdateResult {
@@ -436,12 +446,14 @@ export class ProjectActions {
   // === Upgrade ===
 
   onEntityMarkedForUpgrade(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
-    const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
-    if (!projectEntity) return
-
-    const result = this.tryUpgradeEntityFromWorld(projectEntity, stage)
-    notifyIfUpdateError(result, projectEntity, byPlayer)
-    if (entity.valid) entity.cancel_upgrade(entity.force)
+    const isHandled = this.transactions.transaction(() => {
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
+      if (!projectEntity) return false
+      const result = this.tryUpgradeEntityFromWorld(projectEntity, stage)
+      notifyIfUpdateError(result, projectEntity, byPlayer)
+      return true
+    })
+    if (isHandled && entity.valid) entity.cancel_upgrade(entity.force)
   }
 
   // === Tools ===
@@ -449,7 +461,7 @@ export class ProjectActions {
   onCleanupToolUsed(entity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
     if (existing && this.worldPresenter.hasErrorAt(existing, stage)) {
-      this.worldPresenter.refreshAllEntities(existing)
+      this.transactions.markDirty(existing)
     }
   }
 
@@ -460,8 +472,7 @@ export class ProjectActions {
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
-    if (!existing) return
-    this.worldPresenter.refreshEntity(existing, stage)
+    if (existing) this.transactions.markDirty(existing, stage)
   }
 
   onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber): DeleteRecord | nil {
@@ -471,9 +482,7 @@ export class ProjectActions {
 
   onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
-    if (projectEntity) {
-      this.worldPresenter.deleteEntityAtStage(projectEntity, stage)
-    }
+    if (projectEntity) this.transactions.markMissing(projectEntity, stage)
   }
 
   // === Staged info / value ===
@@ -542,17 +551,22 @@ export class ProjectActions {
     const stage = entity.firstStage
     const luaEntity = this.worldPresenter.getWorldEntity(entity, stage)
     if (!luaEntity) {
-      this.worldPresenter.refreshEntity(entity, stage)
+      this.transactions.markDirty(entity, stage)
       return
     }
 
     const train = luaEntity.train
-    if (train) {
-      const projectEntities = train.carriages.map((e) => this.content.findCompatibleWithLuaEntity(e, nil, stage)!)
-      this.worldPresenter.rebuildAllEntitiesTogether(projectEntities)
-    } else {
-      this.worldPresenter.rebuildEntity(entity, stage)
+    if (!train) {
+      this.transactions.markForRebuild(entity, stage)
+      return
     }
+    // Together, so that all carriages are out of the way before any is built.
+    this.transactions.transaction(() => {
+      for (const carriage of train.carriages) {
+        const projectEntity = this.content.findCompatibleWithLuaEntity(carriage, nil, stage)
+        if (projectEntity) this.transactions.markForRebuild(projectEntity, stage)
+      }
+    })
   }
 
   setVehicleLocationHere(entity: MovableProjectEntity): void {
@@ -667,11 +681,10 @@ export class ProjectActions {
   }
 
   rebuildEntity(worldEntity: LuaEntity, stageNumber: StageNumber): void {
-    const projectEntity = this.getCompatibleAtCurrentStageOrAdd(worldEntity, stageNumber, nil, nil)
-    if (projectEntity) {
-      this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stageNumber, worldEntity)
-      this.worldPresenter.rebuildEntity(projectEntity, stageNumber)
-    }
+    this.transactions.transaction(() => {
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(worldEntity, stageNumber, nil, nil)
+      if (projectEntity) this.transactions.markForRebuild(projectEntity, stageNumber)
+    })
   }
 
   resyncWithWorld(): void {
@@ -682,9 +695,9 @@ export class ProjectActions {
 
   onSurfaceCleared(stage: StageNumber): void {
     const area = this.content.computeBoundingBox()
-    for (const entity of this.content.allEntities()) {
-      this.worldPresenter.deleteEntityAtStage(entity, stage)
-    }
+    this.transactions.transaction(() => {
+      for (const entity of this.content.allEntities()) this.transactions.markMissing(entity, stage)
+    })
     if (area) prepareArea(this.surfaces.getSurface(stage)!, area)
   }
 

@@ -82,8 +82,26 @@
   about the same.
 - Not tested: the changed 2.14.0 and 2.2.0 migrations, because the oldest test save is from 2.15.0.
 
+## Phase 11
+
+- `resetUnderground`, `rebuildAllEntitiesTogether` and `deleteEntityAtStage` are already gone, as nothing used them after
+  their call sites changed.
+- `applyPastedEntity` opens a transaction around the settings and the wires of a pasted entity. Otherwise the update after
+  the settings removes the wires before they are saved.
+- Where a rotation is refused but this end already matches the content, the pair is marked dirty, not this end. Resetting
+  the pair flips both.
+- Marks do nothing while world updates are blocked during a resync, as those stages are rebuilt afterwards.
+- `src/project/index.ts` (6b's migration) still calls `worldPresentation.refreshAllEntities`, so 12a can only take it out
+  of the `WorldPresenter` interface.
+- Six older bugs are fixed on the way; see `src/changelog.txt`.
+- Median time for 3000 entities over 5 stages, before and after: stage delete 77 -> 66 ms for wired poles and 63 -> 57 ms
+  for inserters. The rest differs by no more than the noise.
+
 ## Follow-ups
 
+- Resetting a train of 3 carriages leaves the third uncoupled. This was so before this work.
+- Pasting an upgraded entity over an existing one loses the paste's wires. This was so before this work.
+- Refreshing one stage can also update later stages, without their wires. This was so before this work.
 - Undoing a force delete of a train together with its rails may try to build the train before the rails. This was so
   before this work. Found by reading the code; not tested.
 - **To decide:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an exclusion

@@ -8,7 +8,6 @@ import {
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../entity/ProjectEntity"
-import { forceFlipUnderground } from "../../entity/save-load"
 import { findUndergroundPair, undergroundCanReach } from "../../entity/underground-belt"
 import { ProjectTransactions } from "../ProjectTransactions"
 import { WorldPresenter } from "../WorldPresentation"
@@ -20,6 +19,16 @@ interface UndergroundBeltContext {
   readonly worldPresenter: WorldPresenter
 }
 
+/** Refreshes a belt after the changes so far, as whether it can be flipped depends on the other end in the world. */
+function refreshAfterChanges(
+  ctx: UndergroundBeltContext,
+  entity: UndergroundBeltProjectEntity,
+  stage: StageNumber,
+): void {
+  ctx.transactions.flush()
+  ctx.worldPresenter.refreshEntity(entity, stage)
+}
+
 function updatePair(
   ctx: UndergroundBeltContext,
   entity1: UndergroundBeltProjectEntity,
@@ -27,8 +36,8 @@ function updatePair(
   entity2: UndergroundBeltProjectEntity,
   entity2Stage: StageNumber,
 ): void {
-  ctx.worldPresenter.refreshEntity(entity1, entity1Stage)
-  ctx.worldPresenter.refreshEntity(entity2, entity2Stage)
+  refreshAfterChanges(ctx, entity1, entity1Stage)
+  refreshAfterChanges(ctx, entity2, entity2Stage)
 }
 
 function handleUndergroundFlippedBack(
@@ -40,16 +49,18 @@ function handleUndergroundFlippedBack(
   pair: UndergroundBeltProjectEntity | nil,
 ): EntityUpdateResult {
   if (!pair) {
-    ctx.worldPresenter.refreshEntity(entity, stage)
+    ctx.transactions.markDirty(entity, stage)
     return EntityUpdateResult.NoChange
   }
   if (pair.direction == targetDirection) {
-    updatePair(ctx, entity, entity.firstStage, pair, pair.firstStage)
+    ctx.transactions.markDirty(entity, entity.firstStage)
+    ctx.transactions.markDirty(pair, pair.firstStage)
     return EntityUpdateResult.NoChange
   }
   const rotateAllowed = stage == entity.firstStage || pair.firstStage == stage
   if (!rotateAllowed) {
-    forceFlipUnderground(worldEntity)
+    // This entity now matches the content, so its pair does not, and resetting that flips both back.
+    ctx.transactions.markDirty(pair, stage)
     return EntityUpdateResult.CannotRotate
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
@@ -85,7 +96,7 @@ function doUndergroundBeltUpdate(
   if (rotated) {
     const rotateAllowed = isSelfOrPairFirstStage
     if (!rotateAllowed) {
-      ctx.worldPresenter.resetUnderground(thisUg, stage)
+      ctx.transactions.markDirty(thisUg, stage)
       return EntityUpdateResult.CannotRotate
     }
 
@@ -128,10 +139,10 @@ function doUndergroundBeltUpdate(
   }
 
   if (cannotUpgradeChangedPair && !rotated) {
-    ctx.worldPresenter.refreshEntity(thisUg, stage)
-    if (pair) ctx.worldPresenter.refreshEntity(pair, stage)
+    ctx.transactions.markDirty(thisUg, stage)
+    if (pair) ctx.transactions.markDirty(pair, stage)
   } else if (!pair) {
-    ctx.worldPresenter.refreshEntity(thisUg, applyStage)
+    refreshAfterChanges(ctx, thisUg, applyStage)
   } else {
     updatePair(ctx, thisUg, applyStage, pair, pairApplyStage)
   }
@@ -149,6 +160,7 @@ export function handleUndergroundBeltUpdate(
   const pair = findUndergroundPair(ctx.content, entity, stage)
   const updateResult = doUndergroundBeltUpdate(ctx, entity, worldEntity, pair, stage, targetDirection, targetUpgrade)
 
+  ctx.transactions.flush()
   const newWorldEntity = ctx.worldPresenter.getWorldEntity(entity, stage)
   if (newWorldEntity) {
     const worldPair = newWorldEntity.underground_belt_neighbour

@@ -10,7 +10,7 @@ import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { checkForEntityUpdates } from "../../project/event-handlers"
-import { createRollingStock } from "../entity/createRollingStock"
+import { createRollingStock, createRollingStocks } from "../entity/createRollingStock"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -77,6 +77,29 @@ describe("train entities", () => {
     expect(entity.firstValue.quality).toBe("uncommon")
     expect(ctx.wp.getWorldEntity(entity, 3)!.quality.name).toBe("uncommon")
     assertTrainEntityCorrect(entity, false)
+  })
+
+  test("resetVehicleLocation moves all carriages of a train back", () => {
+    const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
+    const entities = carriages.map((carriage) => ctx.project.actions.addNewEntity(carriage, 3) as MovableProjectEntity)
+    const originalPositions = carriages.map((carriage) => carriage.position)
+
+    const train = carriages[0].train!
+    train.manual_mode = true
+    train.speed = 0.2
+    after_ticks(20, () => {
+      expect(carriages[0].position).not.toEqual(originalPositions[0])
+      // Less than a carriage length, so that each is in the way of another.
+      expect(math.abs(carriages[0].position.x - originalPositions[0].x)).toBeLessThan(6)
+
+      ctx.project.actions.resetVehicleLocation(entities[1])
+
+      const newCarriages = entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!)
+      expect(newCarriages.map((carriage) => carriage.position)).toEqual(originalPositions)
+      expect(newCarriages[0].train!.carriages).toHaveLength(2)
+      expect(carriages.map((carriage) => carriage.valid)).toEqual([false, false])
+      for (const entity of entities) assertTrainEntityCorrect(entity, false)
+    })
   })
 
   test("resetVehicleLocation preserves preview entities at earlier stages", () => {

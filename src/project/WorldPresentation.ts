@@ -29,7 +29,7 @@ import { withTileEventsDisabled } from "../tiles/tile-events"
 import { EntityHighlights, HasErrorAt, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { ProjectSettings } from "./ProjectSettings"
-import type { PendingUpdate, WorldUpdater } from "./ProjectTransactions"
+import type { PendingUpdate, StageMark, WorldUpdater } from "./ProjectTransactions"
 
 export interface WorldEntityLookup {
   getWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): LuaEntity | nil
@@ -39,17 +39,12 @@ export interface WorldEntityLookup {
 
 export interface WorldPresenter extends WorldEntityLookup {
   replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void
-  /** Does not destroy the world entity. */
-  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void
 
   rebuildStage(stage: StageNumber): void
   rebuildAllStages(): void
   rebuildEntity(entity: ProjectEntity, stage: StageNumber): void
-  rebuildAllEntitiesTogether(entities: ProjectEntity[]): void
   refreshEntity(entity: ProjectEntity, stage: StageNumber): void
   refreshAllEntities(entity: ProjectEntity): void
-  deleteEntityAtStage(entity: ProjectEntity, stage: StageNumber): void
-  resetUnderground(entity: ProjectEntity, stage: StageNumber): void
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil
 
@@ -124,6 +119,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
   // === WorldUpdater ===
 
+  adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): boolean {
+    const isNew = this.getWorldOrPreviewEntity(entity, stage) != luaEntity
+    this.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
+    return isNew
+  }
+
   /**
    * Finishes each step for all entities before the next, as entities can be in each other's way, and wires and errors
    * depend on other entities.
@@ -137,8 +138,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     for (const [entity, update] of updates) {
       if (!content.hasEntity(entity)) {
         this.deleteWorldEntities(entity, affectedPairs)
-      } else if (update.lastStageChanged && !worldUpdatesBlocked) {
-        this.destroyStagesPastLast(entity, update.oldLastStage)
+      } else if (!worldUpdatesBlocked) {
+        this.destroyOutdatedStages(entity, update)
       }
     }
 
@@ -208,10 +209,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     if (luaEntity && movableTypes.has(luaEntity.type)) {
       registerEntity(luaEntity, entity)
     }
-  }
-
-  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void {
-    this.entityStorage.forget(entity, "worldOrPreviewEntity", stage)
   }
 
   private destroyWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): void {
@@ -292,33 +289,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.refreshWorldEntityAtStage(entity, stage)
   }
 
-  rebuildAllEntitiesTogether(entities: ProjectEntity[]): void {
-    for (const entity of entities) this.destroyAllWorldOrPreviewEntities(entity)
-    for (const entity of entities) this.updateWorldEntities(entity, 1)
-  }
-
   refreshEntity(entity: ProjectEntity, stage: StageNumber): void {
     this.refreshWorldEntityAtStage(entity, stage)
   }
 
   refreshAllEntities(entity: ProjectEntity): void {
     this.updateWorldEntities(entity, 1)
-  }
-
-  deleteEntityAtStage(entity: ProjectEntity, stage: StageNumber): void {
-    const previewName = Prototypes.PreviewEntityPrefix + entity.getPropAtStage(stage, "name")[0]
-    this.makePreviewEntity(stage, entity, entity.getPreviewDirection(), previewName)
-    this.highlights.updateAllHighlights(entity)
-  }
-
-  resetUnderground(entity: ProjectEntity, stage: StageNumber): void {
-    const ubEntity = entity as UndergroundBeltProjectEntity
-    const worldEntity = this.getWorldOrPreviewEntity(ubEntity, stage)
-    if (worldEntity && worldEntity.belt_to_ground_type != ubEntity.firstValue.type) {
-      forceFlipUnderground(worldEntity)
-    }
-    this.updateWorldEntitiesInRange(ubEntity, stage, stage)
-    this.highlights.updateAllHighlights(ubEntity)
   }
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil {
@@ -402,6 +378,15 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
   // === Private helpers ===
 
+  private destroyOutdatedStages(entity: ProjectEntity, { lastStageChanged, oldLastStage, marks }: PendingUpdate): void {
+    if (lastStageChanged) this.destroyStagesPastLast(entity, oldLastStage)
+    if (!marks) return
+    for (const [stage, mark] of marks) {
+      const isOutdated = mark == "rebuild" || (mark == "missing" && this.getWorldEntity(entity, stage))
+      if (isOutdated) this.destroyWorldOrPreviewEntity(entity, stage)
+    }
+  }
+
   private destroyStagesPastLast(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
     const { lastStage } = entity
     if (lastStage == nil) return
@@ -413,16 +398,39 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   private updateChangedStages(entity: ProjectEntity, update: PendingUpdate): void {
     const startStage = update.added ? 1 : getFirstOutdatedStage(update)
     const lastStage = entity.lastStageWith(this.settings)
-    if (startStage && startStage <= lastStage) this.updateWorldEntitiesInRange(entity, startStage, lastStage)
+    const { marks } = update
+    if (startStage && startStage <= lastStage) this.updateWorldEntitiesInRange(entity, startStage, lastStage, marks)
+
+    if (!marks) return
+    for (const [stage] of marks) {
+      const isUpdated = startStage != nil && startStage <= stage && stage <= lastStage
+      if (isUpdated) continue
+      if (entity.isUndergroundBelt()) this.forceUndergroundType(entity, stage)
+      this.updateStage(entity, stage, marks)
+    }
+  }
+
+  /** An ordinary update leaves a belt of the wrong type if its neighbour in the world is right. */
+  private forceUndergroundType(entity: UndergroundBeltProjectEntity, stage: StageNumber): void {
+    const worldEntity = this.getWorldEntity(entity, stage)
+    if (!worldEntity || worldEntity.belt_to_ground_type == entity.firstValue.type) return
+    const worldNeighbor = worldEntity.underground_belt_neighbour
+    forceFlipUnderground(worldEntity)
+    const neighbor = worldNeighbor && this.content.findCompatibleWithLuaEntity(worldNeighbor, nil, stage)
+    if (neighbor) this.highlights.updateAllHighlights(neighbor)
   }
 
   /** Keeps the wires that Factorio connected by itself to an added entity, as the action saves them afterwards. */
   private updateChangedWires(entity: ProjectEntity, update: PendingUpdate): void {
-    if (update.wiresChanged) {
-      this.updateWires(entity, entity.firstStage)
-    } else if (!update.added) {
-      const startStage = getFirstOutdatedStage(update)
-      if (startStage) this.updateWires(entity, startStage)
+    if (update.wiresChanged) return this.updateWires(entity, entity.firstStage)
+    if (update.added) return
+
+    const startStage = getFirstOutdatedStage(update)
+    if (startStage) this.updateWires(entity, startStage)
+
+    if (!update.marks) return
+    for (const [stage] of update.marks) {
+      if (!startStage || stage < startStage) updateWireConnectionsAtStage(this.content, entity, stage, this)
     }
   }
 
@@ -452,7 +460,13 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     entity.destructible = false
   }
 
-  private updateWorldEntitiesInRange(entity: ProjectEntity, startStage: StageNumber, endStage: StageNumber): boolean {
+  /** Makes a preview where the entity is marked as missing. */
+  private updateWorldEntitiesInRange(
+    entity: ProjectEntity,
+    startStage: StageNumber,
+    endStage: StageNumber,
+    marks?: ReadonlyLuaMap<StageNumber, StageMark>,
+  ): boolean {
     assert(startStage >= 1)
     const { firstStage, lastStage, direction } = entity
     const previewDirection = entity.getPreviewDirection()
@@ -468,6 +482,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     let updatedNeighbors: LuaSet<ProjectEntity> | nil
 
     let lastUnstagedValue: UnstagedEntityProps | nil = nil
+    let changedSinceLastBuilt = false
     for (const [stage, value, diffChanged] of entity.iterateValues(startStage, endStage)) {
       const surface = this.surfaces.getSurface(stage)!
       let existing = this.getWorldOrPreviewEntity(entity, stage)
@@ -481,10 +496,10 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       const existingNormalEntity = !wasPreviewEntity && existing
 
       const unstagedValue = entity.getUnstagedValue(stage)
-      const actuallyChanged = diffChanged || !deepCompare(lastUnstagedValue, unstagedValue)
+      changedSinceLastBuilt ||= diffChanged || !deepCompare(lastUnstagedValue, unstagedValue)
       lastUnstagedValue = unstagedValue
 
-      if (value != nil) {
+      if (value != nil && marks?.get(stage) != "missing") {
         let luaEntity: LuaEntity | nil
         if (existingNormalEntity) {
           let updatedNeighbor: ProjectEntity | nil
@@ -493,15 +508,16 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
             value,
             unstagedValue,
             direction,
-            actuallyChanged,
+            changedSinceLastBuilt,
           )
           if (updatedNeighbor) {
             updatedNeighbors ??= new LuaSet()
             updatedNeighbors.add(updatedNeighbor)
           }
         } else {
-          luaEntity = createEntity(surface, entity.position, direction, value, unstagedValue, actuallyChanged)
+          luaEntity = createEntity(surface, entity.position, direction, value, unstagedValue, changedSinceLastBuilt)
         }
+        changedSinceLastBuilt = false
 
         if (luaEntity) {
           WorldPresentation.setEntityUpdateable(luaEntity, stage == firstStage)
@@ -539,24 +555,26 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   private refreshWorldEntityAtStage(entity: ProjectEntity, stage: StageNumber): void {
+    this.updateStage(entity, stage)
+    if (!entity.isInStage(stage)) return
+    updateWireConnectionsAtStage(this.content, entity, stage, this)
+    this.highlights.updateAllHighlights(entity)
+  }
+
+  /** Does not update wires or highlights. */
+  private updateStage(entity: ProjectEntity, stage: StageNumber, marks?: ReadonlyLuaMap<StageNumber, StageMark>): void {
     if (entity.isPastLastStage(stage)) {
       this.destroyWorldOrPreviewEntity(entity, stage)
-      return
-    }
-
-    if (!entity.isInStage(stage)) {
+    } else if (entity.isInStage(stage) && marks?.get(stage) != "missing") {
+      this.updateWorldEntitiesInRange(entity, stage, stage, marks)
+    } else {
       this.makePreviewEntity(
         stage,
         entity,
         entity.getPreviewDirection(),
         Prototypes.PreviewEntityPrefix + entity.getPropAtStage(stage, "name")[0],
       )
-      return
     }
-
-    this.updateWorldEntitiesInRange(entity, stage, stage)
-    updateWireConnectionsAtStage(this.content, entity, stage, this)
-    this.highlights.updateAllHighlights(entity)
   }
 
   private addUndergroundPairs(entity: ProjectEntity, pairs: LuaSet<ProjectEntity>): void {

@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import expect from "tstl-expect"
+import { LuaEntity } from "factorio:runtime"
+import expect, { mock } from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Events } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { BBox, Pos } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -15,6 +16,84 @@ const pos2 = Pos(12.5, 10.5)
 
 describe("selection-tools", () => {
   const ctx = setupEntityIntegrationTest()
+
+  type SelectionEvent =
+    | "on_player_selected_area"
+    | "on_player_alt_selected_area"
+    | "on_player_reverse_selected_area"
+    | "on_player_alt_reverse_selected_area"
+
+  function select(event: SelectionEvent, item: string, stage: number, entities: LuaEntity[]): void {
+    getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = 4
+    Events.raiseFakeEventNamed(event, {
+      player_index: ctx.player.index,
+      item,
+      entities,
+      tiles: [],
+      surface: ctx.surfaces[stage - 1],
+      area: BBox.around(pos, 10),
+    })
+  }
+
+  describe("a selection updates the world once", () => {
+    test.each<[SelectionEvent, string]>([
+      ["on_player_alt_selected_area", Prototypes.StageMoveTool],
+      ["on_player_reverse_selected_area", Prototypes.StageMoveTool],
+      ["on_player_selected_area", Prototypes.StageDeconstructTool],
+      ["on_player_reverse_selected_area", Prototypes.StageDeconstructTool],
+      ["on_player_selected_area", Prototypes.ExcludeFromBlueprintsTool],
+      ["on_player_selected_area", Prototypes.ForceDeleteTool],
+      ["on_player_selected_area", Prototypes.StagedCutTool],
+    ])("%s with %s", (event, item) => {
+      const entities = [ctx.buildEntity(2, { position: pos }), ctx.buildEntity(2, { position: pos2 })]
+      const onFlush = mock.on(ctx.wp, "onFlush")
+
+      select(
+        event,
+        item,
+        3,
+        entities.map((e) => ctx.wp.getWorldEntity(e, 3)!),
+      )
+
+      expect(onFlush).toHaveBeenCalledTimes(1)
+      for (const entity of entities) {
+        if (ctx.project.content.hasEntity(entity)) ctx.assertEntityCorrect(entity, false)
+        else ctx.assertEntityNotPresent(entity)
+      }
+    })
+
+    test("cleanup tool", () => {
+      const blockers = [pos, pos2].map((position) => ctx.createEntity(4, { name: "stone-wall", position }))
+      const entities = [ctx.buildEntity(3, { position: pos }), ctx.buildEntity(3, { position: pos2 })]
+      for (const blocker of blockers) blocker.destroy()
+      const onFlush = mock.on(ctx.wp, "onFlush")
+
+      select(
+        "on_player_selected_area",
+        Prototypes.CleanupTool,
+        4,
+        entities.map((e) => ctx.wp.getWorldOrPreviewEntity(e, 4)!),
+      )
+
+      expect(onFlush).toHaveBeenCalledTimes(1)
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("filtered stage move tool, for each entity", () => {
+      const entity = ctx.buildEntity(2, { name: "car" })
+      getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = 4
+      ctx.player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+      const onFlush = mock.on(ctx.wp, "onFlush")
+
+      Events.raiseFakeEventNamed("on_marked_for_deconstruction", {
+        entity: ctx.wp.getWorldEntity(entity, 2)!,
+        player_index: ctx.player.index,
+      })
+
+      expect(entity.firstStage).toBe(4)
+      expect(onFlush).toHaveBeenCalledTimes(1)
+    })
+  })
 
   describe("cleanup tool", () => {
     test("fixes error entity", () => {
@@ -54,6 +133,19 @@ describe("selection-tools", () => {
       pressUndo(ctx.player)
       ctx.assertEntityCorrect(entity1, false)
       ctx.assertEntityCorrect(entity2, false)
+    })
+
+    test.each([false, true])("deletes entities of different stages at the same position, reversed: %s", (reversed) => {
+      const earlier = ctx.buildEntity(1, { name: "iron-chest" })
+      ctx.project.content.setEntityLastStage(earlier, 2)
+      const later = ctx.buildEntity(4, { name: "steel-chest" })
+      const selected = [ctx.wp.getWorldEntity(earlier, 2)!, ctx.wp.getWorldOrPreviewEntity(later, 2)!]
+      if (reversed) selected.reverse()
+
+      select("on_player_selected_area", Prototypes.ForceDeleteTool, 2, selected)
+
+      ctx.assertEntityNotPresent(earlier)
+      ctx.assertEntityNotPresent(later)
     })
   })
 

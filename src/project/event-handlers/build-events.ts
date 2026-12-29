@@ -31,21 +31,25 @@ function applyPastedEntity(
   stagedInfo: StageInfoExport | nil,
   items: BlueprintInsertPlan[] | nil,
 ): void {
-  const projectEntity = stage.actions.onEntityPossiblyUpdated(
-    entity,
-    stage.stageNumber,
-    previousDirection,
-    player,
-    stagedInfo,
-    items,
-  )
-  let worldEntity: LuaEntity | nil = entity
-  if (!entity.valid && projectEntity) {
-    worldEntity = stage.project.worldPresentation.getWorldEntity(projectEntity, stage.stageNumber)
-  }
-  if (worldEntity?.valid) {
-    stage.actions.onWiresPossiblyUpdated(worldEntity, stage.stageNumber, player)
-  }
+  const { actions, stageNumber } = stage
+  // One transaction, as updating the entity in the world would remove the wires that are not saved yet.
+  actions.transactions.transaction(() => {
+    const projectEntity = actions.onEntityPossiblyUpdated(
+      entity,
+      stageNumber,
+      previousDirection,
+      player,
+      stagedInfo,
+      items,
+    )
+    let worldEntity: LuaEntity | nil = entity
+    if (!entity.valid && projectEntity) {
+      worldEntity = stage.project.worldPresentation.getWorldEntity(projectEntity, stageNumber)
+    }
+    if (worldEntity?.valid) {
+      actions.onWiresPossiblyUpdated(worldEntity, stageNumber, player)
+    }
+  })
 }
 
 Events.on_blueprint_settings_pasted((event) => {
