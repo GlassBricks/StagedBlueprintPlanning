@@ -7,15 +7,17 @@ import { BlueprintInsertPlan, EventData, LuaEntity, LuaSurface } from "factorio:
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Entity, UndergroundBeltEntity } from "../../entity/Entity"
+import { MutableProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { createEntity, createPreviewEntity, saveEntity } from "../../entity/save-load"
 import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
-import { WorldPresentation } from "../../project/WorldPresentation"
+import { HighlightTypes } from "../../project/EntityHighlights"
+import { _setWorldUpdatesBlocked, WorldPresentation } from "../../project/WorldPresentation"
 import { createProjectTile } from "../../tiles/ProjectTile"
 import { createRollingStock } from "../entity/createRollingStock"
 import { moduleInsertPlan, simpleInsertPlan } from "../entity/entity-util"
-import { clearModuleMock, doModuleMock, moduleMock } from "../module-mock"
+import { doModuleMock, moduleMock } from "../module-mock"
 import { createMockProject, MockProject, setupTestSurfaces } from "./Project-mock"
 
 interface TestEntity extends Entity {
@@ -323,74 +325,266 @@ test("updateWorldEntities recreates entity when position changes", () => {
   expect(oldEntity.valid).toBe(false)
 })
 
-describe("updateWorldEntitiesOnLastStageChanged()", () => {
-  test("moving up creates entities", () => {
-    const mut = entity._asMut()
-    mut.setFirstStage(2)
-    mut.setLastStage(2)
-    wp().updateWorldEntities(entity, 1)
-    assertHasPreview(1)
-    assertEntityCorrect(2)
-    assertNothingPresent(3)
-    assertNothingPresent(4)
-
-    clearModuleMock(_wireHandler)
-
-    mut.setLastStage(3)
-    wp().updateWorldEntitiesOnLastStageChanged(entity, 2)
-    assertHasPreview(1)
-    assertEntityCorrect(2)
-    assertEntityCorrect(3)
-    assertNothingPresent(4)
-
-    expect(wireUpdater.updateWireConnectionsAtStage).toHaveBeenCalledWith(project.content, entity, 3, expect.anything())
+describe("onFlush()", () => {
+  let content: MutableProjectContent
+  before_each(() => {
+    content = project.content
   })
 
-  test("moving down destroys entities", () => {
-    const mut = entity._asMut()
-    mut.setFirstStage(2)
-    mut.setLastStage(3)
-    wp().updateWorldEntities(entity, 1)
-    assertHasPreview(1)
-    assertEntityCorrect(2)
-    assertEntityCorrect(3)
-    assertNothingPresent(4)
-
-    mut.setLastStage(2)
-    wp().updateWorldEntitiesOnLastStageChanged(entity, 3)
-    assertHasPreview(1)
-    assertEntityCorrect(2)
-    assertNothingPresent(3)
-    assertNothingPresent(4)
-  })
-})
-
-describe("updateNewEntityWithoutWires()", () => {
-  test("can update", () => {
-    const entity = newProjectEntity({ name: "inserter" }, Pos(0, 0), defines.direction.north, 2)
-    project.content.addEntity(entity)
-    wp().updateNewWorldEntitiesWithoutWires(entity)
-    expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
-    expect(wp().getWorldOrPreviewEntity(entity, 2)).not.toBeNil()
-  })
-  test("updates highlights if there are errors", () => {
-    const entity = newProjectEntity({ name: "inserter" }, Pos(0, 0), defines.direction.north, 2)
-    surfaces[3 - 1].create_entity({ name: "stone-wall", position: entity.position })
-    project.content.addEntity(entity)
-    expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
-    expect(wp().getWorldOrPreviewEntity(entity, 2)).not.toBeNil()
-    expect(findPreviewEntity(3)).not.toBeNil()
-  })
-})
-
-test("updateWireConnections", () => {
-  const entity = newProjectEntity({ name: "inserter" }, Pos(0, 0), defines.direction.north, 2)
-  project.content.addEntity(entity)
-  wp().updateNewWorldEntitiesWithoutWires(entity)
-  wp().updateWireConnections(entity)
-  for (const i of $range(2, entity.lastStageWith(project.settings))) {
-    expect(wireUpdater.updateWireConnectionsAtStage).toHaveBeenCalledWith(project.content, entity, i, expect.anything())
+  function transaction(fn: () => void): void {
+    project.transactions.transaction(fn)
   }
+  function stagesWithUpdatedWires(entity: ProjectEntity): StageNumber[] {
+    return wireUpdater.updateWireConnectionsAtStage.calls
+      .filter(([, wiredEntity]) => wiredEntity == entity)
+      .map(([, , stage]) => stage)
+  }
+  function stagesWithHighlight(entity: ProjectEntity, type: keyof HighlightTypes): StageNumber[] {
+    return [1, 2, 3, 4].filter((stage) => wp().entityStorage.get(entity, type, stage) != nil)
+  }
+  function setStackSize(stage: StageNumber, value: number): void {
+    content.setEntityProp(entity, stage, "override_stack_size", value)
+  }
+  /** Marks world entities, to tell which stages are updated. */
+  function setWorldStackSizes(value: number): void {
+    for (const stage of $range(1, 4)) wp().getWorldEntity(entity, stage)!.inserter_stack_size_override = value
+  }
+  function getWorldStackSizes(): number[] {
+    return [1, 2, 3, 4].map((stage) => wp().getWorldEntity(entity, stage)!.inserter_stack_size_override)
+  }
+
+  test("deleted: destroys its world objects at the end", () => {
+    content.addEntity(entity)
+    setStackSize(3, 3)
+    expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([3])
+    transaction(() => {
+      content.deleteEntity(entity)
+      assertEntityCorrect(1)
+    })
+    for (const stage of $range(1, 4)) assertNothingPresent(stage)
+    expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([])
+  })
+
+  test("added: builds all stages up to the last at the end, and does not update wires", () => {
+    const mut = entity._asMut()
+    mut.setFirstStage(2)
+    mut.setLastStage(3)
+    transaction(() => {
+      content.addEntity(entity)
+      assertNothingPresent(2)
+    })
+    assertHasPreview(1)
+    assertEntityCorrect(2)
+    assertEntityCorrect(3)
+    assertNothingPresent(4)
+    expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([3])
+    expect(stagesWithUpdatedWires(entity)).toEqual([])
+  })
+
+  test("added: shows an error where it can't be built", () => {
+    surfaces[3 - 1].create_entity({ name: "stone-wall", position: entity.position })
+    content.addEntity(entity)
+    expect(wp().hasErrorAt(entity, 3)).toBe(true)
+    expect(findPreviewEntity(3)).not.toBeNil()
+    expect(stagesWithHighlight(entity, "errorOutline")).toEqual([3])
+  })
+
+  test("last stage raised: builds only the new stages, and updates their wires", () => {
+    entity._asMut().setLastStage(2)
+    content.addEntity(entity)
+    wp().getWorldEntity(entity, 1)!.inserter_stack_size_override = 9
+    content.setEntityLastStage(entity, 3)
+    expect(wp().getWorldEntity(entity, 1)!.inserter_stack_size_override).toBe(9)
+    assertEntityCorrect(3)
+    assertNothingPresent(4)
+    expect(stagesWithUpdatedWires(entity)).toEqual([3])
+    expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([3])
+  })
+
+  test.each<[string, StageNumber | nil]>([
+    ["4", 4],
+    ["none", nil],
+  ])("last stage lowered from %s: destroys the stages past it", (_, oldLastStage) => {
+    entity._asMut().setLastStage(oldLastStage)
+    content.addEntity(entity)
+    setWorldStackSizes(9)
+    content.setEntityLastStage(entity, 2)
+    for (const stage of $range(1, 2)) {
+      expect(wp().getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(9)
+    }
+    assertNothingPresent(3)
+    assertNothingPresent(4)
+    expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([2])
+  })
+
+  test("last stage lowered then raised in one transaction: rebuilds only from the old last stage", () => {
+    entity._asMut().setLastStage(3)
+    content.addEntity(entity)
+    const oldEntity = wp().getWorldEntity(entity, 3)!
+    transaction(() => {
+      content.setEntityLastStage(entity, 2)
+      content.setEntityLastStage(entity, nil)
+    })
+    expect(oldEntity.valid).toBe(true)
+    for (const stage of $range(1, 4)) assertEntityCorrect(stage)
+    expect(stagesWithUpdatedWires(entity)).toEqual([4])
+  })
+
+  test("changed: updates from the lowest changed stage, with wires", () => {
+    content.addEntity(entity)
+    setWorldStackSizes(9)
+    transaction(() => {
+      setStackSize(4, 4)
+      setStackSize(3, 3)
+      expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
+    })
+    expect(getWorldStackSizes()).toEqual([9, 9, 3, 4])
+    expect(stagesWithUpdatedWires(entity)).toEqual([3, 4])
+    expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([3, 4])
+  })
+
+  test("changed below the new stages of a raised last stage: updates each stage once", () => {
+    entity._asMut().setLastStage(3)
+    content.addEntity(entity)
+    transaction(() => {
+      setStackSize(3, 3)
+      content.setEntityLastStage(entity, 4)
+    })
+    for (const stage of $range(1, 4)) assertEntityCorrect(stage)
+    expect(stagesWithUpdatedWires(entity)).toEqual([3, 4])
+  })
+
+  test("wires changed: updates only the wires, in all its stages", () => {
+    entity._asMut().setFirstStage(2)
+    const other = newProjectEntity({ name: "inserter" }, Pos(2.5, 0.5), origDir, 2)
+    content.addEntity(entity)
+    content.addEntity(other)
+    wp().getWorldEntity(entity, 2)!.inserter_stack_size_override = 9
+    const { circuit_red } = defines.wire_connector_id
+    transaction(() => {
+      content.addWireConnection({ fromEntity: entity, toEntity: other, fromId: circuit_red, toId: circuit_red })
+      expect(stagesWithUpdatedWires(entity)).toEqual([])
+    })
+    expect(wp().getWorldEntity(entity, 2)!.inserter_stack_size_override).toBe(9)
+    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3, 4])
+    expect(stagesWithUpdatedWires(other)).toEqual([2, 3, 4])
+  })
+
+  test("added and deleted in one transaction: builds nothing", () => {
+    transaction(() => {
+      content.addEntity(entity)
+      content.deleteEntity(entity)
+    })
+    for (const stage of $range(1, 4)) assertNothingPresent(stage)
+  })
+
+  test("deleted and put back in one transaction: keeps its world entities, and updates them", () => {
+    content.addEntity(entity)
+    const oldEntity = wp().getWorldEntity(entity, 1)
+    transaction(() => {
+      setStackSize(3, 3)
+      const record = content.deleteEntity(entity)!
+      expect(content.undo(record)).toBe(true)
+    })
+    expect(wp().getWorldEntity(entity, 1)).toBe(oldEntity)
+    expect(getWorldStackSizes()).toEqual([1, 1, 3, 3])
+    expect(stagesWithUpdatedWires(entity)).toEqual([1, 2, 3, 4])
+  })
+
+  test("deleting each entity in a loop over all entities reaches every one", () => {
+    for (const x of [0, 1, 2]) content.addEntity(newProjectEntity({ name: "iron-chest" }, Pos(x + 0.5, 0.5), 0, 1))
+    for (const other of content.allEntities()) content.deleteEntity(other)
+    expect(content.countNumEntities()).toBe(0)
+    expect(findAnyEntity(1)).toBeNil()
+  })
+
+  test("destroys before it builds, whichever change came first", () => {
+    const lowered = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+    content.addEntity(entity)
+    content.addEntity(lowered)
+    const replacement1 = newProjectEntity({ name: "stone-wall" }, entity.position, 0, 1)
+    const replacement2 = newProjectEntity({ name: "stone-wall" }, lowered.position, 0, 3)
+    transaction(() => {
+      content.addEntity(replacement1)
+      content.addEntity(replacement2)
+      content.deleteEntity(entity)
+      content.setEntityLastStage(lowered, 2)
+    })
+    for (const stage of $range(1, 4)) expect(wp().hasErrorAt(replacement1, stage)).toBe(false)
+    for (const stage of $range(3, 4)) expect(wp().hasErrorAt(replacement2, stage)).toBe(false)
+    expect(stagesWithHighlight(replacement1, "errorOutline")).toEqual([])
+  })
+
+  describe("while world updates are blocked", () => {
+    let addedEntity: ProjectEntity
+    before_each(() => {
+      addedEntity = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+      content.addEntity(entity)
+      _setWorldUpdatesBlocked(true)
+    })
+    after_each(() => {
+      _setWorldUpdatesBlocked(false)
+    })
+
+    test("does not build, update, or destroy past the last stage", () => {
+      content.addEntity(addedEntity)
+      setStackSize(2, 2)
+      expect(getWorldStackSizes()).toEqual([1, 1, 1, 1])
+      expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([])
+      content.setEntityLastStage(entity, 2)
+      expect(wp().getWorldEntity(entity, 4)).toBeAny()
+      expect(wp().getWorldOrPreviewEntity(addedEntity, 1)).toBeNil()
+    })
+
+    test("does not update wires", () => {
+      const { circuit_red } = defines.wire_connector_id
+      content.addEntity(addedEntity)
+      content.addWireConnection({ fromEntity: entity, toEntity: addedEntity, fromId: circuit_red, toId: circuit_red })
+      expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
+    })
+
+    test("still destroys a deleted entity", () => {
+      content.deleteEntity(entity)
+      for (const stage of $range(1, 4)) assertNothingPresent(stage)
+    })
+  })
+
+  describe("a write raised while it builds", () => {
+    let onBuilt: ((builtEntity: LuaEntity) => void) | nil
+    Events.script_raised_built((e) => {
+      const action = onBuilt
+      onBuilt = nil
+      action?.(e.entity)
+    })
+    after_each(() => {
+      onBuilt = nil
+    })
+
+    test("deletes an entity that is still to be built: does not build it", () => {
+      const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+      onBuilt = () => content.deleteEntity(other)
+      transaction(() => {
+        content.addEntity(entity)
+        content.addEntity(other)
+      })
+      expect(onBuilt).toBeNil()
+      assertEntityCorrect(1)
+      for (const stage of $range(1, 4)) {
+        expect(wp().getWorldOrPreviewEntity(other, stage)).toBeNil()
+        expect(surfaces[stage - 1].find_entities_filtered({ position: other.position })).toEqual([])
+      }
+    })
+
+    test("changes an entity: reaches the world", () => {
+      content.addEntity(entity)
+      const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+      onBuilt = () => setStackSize(3, 3)
+      content.addEntity(other)
+      expect(onBuilt).toBeNil()
+      expect(getWorldStackSizes()).toEqual([1, 1, 3, 3])
+      expect(wp().getWorldEntity(other, 4)).toBeAny()
+    })
+  })
 })
 
 test("deleteEntityAtStage", () => {
@@ -401,13 +595,6 @@ test("deleteEntityAtStage", () => {
   expect(findPreviewEntity(2)?.name).toBe(Prototypes.PreviewEntityPrefix + "fast-inserter")
   assertEntityCorrect(1)
   assertEntityCorrect(3)
-})
-
-test("deleteWorldEntities via onEntityDeleted", () => {
-  project.content.addEntity(entity)
-  wp().updateWorldEntities(entity, 1)
-  project.content.deleteEntity(entity)
-  for (let i = 1; i <= 3; i++) assertNothingPresent(i)
 })
 
 describe("underground pair", () => {
@@ -457,6 +644,26 @@ describe("underground pair", () => {
       underground_belt_neighbour: leftWorldEntity,
     })
     expect(wp().hasErrorAt(rightUg, 1)).toBe(true)
+    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeAny()
+  })
+  test("deleting both ends in one transaction destroys both", () => {
+    project.transactions.transaction(() => {
+      project.content.deleteEntity(middleUg)
+      project.content.deleteEntity(rightUg)
+    })
+    for (const ug of [middleUg, rightUg]) {
+      for (const stage of $range(1, 4)) expect(wp().getWorldOrPreviewEntity(ug, stage)).toBeNil()
+      expect(wp().entityStorage.get(ug, "errorOutline", 1)).toBeNil()
+    }
+  })
+  test("deleting one end and rotating the other in one transaction leaves no error", () => {
+    project.transactions.transaction(() => {
+      project.content.deleteEntity(middleUg)
+      project.content.setEntityDirection(rightUg, defines.direction.west)
+      project.content.setTypeProperty(rightUg, "input")
+    })
+    expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
+    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
   })
   test("refreshEntity with force=true still rotates underground even if errored", () => {
     const rightMut = rightUg._asMut()
@@ -531,6 +738,10 @@ describe("circuit wires", () => {
   function doAdd() {
     wp().updateWorldEntities(entity1, 1)
     wp().updateWorldEntities(entity2, 1)
+    return getWorldEntities()
+  }
+
+  function getWorldEntities() {
     const luaEntity1 = wp().getWorldEntity(entity1, 1)!
     const luaEntity2 = wp().getWorldEntity(entity2, 1)!
     return { luaEntity1, luaEntity2 }
@@ -586,6 +797,42 @@ describe("circuit wires", () => {
     addExtraWires(entities)
     wp().refreshEntity(entity1, 1)
     assertSingleWire(entities)
+  })
+  test("adding two wired entities in one transaction connects them", () => {
+    project.content.deleteEntity(entity1)
+    project.content.deleteEntity(entity2)
+    project.transactions.transaction(() => {
+      project.content.addEntity(entity1)
+      project.content.addEntity(entity2)
+      addWireToProject()
+    })
+    assertSingleWire(getWorldEntities())
+  })
+  test("deleting an entity in a transaction removes its wires from the other end", () => {
+    addWireToProject()
+    const { luaEntity2 } = getWorldEntities()
+    project.transactions.transaction(() => project.content.deleteEntity(entity1))
+    assertNoConnections(luaEntity2)
+  })
+  test("deleting an entity and putting it back in one transaction restores its wires", () => {
+    addWireToProject()
+    const entities = getWorldEntities()
+    project.transactions.transaction(() => {
+      const record = project.content.deleteEntity(entity1)!
+      expect(project.content.undo(record)).toBe(true)
+    })
+    expect(getWorldEntities()).toEqual(entities)
+    assertSingleWire(entities)
+  })
+  test("deleting an entity and putting it back without its wires removes them from the world", () => {
+    addWireToProject()
+    const { luaEntity1, luaEntity2 } = getWorldEntities()
+    project.transactions.transaction(() => {
+      project.content.deleteEntity(entity1)
+      project.content.addEntity(entity1)
+    })
+    assertNoConnections(luaEntity1)
+    assertNoConnections(luaEntity2)
   })
 })
 

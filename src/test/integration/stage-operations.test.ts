@@ -232,6 +232,19 @@ describe("stage deletion", () => {
   })
 })
 
+test("discarding the first stage of an underground updates its pair, which has a last stage", () => {
+  const middle = ctx.buildEntity(3, { name: "underground-belt", type: "output", position: pos.add(1, 0) })
+  const left = ctx.buildEntity(1, { name: "underground-belt", type: "input", position: pos })
+  ctx.project.content.setEntityLastStage(left, 6)
+  expect(ctx.wp.getWorldEntity(left, 4)!.underground_belt_neighbour).toEqual(ctx.wp.getWorldEntity(middle, 4))
+
+  ctx.project.discardStage(3)
+  expect(ctx.project.content.hasEntity(middle)).toBe(false)
+  expect(left.lastStage).toBe(5)
+  ctx.assertEntityNotPresent(middle)
+  ctx.assertEntityCorrect(left, false)
+})
+
 describe("stage insertion", () => {
   function assertAllInsertersInProject() {
     for (const stage of $range(1, ctx.project.settings.stageCount())) {

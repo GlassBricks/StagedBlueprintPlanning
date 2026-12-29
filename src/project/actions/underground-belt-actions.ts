@@ -10,11 +10,13 @@ import {
 } from "../../entity/ProjectEntity"
 import { forceFlipUnderground } from "../../entity/save-load"
 import { findUndergroundPair, undergroundCanReach } from "../../entity/underground-belt"
+import { ProjectTransactions } from "../ProjectTransactions"
 import { WorldPresenter } from "../WorldPresentation"
 import { EntityUpdateResult } from "./ProjectActions"
 
 interface UndergroundBeltContext {
   readonly content: MutableProjectContent
+  readonly transactions: ProjectTransactions
   readonly worldPresenter: WorldPresenter
 }
 
@@ -51,7 +53,7 @@ function handleUndergroundFlippedBack(
     return EntityUpdateResult.CannotRotate
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
-  ctx.content.batch(() => {
+  ctx.transactions.transaction(() => {
     ctx.content.setEntityDirection(pair, worldEntity.direction)
     ctx.content.setTypeProperty(pair, oppositeType)
   })
@@ -89,7 +91,7 @@ function doUndergroundBeltUpdate(
 
     const oldType = thisUg.firstValue.type
     const newType = oldType == "input" ? "output" : "input"
-    ctx.content.batch(() => {
+    ctx.transactions.transaction(() => {
       ctx.content.setEntityDirection(thisUg, targetDirection)
       ctx.content.setTypeProperty(thisUg, newType)
       if (pair) {

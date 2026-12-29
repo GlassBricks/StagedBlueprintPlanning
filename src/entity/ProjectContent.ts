@@ -107,15 +107,11 @@ export interface ProjectContent {
 export interface MutableProjectContent extends ProjectContent {
   setObserver(observer: ContentObserver | nil): void
 
-  beginBatch(): void
-  endBatch(): void
-  batch(fn: () => void): void
-
   /** Cleans up the entity's staged data. Gives it an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil
-  /** False if refused. */
+  /** False if refused. May notify more than once about an entity. */
   undo(record: UndoRecord): boolean
 
   setTile(position: Position, tile: ProjectTile): void
@@ -185,13 +181,6 @@ OnPrototypeInfoLoaded.addListener((i) => {
   ;({ nameToType, nameToCategory, rotationTypes: pasteCompatibleRotations } = i)
 })
 
-interface BatchedNotification {
-  minChangedStage?: StageNumber
-  lastStageChanged?: true
-  firstOldLastStage?: StageNumber
-  wiresChanged?: true
-}
-
 @RegisterClass("EntityMap")
 class ProjectContentImpl implements MutableProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
@@ -202,102 +191,17 @@ class ProjectContentImpl implements MutableProjectContent {
   epoch = 1
   private observer: ContentObserver | nil
 
-  private batchDepth = 0
-  private batchedNotifications: LuaMap<ProjectEntity, BatchedNotification> | nil
-
   tiles = newMap2d<ProjectTile>()
 
   setObserver(observer: ContentObserver | nil): void {
     this.observer = observer
   }
 
-  beginBatch(): void {
-    this.batchDepth++
-    if (this.batchDepth == 1) this.batchedNotifications = new LuaMap()
-  }
-
-  endBatch(): void {
-    assert(this.batchDepth > 0, "endBatch called without matching beginBatch")
-    this.batchDepth--
-    if (this.batchDepth == 0) {
-      const batched = this.batchedNotifications!
-      this.batchedNotifications = nil
-      this.flushBatch(batched)
-    }
-  }
-
-  batch(fn: () => void): void {
-    this.beginBatch()
-    try {
-      fn()
-    } finally {
-      this.endBatch()
-    }
-  }
-
-  private notifyEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
-    if (this.batchedNotifications) {
-      const existing = this.batchedNotifications.get(entity)
-      if (existing) {
-        existing.minChangedStage = math.min(existing.minChangedStage ?? fromStage, fromStage)
-      } else {
-        this.batchedNotifications.set(entity, { minChangedStage: fromStage })
-      }
-      return
-    }
-    this.observer?.onEntityChanged(entity, fromStage)
-  }
-
-  private notifyLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
-    if (this.batchedNotifications) {
-      const existing = this.batchedNotifications.get(entity)
-      if (existing) {
-        if (!existing.lastStageChanged) {
-          existing.lastStageChanged = true
-          existing.firstOldLastStage = oldLastStage
-        }
-      } else {
-        this.batchedNotifications.set(entity, {
-          lastStageChanged: true,
-          firstOldLastStage: oldLastStage,
-        })
-      }
-      return
-    }
-    this.observer?.onEntityLastStageChanged(entity, oldLastStage)
-  }
-
-  private notifyWiresChanged(entity: ProjectEntity): void {
-    if (this.batchedNotifications) {
-      const existing = this.batchedNotifications.get(entity)
-      if (existing) {
-        existing.wiresChanged = true
-      } else {
-        this.batchedNotifications.set(entity, { wiresChanged: true })
-      }
-      return
-    }
-    this.observer?.onWiresChanged(entity)
-  }
-
-  private flushBatch(batched: LuaMap<ProjectEntity, BatchedNotification>): void {
-    const observer = this.observer
-    if (!observer) return
-    for (const [entity, notification] of batched) {
-      if (notification.minChangedStage != nil) {
-        observer.onEntityChanged(entity, notification.minChangedStage)
-      }
-      if (notification.lastStageChanged) {
-        observer.onEntityLastStageChanged(entity, notification.firstOldLastStage)
-      }
-      if (notification.wiresChanged) {
-        observer.onWiresChanged(entity)
-      }
-    }
-  }
-
   hasEntity(entity: ProjectEntity): boolean {
-    return this.entities.has(entity)
+    // Not `entities.has`: Factorio ends a loop over a table early if a key that was deleted during it is looked up, and
+    // this is called when an entity is deleted during a loop over `allEntities()`.
+    const { id } = entity
+    return id != nil && this.byId.get(id) == entity
   }
 
   findCompatibleEntity(
@@ -503,10 +407,11 @@ class ProjectContentImpl implements MutableProjectContent {
     if (!entity || isRefusal(this.checkFirstStageMove(entity, oldStage))) return false
 
     const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
-    this.batch(() => {
-      this.setEntityFirstStage(entity, oldStage)
-      if (foldToRestore) entity._asMut().restoreFold(deepCopyWithDiffValues(foldToRestore))
-    })
+    this.setEntityFirstStage(entity, oldStage)
+    if (foldToRestore) {
+      entity._asMut().restoreFold(deepCopyWithDiffValues(foldToRestore))
+      this.observer?.onEntityChanged(entity, oldStage)
+    }
     return true
   }
 
@@ -515,14 +420,14 @@ class ProjectContentImpl implements MutableProjectContent {
     if (!entity || isRefusal(this.checkLastStageMove(entity, oldLastStage))) return false
 
     const droppedToRestore = entity.lastStage == newLastStage ? dropped : nil
-    this.batch(() => {
-      this.setEntityLastStage(entity, oldLastStage)
-      if (!droppedToRestore) return
+    this.setEntityLastStage(entity, oldLastStage)
+    if (droppedToRestore) {
       const internal = entity._asMut()
       internal.restoreDroppedData(deepCopyWithDiffValues(droppedToRestore))
       // An edit in a lower stage may have made a dropped diff redundant.
       cleanUpStagedData(internal)
-    })
+      this.observer?.onEntityChanged(entity, newLastStage! + 1)
+    }
     return true
   }
 
@@ -579,7 +484,7 @@ class ProjectContentImpl implements MutableProjectContent {
     byPosition.delete(x, y, entity)
     entity._asMut().position = position
     byPosition.add(newX, newY, entity)
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
     return true
   }
 
@@ -613,7 +518,6 @@ class ProjectContentImpl implements MutableProjectContent {
     const updatedTiles: MapPosition[] = []
     for (const entity of this.entities) {
       if (entity.firstStage == stageNumber && !entity.isPersistent()) {
-        this.deleteEntity(entity)
         deleted.push(entity)
       } else {
         if (entity._asMut().discardStage(stageNumber)) {
@@ -621,6 +525,8 @@ class ProjectContentImpl implements MutableProjectContent {
         }
       }
     }
+    // Afterwards, as this updates the world, which needs the new stage numbers of the other entities.
+    for (const entity of deleted) this.deleteEntity(entity)
 
     const tilesToRemove: Array<{ x: number; y: number }> = []
     for (const [x, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
@@ -643,7 +549,7 @@ class ProjectContentImpl implements MutableProjectContent {
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void {
     entity._asMut().direction = direction
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
   setEntityFirstStage(
@@ -656,9 +562,9 @@ class ProjectContentImpl implements MutableProjectContent {
     const oldFirstStage = entity.firstStage
     const oldLastStage = entity.lastStage
     const fold = entity._asMut().setFirstStage(stage)
-    this.notifyEntityChanged(entity, math.min(stage, oldFirstStage))
+    this.observer?.onEntityChanged(entity, math.min(stage, oldFirstStage))
     if (entity.lastStage != oldLastStage) {
-      this.notifyLastStageChanged(entity, oldLastStage)
+      this.observer?.onEntityLastStageChanged(entity, oldLastStage)
     }
     return $multi(result, {
       kind: "first-stage",
@@ -679,7 +585,7 @@ class ProjectContentImpl implements MutableProjectContent {
 
     const oldLastStage = entity.lastStage
     const dropped = entity._asMut().setLastStage(stage)
-    this.notifyLastStageChanged(entity, oldLastStage)
+    this.observer?.onEntityLastStageChanged(entity, oldLastStage)
     return $multi(result, {
       kind: "last-stage",
       epoch: this.epoch,
@@ -724,7 +630,7 @@ class ProjectContentImpl implements MutableProjectContent {
 
   adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean {
     const changed = entity._asMut().adjustValueAtStage(stage, value)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
@@ -735,31 +641,31 @@ class ProjectContentImpl implements MutableProjectContent {
     value: T[K],
   ): boolean {
     const changed = entity._asMut().setPropAtStage(stage, prop, value)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
   applyEntityUpgrade(entity: ProjectEntity, stage: StageNumber, upgrade: NameAndQuality): boolean {
     const changed = entity._asMut().applyUpgradeAtStage(stage, upgrade)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
   resetEntityValue(entity: ProjectEntity, stage: StageNumber): boolean {
     const changed = entity._asMut().resetValue(stage)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
   resetEntityProp<T extends Entity, K extends keyof T>(entity: ProjectEntity<T>, stage: StageNumber, prop: K): boolean {
     const changed = entity._asMut().resetProp(stage, prop)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
   moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): StageNumber | nil {
     const result = entity._asMut().moveValueDown(stage)
-    if (result != nil) this.notifyEntityChanged(entity, result)
+    if (result != nil) this.observer?.onEntityChanged(entity, result)
     return result
   }
 
@@ -769,7 +675,7 @@ class ProjectContentImpl implements MutableProjectContent {
     prop: K,
   ): StageNumber | nil {
     const result = entity._asMut().movePropDown(stage, prop)
-    if (result != nil) this.notifyEntityChanged(entity, result)
+    if (result != nil) this.observer?.onEntityChanged(entity, result)
     return result
   }
 
@@ -784,51 +690,51 @@ class ProjectContentImpl implements MutableProjectContent {
     internal.setStageDiffsDirectly(stageDiffs)
     internal.setStagePropertiesDirectly(stageProperties)
     cleanUpStagedData(internal)
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean {
     const changed = entity._asMut().setUnstagedValue(stage, value)
-    if (changed) this.notifyEntityChanged(entity, stage)
+    if (changed) this.observer?.onEntityChanged(entity, stage)
     return changed
   }
 
   clearEntityUnstagedValues(entity: ProjectEntity): void {
     entity._asMut().clearPropertyInAllStages("unstagedValue")
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (!changed) return nil
-    this.notifyEntityChanged(entity, stage)
+    this.observer?.onEntityChanged(entity, stage)
     return { kind: "exclude", epoch: this.epoch, entity: entity.id!, stage, wasExcluded: !excluded }
   }
 
   addWireConnection(connection: ProjectWireConnection): void {
     connection.fromEntity._asMut().addOneWayWireConnection(connection)
     connection.toEntity._asMut().addOneWayWireConnection(connection)
-    this.notifyWiresChanged(connection.fromEntity)
-    this.notifyWiresChanged(connection.toEntity)
+    this.observer?.onWiresChanged(connection.fromEntity)
+    this.observer?.onWiresChanged(connection.toEntity)
   }
 
   removeWireConnection(connection: ProjectWireConnection): void {
     connection.fromEntity._asMut().removeOneWayWireConnection(connection)
     connection.toEntity._asMut().removeOneWayWireConnection(connection)
-    this.notifyWiresChanged(connection.fromEntity)
-    this.notifyWiresChanged(connection.toEntity)
+    this.observer?.onWiresChanged(connection.fromEntity)
+    this.observer?.onWiresChanged(connection.toEntity)
   }
 
   setTypeProperty(entity: UndergroundBeltProjectEntity, type: "input" | "output"): void {
     entity._asMut().setTypeProperty(type)
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
   setInserterPositions(entity: InserterProjectEntity, pickup: Position | nil, drop: Position | nil): void {
     const internal = entity._asMut()
     internal.setPickupPosition(pickup)
     internal.setDropPosition(drop)
-    this.notifyEntityChanged(entity, entity.firstStage)
+    this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
   __tostring(): string {

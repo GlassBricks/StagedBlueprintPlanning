@@ -132,6 +132,9 @@ function expectRefused(record: UndoRecord, entity: ProjectEntity): void {
 }
 
 describe("undoing a first stage move", () => {
+  /** Once for the move, and once for the fold. */
+  const foldRestored = ["changed from 2", "changed from 2"]
+
   describe("after raising 2 -> 5", () => {
     let entity: ProjectEntity<TestEntity>
     let before: string
@@ -180,7 +183,7 @@ describe("undoing a first stage move", () => {
     })
 
     test("nothing edited: restores everything", () => {
-      expectUndone(record, entity, ["changed from 2"])
+      expectUndone(record, entity, foldRestored)
       expect(getStagedData(entity)).toBe(before)
     })
 
@@ -201,7 +204,7 @@ describe("undoing a first stage move", () => {
 
     test("only another property edited: restores the fold and keeps the edit", () => {
       content.setEntityProp(entity, 5, "bar", 2)
-      expectUndone(record, entity, ["changed from 2"])
+      expectUndone(record, entity, foldRestored)
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({ name: "assembling-machine-1", recipe: "gear", bar: 2 })
       expect(entity.stageDiffs).toEqual({
@@ -229,7 +232,7 @@ describe("undoing a first stage move", () => {
 
     test("an edit in a later stage is not an edit of the fold", () => {
       content.setEntityProp(entity, 6, "recipe", "inserter")
-      expectUndone(record, entity, ["changed from 2"])
+      expectUndone(record, entity, foldRestored)
       expect(entity.getPropAtStage(3, "recipe")[0]).toBe("pipe")
       expect(entity.getPropAtStage(6, "recipe")[0]).toBe("inserter")
     })
@@ -244,14 +247,14 @@ describe("undoing a first stage move", () => {
     test("still works after deleting the entity and undoing that", () => {
       const deletion = content.deleteEntity(entity)!
       expect(content.undo(deletion)).toBe(true)
-      expectUndone(record, entity, ["changed from 2"])
+      expectUndone(record, entity, foldRestored)
       expect(getStagedData(entity)).toBe(before)
     })
 
     test("the entity and the record share no tables, before or after undo", () => {
       expectNoSharedTables(record, entity)
       const recordBefore = serpent.block(record)
-      expectUndone(record, entity, ["changed from 2"])
+      expectUndone(record, entity, foldRestored)
       expectNoSharedTables(record, entity)
 
       content.setEntityProp(entity, 3, "recipe", "inserter")
@@ -297,7 +300,7 @@ describe("undoing a first stage move", () => {
     const before = getStagedData(entity)
     const record = moveFirstStage(entity, 5)
     expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 5: true })
-    expectUndone(record, entity, ["changed from 2"])
+    expectUndone(record, entity, foldRestored)
     expect(getStagedData(entity)).toBe(before)
     expect(entity.hasStageDiff()).toBe(false)
   })
@@ -339,7 +342,7 @@ describe("undoing a last stage change", () => {
     let entity: ProjectEntity<TestEntity>
     let before: string
     let record: LastStageRecord
-    const expectedNotifications = ["last stage was 4"]
+    const expectedNotifications = ["last stage was 4", "changed from 5"]
     before_each(() => {
       entity = addEntity(
         2,
@@ -478,7 +481,7 @@ describe("undoing a last stage change", () => {
     const before = getStagedData(entity)
     const record = moveLastStage(entity, 4)
     expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
-    expectUndone(record, entity, ["last stage was 4"])
+    expectUndone(record, entity, ["last stage was 4", "changed from 5"])
     expect(getStagedData(entity)).toBe(before)
     expect(entity.hasStageDiff()).toBe(false)
   })
@@ -583,7 +586,7 @@ test("undoing a first and a last stage change of the same entity, in reverse ord
   const before = getStagedData(entity)
   const firstStageRecord = moveFirstStage(entity, 5)
   const lastStageRecord = moveLastStage(entity, 6)
-  expectUndone(lastStageRecord, entity, ["last stage was 6"])
-  expectUndone(firstStageRecord, entity, ["changed from 2"])
+  expectUndone(lastStageRecord, entity, ["last stage was 6", "changed from 7"])
+  expectUndone(firstStageRecord, entity, ["changed from 2", "changed from 2"])
   expect(getStagedData(entity)).toBe(before)
 })

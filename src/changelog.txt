@@ -16,6 +16,7 @@ Date: ????
     - Fixed an error when undoing a force delete in a deleted project.
     - Fixed that undoing a move by the stage move tool put the entity in the stage where the tool was used, if that was not the entity's first stage.
     - Fixed that undoing an upgrade or rotation made by building over an entity did not work if the entity had changes in later stages.
+    - Fixed an error when discarding a stage in which an underground belt starts, if the other end of the underground belt has the project's last stage set as its last stage.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28

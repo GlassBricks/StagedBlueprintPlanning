@@ -15,6 +15,7 @@ import { getPlayer } from "../../lib/test/misc"
 import { HighlightTypes } from "../../project/EntityHighlights"
 import { getAllProjects, Project } from "../../project/Project"
 import { getStageAtSurface } from "../../project/project-refs"
+import { ProjectTransactions } from "../../project/ProjectTransactions"
 import { AllProjectsName } from "../../ui/AllProjectsDec"
 import { ModButtonName } from "../../ui/mod-button"
 import { applyDiffViaWorld, assertEntityCorrect } from "../integration/integration-test-util"
@@ -102,6 +103,17 @@ describe("migrated save", () => {
       .getAllStages()
       .map((stage) => stage.getBlueprintSettingsView().appendStageNumbersToIcons.get())
     expect(appendsNumbers).toEqual([true, false, true])
+  })
+
+  test("content changes go through ProjectTransactions, which replaced batches", () => {
+    for (const project of getAllProjects()) {
+      expect((project.content as { batchDepth?: number }).batchDepth).toBeNil()
+
+      const { transactions } = project.actions
+      expect(transactions instanceof ProjectTransactions).toBe(true)
+      expect((project.content as unknown as { observer: unknown }).observer).toBe(transactions)
+      expect((transactions as unknown as { world: unknown }).world).toBe(project.worldPresentation)
+    }
   })
 
   testPart("remnants", "settings remnants are deleted, with their wires and world objects", (project) => {

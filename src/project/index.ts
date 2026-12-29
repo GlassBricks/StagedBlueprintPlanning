@@ -26,10 +26,11 @@ import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
 import "./event-handlers"
 import "./Project"
-import { ProjectId } from "./Project"
+import { Project, ProjectId } from "./Project"
 import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
+import { ProjectTransactions } from "./ProjectTransactions"
 import { getDefaultSurfaceSettings, readSurfaceSettings, SurfaceSettings, updateStageSurfaceName } from "./surfaces"
 import { WorldPresentation } from "./WorldPresentation"
 
@@ -141,7 +142,6 @@ Migrations.to("2.2.0", () => {
         const oldLastStage = entity.lastStage
         if (oldLastStage != entity.firstStage) {
           entity._asMut().setLastStage(entity.firstStage)
-          project.worldPresentation?.updateWorldEntitiesOnLastStageChanged(entity, oldLastStage)
           project.actions?.resetVehicleLocation(entity)
         }
       }
@@ -264,6 +264,12 @@ Migrations.to("2.12.0", () => {
   }
 })
 
+function connectNewTransactions({ content, worldPresentation }: Project): ProjectTransactions {
+  const transactions = new ProjectTransactions(worldPresentation)
+  content.setObserver(transactions)
+  return transactions
+}
+
 Migrations.to("2.14.0", () => {
   for (const project of getAllProjects()) {
     interface OldUserProject {
@@ -279,16 +285,11 @@ Migrations.to("2.14.0", () => {
     if (!project.worldPresentation) {
       project.worldPresentation = new WorldPresentation(project.settings, project.surfaces, project.content)
     }
-    interface ContentWithBatchDepth {
-      batchDepth?: number
-    }
-    ;(project.content as unknown as ContentWithBatchDepth).batchDepth ??= 0
-    project.content.setObserver(project.worldPresentation)
-
     if (!(project.actions instanceof ProjectActions)) {
       project.actions = new ProjectActions(
         project.id,
         project.content,
+        connectNewTransactions(project),
         project.worldPresentation,
         project.settings,
         project.surfaces,
@@ -381,7 +382,17 @@ Migrations.to($CURRENT_VERSION, () => {
   }
 })
 
-// After the migration above: deleting an entity needs its id.
+Migrations.to($CURRENT_VERSION, () => {
+  interface OldContent {
+    batchDepth?: number
+  }
+  for (const project of getAllProjects()) {
+    delete (project.content as OldContent).batchDepth
+    ;(project.actions as Mutable<ProjectActions>).transactions = connectNewTransactions(project)
+  }
+})
+
+// After the migrations above: deleting an entity needs its id, and notifies the ProjectTransactions.
 Migrations.to($CURRENT_VERSION, () => {
   interface OldProjectEntity {
     isSettingsRemnant?: true
