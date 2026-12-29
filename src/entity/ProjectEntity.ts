@@ -7,17 +7,17 @@ import { EntityType } from "factorio:prototype"
 import { LuaEntity, RealOrientation } from "factorio:runtime"
 import {
   deepCompare,
+  deepCopy,
   isEmpty,
   Mutable,
   PRecord,
   PRRecord,
   RegisterClass,
-  shallowCopy,
   shiftNumberKeysDown,
   shiftNumberKeysUp,
 } from "../lib"
 import { Position } from "../lib/geometry"
-import { DiffValue, fromDiffValue, getDiff, toDiffValue } from "../utils/diff-value"
+import { fromDiffValue, toDiffValue } from "../utils/diff-value"
 import {
   Entity,
   InserterEntity,
@@ -34,8 +34,9 @@ import {
   OnPrototypeInfoLoaded,
   PrototypeInfo,
 } from "./prototype-info"
-import { applyDiffToEntity, getDiffDiff, getEntityDiff, StageDiff, StageDiffInternal } from "./stage-diff"
-import { BaseStagedValue, ReadonlyStagedValue, StagedValue, takeStages } from "./StagedValue"
+import { applyDiffToEntity, getEntityDiff, StageDiff, StageDiffInternal } from "./stage-diff"
+import { normalizeStagedData } from "./staged-data-normalize"
+import { BaseStagedValue, copyStages, ReadonlyStagedValue, StagedValue } from "./StagedValue"
 import type { DroppedData, Fold } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection, wireConnectionEquals } from "./wire-connection"
 import floor = math.floor
@@ -120,6 +121,9 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   id: EntityId | nil
   position: Position
   direction: defines.direction
+  // Writable for `normalizeStagedData`.
+  stageDiffs?: StageDiffs<T>
+  stageProperties?: StagePropertiesData
 
   // values and diffs
   adjustValueAtStage(stage: StageNumber, value: T): boolean
@@ -135,21 +139,18 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   setDropPosition(this: InserterProjectEntity, position: Position | nil): void
   setPickupPosition(this: InserterProjectEntity, position: Position | nil): void
 
-  // use carefully, bypasses diff consistency logic
-  setFirstValueDirectly(value: T): void
-  // use carefully, bypasses diff consistency logic
-  setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, StageDiff<T>> | nil): void
+  /** Replaces all staged data except the first and last stage. Takes over the given tables. */
+  setStagedData(firstValue: T, stageDiffs: StageDiffs<T> | nil, stageProperties: StagePropertiesData | nil): void
 
   // first/last stage
   setFirstStage(stage: StageNumber): Fold<StageDiff<T>> | nil
   /** Takes over the fold's tables. The first stage should already be moved back. */
   restoreFold(fold: Fold<StageDiff<T>>): void
   setLastStage(stage: StageNumber | nil): DroppedData<StageDiff<T>> | nil
-  /** Takes over the dropped tables. The last stage should already be moved back. Does not clean up the staged data. */
+  /** Takes over the dropped tables. The last stage should already be moved back. */
   restoreDroppedData(dropped: DroppedData<StageDiff<T>>): void
 
   // properties
-  setStagePropertiesDirectly(props: StagePropertiesData | nil): void
   setProperty<T extends keyof StageProperties>(key: T, stage: StageNumber, value: StageProperties[T] | nil): boolean
   clearPropertyInAllStages<T extends keyof StageProperties>(key: T): void
 
@@ -205,9 +206,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   _next: ProjectEntityImpl<T> | nil
 
-  stageProperties?: {
-    [P in keyof StageProperties]?: PRecord<StageNumber, StageProperties[P]>
-  }
+  stageProperties?: StagePropertiesData
 
   constructor(firstStage: StageNumber, firstValue: T, position: Position, direction: defines.direction) {
     super(firstStage, firstValue)
@@ -296,16 +295,30 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
   }
 
+  protected override normalize(): boolean {
+    return normalizeStagedData(this)
+  }
+
+  setStagedData(firstValue: T, stageDiffs: StageDiffs<T> | nil, stageProperties: StagePropertiesData | nil): void {
+    this.firstValue = firstValue
+    this.stageDiffs = stageDiffs
+    this.stageProperties = stageProperties
+    this.normalize()
+  }
+
   setTypeProperty(this: ProjectEntityImpl<UndergroundBeltEntity>, direction: "input" | "output"): void {
     // assume compiler asserts this is correct
     this.firstValue.type = direction
+    this.normalize()
   }
 
   setDropPosition(this: ProjectEntityImpl<InserterEntity>, position: Position | nil): void {
     this.firstValue.drop_position = position
+    this.normalize()
   }
   setPickupPosition(this: ProjectEntityImpl<InserterEntity>, position: Position | nil): void {
     this.firstValue.pickup_position = position
+    this.normalize()
   }
   private getStageDiffProp<K extends keyof T>(
     stage: StageNumber,
@@ -331,25 +344,15 @@ class ProjectEntityImpl<T extends Entity = Entity>
     return $multi()
   }
 
-  _applyDiffAtStage(stage: StageNumber, _diff: StageDiffInternal<T>): void {
+  _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void {
     assert(this.isInStage(stage))
-    const diff = _diff
-    let { stageDiffs } = this
-    const { firstStage } = this
-    assert(stage >= firstStage, "stage must be >= first stage")
-    if (stage == firstStage) {
+    if (stage == this.firstStage) {
       applyDiffToEntity(this.firstValue, diff)
-      return
-    }
-    const existingDiff = stageDiffs && stageDiffs[stage]
-    if (existingDiff) {
-      for (const [key, value] of pairs(diff)) {
-        existingDiff[key] = value
-      }
     } else {
-      stageDiffs ??= this.stageDiffs = {}
-      stageDiffs[stage] = shallowCopy(diff)
+      const stageDiffs = (this.stageDiffs ??= {})
+      stageDiffs[stage] = { ...stageDiffs[stage], ...diff }
     }
+    this.normalize()
   }
 
   getPropAtStage<K extends keyof T>(stage: StageNumber, prop: K): LuaMultiReturn<[T[K], StageNumber]> {
@@ -380,56 +383,58 @@ class ProjectEntityImpl<T extends Entity = Entity>
     const { firstValue } = this
     const result: Partial<Mutable<StageDiff<T>>> = {}
     for (const [, diff] of pairs(stageDiffs)) {
-      for (const [key] of pairs(diff)) result[key] = toDiffValue(firstValue[key])
+      for (const [key] of pairs(diff)) result[key] = deepCopy(toDiffValue(firstValue[key]))
     }
     return result
   }
 
-  protected override moveFirstStageUp(newFirstStage: StageNumber): Fold<StageDiff<T>> | nil {
-    const stageProperties = this.takeStageProperties(1, newFirstStage - 1)
-    const fold = super.moveFirstStageUp(newFirstStage)
+  protected override getFold(newFirstStage: StageNumber): Fold<StageDiff<T>> | nil {
+    const fold = super.getFold(newFirstStage)
+    // A vehicle has all its properties at the stage it leaves, which can also be above the new one.
+    const lastLostStage = this.oneStageOnly() ? this.firstStage : newFirstStage - 1
+    const stageProperties = this.copyStageProperties(1, lastLostStage)
     if (!stageProperties) return fold
     return { firstValue: fold?.firstValue ?? {}, stageDiffs: fold?.stageDiffs ?? {}, stageProperties }
   }
 
-  protected override moveLastStageDown(newLastStage: StageNumber): DroppedData<StageDiff<T>> | nil {
-    const stageProperties = this.takeStageProperties(newLastStage + 1, math.huge)
-    const dropped = super.moveLastStageDown(newLastStage)
+  protected override getDroppedData(newLastStage: StageNumber): DroppedData<StageDiff<T>> | nil {
+    const dropped = super.getDroppedData(newLastStage)
+    const stageProperties = this.copyStageProperties(newLastStage + 1, math.huge)
     if (!stageProperties) return dropped
     return { stageDiffs: dropped?.stageDiffs, stageProperties }
   }
 
   restoreFold(fold: Fold<StageDiff<T>>): void {
     applyDiffToEntity(this.firstValue, fold.firstValue)
-    this.putBackStageDiffs(fold.stageDiffs)
-    if (fold.stageProperties) this.putBackStageProperties(fold.stageProperties)
+    this.putBack(fold)
   }
 
-  restoreDroppedData({ stageDiffs, stageProperties }: DroppedData<StageDiff<T>>): void {
-    if (stageDiffs) this.putBackStageDiffs(stageDiffs)
+  restoreDroppedData(dropped: DroppedData<StageDiff<T>>): void {
+    this.putBack(dropped)
+  }
+
+  private putBack({ stageDiffs, stageProperties }: DroppedData<StageDiff<T>>): void {
+    if (stageDiffs) this.stageDiffs = { ...this.stageDiffs, ...stageDiffs }
     if (stageProperties) this.putBackStageProperties(stageProperties)
-  }
-
-  private putBackStageDiffs(stageDiffs: StageDiffs<T>): void {
-    for (const [stage, diff] of pairs(stageDiffs)) {
-      this.stageDiffs ??= {}
-      this.stageDiffs[stage] = diff
-    }
+    this.normalize()
   }
 
   private putBackStageProperties(stageProperties: StagePropertiesData): void {
+    const allProperties: PRecord<
+      keyof StageProperties,
+      PRecord<StageNumber, StagePropertyValue>
+    > = (this.stageProperties ??= {})
     for (const [key, byStage] of pairs(stageProperties)) {
-      for (const [stage, value] of pairs(byStage)) this.setProperty(key, stage, value)
+      allProperties[key] = { ...allProperties[key], ...byStage }
     }
   }
 
-  private takeStageProperties(from: StageNumber, to: StageNumber): StagePropertiesData | nil {
+  private copyStageProperties(from: StageNumber, to: StageNumber): StagePropertiesData | nil {
     const { stageProperties } = this
     if (!stageProperties) return nil
     const result: PRecord<keyof StageProperties, PRecord<StageNumber, StagePropertyValue>> = {}
     for (const [key, byStage] of pairs(stageProperties)) {
-      result[key] = takeStages<StagePropertyValue>(byStage, from, to)
-      if (isEmpty(byStage)) delete stageProperties[key]
+      result[key] = copyStages<StagePropertyValue>(byStage, from, to)
     }
     return isEmpty(result) ? nil : (result as StagePropertiesData)
   }
@@ -441,8 +446,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
     if (stage == this.firstStage) return this.setValueAtFirstStage(value)
 
     const valueAtPreviousStage = assert(this.getValueAtStage(stage - 1))
-    const newStageDiff = getEntityDiff(valueAtPreviousStage, value)
-    return this.setDiffInternal(stage, newStageDiff, valueAtPreviousStage)
+    return this.setStageDiff(stage, getEntityDiff(valueAtPreviousStage, value))
   }
 
   private setValueAtFirstStage(value: T): boolean {
@@ -457,60 +461,24 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
 
     applyDiffToEntity(firstValue, diff)
-    this.trimDiffs(this.firstStage, diff)
+    this.normalize()
     return true
   }
 
-  /** Sets the diff at a stage. The given diff should already be trimmed/minimal. */
-  private setDiffInternal(stage: StageNumber, newStageDiff: StageDiff<T> | nil, valueAtPreviousStage: T): boolean {
-    let { stageDiffs } = this
-    const oldStageDiff = this.getStageDiff(stage)
-    if (newStageDiff) {
-      stageDiffs ??= this.stageDiffs = {}
-      stageDiffs[stage] = newStageDiff
-    } else if (stageDiffs) delete stageDiffs[stage]
-
-    const diff = getDiffDiff<T>(valueAtPreviousStage, oldStageDiff, newStageDiff)
-    if (!diff) return false
-    this.trimDiffs(stage, diff)
+  /** The diff should have no redundant properties. Then it differs from the current one if and only if a value changes. */
+  private setStageDiff(stage: StageNumber, diff: StageDiff<T> | nil): boolean {
+    if (deepCompare(this.getStageDiff(stage), diff)) return false
+    const stageDiffs = (this.stageDiffs ??= {})
+    stageDiffs[stage] = diff
+    this.normalize()
     return true
   }
 
   setPropAtStage<K extends keyof T>(stage: StageNumber, prop: K, value: T[K]): boolean {
-    const { firstStage } = this
-    assert(stage >= firstStage, "stage must be >= first stage")
-    const [propAtPreviousStage] = this.getPropAtStage(stage - 1, prop)
-    return this.setPropAtStageInternal(stage, prop, value, propAtPreviousStage)
-  }
-
-  private setPropAtStageInternal<K extends keyof T>(
-    stage: StageNumber,
-    prop: K,
-    newValue: T[K],
-    propAtPreviousStage: T[K],
-  ): boolean {
-    let oldValue = propAtPreviousStage
-    const [hasDiff, curStageValue] = this.getStageDiffProp(stage, prop)
-    if (hasDiff) oldValue = curStageValue!
-
-    if (deepCompare(oldValue, newValue)) return false
-
-    const newDiffValue = getDiff(propAtPreviousStage, newValue)
-
-    if (stage == this.firstStage) {
-      this.firstValue[prop] = newValue
-    } else {
-      let { stageDiffs } = this
-      if (newDiffValue != nil) {
-        stageDiffs ??= this.stageDiffs = {}
-        const stageDiff: Mutable<StageDiff<T>> = stageDiffs[stage] ?? (stageDiffs[stage] = {} as any)
-        stageDiff[prop] = newDiffValue
-      } else if (stageDiffs) {
-        delete stageDiffs[stage]?.[prop]
-      }
-    }
-
-    this.trimDiffs(stage, { [prop]: toDiffValue(newValue) } as { [P in keyof T]: DiffValue<any> })
+    assert(stage >= this.firstStage, "stage must be >= first stage")
+    const [oldValue] = this.getPropAtStage(stage, prop)
+    if (deepCompare(oldValue, value)) return false
+    this._applyDiffAtStage(stage, { [prop]: toDiffValue(value) } as StageDiffInternal<T>)
     return true
   }
 
@@ -520,39 +488,15 @@ class ProjectEntityImpl<T extends Entity = Entity>
     return nameChanged || qualityChanged
   }
 
-  private trimDiffs(stage: StageNumber, diff: StageDiff<T>): void {
-    // trim diffs in higher stages, remove those that are ineffectual
-    const { stageDiffs } = this
-    if (!stageDiffs) return
-    const oldDiff = stageDiffs[stage]
-    if (oldDiff && isEmpty(oldDiff)) delete stageDiffs[stage]
-
-    for (const [stageNumber, changes] of pairs(stageDiffs)) {
-      if (stageNumber <= stage) continue
-      for (const [k, v] of pairs(diff)) {
-        if (deepCompare(changes[k], v)) {
-          // changed to same value, remove
-          delete changes[k]
-        } else {
-          // changed to different value, no longer need to consider for trimming
-          delete diff[k]
-        }
-      }
-      if (isEmpty(changes)) delete stageDiffs[stageNumber]
-      if (isEmpty(diff)) break
-    }
-    if (isEmpty(stageDiffs)) delete this.stageDiffs
-  }
-
   resetValue(stage: StageNumber): boolean {
     if (stage <= this.firstStage) return false
-    return this.setDiffInternal(stage, nil, this.getValueAtStage(stage - 1)!)
+    return this.setStageDiff(stage, nil)
   }
 
   resetProp<K extends keyof T>(stage: StageNumber, prop: K): boolean {
     if (stage <= this.firstStage) return false
-    const [value] = this.getPropAtStage(stage - 1, prop)
-    return this.setPropAtStageInternal(stage, prop, value, value)
+    const [valueBelow] = this.getPropAtStage(stage - 1, prop)
+    return this.setPropAtStage(stage, prop, valueBelow)
   }
 
   movePropDown<K extends keyof T>(stage: StageNumber, prop: K): StageNumber | nil {
@@ -572,7 +516,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   setUnstagedValue(stage: StageNumber, value: UnstagedEntityProps | nil): boolean {
-    if (stage < this.firstStage || (this.lastStage && stage > this.lastStage)) return false
     return this.setProperty("unstagedValue", stage, value)
   }
 
@@ -589,22 +532,12 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   setProperty<T extends keyof StageProperties>(key: T, stage: StageNumber, value: StageProperties[T] | nil): boolean {
-    if (value == nil) {
-      const stageProperties = this.stageProperties
-      if (!stageProperties) return false
-      const byType = stageProperties[key]
-      if (!byType) return false
-      const changed = byType[stage] != nil
-      delete byType[stage]
-      if (isEmpty(byType)) delete stageProperties[key]
-      return changed
-    } else {
-      const stageProperties = this.stageProperties ?? (this.stageProperties = {})
-      const byType: PRecord<StageNumber, StageProperties[T]> = stageProperties[key] || (stageProperties[key] = {})
-      const changed = !deepCompare(byType[stage], value)
-      byType[stage] = value
-      return changed
-    }
+    if (!this.isInStage(stage) || deepCompare(this.getProperty(key, stage), value)) return false
+    const stageProperties = (this.stageProperties ??= {})
+    const byStage: PRecord<StageNumber, StageProperties[T]> = (stageProperties[key] ??= {})
+    byStage[stage] = value
+    this.normalize()
+    return true
   }
   getProperty<T extends keyof StageProperties>(key: T, stage: StageNumber): StageProperties[T] | nil {
     const stageProperties = this.stageProperties
@@ -625,10 +558,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
     delete stageProperties[key]
   }
 
-  setStagePropertiesDirectly(props: StagePropertiesData | nil): void {
-    this.stageProperties = props
-  }
-
   override insertStage(stageNumber: StageNumber): void {
     super.insertStage(stageNumber)
     const { stageProperties } = this
@@ -642,12 +571,11 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
   }
 
-  override discardStage(stageNumber: StageNumber): boolean {
-    const result = super.discardStage(stageNumber)
+  protected override updateStageRanges(stageNumber: StageNumber, stageToMerge: StageNumber): void {
+    super.updateStageRanges(stageNumber, stageToMerge)
     if (this.isPersistent()) {
       this.firstStage = 1
     }
-    return result
   }
 
   /**

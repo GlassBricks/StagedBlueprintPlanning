@@ -113,8 +113,8 @@ export function parseStageProperties(info: StageInfoExport): StagePropertiesData
 
 export function applyStageInfoExport(entity: InternalProjectEntity, info: StageInfoExport): void {
   entity.setLastStage(info.lastStage)
-  if (info.stageDiffs) entity.setStageDiffsDirectly(fromExportStageDiffs(info.stageDiffs))
-  entity.setStagePropertiesDirectly(parseStageProperties(info))
+  const stageDiffs = info.stageDiffs && fromExportStageDiffs(info.stageDiffs)
+  entity.setStagedData(entity.firstValue, stageDiffs, parseStageProperties(info))
 }
 
 export function deserializeEntity(info: EntityExport): ProjectEntity {

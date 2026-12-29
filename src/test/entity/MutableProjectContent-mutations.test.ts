@@ -394,7 +394,7 @@ describe("MutableProjectContent mutations", () => {
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
     })
 
-    test("cleans up the new staged data", () => {
+    test("normalizes the new staged data", () => {
       const entity = makeEntity(0, 2)
       content.addEntity(entity)
       content.setEntityLastStage(entity, 4)

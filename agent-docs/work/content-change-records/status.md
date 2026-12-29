@@ -22,7 +22,7 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - **Factorio ends a loop over a table early if a key that was deleted during the loop is looked up.** So
   `content.hasEntity` looks up by id, not in the `entities` set.
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
-  remnants, whose deletion notifies it, and remnants before staged data cleanup, which would build them again.
+  remnants, whose deletion notifies it, and remnants before normalizing staged data, which would build them again.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.
 
 ## Limits
@@ -62,14 +62,11 @@ Seen in the game. The code from before this work does the same, unless noted:
 - Resetting a train of 3 carriages leaves the third uncoupled.
 - Pasting an upgraded entity over an existing one loses the paste's wires.
 - Refreshing one stage can also update later stages, without their wires.
-- Discarding a stage can leave a diff at the first stage, so that the world shows the old value: seen with a space
-  platform hub with a diff at stage 2, after discarding stage 1.
 - Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0.
 
 Found by reading the code, not tested:
 
 - Undoing a force delete of a train together with its rails may try to build the train before the rails.
-- `trimDiffs` uses `deepCompare`, so an edit may confuse a real empty table with the nil placeholder.
 - Outside the editor, upgrading a tagged ghost before it is revived is probably reverted to the tag's entity.
 - An open entity GUI is probably not refreshed by an undo.
 

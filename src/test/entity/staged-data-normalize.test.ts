@@ -12,7 +12,7 @@ import {
   StageDiffsInternal,
   StageNumber,
 } from "../../entity/ProjectEntity"
-import { cleanUpStagedData } from "../../entity/staged-data-cleanup"
+import { normalizeStagedData } from "../../entity/staged-data-normalize"
 import { nilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
@@ -22,6 +22,7 @@ interface TestEntity extends Entity {
 
 const stages = [1, 2, 3, 4, 5, 6]
 
+/** Sets the stage diffs without normalizing them. */
 function makeEntity(
   firstStage: StageNumber,
   lastStage: StageNumber | nil,
@@ -30,7 +31,7 @@ function makeEntity(
 ): InternalProjectEntity<TestEntity> {
   const entity = newProjectEntity<TestEntity>({ name: "foo", ...firstValue }, { x: 0, y: 0 }, 0, firstStage)
   entity.setLastStage(lastStage)
-  entity.setStageDiffsDirectly(stageDiffs)
+  entity.stageDiffs = stageDiffs
   return entity
 }
 
@@ -39,80 +40,80 @@ function getResolvedValues(entity: InternalProjectEntity<TestEntity>): string[] 
   return stages.map((stage) => serpent.line(entity.getValueAtStage(stage)))
 }
 
-function cleanUpAndCheckValues(entity: InternalProjectEntity<TestEntity>): boolean {
+function normalizeAndCheckValues(entity: InternalProjectEntity<TestEntity>): boolean {
   const valuesBefore = getResolvedValues(entity)
-  const changed = cleanUpStagedData(entity)
+  const changed = normalizeStagedData(entity)
   expect(getResolvedValues(entity)).toEqual(valuesBefore)
   return changed
 }
 
 describe("stage diffs", () => {
-  test("clean staged data is not changed", () => {
+  test("normalized staged data is not changed", () => {
     const entity = makeEntity(2, 5, { a: 1 }, { 3: { a: 2 }, 5: { a: nilPlaceholder, b: 1 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(false)
+    expect(normalizeAndCheckValues(entity)).toBe(false)
     expect(entity.firstValue).toEqual({ name: "foo", a: 1 })
     expect(entity.stageDiffs).toEqual({ 3: { a: 2 }, 5: { a: nilPlaceholder, b: 1 } })
   })
 
   test("diffs at or below the first stage are folded into the first value", () => {
     const entity = makeEntity(3, nil, { a: 1, b: 1 }, { 2: { a: 2 }, 3: { a: 3, b: nilPlaceholder }, 4: { a: 4 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.firstValue).toEqual({ name: "foo", a: 3 })
     expect(entity.stageDiffs).toEqual({ 4: { a: 4 } })
   })
 
   test("diffs above the last stage are removed", () => {
     const entity = makeEntity(1, 3, { a: 1 }, { 3: { a: 2 }, 4: { a: 3 }, 5: { b: 1 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.stageDiffs).toEqual({ 3: { a: 2 } })
   })
 
   test("properties equal to the value below are removed, and so are diffs without any left", () => {
     const entity = makeEntity(1, nil, { a: { x: 1 } }, { 2: { a: { x: 1 }, b: 1 }, 3: { b: 1 }, 4: { b: 2 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.stageDiffs).toEqual({ 2: { b: 1 }, 4: { b: 2 } })
   })
 
   test("setting a property to nil is removed only if there is no value below", () => {
     const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: nilPlaceholder, b: nilPlaceholder } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.stageDiffs).toEqual({ 2: { a: nilPlaceholder } })
   })
 
   test("a diff that only becomes redundant after folding another is removed", () => {
     const entity = makeEntity(2, nil, { a: 1 }, { 2: { a: 2 }, 3: { a: 2 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.firstValue.a).toBe(2)
     expect(entity.stageDiffs).toBeNil()
   })
 
   test("a diff that only equals the first value after removing another is removed", () => {
     const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 1 }, 4: { a: 2 }, 5: { a: 1 } })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.stageDiffs).toEqual({ 4: { a: 2 }, 5: { a: 1 } })
   })
 
   test("a real empty table is not the nil placeholder", () => {
     const emptyToNil = makeEntity(1, nil, { a: {} }, { 2: { a: nilPlaceholder } })
-    expect(cleanUpAndCheckValues(emptyToNil)).toBe(false)
+    expect(normalizeAndCheckValues(emptyToNil)).toBe(false)
     expect(emptyToNil.stageDiffs![2]!.a).toEqual(nilPlaceholder)
 
     const nilToEmpty = makeEntity(1, nil, {}, { 2: { a: {} } })
-    expect(cleanUpAndCheckValues(nilToEmpty)).toBe(false)
+    expect(normalizeAndCheckValues(nilToEmpty)).toBe(false)
     expect(nilToEmpty.stageDiffs![2]!.a).not.toEqual(nilPlaceholder)
 
     const emptyToEmpty = makeEntity(1, nil, { a: {} }, { 2: { a: {} } })
-    expect(cleanUpAndCheckValues(emptyToEmpty)).toBe(true)
+    expect(normalizeAndCheckValues(emptyToEmpty)).toBe(true)
     expect(emptyToEmpty.stageDiffs).toBeNil()
   })
 
   test("empty diffs are removed", () => {
     const entity = makeEntity(1, nil, { a: 1 }, { 2: {} })
-    expect(cleanUpAndCheckValues(entity)).toBe(true)
+    expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.stageDiffs).toBeNil()
   })
 
-  test("every combination of diffs keeps its values, and is clean after one pass", () => {
+  test("every combination of diffs keeps its values, and is normalized after one pass", () => {
     const getOption = (index: number): unknown => (index == 0 ? nil : [1, {}, nilPlaceholder][index - 1])
     const numOptions = 4
     const pick = (combination: number, position: number) =>
@@ -125,10 +126,10 @@ describe("stage diffs", () => {
       const entity = makeEntity(2, 4, { a: a == nilPlaceholder ? nil : a }, stageDiffs)
 
       const valuesBefore = getResolvedValues(entity).join()
-      cleanUpStagedData(entity)
+      normalizeStagedData(entity)
       const valuesAfter = getResolvedValues(entity).join()
       if (valuesAfter != valuesBefore) error(`combination ${combination}: ${valuesBefore} became ${valuesAfter}`)
-      if (cleanUpStagedData(entity)) error(`combination ${combination}: not clean after one pass`)
+      if (normalizeStagedData(entity)) error(`combination ${combination}: not normalized after one pass`)
       for (const [stage] of pairs(entity.stageDiffs ?? {})) {
         const [below, value] = [stage - 1, stage].map((s) => serpent.line(entity.getValueAtStage(s)))
         if (below == value) error(`combination ${combination}: redundant diff at stage ${stage}`)
@@ -140,21 +141,30 @@ describe("stage diffs", () => {
 test("stage properties outside the entity's stages are removed", () => {
   const entity = makeEntity(2, 4, {}, {})
   const items = { items: [] }
-  entity.setStagePropertiesDirectly({
+  entity.stageProperties = {
     unstagedValue: { 1: items, 5: items },
     excludedFromBlueprints: { 1: true, 2: true, 4: true, 5: true },
-  })
-  expect(cleanUpStagedData(entity)).toBe(true)
+  }
+  expect(normalizeStagedData(entity)).toBe(true)
   expect(entity.getPropertyAllStages("unstagedValue")).toBeNil()
   expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 2: true, 4: true })
-  expect(cleanUpStagedData(entity)).toBe(false)
+  expect(normalizeStagedData(entity)).toBe(false)
+})
+
+test("an empty table of stage properties is removed", () => {
+  const entity = makeEntity(1, nil, {}, {})
+  delete entity.stageDiffs
+  entity.stageProperties = { excludedFromBlueprints: {} }
+  expect(normalizeStagedData(entity)).toBe(true)
+  expect(entity.propertySetInAnyStage("excludedFromBlueprints")).toBe(false)
+  expect(normalizeStagedData(entity)).toBe(false)
 })
 
 test("a vehicle only keeps staged data in its one stage", () => {
   const entity = newProjectEntity<TestEntity>({ name: "locomotive" }, { x: 0, y: 0 }, 0, 2)
-  entity.setStageDiffsDirectly({ 3: { a: 1 } })
-  entity.setStagePropertiesDirectly({ excludedFromBlueprints: { 1: true, 2: true, 3: true } })
-  expect(cleanUpStagedData(entity)).toBe(true)
+  entity.stageDiffs = { 3: { a: 1 } }
+  entity.stageProperties = { excludedFromBlueprints: { 1: true, 2: true, 3: true } }
+  expect(normalizeStagedData(entity)).toBe(true)
   expect(entity.stageDiffs).toBeNil()
   expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 2: true })
 })
@@ -164,7 +174,7 @@ describe("addEntity", () => {
     ["has no id", nil],
     ["has a free id", 10],
     ["has an id in use", 1],
-  ])("cleans up an entity that %s", (_, id) => {
+  ])("normalizes an entity that %s", (_, id) => {
     const content = newProjectContent()
     content.addEntity(newProjectEntity({ name: "foo" }, { x: 5, y: 0 }, 0, 1))
     const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 2 } })

@@ -133,7 +133,7 @@ describe("migrated save", () => {
     expect(entityNames).toEqual([[Prototypes.PreviewEntityPrefix + name], [name], [name]])
   })
 
-  testPart("stagedData", "redundant and out of range staged data is cleaned up", (project) => {
+  testPart("stagedData", "redundant and out of range staged data is removed", (project) => {
     const wp = project.worldPresentation
     const stages = [1, 2, 3, 4, 5, 6]
     const stagesWithHighlight = (entity: ProjectEntity, type: keyof HighlightTypes) =>

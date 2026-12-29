@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import {
-  isEmpty,
+  deepCopy,
   Mutable,
   mutableShallowCopy,
   PRecord,
@@ -39,12 +39,10 @@ export interface ReadonlyStagedValue<T, D> {
 }
 
 export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
-  setFirstValueDirectly(value: T): void
   /** Returns what was folded into the first value, or removed. */
   setFirstStage(stage: StageNumber): Fold<D> | nil
   /** Returns what was removed. */
   setLastStage(stage: StageNumber | nil): DroppedData<D> | nil
-  setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, D> | nil): void
 
   adjustValueAtStage(stage: StageNumber, value: T): boolean
   insertStage(stageNumber: StageNumber): void
@@ -53,30 +51,28 @@ export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
   discardStage(stageNumber: StageNumber): boolean
 }
 
-/** Moves the entries in stages `from` to `to` out of the table. Nil if there are none. */
-export function takeStages<V>(
-  byStage: PRecord<StageNumber, V>,
+/** Copies the entries in stages `from` to `to`. Nil if there are none. */
+export function copyStages<V>(
+  byStage: PRRecord<StageNumber, V>,
   from: StageNumber,
   to: StageNumber,
 ): PRecord<StageNumber, V> | nil {
-  const taken: PRecord<StageNumber, V> = {}
+  let result: PRecord<StageNumber, V> | nil
   for (const [stage, value] of pairs(byStage)) {
     if (stage < from || stage > to) continue
-    taken[stage] = value
-    delete byStage[stage]
+    result ??= {}
+    result[stage] = deepCopy(value)
   }
-  return isEmpty(taken) ? nil : taken
+  return result
 }
 
+/** Everything that changes the staged data ends by normalizing it. */
 export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
   stageDiffs?: PRecord<StageNumber, Mutable<D>>
   protected constructor(
     public firstStage: StageNumber,
     public firstValue: Mutable<T>,
   ) {}
-  setFirstValueDirectly(value: T): void {
-    this.firstValue = value
-  }
 
   lastStage: StageNumber | nil
 
@@ -89,56 +85,47 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
 
   protected abstract applyDiff(this: void, value: Mutable<T>, diff: D): Mutable<T>
 
-  /** The current first-value properties that the diffs change. */
+  /** A copy of the current first-value properties that the diffs change. */
   protected abstract getFirstValueReverseDiff(stageDiffs: PRRecord<StageNumber, D>): D
+
+  /** Returns true if anything changed. */
+  protected abstract normalize(): boolean
 
   setFirstStage(stage: StageNumber): Fold<D> | nil {
     const { firstStage, lastStage } = this
-    if (this.oneStageOnly()) {
-      this.lastStage = stage
-      this.firstStage = stage
-      return nil
-    }
-    if (lastStage) assert(stage <= lastStage, "stage must be <= last stage")
-    const fold = stage > firstStage ? this.moveFirstStageUp(stage) : nil
+    const oneStageOnly = this.oneStageOnly()
+    if (lastStage && !oneStageOnly) assert(stage <= lastStage, "stage must be <= last stage")
+
+    const losesStages = oneStageOnly ? stage != firstStage : stage > firstStage
+    const fold = losesStages ? this.getFold(stage) : nil
     this.firstStage = stage
+    if (oneStageOnly) this.lastStage = stage
+    this.normalize()
     return fold
   }
-  protected moveFirstStageUp(newFirstStage: StageNumber): Fold<D> | nil {
-    const stageDiffs = this.takeStageDiffs(1, newFirstStage)
-    if (!stageDiffs) return nil
-    const firstValue = this.getFirstValueReverseDiff(stageDiffs)
-    for (const [, diff] of pairs(stageDiffs)) {
-      this.firstValue = this.applyDiff(this.firstValue, diff)
-    }
-    return { firstValue, stageDiffs }
-  }
 
-  private takeStageDiffs(from: StageNumber, to: StageNumber): PRRecord<StageNumber, D> | nil {
-    const { stageDiffs } = this
-    if (!stageDiffs) return nil
-    const taken = takeStages(stageDiffs, from, to)
-    if (isEmpty(stageDiffs)) delete this.stageDiffs
-    return taken
+  /** What normalizing will fold into the first value, or remove, once the first stage is raised. */
+  protected getFold(newFirstStage: StageNumber): Fold<D> | nil {
+    const stageDiffs = this.stageDiffs && copyStages<D>(this.stageDiffs, 1, newFirstStage)
+    return stageDiffs && { firstValue: this.getFirstValueReverseDiff(stageDiffs), stageDiffs }
   }
 
   setLastStage(stage: StageNumber | nil): DroppedData<D> | nil {
     if (this.oneStageOnly()) return nil
     assert(!stage || stage >= this.firstStage, "stage must be >= first stage")
     const { lastStage } = this
-    const dropped = stage && (lastStage == nil || stage < lastStage) ? this.moveLastStageDown(stage) : nil
+    const dropped = stage && (lastStage == nil || stage < lastStage) ? this.getDroppedData(stage) : nil
     this.lastStage = stage
+    this.normalize()
     return dropped
   }
 
-  protected moveLastStageDown(newLastStage: StageNumber): DroppedData<D> | nil {
-    const stageDiffs = this.takeStageDiffs(newLastStage + 1, math.huge)
+  /** What normalizing will remove, once the last stage is lowered. */
+  protected getDroppedData(newLastStage: StageNumber): DroppedData<D> | nil {
+    const stageDiffs = this.stageDiffs && copyStages<D>(this.stageDiffs, newLastStage + 1, math.huge)
     return stageDiffs && { stageDiffs }
   }
 
-  setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, D> | nil): void {
-    this.stageDiffs = stageDiffs
-  }
   hasStageDiff(stage?: StageNumber): boolean {
     const stageDiffs = this.stageDiffs
     if (!stageDiffs) return false
@@ -253,7 +240,7 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
   /**
    * Updates firstStage and lastStage after stage deletion.
    */
-  private updateStageRanges(stageNumber: StageNumber, stageToMerge: StageNumber): void {
+  protected updateStageRanges(stageNumber: StageNumber, stageToMerge: StageNumber): void {
     if (this.firstStage >= stageToMerge) this.firstStage--
     if (this.oneStageOnly()) {
       this.lastStage = this.firstStage
@@ -265,17 +252,16 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
     this.mergeStageDiffWithBelow(stageToMerge)
     this.updateStageRanges(stageNumber, stageToMerge)
     this.shiftKeysDown(stageNumber)
+    this.normalize()
   }
 
-  /**
-   * Discards a stage without merging its contents.
-   * Preserves absolute values in later stages by recalculating their diffs.
-   */
+  /** Discards a stage without merging its contents. Returns true if anything in the other stages changed. */
   discardStage(stageNumber: StageNumber): boolean {
-    const result = this.resetValue(stageNumber)
+    const hadStageDiff = this.hasStageDiff(stageNumber)
     this.updateStageRanges(stageNumber, stageNumber)
     this.shiftKeysDown(stageNumber)
-    return result
+    const normalized = this.normalize()
+    return hadStageDiff || normalized
   }
 
   private mergeStageDiffWithBelow(stage: StageNumber): void {

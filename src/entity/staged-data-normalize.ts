@@ -4,8 +4,8 @@
 
 import { isEmpty, Mutable, PRecord, shallowCopy } from "../lib"
 import { isSameAsDiffValue } from "../utils/diff-value"
-import { Entity } from "./Entity"
-import { InternalProjectEntity, StageNumber, StageProperties } from "./ProjectEntity"
+import type { Entity } from "./Entity"
+import type { InternalProjectEntity, StageNumber } from "./ProjectEntity"
 import { applyDiffToEntity, StageDiff } from "./stage-diff"
 
 type MutableStageDiffs = PRecord<StageNumber, Mutable<StageDiff<Entity>>>
@@ -14,15 +14,17 @@ type MutableStageDiffs = PRecord<StageNumber, Mutable<StageDiff<Entity>>>
  * Removes stage diffs and stage properties that are outside the entity's stages or have no effect.
  * `getValueAtStage` gives the same result as before, at every stage.
  *
+ * All that changes an entity's staged data ends with this, so that equal staged data always looks the same.
+ *
  * Returns true if anything changed.
  */
-export function cleanUpStagedData(entity: InternalProjectEntity): boolean {
-  const diffsChanged = cleanUpStageDiffs(entity)
-  const propertiesChanged = cleanUpStageProperties(entity)
+export function normalizeStagedData(entity: InternalProjectEntity): boolean {
+  const diffsChanged = normalizeStageDiffs(entity)
+  const propertiesChanged = normalizeStageProperties(entity)
   return diffsChanged || propertiesChanged
 }
 
-function cleanUpStageDiffs(entity: InternalProjectEntity): boolean {
+function normalizeStageDiffs(entity: InternalProjectEntity): boolean {
   const stageDiffs: MutableStageDiffs | nil = entity.stageDiffs
   if (!stageDiffs) return false
 
@@ -42,7 +44,7 @@ function cleanUpStageDiffs(entity: InternalProjectEntity): boolean {
     }
   }
   if (isEmpty(stageDiffs)) {
-    entity.setStageDiffsDirectly(nil)
+    delete entity.stageDiffs
     changed = true
   }
   return changed
@@ -70,15 +72,21 @@ function removeRedundantProps(valueBelow: Entity, diff: Mutable<StageDiff<Entity
   return changed
 }
 
-function cleanUpStageProperties(entity: InternalProjectEntity): boolean {
+function normalizeStageProperties(entity: InternalProjectEntity): boolean {
+  const { stageProperties } = entity
+  if (!stageProperties) return false
+
   let changed = false
-  for (const key of keys<StageProperties>()) {
-    const byStage = entity.getPropertyAllStages(key)
-    if (!byStage) continue
+  for (const [key, byStage] of pairs(stageProperties)) {
     for (const [stage] of pairs(byStage)) {
-      if (!entity.isInStage(stage) && entity.setProperty(key, stage, nil)) changed = true
+      if (entity.isInStage(stage)) continue
+      delete byStage[stage]
+      changed = true
     }
-    if (isEmpty(byStage)) entity.clearPropertyInAllStages(key)
+    if (isEmpty(byStage)) {
+      delete stageProperties[key]
+      changed = true
+    }
   }
   return changed
 }

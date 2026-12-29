@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { deepCompare, Mutable, shallowCopy } from "../lib"
+import { deepCompare, Mutable } from "../lib"
 import { DiffValue, isNilPlaceholder, NilPlaceholder, nilPlaceholder } from "../utils/diff-value"
 import { Entity } from "./Entity"
 
@@ -41,35 +41,4 @@ export function applyDiffToEntity<E extends Entity = Entity>(entity: Mutable<E>,
     }
   }
   return entity
-}
-
-export function getDiffDiff<T extends Entity>(
-  previousValue: T,
-  oldDiff: StageDiff<T> | nil,
-  newDiff: StageDiff<T> | nil,
-): StageDiff<T> | nil {
-  if (oldDiff == nil) return newDiff && shallowCopy(newDiff)
-  let result: any = nil
-  if (newDiff == nil) {
-    for (const [key] of pairs(oldDiff)) {
-      result ??= {}
-      const value = previousValue[key]
-      result[key] = value != nil ? value : nilPlaceholder
-    }
-  } else {
-    for (const [key, value] of pairs(newDiff)) {
-      if (!deepCompare(value, oldDiff[key])) {
-        result ??= {}
-        result[key] = value
-      }
-    }
-    for (const [key] of pairs(oldDiff)) {
-      if (newDiff[key] == nil) {
-        result ??= {}
-        const value = previousValue[key]
-        result[key] = value != nil ? value : nilPlaceholder
-      }
-    }
-  }
-  return result
 }

@@ -63,8 +63,7 @@ function addEntity(
 ): ProjectEntity<TestEntity> {
   const entity = newProjectEntity<TestEntity>({ name, ...firstValue }, { x: 0, y: 0 }, 0, firstStage)
   entity.setLastStage(lastStage)
-  entity.setStageDiffsDirectly(stageDiffs)
-  entity.setStagePropertiesDirectly(stageProperties)
+  entity.setStagedData(entity.firstValue, stageDiffs, stageProperties)
   content.addEntity(entity)
   return entity
 }
@@ -323,7 +322,7 @@ describe("undoing a first stage move", () => {
     const before = getStagedData(car)
     const record = moveFirstStage(car, 5)
     expect(car.isExcludedFromBlueprints(5)).toBe(false)
-    expectUndone(record, car, ["changed from 2", "last stage was 5"])
+    expectUndone(record, car, ["changed from 2", "last stage was 5", "changed from 2"])
     expect(car.firstStage).toBe(2)
     expect(car.lastStage).toBe(2)
     expect(getStagedData(car)).toBe(before)

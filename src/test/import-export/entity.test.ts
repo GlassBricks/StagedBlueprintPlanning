@@ -65,13 +65,7 @@ describe("serializeEntity and deserializeEntity", () => {
     }
     const entity = newProjectEntity(initialEntity, { x: 1, y: 2 }, 4, 1)
     entity.setLastStage(5)
-    entity.setStageDiffsDirectly({
-      2: {
-        a: 1,
-        b: "test",
-        c: nilPlaceholder,
-      },
-    })
+    entity.setStagedData(initialEntity, { 2: { a: 1, b: "test", c: nilPlaceholder } }, nil)
 
     const exportedEntity: EntityExport = serializeEntity(entity, 17)
     expect(exportedEntity).toEqual({
@@ -147,7 +141,7 @@ test("serializeAllEntities", () => {
 })
 
 describe("deserializeAllEntities", () => {
-  test("cleans up staged data without changing any stage", () => {
+  test("normalizes staged data without changing any stage", () => {
     const content = newProjectContent()
     deserializeAllEntities(content, [
       {

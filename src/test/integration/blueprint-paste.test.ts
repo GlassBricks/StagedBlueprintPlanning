@@ -391,7 +391,7 @@ describe("blueprinting", () => {
   })
 })
 
-describe("pasting staged data that needs to be cleaned up", () => {
+describe("pasting staged data that needs to be normalized", () => {
   const stageInfo: StageInfoExport<AssemblingMachineEntity> = {
     firstStage: 2,
     lastStage: 5,
@@ -415,7 +415,7 @@ describe("pasting staged data that needs to be cleaned up", () => {
     ctx.player.build_from_cursor({ position: pos })
   }
 
-  function assertPastedAndCleanedUp(): void {
+  function assertPastedAndNormalized(): void {
     const [entity] = Object.keys(ctx.project.content.allEntities()) as ProjectEntity<AssemblingMachineEntity>[]
     expect(entity.lastStage).toBe(5)
     expect([2, 3, 4, 5].map((stage) => entity.getValueAtStage(stage)!.recipe)).toEqual([
@@ -437,14 +437,14 @@ describe("pasting staged data that needs to be cleaned up", () => {
 
   test("as a new entity", () => {
     pasteAtStage2()
-    assertPastedAndCleanedUp()
+    assertPastedAndNormalized()
   })
 
   test("over an existing entity in another stage", () => {
     const entity = ctx.buildEntity(1, { name: "assembling-machine-1", position: pos, recipe: "pipe" })
     pasteAtStage2()
     expect(entity.firstStage).toBe(2)
-    assertPastedAndCleanedUp()
+    assertPastedAndNormalized()
   })
 })
 
