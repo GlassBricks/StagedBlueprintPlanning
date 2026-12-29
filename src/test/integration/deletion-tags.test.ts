@@ -47,6 +47,14 @@ describe("deletion tags", () => {
     ctx.assertEntityCorrect(pole2, false)
   }
 
+  function waitUntil(condition: () => boolean, then: () => void): void {
+    on_tick(() => {
+      if (!condition()) return
+      then()
+      return false
+    })
+  }
+
   /** The deleted entity's id for each action in the item, or false for an action without a tag. */
   function getTaggedIds(stackName: "undo" | "redo", itemIndex = 1): (EntityId | nil | false)[] {
     const stack = ctx.player.undo_redo_stack
@@ -322,6 +330,36 @@ describe("deletion tags", () => {
       })
     })
 
+    test("does not restore it from a copy of its ghost at another position", () => {
+      ctx.player.set_controller({ type: defines.controllers.god })
+      after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+      const entity = ctx.buildEntity(2)
+      ctx.project.content.setEntityLastStage(entity, 4)
+      mine(entity)
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        ctx.player.set_controller({ type: defines.controllers.editor })
+        ctx.player.teleport([0, 0], ctx.surfaces[1])
+        const stack = ctx.player.cursor_stack!
+        stack.set_stack("blueprint")
+        stack.create_blueprint({
+          surface: ctx.surfaces[1],
+          force: "player",
+          area: [
+            [10, 10],
+            [11, 11],
+          ],
+        })
+        expect(stack.get_blueprint_entities()![0].tags?.[DeletionTagName]).toBeAny()
+        ctx.player.build_from_cursor({ position: pos2 })
+
+        const pasted = findEntity("inserter", pos2)
+        expect(pasted.id).not.toBe(entity.id)
+        expect(pasted.lastStage).toBeNil()
+        ctx.assertEntityCorrect(pasted, false)
+      })
+    })
+
     describe("is an ordinary build", () => {
       let entity: ProjectEntity
       before_each(() => {
@@ -422,6 +460,71 @@ describe("deletion tags", () => {
         assertDeleted()
         pressUndo(ctx.player)
         assertRestored(entity)
+      })
+    })
+
+    test("mine, then build elsewhere, then undo twice", () => {
+      const entity = ctx.buildEntity(2, { name: "medium-electric-pole" })
+      addStagedData(entity)
+      mine(entity)
+      ctx.buildByHand(2, "iron-chest", Pos(14.5, 10.5))
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        assertDeleted()
+        pressUndo(ctx.player)
+        assertRestored(entity)
+      })
+    })
+
+    describe("outside the editor", () => {
+      let entity: ProjectEntity
+      before_each(() => {
+        ctx.player.set_controller({ type: defines.controllers.god })
+        entity = ctx.buildEntity(2, { name: "medium-electric-pole" })
+        addStagedData(entity)
+      })
+      after_each(() => {
+        ctx.player.set_controller({ type: defines.controllers.editor })
+      })
+      const findGhosts = () => ctx.surfaces[1].find_entities_filtered({ type: "entity-ghost" })
+
+      test("mine, undo, then build over the ghost by hand", () => {
+        mine(entity)
+        after_ticks(1, () => {
+          pressUndo(ctx.player)
+          assertDeleted()
+          expect(findGhosts().length).toBe(1)
+          ctx.buildByHand(2, "medium-electric-pole", pos)
+          expect(findGhosts().length).toBe(0)
+          assertRestored(entity)
+        })
+      })
+
+      test("robots mine it, undo, then robots build its ghost", () => {
+        async(60 * 30)
+        const surface = ctx.surfaces[1]
+        const roboport = surface.create_entity({ name: "roboport", position: [16, 16], force: "player" })!
+        roboport.energy = roboport.electric_buffer_size!
+        roboport.insert({ name: "construction-robot", count: 2 })
+        surface.create_entity({ name: "storage-chest", position: [19.5, 16.5], force: "player" })
+
+        const worldEntity = ctx.wp.getWorldEntity(entity, 2)!
+        worldEntity.order_deconstruction("player", ctx.player)
+        waitUntil(
+          () => !worldEntity.valid && getTaggedIds("undo")[0] == entity.id,
+          () => {
+            assertDeleted()
+            pressUndo(ctx.player)
+            expect(findGhosts().length).toBe(1)
+            waitUntil(
+              () => findGhosts().length == 0,
+              () => {
+                assertRestored(entity)
+                done()
+              },
+            )
+          },
+        )
       })
     })
 

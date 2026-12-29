@@ -197,6 +197,7 @@ The largest phase. Settings remnants protect entities with stage diffs until **4
 - [x] **4b** Tag deletions, by every route (written, not read)
 - [x] **4c** Read the tag: id and wires come back
 - [x] **4d** Stop making settings remnants: staged data comes back too
+- [x] **4e** Ignore a tag at another position; test hand mining and robots outside the editor
 
 ### Change Outline
 
@@ -256,8 +257,11 @@ undo.
 
 - [ ] Deconstruction planner over an area: undo, redo, undo
 - [ ] Vanilla cut (Ctrl+X): undo, redo, undo
-- [ ] Mine by hand, then a normal build elsewhere, then undo twice
-- [ ] Outside the editor: undo a mine leaves a ghost; reviving it restores staged data
+
+Now automated in `src/test/integration/deletion-tags.test.ts`:
+
+- [x] Mine by hand, then a normal build elsewhere, then undo twice
+- [x] Outside the editor: undo a mine leaves a ghost; reviving it restores staged data (by hand, and with robots)
 
 ## Phase 5: Settings remnants are gone
 

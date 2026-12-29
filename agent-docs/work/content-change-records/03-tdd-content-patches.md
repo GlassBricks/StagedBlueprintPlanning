@@ -219,6 +219,8 @@ in a later event:
   For other types it can't, because a turret's action has no direction whichever way it faces.
 - Undoing an upgrade by building over writes no tag, because it deletes nothing: see
   [the held delete](#a-script-destroy-waits-for-a-matching-build-as-a-mine-does).
+- A tag read at another position than the deleted entity's is ignored: a blueprint copied from a tagged ghost keeps
+  the tag.
 - `onEntityRestored` returns false when the tag's epoch is old, the position is taken, or the stage is not the
   entity's first. The build is then an ordinary build.
 - Outside the editor, undoing a delete leaves a tagged ghost, ignored until something revives it.
@@ -485,7 +487,7 @@ export function takeModItem(player: PlayerIndex, ghost: LuaEntity): UndoEntry | 
 // src/project/undo/deletion-tags.ts
 export function tagDeletion(project: Project, player: PlayerIndex | nil, record: DeleteRecord | nil): void
 export function attachDeletionTags(player: PlayerIndex, stack: "undo" | "redo"): void
-/** Makes the entity from the tag, at the LuaEntity's position and direction. */
+/** Makes the entity from the tag, in the LuaEntity's direction. Nil if it is at another position. */
 export function readDeletionTag(
   luaEntity: LuaEntity,
   tags: Tags | nil,

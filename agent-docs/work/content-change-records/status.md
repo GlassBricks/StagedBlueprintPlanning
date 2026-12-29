@@ -34,16 +34,16 @@ Automated checks pass; the manual checks are pending.
 - `untaggedDeletions` is a map by match key. An entry is removed once attached, so an older action can't get its tag.
 - No migration: `untaggedDeletions` and the held delete's `player` are optional and last about a tick.
 - If a restored entity gets a new id, a wire between two of its own connectors now stays on it.
+- A blueprint copied from a tagged ghost keeps the tag. So a tag only applies at the position it was made for; elsewhere
+  the build is an ordinary one.
 - Robots mining a planner selection: staged data comes back only if that undo item is still among the player's newest
   5 when the entity is mined.
 - Tests have one player, so tags with several connected players are not tested.
 
 ## Follow-ups
 
-- **Not decided:** outside the editor, undoing a mine leaves a tagged ghost. A blueprint copied from that ghost probably
-  keeps the tag, so pasting it at the entity's first stage would restore the staged data at another position. Saving
-  the position in the tag and checking it would prevent this. Not tested. Upgrading the ghost before it is revived
-  would probably be reverted in the same way.
+- Outside the editor, upgrading a tagged ghost before it is revived would probably be reverted to the tag's entity.
+  Found by reading the code; not tested.
 - `src/test/project/event-handlers/selection-tools.test.ts`: "force delete custom input", "force delete" and
   "staged cut" set their `onEntityForceDeleteUsed` stub after raising the event, so they rely on a stub from an earlier
   test. The first two fail when run alone; "staged cut" was not tried alone. Moving the stub above the event should

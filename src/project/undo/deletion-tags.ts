@@ -19,6 +19,7 @@ import { DeleteRecord, SavedWire } from "../../entity/undo-record"
 import { deserializeEntity, EntityExport, serializeEntity } from "../../import-export/entity"
 import { isEmpty } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
+import { Pos } from "../../lib/geometry"
 import type { Project, ProjectId } from "../Project"
 
 export const DeletionTagName = "bp100Deleted"
@@ -46,7 +47,7 @@ export function encodeDeletionTag(project: ProjectId, { epoch, entity, wires }: 
   return { version: 1, project, epoch, id: entity.id!, info: serializeEntity(entity), wires }
 }
 
-/** Makes the entity from the tag, at the position and direction of `luaEntity`. */
+/** Makes the entity from the tag, in the direction of `luaEntity`. */
 export function readDeletionTag(
   luaEntity: LuaEntity,
   tags: Tags | nil,
@@ -54,8 +55,10 @@ export function readDeletionTag(
   const tag = tags?.[DeletionTagName] as DeletedEntityTag | nil
   if (!tag || tag.version != 1) return nil
 
-  const { position, direction } = luaEntity
-  const entity = deserializeEntity({ ...tag.info, position, direction })
+  // A blueprint copied from a tagged ghost keeps the tag.
+  if (!Pos.equals(luaEntity.position, tag.info.position)) return nil
+
+  const entity = deserializeEntity({ ...tag.info, direction: luaEntity.direction })
   entity._asMut().id = tag.id
   return { project: tag.project, record: { kind: "delete", epoch: tag.epoch, entity, wires: tag.wires } }
 }

@@ -73,21 +73,25 @@ describe("encoding a deletion", () => {
     expect(stageDiffs?.[3]?.override_stack_size).toBe(getNilPlaceholder())
   })
 
-  test("the entity gets the position and direction of the LuaEntity", () => {
-    const entity = newProjectEntity({ name: "inserter" }, Pos(0.5, 0.5), defines.direction.west, 1)
+  test("the entity gets the direction of the LuaEntity", () => {
+    const entity = newProjectEntity({ name: "inserter" }, pos, defines.direction.west, 1)
     entity.id = 7 as EntityId
     const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
 
     const result = readDeletionTag(createInserter(), throughUndoStack(tag))!
-    expect(result.record.entity.position).toEqual(pos)
     expect(result.record.entity.direction).toBe(defines.direction.east)
     expect(result.record.wires).toEqual([])
   })
 
-  test("nothing is read without a tag, or from another version", () => {
+  test("nothing is read without a tag, from another version, or at another position", () => {
     const luaEntity = createInserter()
     expect(readDeletionTag(luaEntity, nil)).toBeNil()
     expect(readDeletionTag(luaEntity, { other: 1 })).toBeNil()
     expect(readDeletionTag(luaEntity, { [DeletionTagName]: { version: 2 } })).toBeNil()
+
+    const entity = newProjectEntity({ name: "inserter" }, Pos(11.5, 10.5), defines.direction.east, 1)
+    entity.id = 7 as EntityId
+    const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
+    expect(readDeletionTag(luaEntity, { [DeletionTagName]: tag as unknown as AnyBasic })).toBeNil()
   })
 })
