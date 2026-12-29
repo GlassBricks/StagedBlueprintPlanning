@@ -23,6 +23,7 @@ import {
   UndergroundBeltProjectEntity,
 } from "./ProjectEntity"
 import {
+  allowOverlapDifferentDirection,
   isMovableEntity,
   isPreviewEntity,
   movableTypes,
@@ -32,7 +33,8 @@ import {
 } from "./prototype-info"
 import { getRegisteredProjectEntity } from "./registration"
 import { getUndergroundDirection } from "./underground-belt"
-import { ProjectWireConnection } from "./wire-connection"
+import { DeleteRecord, SavedWire } from "./undo-record"
+import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
 export interface ContentObserver {
   onEntityAdded(entity: ProjectEntity): void
@@ -95,8 +97,10 @@ export interface MutableProjectContent extends ProjectContent {
 
   /** Gives the entity an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
-  /** Deleted entities should be able to be re-added, preserving connections. */
-  deleteEntity(entity: ProjectEntity): void
+  /** Nil if the entity is not in the content. */
+  deleteEntity(entity: ProjectEntity): DeleteRecord | nil
+  /** False if refused. */
+  undo(record: DeleteRecord): boolean
 
   setTile(position: Position, tile: ProjectTile): void
   deleteTile(position: Position): boolean
@@ -425,7 +429,6 @@ class ProjectContentImpl implements MutableProjectContent {
     const { x, y } = entity.position
     this.byPosition.add(x, y, entity)
 
-    entity._asMut().syncIngoingConnections(entities)
     this.observer?.onEntityAdded(entity)
   }
 
@@ -440,16 +443,43 @@ class ProjectContentImpl implements MutableProjectContent {
     byId.set(id, entity)
   }
 
-  deleteEntity(entity: ProjectEntity): void {
+  deleteEntity(entity: ProjectEntity): DeleteRecord | nil {
     const { entities } = this
-    if (!entities.has(entity)) return
+    if (!entities.has(entity)) return nil
     entities.delete(entity)
     this.byId.delete(entity.id!)
     const { x, y } = entity.position
     this.byPosition.delete(x, y, entity)
 
-    entity._asMut().removeIngoingConnections()
+    const wires = getSavedWires(entity)
+    entity._asMut().removeAllWireConnections()
     this.observer?.onEntityDeleted(entity)
+    return { kind: "delete", epoch: this.epoch, entity, wires }
+  }
+
+  undo(record: DeleteRecord): boolean {
+    if (record.epoch != this.epoch) return false
+    const { entity, wires } = record
+    if (this.isPositionTaken(entity)) return false
+
+    this.addEntity(entity)
+    for (const [fromId, otherEntityId, toId] of wires) {
+      const toEntity = this.byId.get(otherEntityId)
+      if (toEntity) this.addWireConnection({ fromEntity: entity, fromId, toEntity, toId })
+    }
+    return true
+  }
+
+  /** Matches as when building: a different direction only fits in the same position for some entity types. */
+  private isPositionTaken(entity: ProjectEntity): boolean {
+    const { firstStage, lastStage } = entity
+    const type = entity.getType()
+    const allowsDifferentDirection = type != nil && allowOverlapDifferentDirection.has(type)
+    // Of the entities still present at firstStage, this finds the one that starts earliest.
+    const existing = allowsDifferentDirection
+      ? this.findCompatibleWithExistingEntity(entity, firstStage)
+      : this.findCompatibleEntity(entity.firstValue.name, entity.position, nil, firstStage)
+    return existing != nil && (lastStage == nil || existing.firstStage <= lastStage)
   }
 
   setTile(position: Position, tile: ProjectTile): void {
@@ -679,6 +709,20 @@ class ProjectContentImpl implements MutableProjectContent {
     return `ProjectContent(${this.countNumEntities()} entities)`
   }
 }
+
+function getSavedWires(entity: ProjectEntity): SavedWire[] {
+  const result: SavedWire[] = []
+  const { wireConnections } = entity
+  if (!wireConnections) return result
+  for (const [, connections] of wireConnections) {
+    for (const connection of connections) {
+      const [otherEntity, thisId, otherId] = getDirectionalInfo(connection, entity)
+      result.push([thisId, otherEntity.id!, otherId])
+    }
+  }
+  return result
+}
+
 export function _assertCorrect(content: ProjectContent): void {
   assume<ProjectContentImpl>(content)
   const { entities, byId } = content

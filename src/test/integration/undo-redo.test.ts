@@ -2,8 +2,10 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
+import { ProjectEntity } from "../../entity/ProjectEntity"
 import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
@@ -17,7 +19,70 @@ const pos3 = Pos(14.5, 10.5)
 describe("undo-redo", () => {
   const ctx = setupEntityIntegrationTest()
 
+  function forceDelete(entities: LuaEntity[]): void {
+    Events.raiseFakeEventNamed("on_player_selected_area", {
+      player_index: ctx.player.index,
+      item: Prototypes.ForceDeleteTool,
+      entities,
+      tiles: [],
+      surface: entities[0].surface,
+      area: { left_top: pos, right_bottom: pos3 },
+    })
+  }
+
   describe("force delete undo", () => {
+    function buildWiredEntities(): [ProjectEntity, ProjectEntity] {
+      const entity1 = ctx.buildEntity(3, { name: "medium-electric-pole" })
+      const entity2 = ctx.buildEntity(3, { name: "medium-electric-pole", position: pos2 })
+      ctx.project.content.addWireConnection({
+        fromEntity: entity1,
+        toEntity: entity2,
+        fromId: defines.wire_connector_id.circuit_red,
+        toId: defines.wire_connector_id.circuit_red,
+      })
+      return [entity1, entity2]
+    }
+    function assertWired(entity1: ProjectEntity, entity2: ProjectEntity): void {
+      expect(entity1.wireConnections?.get(entity2)).toBeAny()
+      for (const stage of $range(3, 6)) {
+        const connector = ctx.wp
+          .getWorldEntity(entity1, stage)!
+          .get_wire_connector(defines.wire_connector_id.circuit_red, true)
+        expect(connector.connections.map((c) => c.target.owner)).toEqual([ctx.wp.getWorldEntity(entity2, stage)])
+      }
+      ctx.assertEntityCorrect(entity1, false)
+      ctx.assertEntityCorrect(entity2, false)
+    }
+
+    test("restores wires between entities deleted together", () => {
+      const [entity1, entity2] = buildWiredEntities()
+      assertWired(entity1, entity2)
+
+      forceDelete([ctx.wp.getWorldEntity(entity1, 3)!, ctx.wp.getWorldEntity(entity2, 3)!])
+      ctx.assertEntityNotPresent(entity1)
+      ctx.assertEntityNotPresent(entity2)
+
+      pressUndo(ctx.player)
+      assertWired(entity1, entity2)
+    })
+
+    test("restores wires to an entity that was not deleted", () => {
+      const [entity1, entity2] = buildWiredEntities()
+      forceDelete([ctx.wp.getWorldEntity(entity1, 3)!])
+
+      pressUndo(ctx.player)
+      assertWired(entity1, entity2)
+    })
+
+    test("does nothing if the project was deleted", () => {
+      const entity = ctx.buildEntity(3)
+      forceDelete([ctx.wp.getWorldEntity(entity, 3)!])
+      ctx.project.delete()
+
+      pressUndo(ctx.player)
+      expect(ctx.project.content.hasEntity(entity)).toBe(false)
+    })
+
     test("restores entity after force delete", () => {
       const entity = ctx.buildEntity(3)
       applyDiffViaWorld(ctx.wp, entity, 4, (e) => {

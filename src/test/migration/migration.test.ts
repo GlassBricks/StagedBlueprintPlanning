@@ -7,6 +7,7 @@ import * as mod_gui from "mod-gui"
 import expect from "tstl-expect"
 import { _assertCorrect } from "../../entity/ProjectContent"
 import { ProjectEntity } from "../../entity/ProjectEntity"
+import { getPlayerData } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { getPlayer } from "../../lib/test/misc"
@@ -123,10 +124,24 @@ describe("migrated save", () => {
     expect(getStageAtSurface(player.surface_index)?.project).toBe(otherProject)
   })
 
-  testPart("player", "undo from before migrating, then edit the entity", (project) => {
-    const player = getPlayer()
-    expect(project.content.countNumEntities()).toBe(0)
-    pressUndo(player)
+  testPart(
+    "player",
+    "an undo item from before migrating does nothing, and new entries do not reuse its index",
+    (project) => {
+      const player = getPlayer()
+      const { undoEntries, nextUndoEntryIndex } = getPlayerData(player.index)
+      expect(undoEntries).toEqual({})
+      expect(nextUndoEntryIndex).toBeGreaterThan(1)
+
+      expect(project.content.countNumEntities()).toBe(0)
+      pressUndo(player)
+      expect(project.content.countNumEntities()).toBe(0)
+    },
+  )
+
+  testPart("player", "build and edit an entity", (project) => {
+    const surface = project.getStage(1)!.getSurface()
+    surface.create_entity({ name: "inserter", position: Pos(0.5, 0.5), force: "player", raise_built: true })
 
     const inserter = findEntity<ProjectEntity<InserterBlueprintEntity>>(project, "inserter", Pos(0.5, 0.5))
     applyDiffViaWorld(project.worldPresentation, inserter, 2, (entity) => {
