@@ -23,6 +23,7 @@ Date: ????
     - Fixed that a paste with stage info left the pasted settings in the current stage, if the entity could not be moved to the pasted stages.
     - Fixed that clearing a stage's surface left previews of entities that end before that stage.
     - Fixed an error when force deleting an area with entities of different stages at the same position.
+    - Fixed that an underground belt could stay flipped the wrong way, or not show that it is, after the belt it was connected to changed or was removed.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28

@@ -16,7 +16,6 @@ import {
 } from "../../entity/ProjectEntity"
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
-import { findUndergroundPair } from "../../entity/underground-belt"
 import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { saveWireConnections } from "../../entity/wires"
 import {
@@ -399,22 +398,14 @@ export class ProjectActions {
     const result = this.tryRotateEntityFromWorld(projectEntity, stage)
     notifyIfUpdateError(result, projectEntity, byPlayer)
 
-    if (projectEntity.isUndergroundBelt()) {
-      // The rotation can replace the world entity, and change what it is paired with.
-      this.transactions.flush()
-      const freshWorldEntity = this.worldPresenter.getWorldEntity(projectEntity, stage)
-      if (!freshWorldEntity) return
-      const worldPair = freshWorldEntity.underground_belt_neighbour
-      // A ghost pair is not a mod-tracked entity; never adopt/revive it (would turn the player's
-      // ghost into a real entity).
-      if (!worldPair || worldPair.type == "entity-ghost") return
-      const pairEntity = this.getCompatibleAtCurrentStageOrAdd(worldPair, stage, nil, byPlayer)
-      if (!pairEntity) return
-      const expectedPair = findUndergroundPair(this.content, projectEntity, stage)
-      if (pairEntity != expectedPair) {
-        this.worldPresenter.refreshEntity(pairEntity, stage)
-      }
-    }
+    if (!projectEntity.isUndergroundBelt()) return
+    // The rotation can replace the world entity, and change what it is paired with.
+    this.transactions.flush()
+    const worldPair = this.worldPresenter.getWorldEntity(projectEntity, stage)?.underground_belt_neighbour
+    // A ghost pair is not a mod-tracked entity; never adopt/revive it (would turn the player's
+    // ghost into a real entity).
+    if (!worldPair || worldPair.type == "entity-ghost") return
+    this.getCompatibleAtCurrentStageOrAdd(worldPair, stage, nil, byPlayer)
   }
 
   onUndergroundBeltDragRotated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): void {
@@ -515,14 +506,8 @@ export class ProjectActions {
         }
       }
 
-      const oldStageDiffs = entity.stageDiffs
-
       const stageDiffs = info.stageDiffs ? fromExportStageDiffs(info.stageDiffs) : nil
       this.content.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
-
-      if (entity.isUndergroundBelt()) {
-        UgActions.handleUndergroundBeltValueSet(this, entity, oldStageDiffs, entity.stageDiffs)
-      }
     })
     return moveResult
   }
