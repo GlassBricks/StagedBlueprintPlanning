@@ -1,5 +1,5 @@
 ---------------------------------------------------------------------------------------------------
-Version: 2.15.5
+Version: 2.16.0
 Date: ????
   Features:
     - Importing a blueprint book that contains a space platform hub now creates a space platform project. (#77)
