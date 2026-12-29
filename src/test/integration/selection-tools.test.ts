@@ -6,8 +6,8 @@ import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { _simulateUndo } from "../../project/actions"
 import { getProjectPlayerData } from "../../project/player-project-data"
+import { pressUndo } from "../undo-util"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
@@ -72,7 +72,7 @@ describe("selection-tools", () => {
       ctx.assertEntityNotPresent(entity1)
       ctx.assertEntityNotPresent(entity2)
 
-      _simulateUndo(ctx.player)
+      pressUndo(ctx.player)
       ctx.assertEntityCorrect(entity1, false)
       ctx.assertEntityCorrect(entity2, false)
     })

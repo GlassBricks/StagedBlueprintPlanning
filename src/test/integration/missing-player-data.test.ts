@@ -3,10 +3,11 @@ import expect, { mock } from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Events, getPlayerData, Mutable } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
-import { _simulateUndo, UndoHandler } from "../../project/actions"
+import { UndoHandler } from "../../project/actions"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { exitProject, playerCurrentStage, teleportToStage } from "../../ui/player-current-stage"
+import { pressUndo } from "../undo-util"
 
 declare const storage: StorageWithPlayer
 
@@ -62,7 +63,7 @@ test("can delete project", () => {
 
 test("can register and perform undo", () => {
   TestUndo.register(player, "data")
-  _simulateUndo(player)
+  pressUndo(player)
   expect(undoFn).toHaveBeenCalledWith(player, "data")
 })
 

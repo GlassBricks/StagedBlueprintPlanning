@@ -12,8 +12,8 @@ import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
-import { _simulateUndo } from "../../project/actions"
 import { checkForEntityUpdates } from "../../project/event-handlers"
+import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
@@ -434,7 +434,7 @@ describe.each([
     expect(entity.lastStage).toBe(nil)
     ctx.assertEntityCorrect(entity, false)
 
-    _simulateUndo(ctx.player)
+    pressUndo(ctx.player)
 
     expect(entity.lastStage).toBe(3)
   })
