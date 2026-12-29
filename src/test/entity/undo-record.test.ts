@@ -562,15 +562,12 @@ describe("undoing an exclusion from blueprints", () => {
     })
   })
 
-  test("refuses if it was excluded below its first stage, unless it has moved there since", () => {
-    const entity = addEntity(3)
-    const record = setExcluded(entity, 2, true)
-    expectRefused(record, entity)
-    expect(entity.isExcludedFromBlueprints(2)).toBe(true)
-
-    moveFirstStage(entity, 1)
-    expectUndone(record, entity, ["changed from 2"])
-    expect(entity.isExcludedFromBlueprints(2)).toBe(false)
+  test.each([1, 5])("nothing changes, and there is no record, in stage %d where the entity is not", (stage) => {
+    const entity = addEntity(2, {}, { lastStage: 4 })
+    notifications = []
+    expect(content.setEntityExcludedFromBlueprints(entity, stage, true)).toBeNil()
+    expect(entity.isExcludedFromBlueprints(stage)).toBe(false)
+    expect(notifications).toEqual([])
   })
 })
 

@@ -164,7 +164,7 @@ export interface MutableProjectContent extends ProjectContent {
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean
   clearEntityUnstagedValues(entity: ProjectEntity): void
 
-  /** Nil if nothing changed. */
+  /** Nil if nothing changed, or if the entity is not in that stage. */
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil
 
   addWireConnection(connection: ProjectWireConnection): void
@@ -705,6 +705,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
+    if (!entity.isInStage(stage)) return nil
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (!changed) return nil
     this.observer?.onEntityChanged(entity, stage)

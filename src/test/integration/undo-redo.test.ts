@@ -551,25 +551,19 @@ describe("undo-redo", () => {
       assertNoUndoItem()
     })
 
-    test("keeps the exclusion of a preview below the first stage, and undoes the rest of the selection", () => {
+    test("ignores previews in stages before the entity exists", () => {
       const inStage = ctx.buildEntity(2)
       const preview = ctx.buildEntity(4, { position: pos2 })
+      exclude([preview], 3)
+      assertExcludedIn(preview, [])
+      assertNoUndoItem()
+
       exclude([inStage, preview], 3)
       assertExcludedIn(inStage, [3])
-      assertExcludedIn(preview, [3])
+      assertExcludedIn(preview, [])
 
       pressUndo(ctx.player)
       assertExcludedIn(inStage, [])
-      assertExcludedIn(preview, [3])
-      assertNoUndoItem()
-    })
-
-    test("does not exclude a preview below the first stage again after cancelling", () => {
-      const preview = ctx.buildEntity(4)
-      ctx.project.content.setEntityExcludedFromBlueprints(preview, 3, true)
-      cancelExclude([preview], 3)
-
-      pressUndo(ctx.player)
       assertExcludedIn(preview, [])
       assertNoUndoItem()
     })
