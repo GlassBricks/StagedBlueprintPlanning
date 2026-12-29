@@ -19,7 +19,7 @@ export class EntityStorage<T extends { [K in keyof T]: StoredEntity }> {
     const value = this.data.get(entity)?.get(type)?.get(stage) as T[K] | nil
     if (value == nil) return nil
     if (value.valid) return value
-    this.forget(entity, type, stage)
+    this.rawDelete(entity, type, stage)
     return nil
   }
 
@@ -100,8 +100,7 @@ export class EntityStorage<T extends { [K in keyof T]: StoredEntity }> {
     }
   }
 
-  /** Deletes the entry, but does not destroy its object. */
-  forget(entity: ProjectEntity, type: keyof T, stage: StageNumber): void {
+  private rawDelete(entity: ProjectEntity, type: keyof T, stage: StageNumber): void {
     const byType = this.data.get(entity)?.get(type)
     if (!byType) return
     byType.delete(stage)

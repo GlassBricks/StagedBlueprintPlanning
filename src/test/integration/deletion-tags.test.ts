@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaEntity, MapPositionArray } from "factorio:runtime"
-import expect from "tstl-expect"
+import expect, { mock } from "tstl-expect"
 import { EntityId, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
@@ -368,6 +368,7 @@ describe("deletion tags", () => {
         mine(entity)
       })
       function undoAndAssertOrdinary(): void {
+        const adopt = mock.on(ctx.wp, "adopt")
         pressUndo(ctx.player)
         expect(ctx.project.content.countNumEntities()).toBe(1)
         const built = findEntity("inserter")
@@ -375,6 +376,7 @@ describe("deletion tags", () => {
         expect(built.firstStage).toBe(2)
         expect(built.lastStage).toBeNil()
         ctx.assertEntityCorrect(built, false)
+        expect(adopt.calls.map(([adopting]) => adopting)).toEqual([built])
       }
 
       test("if the tag is from another version", () => {

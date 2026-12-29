@@ -17,6 +17,9 @@ Date: ????
     - Fixed that undoing a move by the stage move tool put the entity in the stage where the tool was used, if that was not the entity's first stage.
     - Fixed that undoing an upgrade or rotation made by building over an entity did not work if the entity had changes in later stages.
     - Fixed an error when discarding a stage in which an underground belt starts, if the other end of the underground belt has the project's last stage set as its last stage.
+    - Fixed that pasting a blueprint over existing entities did not add its wires, if it also changed the settings of those entities.
+    - Fixed that a new power pole's wires to poles in later stages were not saved, if it also connected to a pole in its own stage.
+    - Fixed that pasting an entity with stage info in a stage after its last stage also added a second entity.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28

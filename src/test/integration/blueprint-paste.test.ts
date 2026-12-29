@@ -448,6 +448,23 @@ describe("pasting staged data that needs to be cleaned up", () => {
   })
 })
 
+test("pasting staged data in a stage after its last stage adds only that entity", () => {
+  const stageInfo: StageInfoExport = { firstStage: 1, lastStage: 2, firstValue: { name: "iron-chest" } }
+  const stack = ctx.player.cursor_stack!
+  stack.set_stack("blueprint")
+  stack.set_blueprint_entities([
+    { entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
+  ])
+  ctx.player.teleport(pos, ctx.surfaces[3])
+  ctx.player.build_from_cursor({ position: pos })
+
+  expect(ctx.project.content.countNumEntities()).toBe(1)
+  const entity = ctx.project.content.findCompatibleEntity("iron-chest", pos, nil, 1)!
+  expect(entity.lastStage).toBe(2)
+  ctx.assertEntityCorrect(entity, false)
+  expect(ctx.surfaces[3].count_entities_filtered({ position: pos })).toBe(0)
+})
+
 test("mirroring an entity", () => {
   const chemPlant = ctx.buildEntity(1, {
     name: "chemical-plant",

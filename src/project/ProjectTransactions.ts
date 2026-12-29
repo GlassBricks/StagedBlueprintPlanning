@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { MapPosition } from "factorio:runtime"
+import { LuaEntity, MapPosition } from "factorio:runtime"
 import { ContentObserver } from "../entity/ProjectContent"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { RegisterClass } from "../lib"
@@ -15,9 +15,15 @@ export interface PendingUpdate {
   /** From before the first change. Nil also means no last stage. */
   oldLastStage?: StageNumber
   wiresChanged?: true
+  marks?: LuaMap<StageNumber, StageMark>
 }
 
+/** A stage of an entity to bring up to date, though the content may not have changed there. */
+export type StageMark = "dirty"
+
 export interface WorldUpdater {
+  /** Records the association now. Returns whether it changed. */
+  adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): boolean
   onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void
   onStageDiscarded: ContentObserver["onStageDiscarded"]
 }
@@ -34,10 +40,10 @@ export class ProjectTransactions implements ContentObserver {
    * Changes made in `fn` reach the world together, when the outermost transaction ends. If `fn` raises an error, the
    * changes made so far still do, as they are not rolled back.
    */
-  transaction(fn: () => void): void {
+  transaction<T>(fn: () => T): T {
     this.depth++
     try {
-      fn()
+      return fn()
     } finally {
       this.depth--
       this.flushIfOutside()
@@ -51,6 +57,21 @@ export class ProjectTransactions implements ContentObserver {
     // Replaced first, as updating the world can raise events that lead to more changes.
     this.pending = new LuaMap()
     this.world.onFlush(pending)
+  }
+
+  /**
+   * Makes `luaEntity` the entity's world entity at `stage` now, and marks that stage if it was not already. So to use
+   * the settings of `luaEntity`, do that in the same transaction, before they are overwritten.
+   */
+  adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
+    if (this.world.adopt(entity, stage, luaEntity)) this.mark(entity, stage, "dirty")
+  }
+
+  private mark(entity: ProjectEntity, stage: StageNumber, mark: StageMark): void {
+    const update = this.getUpdate(entity)
+    update.marks ??= new LuaMap()
+    update.marks.set(stage, mark)
+    this.flushIfOutside()
   }
 
   private flushIfOutside(): void {

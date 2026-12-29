@@ -20,6 +20,16 @@ interface UndergroundBeltContext {
   readonly worldPresenter: WorldPresenter
 }
 
+/** Refreshes a belt after the changes so far, as whether it can be flipped depends on the other end in the world. */
+function refreshAfterChanges(
+  ctx: UndergroundBeltContext,
+  entity: UndergroundBeltProjectEntity,
+  stage: StageNumber,
+): void {
+  ctx.transactions.flush()
+  ctx.worldPresenter.refreshEntity(entity, stage)
+}
+
 function updatePair(
   ctx: UndergroundBeltContext,
   entity1: UndergroundBeltProjectEntity,
@@ -27,8 +37,8 @@ function updatePair(
   entity2: UndergroundBeltProjectEntity,
   entity2Stage: StageNumber,
 ): void {
-  ctx.worldPresenter.refreshEntity(entity1, entity1Stage)
-  ctx.worldPresenter.refreshEntity(entity2, entity2Stage)
+  refreshAfterChanges(ctx, entity1, entity1Stage)
+  refreshAfterChanges(ctx, entity2, entity2Stage)
 }
 
 function handleUndergroundFlippedBack(
@@ -40,7 +50,7 @@ function handleUndergroundFlippedBack(
   pair: UndergroundBeltProjectEntity | nil,
 ): EntityUpdateResult {
   if (!pair) {
-    ctx.worldPresenter.refreshEntity(entity, stage)
+    refreshAfterChanges(ctx, entity, stage)
     return EntityUpdateResult.NoChange
   }
   if (pair.direction == targetDirection) {
@@ -128,10 +138,10 @@ function doUndergroundBeltUpdate(
   }
 
   if (cannotUpgradeChangedPair && !rotated) {
-    ctx.worldPresenter.refreshEntity(thisUg, stage)
-    if (pair) ctx.worldPresenter.refreshEntity(pair, stage)
+    refreshAfterChanges(ctx, thisUg, stage)
+    if (pair) refreshAfterChanges(ctx, pair, stage)
   } else if (!pair) {
-    ctx.worldPresenter.refreshEntity(thisUg, applyStage)
+    refreshAfterChanges(ctx, thisUg, applyStage)
   } else {
     updatePair(ctx, thisUg, applyStage, pair, pairApplyStage)
   }
@@ -149,6 +159,7 @@ export function handleUndergroundBeltUpdate(
   const pair = findUndergroundPair(ctx.content, entity, stage)
   const updateResult = doUndergroundBeltUpdate(ctx, entity, worldEntity, pair, stage, targetDirection, targetUpgrade)
 
+  ctx.transactions.flush()
   const newWorldEntity = ctx.worldPresenter.getWorldEntity(entity, stage)
   if (newWorldEntity) {
     const worldPair = newWorldEntity.underground_belt_neighbour

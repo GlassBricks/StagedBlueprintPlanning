@@ -491,6 +491,99 @@ describe("onFlush()", () => {
     expect(stagesWithUpdatedWires(entity)).toEqual([1, 2, 3, 4])
   })
 
+  describe("adopted", () => {
+    function createAt(stage: StageNumber, stackSize: number): LuaEntity {
+      const value: TestEntity = { name: "inserter", override_stack_size: stackSize }
+      return createEntity(surfaces[stage - 1], entity.position, entity.direction, value, nil)!
+    }
+    function addAndClearStage(stage: StageNumber): void {
+      content.addEntity(entity)
+      setWorldStackSizes(9)
+      wp().getWorldEntity(entity, stage)!.destroy()
+    }
+
+    test("updates the adopted entity in place, and leaves the other stages alone", () => {
+      addAndClearStage(3)
+      const luaEntity = createAt(3, 5)
+      transaction(() => {
+        project.transactions.adopt(entity, 3, luaEntity)
+        expect(wp().getWorldEntity(entity, 3)).toBe(luaEntity)
+        expect(luaEntity.inserter_stack_size_override).toBe(5)
+      })
+      expect(wp().getWorldEntity(entity, 3)).toBe(luaEntity)
+      expect(getWorldStackSizes()).toEqual([9, 9, 1, 9])
+      expect(luaEntity.minable).toBe(false)
+      expect(stagesWithUpdatedWires(entity)).toEqual([3])
+    })
+
+    test("does nothing if it was already the world entity", () => {
+      content.addEntity(entity)
+      setWorldStackSizes(9)
+      project.transactions.adopt(entity, 3, wp().getWorldEntity(entity, 3)!)
+      expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
+    })
+
+    test("with a change below it: updates each stage once", () => {
+      addAndClearStage(3)
+      transaction(() => {
+        project.transactions.adopt(entity, 3, createAt(3, 5))
+        setStackSize(2, 2)
+      })
+      expect(getWorldStackSizes()).toEqual([9, 2, 2, 2])
+      expect(stagesWithUpdatedWires(entity)).toEqual([2, 3, 4])
+    })
+
+    test("with a change above it: updates both", () => {
+      addAndClearStage(2)
+      transaction(() => {
+        project.transactions.adopt(entity, 2, createAt(2, 5))
+        setStackSize(4, 4)
+      })
+      expect(getWorldStackSizes()).toEqual([9, 1, 9, 4])
+      expect(stagesWithUpdatedWires(entity)).toEqual([4, 2])
+    })
+
+    test("for an added entity: does not build another one, or update its wires", () => {
+      const luaEntity = createAt(2, 5)
+      transaction(() => {
+        content.addEntity(entity)
+        project.transactions.adopt(entity, 2, luaEntity)
+      })
+      expect(wp().getWorldEntity(entity, 2)).toBe(luaEntity)
+      expect(getWorldStackSizes()).toEqual([1, 1, 1, 1])
+      expect(stagesWithUpdatedWires(entity)).toEqual([])
+    })
+
+    test("before the first stage: becomes a preview", () => {
+      entity._asMut().setFirstStage(3)
+      content.addEntity(entity)
+      const luaEntity = createAt(2, 5)
+      project.transactions.adopt(entity, 2, luaEntity)
+      expect(luaEntity.valid).toBe(false)
+      assertHasPreview(2)
+    })
+
+    test("past the last stage: is destroyed", () => {
+      entity._asMut().setLastStage(2)
+      content.addEntity(entity)
+      const luaEntity = createAt(3, 5)
+      project.transactions.adopt(entity, 3, luaEntity)
+      expect(luaEntity.valid).toBe(false)
+      assertNothingPresent(3)
+    })
+
+    test("then deleted: is destroyed", () => {
+      addAndClearStage(3)
+      const luaEntity = createAt(3, 5)
+      transaction(() => {
+        project.transactions.adopt(entity, 3, luaEntity)
+        content.deleteEntity(entity)
+      })
+      expect(luaEntity.valid).toBe(false)
+      for (const stage of $range(1, 4)) assertNothingPresent(stage)
+    })
+  })
+
   test("deleting each entity in a loop over all entities reaches every one", () => {
     for (const x of [0, 1, 2]) content.addEntity(newProjectEntity({ name: "iron-chest" }, Pos(x + 0.5, 0.5), 0, 1))
     for (const other of content.allEntities()) content.deleteEntity(other)
@@ -541,6 +634,15 @@ describe("onFlush()", () => {
       content.addEntity(addedEntity)
       content.addWireConnection({ fromEntity: entity, toEntity: addedEntity, fromId: circuit_red, toId: circuit_red })
       expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
+    })
+
+    test("adopts an entity, but does not update it", () => {
+      wp().getWorldEntity(entity, 2)!.destroy()
+      const value: TestEntity = { name: "inserter", override_stack_size: 5 }
+      const luaEntity = createEntity(surfaces[1], entity.position, entity.direction, value, nil)!
+      project.transactions.adopt(entity, 2, luaEntity)
+      expect(wp().getWorldEntity(entity, 2)).toBe(luaEntity)
+      expect(getWorldStackSizes()).toEqual([1, 5, 1, 1])
     })
 
     test("still destroys a deleted entity", () => {

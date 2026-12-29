@@ -39,8 +39,6 @@ export interface WorldEntityLookup {
 
 export interface WorldPresenter extends WorldEntityLookup {
   replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void
-  /** Does not destroy the world entity. */
-  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void
 
   rebuildStage(stage: StageNumber): void
   rebuildAllStages(): void
@@ -123,6 +121,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   // === WorldUpdater ===
+
+  adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): boolean {
+    const isNew = this.getWorldOrPreviewEntity(entity, stage) != luaEntity
+    this.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
+    return isNew
+  }
 
   /**
    * Finishes each step for all entities before the next, as entities can be in each other's way, and wires and errors
@@ -208,10 +212,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     if (luaEntity && movableTypes.has(luaEntity.type)) {
       registerEntity(luaEntity, entity)
     }
-  }
-
-  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void {
-    this.entityStorage.forget(entity, "worldOrPreviewEntity", stage)
   }
 
   private destroyWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): void {
@@ -414,15 +414,25 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     const startStage = update.added ? 1 : getFirstOutdatedStage(update)
     const lastStage = entity.lastStageWith(this.settings)
     if (startStage && startStage <= lastStage) this.updateWorldEntitiesInRange(entity, startStage, lastStage)
+
+    if (!update.marks) return
+    for (const [stage] of update.marks) {
+      const isUpdated = startStage != nil && startStage <= stage && stage <= lastStage
+      if (!isUpdated) this.updateStage(entity, stage)
+    }
   }
 
   /** Keeps the wires that Factorio connected by itself to an added entity, as the action saves them afterwards. */
   private updateChangedWires(entity: ProjectEntity, update: PendingUpdate): void {
-    if (update.wiresChanged) {
-      this.updateWires(entity, entity.firstStage)
-    } else if (!update.added) {
-      const startStage = getFirstOutdatedStage(update)
-      if (startStage) this.updateWires(entity, startStage)
+    if (update.wiresChanged) return this.updateWires(entity, entity.firstStage)
+    if (update.added) return
+
+    const startStage = getFirstOutdatedStage(update)
+    if (startStage) this.updateWires(entity, startStage)
+
+    if (!update.marks) return
+    for (const [stage] of update.marks) {
+      if (!startStage || stage < startStage) updateWireConnectionsAtStage(this.content, entity, stage, this)
     }
   }
 
@@ -539,24 +549,26 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   private refreshWorldEntityAtStage(entity: ProjectEntity, stage: StageNumber): void {
+    this.updateStage(entity, stage)
+    if (!entity.isInStage(stage)) return
+    updateWireConnectionsAtStage(this.content, entity, stage, this)
+    this.highlights.updateAllHighlights(entity)
+  }
+
+  /** Does not update wires or highlights. */
+  private updateStage(entity: ProjectEntity, stage: StageNumber): void {
     if (entity.isPastLastStage(stage)) {
       this.destroyWorldOrPreviewEntity(entity, stage)
-      return
-    }
-
-    if (!entity.isInStage(stage)) {
+    } else if (entity.isInStage(stage)) {
+      this.updateWorldEntitiesInRange(entity, stage, stage)
+    } else {
       this.makePreviewEntity(
         stage,
         entity,
         entity.getPreviewDirection(),
         Prototypes.PreviewEntityPrefix + entity.getPropAtStage(stage, "name")[0],
       )
-      return
     }
-
-    this.updateWorldEntitiesInRange(entity, stage, stage)
-    updateWireConnectionsAtStage(this.content, entity, stage, this)
-    this.highlights.updateAllHighlights(entity)
   }
 
   private addUndergroundPairs(entity: ProjectEntity, pairs: LuaSet<ProjectEntity>): void {

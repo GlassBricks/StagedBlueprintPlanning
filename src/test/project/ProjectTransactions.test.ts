@@ -2,10 +2,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { MutableProjectContent, newProjectContent, StageMoveResult } from "../../entity/ProjectContent"
-import { newProjectEntity, ProjectEntity, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
-import { PendingUpdate, ProjectTransactions } from "../../project/ProjectTransactions"
+import { newProjectEntity, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
+import { PendingUpdate, ProjectTransactions, StageMark } from "../../project/ProjectTransactions"
 
 type Flush = [entity: ProjectEntity, update: PendingUpdate][]
 
@@ -14,13 +15,16 @@ let transactions: ProjectTransactions
 let flushes: Flush[]
 let discards: unknown[][]
 let duringFlush: (() => void) | nil
+let adoptChanges: boolean
 
 before_each(() => {
+  adoptChanges = true
   content = newProjectContent()
   flushes = []
   discards = []
   duringFlush = nil
   transactions = new ProjectTransactions({
+    adopt: () => adoptChanges,
     onFlush(updates) {
       flushes.push(Object.entries(updates))
       const action = duringFlush
@@ -41,6 +45,12 @@ function addEntity(x: number = 0): ProjectEntity {
 
 function setStackSize(entity: ProjectEntity, stage: number, value: number): void {
   content.adjustEntityValue(entity, stage, { name: "inserter", override_stack_size: value } as never)
+}
+
+function marksOf(...marks: [stage: StageNumber, mark: StageMark][]): LuaMap<StageNumber, StageMark> {
+  const result = new LuaMap<StageNumber, StageMark>()
+  for (const [stage, mark] of marks) result.set(stage, mark)
+  return result
 }
 
 function connect(fromEntity: ProjectEntity, toEntity: ProjectEntity): void {
@@ -159,7 +169,38 @@ describe("gathering", () => {
   })
 })
 
+describe("adopting a world entity", () => {
+  const luaEntity = {} as LuaEntity
+
+  test("marks the stage if the association changed", () => {
+    const entity = addEntity()
+    transactions.adopt(entity, 2, luaEntity)
+    expect(flushes).toEqual([[[entity, { marks: marksOf([2, "dirty"]) }]]])
+  })
+
+  test("does nothing else if it was already the world entity", () => {
+    const entity = addEntity()
+    adoptChanges = false
+    transactions.adopt(entity, 2, luaEntity)
+    expect(flushes).toEqual([])
+  })
+
+  test("in a transaction: the mark waits, and is gathered with the changes", () => {
+    const entity = addEntity()
+    transactions.transaction(() => {
+      transactions.adopt(entity, 2, luaEntity)
+      expect(flushes).toEqual([])
+      setStackSize(entity, 3, 3)
+    })
+    expect(flushes).toEqual([[[entity, { marks: marksOf([2, "dirty"]), minChangedStage: 3 }]]])
+  })
+})
+
 describe("transaction", () => {
+  test("returns the result of the function", () => {
+    expect(transactions.transaction(() => transactions.transaction(() => "result"))).toBe("result")
+  })
+
   test("does not flush if nothing changed", () => {
     const entity = addEntity()
     transactions.transaction(() => {
