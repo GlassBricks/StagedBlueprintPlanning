@@ -47,7 +47,6 @@ export function assertEntityCorrect(
   expectError: number | false,
   wp: WorldPresentation,
 ): void {
-  expect(entity.isSettingsRemnant).toBeFalsy()
   const found = project.content.findCompatibleEntity(entity.firstValue.name, entity.position, entity.direction, 1)
   expect(found).toBe(entity)
 
@@ -92,8 +91,6 @@ export function assertEntityCorrect(
     } else if (!canBeAnyDirection(worldEntity)) {
       expect(worldEntity.direction).toEqual(entity.direction)
     }
-
-    expect(wp.entityStorage.get(entity, "settingsRemnantHighlight", stage)).toBeNil()
   }
 
   expect(hasError).toBe(expectError)
@@ -162,18 +159,6 @@ export function assertEntityNotPresent(project: Project, entity: ProjectEntity, 
   expect(iterateTypeIsEmpty(wp, entity, "errorElsewhereIndicator")).toBe(true)
 }
 
-export function assertIsSettingsRemnant(project: Project, entity: ProjectEntity, wp: WorldPresentation): void {
-  expect(entity.isSettingsRemnant).toBe(true)
-  for (const stage of $range(1, entity.lastStageWith(project.settings))) {
-    const preview = wp.getWorldOrPreviewEntity(entity, stage)!
-    expect(preview).toBeAny()
-    expect(isPreviewEntity(preview)).toBe(true)
-    expect(wp.entityStorage.get(entity, "settingsRemnantHighlight", stage)).toBeAny()
-  }
-  expect(iterateTypeIsEmpty(wp, entity, "errorOutline")).toBe(true)
-  expect(iterateTypeIsEmpty(wp, entity, "errorElsewhereIndicator")).toBe(true)
-}
-
 export interface EntityTestContext {
   project: Project
   surfaces: LuaSurface[]
@@ -181,7 +166,6 @@ export interface EntityTestContext {
   wp: WorldPresentation
   assertEntityCorrect(entity: ProjectEntity, expectError: number | false): void
   assertEntityNotPresent(entity: ProjectEntity): void
-  assertIsSettingsRemnant(entity: ProjectEntity): void
   createEntity(stage: StageNumber, args?: Partial<SurfaceCreateEntity>): LuaEntity
   buildEntity<T extends BlueprintEntity = BlueprintEntity>(
     stage: StageNumber,
@@ -205,9 +189,6 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
     },
     assertEntityNotPresent(entity: ProjectEntity) {
       assertEntityNotPresent(ctx.project, entity, ctx.wp)
-    },
-    assertIsSettingsRemnant(entity: ProjectEntity) {
-      assertIsSettingsRemnant(ctx.project, entity, ctx.wp)
     },
     createEntity(stage: StageNumber, args?: Partial<SurfaceCreateEntity>): LuaEntity {
       const params = {

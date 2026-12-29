@@ -140,14 +140,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.updateWorldEntitiesOnLastStageChanged(entity, oldLastStage)
   }
 
-  onEntityBecameSettingsRemnant(entity: ProjectEntity): void {
-    this.makeSettingsRemnant(entity)
-  }
-
-  onEntityRevived(entity: ProjectEntity): void {
-    this.reviveSettingsRemnant(entity)
-  }
-
   onWiresChanged(entity: ProjectEntity): void {
     this.updateWireConnections(entity)
     this.highlights.updateAllHighlights(entity)
@@ -339,7 +331,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
   updateWorldEntities(entity: ProjectEntity, startStage: StageNumber, updateHighlights: boolean = true): void {
     if (worldUpdatesBlocked) return
-    if (entity.isSettingsRemnant) return this.makeSettingsRemnant(entity)
     const lastStage = entity.lastStageWith(this.settings)
     if (lastStage < startStage) return
     this.updateWorldEntitiesInRange(entity, startStage, lastStage)
@@ -546,36 +537,10 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       )
       return
     }
-    if (entity.isSettingsRemnant) {
-      this.destroyWorldOrPreviewEntity(entity, stage)
-      this.makePreviewEntity(stage, entity, entity.getPreviewDirection(), entity.getPropAtStage(stage, "name")[0])
-      this.highlights.makeSettingsRemnantHighlights(entity)
-      return
-    }
 
     this.updateWorldEntitiesInRange(entity, stage, stage)
     updateWireConnectionsAtStage(this.content, entity, stage, this)
     this.highlights.updateAllHighlights(entity)
-  }
-
-  private makeSettingsRemnant(entity: ProjectEntity): void {
-    assert(entity.isSettingsRemnant)
-    this.destroyAllWorldOrPreviewEntities(entity)
-    const direction = entity.getPreviewDirection()
-    const previewName = Prototypes.PreviewEntityPrefix + entity.firstValue.name
-    for (const stage of $range(1, entity.lastStageWith(this.settings))) {
-      this.makePreviewEntity(stage, entity, direction, previewName)
-    }
-    this.highlights.makeSettingsRemnantHighlights(entity)
-  }
-
-  private reviveSettingsRemnant(entity: ProjectEntity): void {
-    assert(!entity.isSettingsRemnant)
-    const lastStage = entity.lastStageWith(this.settings)
-    this.updateWorldEntitiesInRange(entity, 1, lastStage)
-    this.updateWires(entity, 1)
-
-    this.highlights.updateHighlightsOnReviveSettingsRemnant(entity)
   }
 
   private deleteUndergroundBelt(entity: ProjectEntity): void {

@@ -263,32 +263,6 @@ describe("stage delete highlights", () => {
   })
 })
 
-describe("settings remnants", () => {
-  function createSettingsRemnant() {
-    entity._asMut().isSettingsRemnant = true
-    for (let i = 1; i <= 5; i++) removeInStage(i)
-  }
-  function reviveSettingsRemnant() {
-    entity._asMut().isSettingsRemnant = nil
-    for (let i = 1; i <= 5; i++) addInStage(i)
-  }
-  test("makeSettingsRemnant creates highlights", () => {
-    createSettingsRemnant()
-    entityHighlights.makeSettingsRemnantHighlights(entity)
-    for (let i = 1; i <= 5; i++) {
-      expect(es().get(entity, "settingsRemnantHighlight", i)).toBeAny()
-    }
-  })
-  test("tryReviveSettingsRemnant removes highlights and sets entities correct", () => {
-    createSettingsRemnant()
-    entityHighlights.makeSettingsRemnantHighlights(entity)
-    reviveSettingsRemnant()
-    entityHighlights.updateHighlightsOnReviveSettingsRemnant(entity)
-    for (let i = 1; i <= 5; i++) {
-      expect(es().get(entity, "settingsRemnantHighlight", i)).toBeNil()
-    }
-  })
-})
 describe("stage request highlights", () => {
   test("sets highlight when stage is requested", () => {
     entity._asMut().setUnstagedValue(3, {

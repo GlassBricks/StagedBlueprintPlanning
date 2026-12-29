@@ -486,31 +486,6 @@ describe("underground pair", () => {
   })
 })
 
-test("makeSettingsRemnant makes all previews", () => {
-  entity._asMut().isSettingsRemnant = true
-  project.content.makeEntitySettingsRemnant(entity)
-  for (let i = 1; i <= 3; i++) assertHasPreview(i)
-})
-
-test("updateWorldEntities calls makeSettingsRemnant", () => {
-  entity._asMut().isSettingsRemnant = true
-  wp().updateWorldEntities(entity, 1)
-  for (let i = 1; i <= 3; i++) assertHasPreview(i)
-})
-
-test("reviveSettingsRemnant revives correct entities", () => {
-  const mut = entity._asMut()
-  mut.setFirstStage(2)
-  mut.isSettingsRemnant = true
-  project.content.makeEntitySettingsRemnant(entity)
-
-  mut.isSettingsRemnant = nil
-  project.content.reviveEntity(entity, 2)
-  assertHasPreview(1)
-  assertEntityCorrect(2)
-  assertEntityCorrect(3)
-})
-
 test("rebuildStage", () => {
   const entity1 = newProjectEntity({ name: "transport-belt" }, Pos(0, 0), 0, 1)
   const entity2 = newProjectEntity({ name: "iron-chest" }, Pos(1, 1), 0, 2)
