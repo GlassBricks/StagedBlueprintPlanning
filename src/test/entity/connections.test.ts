@@ -29,7 +29,7 @@ describe("connections", () => {
     content.addEntity(entity2)
   })
   describe("circuit connections", () => {
-    function createwireConnection(
+    function createWireConnection(
       fromEntity: ProjectEntity,
       toEntity: ProjectEntity,
       wireType: defines.wire_type = defines.wire_type.red,
@@ -62,27 +62,27 @@ describe("connections", () => {
     })
 
     test("addwireConnection shows up in getwireConnections", () => {
-      const connection = createwireConnection(entity1, entity2)
+      const connection = createWireConnection(entity1, entity2)
       content.addWireConnection(connection)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection))
-      const connection2 = createwireConnection(entity1, entity2, defines.wire_type.green)
+      const connection2 = createWireConnection(entity1, entity2, defines.wire_type.green)
       content.addWireConnection(connection2)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection, connection2))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection, connection2))
     })
 
     test("does not add if identical connection is already present", () => {
-      const connection = createwireConnection(entity1, entity2)
-      const connection2 = createwireConnection(entity2, entity1)
+      const connection = createWireConnection(entity1, entity2)
+      const connection2 = createWireConnection(entity2, entity1)
       content.addWireConnection(connection)
       content.addWireConnection(connection2)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection))
     })
 
-    test("removewireConnection removes connection", () => {
-      const connection = createwireConnection(entity1, entity2)
+    test("removeWireConnection removes connection", () => {
+      const connection = createWireConnection(entity1, entity2)
       content.addWireConnection(connection)
       content.removeWireConnection(connection)
 
@@ -91,7 +91,7 @@ describe("connections", () => {
     })
 
     test("deleting entity moves its connections from both ends to the record", () => {
-      content.addWireConnection(createwireConnection(entity1, entity2))
+      content.addWireConnection(createWireConnection(entity1, entity2))
       const record = content.deleteEntity(entity1)!
       expect(entity1.wireConnections).toBeNil()
       expect(entity2.wireConnections).toBeNil()
@@ -100,7 +100,7 @@ describe("connections", () => {
     })
 
     test("adding back a deleted entity restores connections", () => {
-      const connection = createwireConnection(entity1, entity2)
+      const connection = createWireConnection(entity1, entity2)
       content.addWireConnection(connection)
       expect(content.undo(content.deleteEntity(entity1)!)).toBe(true)
       assertOnlyConnection(connection)
@@ -141,7 +141,7 @@ describe("connections", () => {
     })
 
     test("won't restore connection to deleted entity", () => {
-      const connection = createwireConnection(entity1, entity2)
+      const connection = createWireConnection(entity1, entity2)
       content.addWireConnection(connection)
       const record = content.deleteEntity(entity1)!
       content.deleteEntity(entity2)

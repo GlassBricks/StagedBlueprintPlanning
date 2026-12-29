@@ -1,30 +1,25 @@
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.2
 Date: ????
+  Changes:
+    - Settings remnants are removed! Instead, full undo of deletion operations are supported.
+    - Improved undo handling of many operations.
+    - Imported and pasted entities no longer keep "hidden" stage in stages they are not present in.
   Minor features:
     - Deleting an entity with the button in the entity info GUI can now be undone.
-    - Excluding entities from blueprints, and cancelling that, can now be undone.
-  Changes:
-    - Undoing a stage move, a last stage change, or a stage delete now also restores the changes in other stages that it removed.
-    - Undoing a stage move, a last stage change, or a force delete now does nothing if another entity is in the way, if the entity was deleted, or if stages were inserted or deleted since. Undoing a stage move no longer shows a message.
-    - Undo items made by this mod before this update no longer do anything.
-    - Undoing the deletion of an entity now restores everything about it: changes in later stages, last stage, exclusions from blueprints, and wires.
-    - The blueprint exclusion tool now ignores entities in stages before their first stage.
-    - Removed settings remnants, as undo now replaces them. Building over a mined entity no longer restores its settings. Settings remnants in existing saves are deleted.
-    - Imported and pasted entities no longer keep changes that have no effect, or that are in stages where the entity does not exist. Such changes are also removed from existing saves.
+    - Excluding entities from blueprints, can now be undone.
   Bugfixes:
-    - Fixed that undoing a force delete did not restore wires in the world.
-    - Fixed an error when undoing a force delete in a deleted project.
-    - Fixed that undoing a move by the stage move tool put the entity in the stage where the tool was used, if that was not the entity's first stage.
-    - Fixed that undoing an upgrade or rotation made by building over an entity did not work if the entity had changes in later stages.
-    - Fixed an error when discarding a stage in which an underground belt starts, if the other end of the underground belt has the project's last stage set as its last stage.
+    - The blueprint exclusion tool no longer selects previews.
+    - Fixed many errors, inconsistencies, and edge case handling when undoing.
+    - Fixed a possible error on edge case when discarding a stage involving underground belts.
+    - Fixed that an underground belt could stay flipped the wrong way, or not show that it is, after the belt it was connected to changed or was removed.
     - Fixed that pasting a blueprint over existing entities did not add its wires, if it also changed the settings of those entities.
     - Fixed that a new power pole's wires to poles in later stages were not saved, if it also connected to a pole in its own stage.
     - Fixed that pasting an entity with stage info in a stage after its last stage also added a second entity.
-    - Fixed that a paste with stage info left the pasted settings in the current stage, if the entity could not be moved to the pasted stages.
     - Fixed that clearing a stage's surface left previews of entities that end before that stage.
     - Fixed an error when force deleting an area with entities of different stages at the same position.
-    - Fixed that an underground belt could stay flipped the wrong way, or not show that it is, after the belt it was connected to changed or was removed.
+  Optimizations:
+    - Improved performance of large blueprint paste operations.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28
