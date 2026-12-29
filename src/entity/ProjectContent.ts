@@ -168,6 +168,8 @@ class ProjectContentImpl implements MutableProjectContent {
   entities = new LuaSet<ProjectEntity>()
   byId = new LuaMap<EntityId, ProjectEntity>()
   private nextEntityId = 1 as EntityId
+  /** Advances whenever stage numbers change, so that undo data from before is not applied. */
+  epoch = 1
   private observer: ContentObserver | nil
 
   private batchDepth = 0
@@ -477,6 +479,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   insertStage(stageNumber: StageNumber): void {
+    this.epoch += 1
     for (const entity of this.entities) {
       entity._asMut().insertStage(stageNumber)
     }
@@ -487,6 +490,7 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
   mergeStage(stageNumber: StageNumber): void {
+    this.epoch += 1
     for (const entity of this.entities) {
       entity._asMut().mergeStage(stageNumber)
     }
@@ -498,6 +502,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   discardStage(stageNumber: StageNumber): void {
+    this.epoch += 1
     const deleted: ProjectEntity[] = []
     const updated: ProjectEntity[] = []
     const updatedTiles: MapPosition[] = []

@@ -363,6 +363,7 @@ Migrations.to($CURRENT_VERSION, () => {
   interface MigratedContent {
     byId: LuaMap<EntityId, ProjectEntity>
     nextEntityId: EntityId
+    epoch: number
   }
   for (const project of getAllProjects()) {
     const byId = new LuaMap<EntityId, ProjectEntity>()
@@ -375,5 +376,6 @@ Migrations.to($CURRENT_VERSION, () => {
     const content = project.content as unknown as MigratedContent
     content.byId = byId
     content.nextEntityId = nextEntityId
+    content.epoch = 1
   }
 })
