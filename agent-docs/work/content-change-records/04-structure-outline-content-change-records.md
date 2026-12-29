@@ -34,7 +34,7 @@ repos:
 **Part 3: one world flush**
 
 - [x] Phase 10: `ProjectTransactions` replaces `batch` ✅
-- [ ] Phase 11: Actions mark instead of write
+- [x] Phase 11: Actions mark instead of write ✅
 - [ ] Phase 12: Underground pairs refresh in `onFlush` — **stop for manual checks**
 
 ## Rules for Every Commit
@@ -509,16 +509,16 @@ per reaction.
 - [x] `bun run test`
 - [x] `bun run test:migration`
 
-## Phase 11: Actions mark instead of write
+## Phase 11: Actions mark instead of write ✅
 
 Each commit replaces one kind of direct world write, so a regression points at one kind.
 
 ### Commits
 
-- [ ] **11a** `adopt`, with `flush()` where an entity is added
-- [ ] **11b** `markDirty`
-- [ ] **11c** `markForRebuild` and `markMissing`
-- [ ] **11d** Selection tools open one transaction per selection
+- [x] **11a** `adopt`, with `flush()` where an entity is added
+- [x] **11b** `markDirty`
+- [x] **11c** `markForRebuild` and `markMissing`
+- [x] **11d** Selection tools open one transaction per selection
 
 ### Change Outline
 
@@ -550,7 +550,7 @@ selection flushes once. The existing integration tests cover the rest.
 
 #### Automated Verification
 
-- [ ] `bun run test`
+- [x] `bun run test`
 
 ## Phase 12: Underground pairs refresh in `onFlush`
 
