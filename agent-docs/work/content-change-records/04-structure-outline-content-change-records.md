@@ -20,7 +20,7 @@ repos:
 
 - [x] Phase 1: Tests press undo for real ✅
 - [x] Phase 2: Force-delete undo uses a record ✅
-- [ ] Phase 3: Undoing an upgrade works
+- [x] Phase 3: Undoing an upgrade works ✅
 - [ ] Phase 4: Undoing a mine restores staged data — **stop for manual checks**
 - [ ] Phase 5: Settings remnants are gone
 
@@ -154,15 +154,15 @@ A refused undo is silent. `content.undo` still returns false for it, because `on
 - [x] `bun run test`
 - [x] `bun run test:migration`
 
-## Phase 3: Undoing an upgrade works
+## Phase 3: Undoing an upgrade works ✅
 
 Today settings remnants keep an entity's stage diffs when an upgrade is undone. This replacement must exist
 before phase 4 stops making them.
 
 ### Commits
 
-- [ ] **3a** A held delete goes through by the end of the tick, and matching compares the stage
-- [ ] **3b** `script_raised_destroy` holds its delete
+- [x] **3a** A held delete goes through by the end of the tick, and matching compares the stage
+- [x] **3b** `script_raised_destroy` holds its delete
 
 ### Change Outline
 
@@ -184,7 +184,7 @@ a script destroy to act at once; they must wait a tick.
 
 #### Automated Verification
 
-- [ ] `bun run test`
+- [x] `bun run test`
 
 ## Phase 4: Undoing a mine restores staged data
 

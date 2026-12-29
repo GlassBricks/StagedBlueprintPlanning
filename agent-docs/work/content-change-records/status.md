@@ -16,7 +16,20 @@
   handlers still show their move errors until phase 8 replaces them.
 - Until phase 5, a settings remnant counts as taking the position.
 
+## Phase 3
+
+- `on_pre_build` lets a held delete through before anything else, blueprint pastes included. The end-of-tick event can
+  run in the next tick, so a paste over the same spot could otherwise be updated and then deleted.
+- `tryFastReplace` and `isFastReplaceable` moved from `build-events.ts` to `blueprint-paste.ts`, to avoid a circular
+  import with `shared-state.ts`.
+- A held delete has no `LuaEntity`, and the content finds vehicles only by unit number. So it does nothing for a
+  vehicle, which is deleted through `on_object_destroyed` by the next tick, as the outline's phase 4 expects.
+
 ## Follow-ups
+
+- Until 4d: if another mod destroys an entity by script, and a wired neighbour is mined later in the same tick, the
+  neighbour could become a settings remnant, because the first entity is still in the content. Found by reading the
+  code; not tested.
 
 - For phase 4: if a restored entity gets a new id because its old one is in use, a wire between two of its own
   connectors would look up the old id and attach to the other entity.
