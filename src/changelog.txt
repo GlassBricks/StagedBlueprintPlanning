@@ -2,7 +2,7 @@
 Version: 2.16.0
 Date: ????
   Features:
-    - Importing a blueprint book that contains a space platform hub now creates a space platform project. (#77)
+    - Importing a blueprint book that contains a space platform hub now creates a space platform project.
   Changes:
     - Importing a blueprint book now also imports tiles.
     - Other mods can now modify exported stage blueprints, using a new custom event. See the mod description for details.
