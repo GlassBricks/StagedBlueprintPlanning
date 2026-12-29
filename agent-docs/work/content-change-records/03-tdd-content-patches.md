@@ -166,7 +166,7 @@ Every build handler first checks for an echo that carries mod data:
 
 ```text
 tryHandleEcho(luaEntity, tags, player):
-  a mod item's ghost   -> actions.onGestureUndone(records, player)
+  a mod item's ghost   -> actions.onGestureUndone(records)
   a bp100Deleted tag   -> let a held delete through, as it can be in the way
                           actions.onEntityRestored(luaEntity, stage, record)
   otherwise            -> false: an ordinary build
@@ -450,13 +450,13 @@ delete, and cancel exclude from blueprints.
 ```
 
 ```ts
-onGestureUndone(records: readonly UndoRecord[], byPlayer: PlayerIndex): void
+onGestureUndone(records: readonly UndoRecord[]): void
 /** False if the build should be handled as an ordinary one. */
 onEntityRestored(luaEntity: LuaEntity, stage: StageNumber, record: DeleteRecord): boolean
 ```
 
 ```text
-onGestureUndone(records, player):
+onGestureUndone(records):
   if not valid: return
   transaction:
     for record in records, last to first: content.undo(record)
@@ -506,7 +506,7 @@ export function readDeletionTag(
 +  pushModItem(
 +    stage.project,
 +    event.player_index,
-+    collectRecords(event.entities, (e) => actions.onEntityForceDeleteUsed(e, stageNumber, event.player_index)),
++    collectRecords(event.entities, (e) => actions.onEntityForceDeleteUsed(e, stageNumber)),
 +  )
 ```
 

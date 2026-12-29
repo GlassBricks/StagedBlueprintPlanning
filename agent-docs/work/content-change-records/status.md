@@ -12,8 +12,7 @@
   refusal rule read literally would refuse it. For types in `allowOverlapDifferentDirection`, `isPositionTaken` uses
   the content's normal matching, which finds vehicles only by unit number.
 - Undo in a deleted project does nothing. It raised an error before.
-- A refused undo is silent, at the user's request. 2d added a message and 2e removed it. The old stage-move undo
-  handlers still show their move errors until phase 8 replaces them.
+- A refused undo is silent, at the user's request. 2d added a message and 2e removed it.
 
 ## Phase 3
 
@@ -57,6 +56,15 @@
 - A vehicle does not fold or drop its stage properties when it moves, as before. They stay under the old stage number,
   so they apply again when it moves back.
 
+## Phase 8
+
+- The filtered stage-move tool's records are kept per project and player. Leftovers from another project get their own
+  undo item, because a record holds only an entity id.
+- The delayed event is named `"pushModItem"`, not `"undo"`, so that a pending event from an older save, which has other
+  data, finds no handler and is dropped.
+- Undoing an alt-select send now returns the entity to its old first stage. It went to the stage where the tool was used.
+- Development saves made between 2c and 8b can hold undo entries of an old shape. No migration clears them.
+
 ## Follow-ups
 
 - **To decide, for 9b:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an
@@ -68,10 +76,6 @@
   reading the code.
 - Outside the editor, upgrading a tagged ghost before it is revived would probably be reverted to the tag's entity.
   Found by reading the code; not tested.
-- `src/test/project/event-handlers/selection-tools.test.ts`: "force delete custom input", "force delete" and
-  "staged cut" set their `onEntityForceDeleteUsed` stub after raising the event, so they rely on a stub from an earlier
-  test. The first two fail when run alone; "staged cut" was not tried alone. Moving the stub above the event should
-  fix them.
 
 ## Friction
 
