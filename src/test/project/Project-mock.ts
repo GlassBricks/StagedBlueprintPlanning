@@ -9,6 +9,7 @@ import { StageNumber } from "../../entity/ProjectEntity"
 import { getPlayer } from "../../lib/test/misc"
 import { SurfaceProvider } from "../../project/EntityHighlights"
 import { ProjectSettings } from "../../project/ProjectSettings"
+import { ProjectTransactions } from "../../project/ProjectTransactions"
 import { createStageSurface, destroySurface, getDefaultSurfaceSettings } from "../../project/surfaces"
 import { WorldPresentation } from "../../project/WorldPresentation"
 
@@ -16,6 +17,7 @@ export interface MockProject {
   surfaces: SurfaceProvider
   settings: ProjectSettings
   content: MutableProjectContent
+  transactions: ProjectTransactions
   worldPresentation: WorldPresentation
 }
 
@@ -40,8 +42,9 @@ export function createMockProject(stages: number | LuaSurface[]): MockProject {
   } as unknown as ProjectSettings
   const content = newProjectContent()
   const worldPresentation = new WorldPresentation(settings, mockSurfaces, content)
-  content.setObserver(worldPresentation)
-  return { surfaces: mockSurfaces, settings, content, worldPresentation }
+  const transactions = new ProjectTransactions(worldPresentation)
+  content.setObserver(transactions)
+  return { surfaces: mockSurfaces, settings, content, transactions, worldPresentation }
 }
 
 export function setupTestSurfaces(numSurfaces: number): LuaSurface[] {

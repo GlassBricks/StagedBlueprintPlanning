@@ -32,6 +32,7 @@ import { L_GuiTasks, L_Interaction } from "../../locale"
 import { SurfaceProvider } from "../EntityHighlights"
 import { ProjectId } from "../Project"
 import { ProjectSettings } from "../ProjectSettings"
+import { ProjectTransactions } from "../ProjectTransactions"
 import { prepareArea } from "../surfaces"
 import { _setWorldUpdatesBlocked, WorldPresenter } from "../WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
@@ -57,6 +58,7 @@ export class ProjectActions {
   constructor(
     readonly projectId: ProjectId,
     readonly content: MutableProjectContent,
+    readonly transactions: ProjectTransactions,
     readonly worldPresenter: WorldPresenter,
     readonly settings: ProjectSettings,
     readonly surfaces: SurfaceProvider,
@@ -305,7 +307,7 @@ export class ProjectActions {
     }
 
     let result: EntityUpdateResult = EntityUpdateResult.NoChange
-    this.content.batch(() => {
+    this.transactions.transaction(() => {
       const rotated = targetDirection && targetDirection != entity.direction && !canBeAnyDirection(entitySource)
       if (rotated) {
         const rotateAllowed = stage == entity.firstStage
@@ -485,7 +487,7 @@ export class ProjectActions {
     const firstValue = info.firstValue ?? saveEntity(luaEntity, items ?? [])[0]
     if (!firstValue) return StageMoveResult.NoChange
     let moveResult: StageMoveResult = StageMoveResult.Updated
-    this.content.batch(() => {
+    this.transactions.transaction(() => {
       const targetStage = info.firstStage
       if (targetStage != entity.firstStage) {
         const [result] = this.content.setEntityFirstStage(entity, targetStage)
@@ -572,7 +574,7 @@ export class ProjectActions {
     for (const luaEntity of entities) {
       const projectEntity = this.content.findCompatibleWithLuaEntity(luaEntity, nil, stage)
       if (projectEntity) {
-        this.content.batch(() => {
+        this.transactions.transaction(() => {
           this.content.changeEntityPosition(projectEntity, luaEntity.position)
           assume<ProjectEntity<TrainEntity>>(projectEntity)
           this.content.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
@@ -749,7 +751,9 @@ export class ProjectActions {
   /** Undoes what it can. */
   onGestureUndone(records: readonly UndoRecord[]): void {
     if (!this.valid) return
-    for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
+    this.transactions.transaction(() => {
+      for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
+    })
   }
 }
 

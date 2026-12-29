@@ -71,8 +71,21 @@
   entity info" setting on, so the test turns it on.
 - An open entity GUI is probably not refreshed by an undo, as before for stage moves. Not tested.
 
+## Phase 10
+
+- **Factorio ends a loop over a table early if a key that was deleted during the loop is looked up.** So
+  `content.hasEntity` looks up by id, not in the `entities` set. Watch for this in any loop that deletes entities.
+- 10b also fixes an older error in stage discard, for an underground belt that starts in the discarded stage.
+  `discardStage` now deletes entities after it renumbers the others.
+- Median time for 3000 entities over 5 stages, before and after 10b: undoing a force delete of wired poles 865 ms ->
+  223 ms; force delete and stage delete 6 to 9% slower, as each entity still flushes on its own until 11d; the rest
+  about the same.
+- Not tested: the changed 2.14.0 and 2.2.0 migrations, because the oldest test save is from 2.15.0.
+
 ## Follow-ups
 
+- Undoing a force delete of a train together with its rails may try to build the train before the rails. This was so
+  before this work. Found by reading the code; not tested.
 - **To decide:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an exclusion
   on migration, import, paste, and undo of a delete or last-stage change. Undoing it does nothing but uses up the undo
   item, because undo refuses a stage the entity is not in. `setEntityExcludedFromBlueprints` could refuse it instead.

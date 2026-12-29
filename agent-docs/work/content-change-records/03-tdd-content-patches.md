@@ -636,7 +636,10 @@ flush():
 - `markDirty` without a stage sets `minChangedStage` to 1.
 - A deleted entity stays in `pending`, and `onFlush` checks `content.hasEntity`. This also covers an entity
   added and deleted in one transaction, or deleted and put back.
-- The transaction depth is restored if `fn` raises, as `batch` does today.
+- The transaction depth is restored if `fn` raises, as `batch` does today. The changes made so far still reach the
+  world, because the content is not rolled back.
+- Discarding a stage inside a transaction raises an error: the stage numbers gathered so far would be wrong.
+- Deleting an entity also sets `wiresChanged`, for an entity deleted and put back in one transaction.
 - `onFlush` destroys first, then updates entities, then wires, then highlights, as
   `rebuildAllEntitiesTogether` does for a train today.
 - `worldUpdatesBlocked` makes `onFlush` skip what the observer callbacks skip today.

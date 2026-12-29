@@ -1,0 +1,112 @@
+// SPDX-FileCopyrightText: 2026 GlassBricks
+//
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+import { MapPosition } from "factorio:runtime"
+import { ContentObserver } from "../entity/ProjectContent"
+import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
+import { RegisterClass } from "../lib"
+
+/** What changed about one entity. A deleted entity also has one, and is then not in the content. */
+export interface PendingUpdate {
+  added?: true
+  minChangedStage?: StageNumber
+  lastStageChanged?: true
+  /** From before the first change. Nil also means no last stage. */
+  oldLastStage?: StageNumber
+  wiresChanged?: true
+}
+
+export interface WorldUpdater {
+  onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void
+  onStageDiscarded: ContentObserver["onStageDiscarded"]
+}
+
+/** Gathers content changes, and brings the world up to date once per transaction. */
+@RegisterClass("ProjectTransactions")
+export class ProjectTransactions implements ContentObserver {
+  private depth = 0
+  private pending = new LuaMap<ProjectEntity, PendingUpdate>()
+
+  constructor(private readonly world: WorldUpdater) {}
+
+  /**
+   * Changes made in `fn` reach the world together, when the outermost transaction ends. If `fn` raises an error, the
+   * changes made so far still do, as they are not rolled back.
+   */
+  transaction(fn: () => void): void {
+    this.depth++
+    try {
+      fn()
+    } finally {
+      this.depth--
+      this.flushIfOutside()
+    }
+  }
+
+  /** Brings the world up to date now, also inside a transaction. */
+  flush(): void {
+    const { pending } = this
+    if (pending.isEmpty()) return
+    // Replaced first, as updating the world can raise events that lead to more changes.
+    this.pending = new LuaMap()
+    this.world.onFlush(pending)
+  }
+
+  private flushIfOutside(): void {
+    if (this.depth == 0) this.flush()
+  }
+
+  private getUpdate(entity: ProjectEntity): PendingUpdate {
+    let update = this.pending.get(entity)
+    if (!update) {
+      update = {}
+      this.pending.set(entity, update)
+    }
+    return update
+  }
+
+  // === ContentObserver ===
+
+  onEntityAdded(entity: ProjectEntity): void {
+    this.getUpdate(entity).added = true
+    this.flushIfOutside()
+  }
+
+  onEntityDeleted(entity: ProjectEntity): void {
+    // Deleting removes its wires, which matters if it is put back in the same transaction.
+    this.getUpdate(entity).wiresChanged = true
+    this.flushIfOutside()
+  }
+
+  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
+    const update = this.getUpdate(entity)
+    update.minChangedStage = math.min(update.minChangedStage ?? fromStage, fromStage)
+    this.flushIfOutside()
+  }
+
+  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
+    const update = this.getUpdate(entity)
+    if (!update.lastStageChanged) {
+      update.lastStageChanged = true
+      update.oldLastStage = oldLastStage
+    }
+    this.flushIfOutside()
+  }
+
+  onWiresChanged(entity: ProjectEntity): void {
+    this.getUpdate(entity).wiresChanged = true
+    this.flushIfOutside()
+  }
+
+  onStageDiscarded(
+    stageNumber: StageNumber,
+    deleted: ProjectEntity[],
+    updated: ProjectEntity[],
+    updatedTiles: MapPosition[],
+  ): void {
+    // The stage numbers gathered so far would be from before the discard.
+    assert(this.depth == 0, "Cannot discard a stage inside a transaction")
+    this.world.onStageDiscarded(stageNumber, deleted, updated, updatedTiles)
+  }
+}

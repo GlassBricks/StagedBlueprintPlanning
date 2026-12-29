@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { InserterBlueprintEntity, LuaEntity, LuaPlayer, LuaSurface } from "factorio:runtime"
-import expect from "tstl-expect"
+import expect, { mock } from "tstl-expect"
 import { CustomInputs, L_Game, Prototypes } from "../../constants"
 import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { deepCopy, Events } from "../../lib"
@@ -14,6 +14,7 @@ import { L_GuiEntityInfo } from "../../locale"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { createProject, getAllProjects } from "../../project/Project"
 import { pushModItem } from "../../project/undo/mod-items"
+import { createRollingStocks } from "../entity/createRollingStock"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
 import { applyDiffViaWorld, assertEntityCorrect, setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -637,6 +638,44 @@ describe("undo-redo", () => {
       ctx.assertEntityCorrect(entity1, false)
       ctx.assertEntityCorrect(entity2, false)
       ctx.assertEntityCorrect(entity3, false)
+    })
+
+    test("updates the world once", () => {
+      const entities = [pos, pos2, pos3].map((position) => ctx.buildEntity(3, { position }))
+      forceDelete(entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!))
+
+      const onFlush = mock.on(ctx.wp, "onFlush")
+      pressUndo(ctx.player)
+      expect(onFlush).toHaveBeenCalledTimes(1)
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("restores a pair of underground belts deleted together", () => {
+      const left = ctx.buildEntity(2, { name: "underground-belt", type: "input" })
+      const right = ctx.buildEntity(3, { name: "underground-belt", type: "output", position: pos2 })
+      forceDelete([ctx.wp.getWorldEntity(left, 3)!, ctx.wp.getWorldEntity(right, 3)!])
+      ctx.assertEntityNotPresent(left)
+      ctx.assertEntityNotPresent(right)
+
+      pressUndo(ctx.player)
+      ctx.assertEntityCorrect(left, false)
+      ctx.assertEntityCorrect(right, false)
+      expect(ctx.wp.getWorldEntity(left, 2)!.underground_belt_neighbour).toBeNil()
+      expect(ctx.wp.getWorldEntity(left, 3)!.underground_belt_neighbour).toEqual(ctx.wp.getWorldEntity(right, 3))
+    })
+
+    test("restores the carriages of a train deleted together", () => {
+      const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
+      const entities = carriages.map((carriage) => ctx.project.actions.addNewEntity(carriage, 3)!)
+      const orientations = carriages.map((carriage) => carriage.orientation)
+      forceDelete(carriages)
+      for (const entity of entities) ctx.assertEntityNotPresent(entity)
+
+      pressUndo(ctx.player)
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+      const restored = entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!)
+      expect(restored.map((carriage) => carriage.orientation)).toEqual(orientations)
+      expect(restored[0].train!.carriages).toHaveLength(2)
     })
   })
 

@@ -14,6 +14,7 @@ import { getStageAtSurface } from "./project-refs"
 import { addProject, stageDeleted as globalStageDeleted, removeProject } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
+import { ProjectTransactions } from "./ProjectTransactions"
 import { getDefaultSurfaceSettings, SurfaceSettings } from "./surfaces"
 import { WorldPresentation } from "./WorldPresentation"
 
@@ -118,8 +119,16 @@ class ProjectImpl implements Project {
     this.settings = new ProjectSettings(name, surfaceSettings)
     this.surfaces = new ProjectSurfaces(this.settings)
     this.worldPresentation = new WorldPresentation(this.settings, this.surfaces, this.content)
-    this.actions = new ProjectActions(id, this.content, this.worldPresentation, this.settings, this.surfaces)
-    this.content.setObserver(this.worldPresentation)
+    const transactions = new ProjectTransactions(this.worldPresentation)
+    this.content.setObserver(transactions)
+    this.actions = new ProjectActions(
+      id,
+      this.content,
+      transactions,
+      this.worldPresentation,
+      this.settings,
+      this.surfaces,
+    )
     for (const i of $range(1, initialNumStages)) {
       this.settings.insertStageSettings(i, `Stage ${i}`)
       const [surface] = this.surfaces.createSurface(i, this.content.computeBoundingBox())

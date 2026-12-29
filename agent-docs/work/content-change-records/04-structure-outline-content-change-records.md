@@ -33,7 +33,7 @@ repos:
 
 **Part 3: one world flush**
 
-- [ ] Phase 10: `ProjectTransactions` replaces `batch`
+- [x] Phase 10: `ProjectTransactions` replaces `batch` ✅
 - [ ] Phase 11: Actions mark instead of write
 - [ ] Phase 12: Underground pairs refresh in `onFlush` — **stop for manual checks**
 
@@ -469,15 +469,15 @@ tool modes through `pressUndo`.
 
 # Part 3: One World Flush
 
-## Phase 10: `ProjectTransactions` replaces `batch`
+## Phase 10: `ProjectTransactions` replaces `batch` ✅
 
 Content changes, now including adds and deletes, reach the world in one flush. Actions still write to the world
 directly.
 
 ### Commits
 
-- [ ] **10a** `ProjectTransactions`, tested with a recording `WorldUpdater` (unused)
-- [ ] **10b** `WorldPresentation.onFlush`; connect it; remove `batch` **[migration]**
+- [x] **10a** `ProjectTransactions`, tested with a recording `WorldUpdater` (unused)
+- [x] **10b** `WorldPresentation.onFlush`; connect it; remove `batch` **[migration]**
 
 ### Change Outline
 
@@ -506,8 +506,8 @@ per reaction.
 
 #### Automated Verification
 
-- [ ] `bun run test`
-- [ ] `bun run test:migration`
+- [x] `bun run test`
+- [x] `bun run test:migration`
 
 ## Phase 11: Actions mark instead of write
 
