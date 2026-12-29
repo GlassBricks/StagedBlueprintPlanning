@@ -22,7 +22,7 @@ repos:
 - [x] Phase 2: Force-delete undo uses a record ✅
 - [x] Phase 3: Undoing an upgrade works ✅
 - [x] Phase 4: Undoing a mine restores staged data ✅
-- [ ] Phase 5: Settings remnants are gone
+- [x] Phase 5: Settings remnants are gone ✅
 
 **Part 2: content rules and undo records**
 
@@ -263,14 +263,14 @@ Now automated in `src/test/integration/deletion-tags.test.ts`:
 - [x] Mine by hand, then a normal build elsewhere, then undo twice
 - [x] Outside the editor: undo a mine leaves a ghost; reviving it restores staged data (by hand, and with robots)
 
-## Phase 5: Settings remnants are gone
+## Phase 5: Settings remnants are gone ✅
 
 Nothing makes remnants after 4d. Saves may still hold some, so they are migrated before the code goes.
 
 ### Commits
 
-- [ ] **5a** Delete remnants from existing saves **[migration]**
-- [ ] **5b** Delete the remnant code
+- [x] **5a** Delete remnants from existing saves **[migration]**
+- [x] **5b** Delete the remnant code
 
 ### Change Outline
 
@@ -297,9 +297,9 @@ remnants in existing saves are deleted.
 
 #### Automated Verification
 
-- [ ] `bun run test:migration` covers a save with a remnant
-- [ ] `bun run check`
-- [ ] `git grep -i remnant src` finds only `rail-remnants`, the migration, its tests and the changelog
+- [x] `bun run test:migration` covers a save with a remnant
+- [x] `bun run check`
+- [x] `git grep -i remnant src` finds only `rail-remnants`, the migration, its tests and the changelog
 
 ---
 
@@ -495,7 +495,8 @@ TDD: [`ProjectTransactions`](03-tdd-content-patches.md#projecttransactions-exten
 - The five `batch` callers and `content.undo` change over: actions open a transaction, and `onGestureUndone` opens one
   around all its records. `content.undo` outside a transaction may notify more than once.
 - **Migration:** create each project's `ProjectTransactions`, make it the content's observer, give it to
-  `ProjectActions`, and remove `batchDepth`.
+  `ProjectActions`, and remove `batchDepth`. Register it before 5a's migration, whose `deleteEntity` notifies the
+  stored observer.
 
 **Tests:** `MutableProjectContent-mutations.test.ts:391-525` moves to `src/test/project/ProjectTransactions.test.ts`,
 with nesting, `flush` inside a transaction, a write raised during a flush, and an error inside `fn`. `onFlush`: one test
