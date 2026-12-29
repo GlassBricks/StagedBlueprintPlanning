@@ -3,8 +3,8 @@ import expect from "tstl-expect"
 import { CustomInputs, Prototypes } from "../../../constants"
 import { Events } from "../../../lib"
 import { BBox, Pos } from "../../../lib/geometry"
-import { _simulateUndo } from "../../../project/actions/undo"
 import { getProjectPlayerData } from "../../../project/player-project-data"
+import { pressUndo } from "../../undo-util"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 
 const ctx = setupEventHandlerTests()
@@ -65,7 +65,7 @@ describe("Cleanup tool", () => {
     })
     expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
   })
 })
@@ -89,7 +89,7 @@ describe("move to this stage", () => {
     })
     expect(ctx.getProject().actions.onMoveEntityToStageCustomInput).toHaveBeenCalledWith(entity!, 1, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("move to this stage")
   }
   test("on normal entity", () => {
@@ -128,7 +128,7 @@ test("force delete custom input", () => {
     .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
   expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity!, 1, 1)
 
-  _simulateUndo(player)
+  pressUndo(player)
   expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
 })
 
@@ -175,7 +175,7 @@ describe("stage move tool", () => {
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, true, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
 
@@ -199,7 +199,7 @@ describe("stage move tool", () => {
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, false, 1)
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, false, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
 
@@ -219,7 +219,7 @@ describe("stage move tool", () => {
     })
     expect(ctx.getProject().actions.onBringToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring to stage 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring to stage 2")
     ctx.setExpectedNumCalls(2)
@@ -240,7 +240,7 @@ describe("stage move tool", () => {
 
     expect(ctx.getProject().actions.onBringDownToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring down to stage 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring down to stage 2")
     ctx.setExpectedNumCalls(2)
@@ -263,7 +263,7 @@ describe("stage move tool", () => {
 
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
 
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
@@ -349,7 +349,7 @@ describe("staged copy, delete, cut", () => {
       .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
     expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
   })
 
@@ -381,7 +381,7 @@ describe("staged copy, delete, cut", () => {
     expect(entities).toHaveLength(1)
     expect(entities[0].name).toBe("inserter")
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
 
     ctx.setExpectedNumCalls(2)
@@ -466,7 +466,7 @@ describe("stage delete tool", () => {
     expect(ctx.getProject().actions.onStageDeleteUsed).toHaveBeenCalledWith(entity2, 1, 1)
     ctx.setExpectedNumCalls(2)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete 2")
   })
@@ -485,7 +485,7 @@ describe("stage delete tool", () => {
     expect(ctx.getProject().actions.onStageDeleteCancelUsed).toHaveBeenCalledWith(entity, 1, 1)
     ctx.setExpectedNumCalls(2)
 
-    _simulateUndo(player)
+    pressUndo(player)
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete cancel 1")
     expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete cancel 2")
   })

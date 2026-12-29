@@ -18,7 +18,7 @@ repos:
 
 **Part 1: entity ids and deletion tags replace settings remnants**
 
-- [ ] Phase 1: Tests press undo for real
+- [x] Phase 1: Tests press undo for real ✅
 - [ ] Phase 2: Force-delete undo uses a record
 - [ ] Phase 3: Undoing an upgrade works
 - [ ] Phase 4: Undoing a mine restores staged data — **stop for manual checks**
@@ -55,27 +55,21 @@ Each lettered item under **Commits** is one commit.
 
 # Part 1: Entity Ids and Deletion Tags
 
-## Phase 1: Tests press undo for real
+## Phase 1: Tests press undo for real ✅
 
 No behaviour changes. This comes first so that the old undo path is tested through Factorio's stack before it
 is replaced.
 
 ### Commits
 
-- [ ] **1a** Add the helper; `src/test/integration/` uses it
-- [ ] **1b** The other tests use it; remove `_simulateUndo` and `_lastUndoIndex`
+- [x] **1a** Update typed-factorio to 4.10.0, which has `undo()` and `redo()`
+- [x] **1b** Add the helper; `src/test/integration/` uses it
+- [x] **1c** The other tests use it; remove `_simulateUndo` and `_lastUndoIndex`
 
 ### Change Outline
 
 ```ts
 // src/test/undo-util.ts
-declare module "factorio:runtime" {
-  interface LuaUndoRedoStack {
-    // until typed-factorio has them (added in 2.1.28)
-    undo(): boolean
-    redo(): boolean
-  }
-}
 /** Fails if nothing was undone. */
 export function pressUndo(player: LuaPlayer): void
 export function pressRedo(player: LuaPlayer): void
@@ -94,9 +88,9 @@ In `undo.test.ts`, undoing twice replaces the explicit `index2`, `index1`.
 
 #### Automated Verification
 
-- [ ] `bun run test` passes on Factorio 2.1.28 or later
-- [ ] `bun run test:migration` passes
-- [ ] `git grep _simulateUndo src` finds nothing
+- [x] `bun run test` passes on Factorio 2.1.28 or later
+- [x] `bun run test:migration` passes
+- [x] `git grep _simulateUndo src` finds nothing
 
 ## Phase 2: Force-delete undo uses a record
 

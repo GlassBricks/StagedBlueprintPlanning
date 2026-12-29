@@ -9,12 +9,12 @@ import { ProjectEntity } from "../../entity/ProjectEntity"
 import { Pos, Position } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { getPlayer } from "../../lib/test/misc"
-import { _simulateUndo } from "../../project/actions"
 import { getAllProjects, Project } from "../../project/Project"
 import { getStageAtSurface } from "../../project/project-refs"
 import { AllProjectsName } from "../../ui/AllProjectsDec"
 import { ModButtonName } from "../../ui/mod-button"
 import { applyDiffViaWorld, assertEntityCorrect } from "../integration/integration-test-util"
+import { pressUndo } from "../undo-util"
 import type { FixturePart, MigrationFixture } from "./fixture"
 
 declare const storage: {
@@ -117,7 +117,7 @@ describe("migrated save", () => {
   testPart("player", "undo from before migrating, then edit the entity", (project) => {
     const player = getPlayer()
     expect(project.content.countNumEntities()).toBe(0)
-    _simulateUndo(player, storage.players[player.index]!.nextUndoEntryIndex - 1)
+    pressUndo(player)
 
     const inserter = findEntity<ProjectEntity<InserterBlueprintEntity>>(project, "inserter", Pos(0.5, 0.5))
     applyDiffViaWorld(project.worldPresentation, inserter, 2, (entity) => {
