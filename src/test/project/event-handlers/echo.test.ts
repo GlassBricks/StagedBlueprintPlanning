@@ -5,8 +5,10 @@
 import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { EntityId, newProjectEntity } from "../../../entity/ProjectEntity"
+import { UndoRecord } from "../../../entity/undo-record"
 import { Events } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
+import { pushModItem } from "../../../project/actions/undo-records"
 import { ProjectId } from "../../../project/Project"
 import { DeletionTagName, encodeDeletionTag } from "../../../project/undo/deletion-tags"
 import { pressUndo } from "../../undo-util"
@@ -31,11 +33,12 @@ function raiseBuilt(entity: LuaEntity, tags: Tags): void {
   })
 }
 
-test("a mod undo item runs its handler", () => {
-  ctx.TestUndo.register(ctx.getPlayer(), "data")
+test("a mod undo item is undone by the actions", () => {
+  const entity = 7 as EntityId
+  const records: UndoRecord[] = [{ kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }]
+  pushModItem(ctx.getProject(), ctx.getPlayer().index, records)
   pressUndo(ctx.getPlayer())
-  expect(ctx.getUndoFn()).toHaveBeenCalledWith("data")
-  ctx.setExpectedNumCalls(0)
+  expect(ctx.getProject().actions.onGestureUndone).toHaveBeenCalledWith(records)
 })
 
 describe("a tagged build", () => {

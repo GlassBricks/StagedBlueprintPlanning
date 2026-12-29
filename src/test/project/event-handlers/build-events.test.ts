@@ -3,7 +3,6 @@ import expect, { mock } from "tstl-expect"
 import { oppositedirection } from "util"
 import { Events } from "../../../lib"
 import { Pos, Position } from "../../../lib/geometry"
-import { pressUndo } from "../../undo-util"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 import direction = defines.direction
 
@@ -13,11 +12,7 @@ describe("add", () => {
   test("player built entity", () => {
     const player = ctx.getPlayer()
     const surface = ctx.getSurface()
-    ctx
-      .getProject()
-      .actions.onEntityCreated.invokes(
-        (_a, _b, byPlayer) => byPlayer && ctx.TestUndo.createAction(byPlayer, "overbuild preview"),
-      )
+    ctx.stubRecords("onEntityCreated")
     player.cursor_stack!.set_stack("iron-chest")
     player.build_from_cursor({ position: pos })
 
@@ -32,8 +27,7 @@ describe("add", () => {
     expect(ctx.getProject().actions.onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
 
     after_ticks(1, () => {
-      pressUndo(player)
-      expect(ctx.getUndoFn()).toHaveBeenCalledWith("overbuild preview")
+      ctx.assertUndoesRecords(1)
     })
   })
 })

@@ -2,9 +2,10 @@ import { LuaEntity, LuaSurface, PlayerIndex, UnitNumber } from "factorio:runtime
 import { isWorldEntityProjectEntity } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { getRegisteredProjectEntityFromUnitNumber, getStageFromUnitNumber } from "../../entity/registration"
+import { UndoRecord } from "../../entity/undo-record"
 import { ProtectedEvents } from "../../lib"
-import { Stage } from "../Project"
-import { UndoAction } from "../actions/undo"
+import { Migrations } from "../../lib/migration"
+import { Project, Stage } from "../Project"
 import { getStageAtSurface } from "../project-refs"
 import { tagDeletion } from "../undo/deletion-tags"
 import { setToBeFastReplaced, tryFastReplace } from "./blueprint-paste"
@@ -20,7 +21,12 @@ export interface EventHandlerState {
 
   preMinedItemCalled?: boolean
 
-  accumulatedUndoActions?: UndoAction[]
+  /** Collected until the event for the selected area, which comes after those for its entities. */
+  filteredStageMoves?: {
+    readonly project: Project
+    readonly player: PlayerIndex
+    readonly records: UndoRecord[]
+  }
 
   locomotivesPendingAutomatic?: LuaSet<UnitNumber>
 }
@@ -44,6 +50,10 @@ Events.on_init(() => {
 })
 Events.on_load(() => {
   state = storage.worldListenerState
+})
+
+Migrations.to($CURRENT_VERSION, () => {
+  delete (state as { accumulatedUndoActions?: unknown }).accumulatedUndoActions
 })
 
 export function getState(): EventHandlerState {

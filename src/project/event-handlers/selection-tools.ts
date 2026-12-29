@@ -1,20 +1,33 @@
 import {
+  LuaEntity,
   LuaItemStack,
   OnPlayerAltSelectedAreaEvent,
   OnPlayerReverseSelectedAreaEvent,
   OnPlayerSelectedAreaEvent,
+  PlayerIndex,
 } from "factorio:runtime"
 import { CustomInputs, Prototypes } from "../../constants"
+import { UndoRecord } from "../../entity/undo-record"
 import { getPlayerData, ProtectedEvents } from "../../lib"
 import { addSelectionToolHandlers } from "../../lib/selection-tool"
 import { L_Interaction } from "../../locale"
 import { createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
-import { registerGroupUndoAction, registerUndoAction, UndoAction } from "../actions/undo"
+import { pushModItem } from "../actions/undo-records"
 import { getProjectPlayerData } from "../player-project-data"
+import { Project } from "../Project"
 import { getStageAtSurface } from "../project-refs"
 import { getStageAtEntityOrPreview, getState } from "./shared-state"
 
 const Events = ProtectedEvents
+
+function collectRecords(entities: readonly LuaEntity[], action: (entity: LuaEntity) => UndoRecord | nil): UndoRecord[] {
+  const records: UndoRecord[] = []
+  for (const entity of entities) {
+    const record = action(entity)
+    if (record) records.push(record)
+  }
+  return records
+}
 
 declare global {
   interface PlayerData {
@@ -25,7 +38,7 @@ declare global {
 function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   const stage = getStageAtSurface(e.surface.index)
   if (!stage) return
-  const updateLater: import("factorio:runtime").LuaEntity[] = []
+  const updateLater: LuaEntity[] = []
   const { stageNumber } = stage
   const { actions } = stage
   for (const entity of e.entities) {
@@ -40,24 +53,10 @@ function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   }
 }
 
-function onCleanupToolReverseSelected(e: OnPlayerSelectedAreaEvent): void {
-  const playerIndex = e.player_index
-  const stage = getStageAtSurface(e.surface.index)
-  if (!stage) return
-  const { actions } = stage
-  const stageNumber = stage.stageNumber
-  const undoActions: UndoAction[] = []
-  for (const entity of e.entities) {
-    const undoAction = actions.onEntityForceDeleteUsed(entity, stageNumber, playerIndex)
-    if (undoAction) undoActions.push(undoAction)
-  }
-  registerGroupUndoAction(undoActions)
-}
-
 addSelectionToolHandlers(Prototypes.CleanupTool, {
   onSelected: onCleanupToolSelected,
   onAltSelected: onCleanupToolSelected,
-  onReverseSelected: onCleanupToolReverseSelected,
+  onReverseSelected: forceDeleteToolUsed,
 })
 
 function stageMoveToolUsed(e: OnPlayerSelectedAreaEvent): void {
@@ -71,14 +70,12 @@ function stageMoveToolUsed(e: OnPlayerSelectedAreaEvent): void {
     error("moveTargetStage was not set")
   }
   const { stageNumber } = stage
-  const undoActions: UndoAction[] = []
   const { actions } = stage
   const onlyIfMatchesFirstStage = e.name != defines.events.on_player_alt_selected_area
-  for (const entity of e.entities) {
-    const undoAction = actions.onSendToStageUsed(entity, stageNumber, targetStage, onlyIfMatchesFirstStage, playerIndex)
-    if (undoAction) undoActions.push(undoAction)
-  }
-  registerGroupUndoAction(undoActions)
+  const records = collectRecords(e.entities, (entity) =>
+    actions.onSendToStageUsed(entity, stageNumber, targetStage, onlyIfMatchesFirstStage, playerIndex),
+  )
+  pushModItem(stage.project, playerIndex, records)
 }
 
 function selectionToolUsed(
@@ -94,14 +91,9 @@ function selectionToolUsed(
   if (!stage) return
 
   const { stageNumber, actions } = stage
-  const undoActions: UndoAction[] = []
   const playerIndex = e.player_index
-  for (const entity of e.entities) {
-    const undoAction = actions[action](entity, stageNumber, playerIndex)
-    if (undoAction) undoActions.push(undoAction)
-  }
-
-  registerGroupUndoAction(undoActions)
+  const records = collectRecords(e.entities, (entity) => actions[action](entity, stageNumber, playerIndex))
+  pushModItem(stage.project, playerIndex, records)
 }
 
 addSelectionToolHandlers(Prototypes.StageMoveTool, {
@@ -158,12 +150,8 @@ function forceDeleteToolUsed(event: OnPlayerSelectedAreaEvent): void {
   const stage = getStageAtSurface(event.surface.index)
   if (!stage) return
   const { stageNumber, actions } = stage
-  const undoActions: UndoAction[] = []
-  for (const entity of event.entities) {
-    const undoAction = actions.onEntityForceDeleteUsed(entity, stageNumber, event.player_index)
-    if (undoAction) undoActions.push(undoAction)
-  }
-  registerGroupUndoAction(undoActions)
+  const records = collectRecords(event.entities, (entity) => actions.onEntityForceDeleteUsed(entity, stageNumber))
+  pushModItem(stage.project, event.player_index, records)
 }
 
 addSelectionToolHandlers(Prototypes.ForceDeleteTool, {
@@ -202,6 +190,25 @@ addSelectionToolHandlers(Prototypes.StagedCutTool, {
   onAltSelected: cutToolUsed,
 })
 
+function addFilteredStageMove(project: Project, player: PlayerIndex, record: UndoRecord): void {
+  const { filteredStageMoves } = getState()
+  if (filteredStageMoves?.project == project && filteredStageMoves.player == player) {
+    filteredStageMoves.records.push(record)
+    return
+  }
+  // Left over if something else marked an entity while the player held the tool.
+  pushFilteredStageMoves()
+  getState().filteredStageMoves = { project, player, records: [record] }
+}
+
+function pushFilteredStageMoves(): void {
+  const { filteredStageMoves } = getState()
+  if (!filteredStageMoves) return
+  delete getState().filteredStageMoves
+  const { project, player, records } = filteredStageMoves
+  pushModItem(project, player, records)
+}
+
 Events.on_marked_for_deconstruction((e) => {
   const playerIndex = e.player_index
   if (!playerIndex) return
@@ -217,10 +224,8 @@ Events.on_marked_for_deconstruction((e) => {
   if (!playerData) return
   const targetStage = playerData.moveTargetStage
   if (!targetStage) return
-  const undoAction = stage.actions.onSendToStageUsed(entity, stage.stageNumber, targetStage, true, playerIndex)
-  if (undoAction) {
-    ;(getState().accumulatedUndoActions ??= []).push(undoAction)
-  }
+  const record = stage.actions.onSendToStageUsed(entity, stage.stageNumber, targetStage, true, playerIndex)
+  if (record) addFilteredStageMove(stage.project, playerIndex, record)
 })
 
 Events.on_player_deconstructed_area((e) => {
@@ -234,11 +239,7 @@ Events.on_player_deconstructed_area((e) => {
     player.play_sound({ path: "utility/cannot_build" })
     return
   }
-  const undoActions = getState().accumulatedUndoActions
-  if (undoActions) {
-    registerGroupUndoAction(undoActions)
-    delete getState().accumulatedUndoActions
-  }
+  pushFilteredStageMoves()
 })
 
 Events.on(CustomInputs.ForceDelete, (e) => {
@@ -249,10 +250,10 @@ Events.on(CustomInputs.ForceDelete, (e) => {
   const stage = getStageAtEntityOrPreview(entity)
   if (!stage) return
   const { name, position } = entity
-  const undoAction = stage.actions.onEntityForceDeleteUsed(entity, stage.stageNumber, playerIndex)
-  if (undoAction) {
+  const record = stage.actions.onEntityForceDeleteUsed(entity, stage.stageNumber)
+  if (record) {
     player.play_sound({ path: "entity-mined/" + name, position })
-    registerUndoAction(undoAction)
+    pushModItem(stage.project, playerIndex, [record])
   }
 })
 
@@ -269,6 +270,6 @@ Events.on(CustomInputs.MoveToThisStage, (e) => {
     return
   }
 
-  const undoAction = stage.actions.onMoveEntityToStageCustomInput(entity, stage.stageNumber, e.player_index)
-  if (undoAction) registerUndoAction(undoAction)
+  const record = stage.actions.onMoveEntityToStageCustomInput(entity, stage.stageNumber, e.player_index)
+  if (record) pushModItem(stage.project, e.player_index, [record])
 })

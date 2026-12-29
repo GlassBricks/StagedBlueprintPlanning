@@ -14,12 +14,13 @@
 import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, SurfaceCreateEntity } from "factorio:runtime"
 import { Prototypes } from "../../constants"
 import { Events } from "../../lib/Events"
+import { getProjectPlayerData } from "../../project/player-project-data"
 import { createProject } from "../../project/Project"
 import { toggleAllProjects } from "../../ui/AllProjects"
 import { teleportToProject } from "../../ui/player-current-stage"
 
 /** Each part creates one project, with the same name as the part. */
-export type FixturePart = "trains" | "general" | "remnants" | "stagedData" | "player"
+export type FixturePart = "trains" | "general" | "remnants" | "stagedData" | "filteredMove" | "player"
 
 export interface MigrationFixture {
   parts: FixturePart[]
@@ -27,6 +28,7 @@ export interface MigrationFixture {
 
 declare const storage: {
   migrationFixture?: MigrationFixture
+  worldListenerState: { accumulatedUndoActions?: unknown[] }
 }
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
@@ -141,6 +143,17 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     if (!entities.some(({ stageDiffs }) => stageDiffs && table_size(stageDiffs) == 4)) {
       error("Expected the pasted entity to have 4 stage diffs")
     }
+  },
+
+  /** A move that is not in an undo item yet, as the event for the selected area is missing. */
+  filteredMove(player) {
+    const project = createProject("filteredMove", 3)
+    const chest = build(project.getStage(1)!.getSurface(), { name: "iron-chest", position: { x: 0.5, y: 0.5 } })
+    getProjectPlayerData(player.index, project)!.moveTargetStage = 2
+    player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+    Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity: chest, player_index: player.index })
+    player.cursor_stack!.clear()
+    if (storage.worldListenerState.accumulatedUndoActions?.length != 1) error("Expected 1 accumulated undo action")
   },
 
   player(player) {

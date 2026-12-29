@@ -6,7 +6,7 @@ import { StageInfoExport } from "../../import-export/entity"
 import { ProtectedEvents } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { Stage } from "../Project"
-import { registerUndoActionLater } from "../actions/undo"
+import { pushModItem } from "../actions/undo-records"
 import { getStageAtSurface } from "../project-refs"
 import { tagDeletion } from "../undo/deletion-tags"
 import {
@@ -214,8 +214,6 @@ Events.on_built_entity((e) => {
     stage.actions.onEntityCreated(entity, stage.stageNumber, playerIndex)
     return
   }
-  const undoAction = stage.actions.onEntityCreated(entity, stage.stageNumber, playerIndex)
-  if (undoAction) {
-    registerUndoActionLater(undoAction)
-  }
+  const record = stage.actions.onEntityCreated(entity, stage.stageNumber, playerIndex)
+  if (record) pushModItem(stage.project, playerIndex, [record], true)
 })

@@ -3,10 +3,15 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { PlayerIndex } from "factorio:runtime"
+import { PlayerIndex, SurfaceIndex } from "factorio:runtime"
 import expect, { mock, MockNoSelf } from "tstl-expect"
-import { registerGroupUndoAction, UndoHandler } from "../../project/actions"
+import { getPlayerData } from "../../lib"
+import { UndoHandler } from "../../project/actions"
 import { pressUndo } from "../undo-util"
+
+declare const storage: {
+  delayedEvents?: Record<number, { name: string; args: unknown }>
+}
 
 let fn: MockNoSelf<(playerIndex: PlayerIndex, data: string) => void>
 const TestUndo = UndoHandler("<undo test>", (player, data: string) => {
@@ -47,15 +52,19 @@ test("can register future undo actions", () => {
   })
 })
 
-test("group undo actions", () => {
-  const player = game.players[1]
-  const index1 = TestUndo.createAction(player.index, "test data 1")
-  const index2 = TestUndo.createAction(player.index, "test data 2")
+test("ignores a pending event from an older version", () => {
+  const { undoEntries, nextUndoEntryIndex } = getPlayerData(1 as PlayerIndex)
+  const numEntries = table_size(undoEntries)
 
-  registerGroupUndoAction([index1, index2])
+  const object = rendering.draw_text({ surface: 1 as SurfaceIndex, target: [0, 0], text: "", color: [0, 0, 0] })
+  const [registrationNumber] = script.register_on_object_destroyed(object)
+  storage.delayedEvents ??= {}
+  storage.delayedEvents[registrationNumber] = { name: "undo", args: [game.players[1], "stage move", {}] }
+  object.destroy()
 
-  pressUndo(player)
-
-  expect(fn).toHaveBeenNthCalledWith(1, 1, "test data 2")
-  expect(fn).toHaveBeenNthCalledWith(2, 1, "test data 1")
+  after_ticks(2, () => {
+    expect(storage.delayedEvents![registrationNumber]).toBeNil()
+    expect(table_size(undoEntries)).toBe(numEntries)
+    expect(getPlayerData(1 as PlayerIndex).nextUndoEntryIndex).toBe(nextUndoEntryIndex)
+  })
 })

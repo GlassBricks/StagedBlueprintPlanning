@@ -1,13 +1,19 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
-import { mock } from "tstl-expect"
+import expect, { mock } from "tstl-expect"
+import { EntityId } from "../../../entity/ProjectEntity"
+import { UndoRecord } from "../../../entity/undo-record"
 import { Pos } from "../../../lib/geometry"
 import { ProjectActions } from "../../../project/actions/ProjectActions"
-import { UndoHandler } from "../../../project/actions/undo"
 import { _assertInValidState, _resetState } from "../../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../../project/Project"
 import * as _createBpWithStageInfo from "../../../ui/create-blueprint-with-stage-info"
 import { fStubClass } from "../../f-mock"
 import { moduleMock } from "../../module-mock"
+import { pressUndo } from "../../undo-util"
+
+type RecordingAction = {
+  [K in keyof ProjectActions]: ProjectActions[K] extends (...args: never) => UndoRecord | nil ? K : never
+}[keyof ProjectActions]
 
 export interface EventHandlerTestContext {
   getProject(): Project & { actions: mock.MockedObject<ProjectActions> }
@@ -15,21 +21,21 @@ export interface EventHandlerTestContext {
   getPlayer(): LuaPlayer
   getExpectedNumCalls(): number
   setExpectedNumCalls(n: number): void
-  getUndoFn(): ReturnType<typeof mock.fnNoSelf>
-  TestUndo: ReturnType<typeof UndoHandler<string>>
+  /** Until the end of the test, the action returns a new undo record each time. */
+  stubRecords(action: RecordingAction): void
+  /** Presses undo, which must undo the records that the actions returned in this test. */
+  assertUndoesRecords(numRecords: number): void
   CreateBpWithStageInfo: ReturnType<typeof moduleMock<typeof _createBpWithStageInfo>>
 }
 
 export const pos = Pos(0.5, 0.5)
 
-let setupCounter = 0
 export function setupEventHandlerTests(): EventHandlerTestContext {
-  const setupId = ++setupCounter
   let project: Project & { actions: mock.MockedObject<ProjectActions> }
   let surface: LuaSurface
   let player: LuaPlayer
   let expectedNumCalls = 1
-  let undoFn: ReturnType<typeof mock.fnNoSelf>
+  let records: UndoRecord[]
 
   const CreateBpWithStageInfo = moduleMock(_createBpWithStageInfo, false)
 
@@ -83,10 +89,12 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   })
 
   before_each(() => {
-    undoFn = mock.fnNoSelf()
+    records = []
   })
-
-  const TestUndo = UndoHandler(`event listener test undo ${setupId}`, (_, data: string) => undoFn(data))
+  function makeRecord(): UndoRecord {
+    const entity = (records.length + 1) as EntityId
+    return { kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }
+  }
 
   return {
     getProject: () => project,
@@ -96,8 +104,22 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     setExpectedNumCalls: (n: number) => {
       expectedNumCalls = n
     },
-    getUndoFn: () => undoFn,
-    TestUndo,
+    stubRecords(action) {
+      const actions = project.actions as unknown as mock.MockedObject<Record<RecordingAction, () => UndoRecord | nil>>
+      const stub = actions[action]
+      stub.invokes(() => {
+        const record = makeRecord()
+        records.push(record)
+        return record
+      })
+      after_test(() => stub.returns(nil))
+    },
+    assertUndoesRecords(numRecords) {
+      expect(records).toHaveLength(numRecords)
+      pressUndo(player)
+      expect(project.actions.onGestureUndone).toHaveBeenCalledTimes(1).and.toHaveBeenCalledWith(records)
+      project.actions.onGestureUndone.clear()
+    },
     CreateBpWithStageInfo,
   }
 }

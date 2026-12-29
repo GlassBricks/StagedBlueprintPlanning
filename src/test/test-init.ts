@@ -7,7 +7,6 @@ import * as mod_gui from "mod-gui"
 import { Settings } from "../constants"
 import { Events } from "../lib"
 import { debugPrint, getLastDebugPrintCall } from "../lib/test/misc"
-import { UndoHandler } from "../project/actions"
 import { createProject, Project } from "../project/Project"
 import { deleteAllFreeSurfaces } from "../project/surfaces"
 import { getProjectEntityOfEntity } from "../ui/entity-util"
@@ -133,17 +132,6 @@ function setupManualTests(_project: Project) {
   //
   // createEntityWithChanges()
 }
-
-const TestUndo = UndoHandler<string>("in-world-test", (player, data) => {
-  player.print(`Test undo: ${data}`)
-})
-
-commands.add_command("test-undo", "", (e) => {
-  const player = game.player!
-  const param = e.parameter ?? "no param"
-  TestUndo.register(player, param)
-  player.print(`Setup undo with: ${param}`)
-})
 
 commands.add_command("print-held-bp-entities", "", () => {
   const player = game.player!

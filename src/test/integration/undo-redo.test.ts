@@ -2,31 +2,64 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity } from "factorio:runtime"
+import { InserterBlueprintEntity, LuaEntity, LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
-import { Prototypes } from "../../constants"
-import { ProjectEntity } from "../../entity/ProjectEntity"
-import { Events } from "../../lib"
+import { CustomInputs, Prototypes } from "../../constants"
+import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import { deepCopy, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
+import { ElementWrapper } from "../../lib/test/gui"
+import { getPlayer } from "../../lib/test/misc"
+import { L_GuiEntityInfo } from "../../locale"
+import { pushModItem } from "../../project/actions/undo-records"
 import { getProjectPlayerData } from "../../project/player-project-data"
+import { createProject, getAllProjects } from "../../project/Project"
 import { pressRedo, pressUndo } from "../undo-util"
-import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
+import { applyDiffViaWorld, assertEntityCorrect, setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
 const pos2 = Pos(12.5, 10.5)
 const pos3 = Pos(14.5, 10.5)
 
+type ToolEvent =
+  | "on_player_selected_area"
+  | "on_player_alt_selected_area"
+  | "on_player_reverse_selected_area"
+  | "on_player_alt_reverse_selected_area"
+
 describe("undo-redo", () => {
   const ctx = setupEntityIntegrationTest()
 
-  function forceDelete(entities: LuaEntity[]): void {
-    Events.raiseFakeEventNamed("on_player_selected_area", {
+  function raiseToolEvent(event: ToolEvent, item: Prototypes, entities: LuaEntity[]): void {
+    Events.raiseFakeEventNamed(event, {
       player_index: ctx.player.index,
-      item: Prototypes.ForceDeleteTool,
+      item,
       entities,
       tiles: [],
       surface: entities[0].surface,
       area: { left_top: pos, right_bottom: pos3 },
+    })
+  }
+  function forceDelete(entities: LuaEntity[]): void {
+    raiseToolEvent("on_player_selected_area", Prototypes.ForceDeleteTool, entities)
+  }
+  function markForDeconstruction(entity: LuaEntity): void {
+    Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity, player_index: ctx.player.index })
+  }
+  function useFilteredMoveTool(entities: LuaEntity[]): void {
+    const { surface } = entities[0]
+    ctx.player.teleport(pos, surface)
+    ctx.player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+    for (const entity of entities) markForDeconstruction(entity)
+    finishFilteredMove(ctx.player, surface)
+  }
+  function finishFilteredMove(player: LuaPlayer, surface: LuaSurface): void {
+    Events.raiseFakeEventNamed("on_player_deconstructed_area", {
+      player_index: player.index,
+      surface,
+      area: { left_top: pos, right_bottom: pos3 },
+      item: Prototypes.FilteredStageMoveTool,
+      alt: false,
     })
   }
 
@@ -124,135 +157,325 @@ describe("undo-redo", () => {
     })
   })
 
-  describe("move entity to stage undo", () => {
-    test("restores entity to original stage after bring-to-stage", () => {
-      const entity = ctx.buildEntity(3)
+  describe("undoing a stage move restores the entity and its stage diffs", () => {
+    let entity: ProjectEntity<InserterBlueprintEntity>
 
-      Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageMoveTool,
-        entities: [ctx.wp.getWorldOrPreviewEntity(entity, 2)!],
-        tiles: [],
-        surface: ctx.surfaces[1],
-        area: { left_top: pos, right_bottom: pos },
+    /** From stage 2, with changes in stages 3 and 5. */
+    function buildStagedInserter(lastStage?: StageNumber): void {
+      entity = ctx.buildEntity(2)
+      setStackSize(3, 2)
+      setStackSize(5, 3)
+      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      ctx.project.content.setEntityLastStage(entity, lastStage)
+    }
+    function setStackSize(stage: StageNumber, value: number): void {
+      applyDiffViaWorld(ctx.wp, entity, stage, (e) => {
+        e.inserter_stack_size_override = value
       })
-      expect(entity.firstStage).toBe(2)
+    }
+    function getData() {
+      const { firstStage, lastStage, firstValue, stageDiffs } = entity
+      const excluded = entity.getPropertyAllStages("excludedFromBlueprints")
+      return deepCopy({ firstStage, lastStage, firstValue, stageDiffs, excluded })
+    }
+    function useTool(event: ToolEvent, item: Prototypes, stage: StageNumber): void {
+      raiseToolEvent(event, item, [ctx.wp.getWorldOrPreviewEntity(entity, stage)!])
+    }
+    function setSendTarget(stage: StageNumber): void {
+      getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = stage
+    }
+    function openAndClick(stage: StageNumber, buttonCaption: L_GuiEntityInfo): void {
+      const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+      ctx.player.teleport(worldEntity.position, worldEntity.surface)
+      ctx.player.opened = worldEntity
+      after_test(() => {
+        ctx.player.opened = nil
+      })
+      new ElementWrapper(ctx.player.gui.relative["bp100:EntityProjectInfo"]!)
+        .find("button", (button) => (button.caption as [string])[0] == buttonCaption)
+        .click()
+    }
+
+    interface StageMove {
+      act: () => void
+      firstStage?: StageNumber
+      oldLastStage?: StageNumber
+      newLastStage?: StageNumber
+    }
+    const moves: Record<string, StageMove> = {
+      send: {
+        act() {
+          setSendTarget(4)
+          useTool("on_player_selected_area", Prototypes.StageMoveTool, 2)
+        },
+        firstStage: 4,
+      },
+      "send, from another stage than the first": {
+        act() {
+          setSendTarget(5)
+          useTool("on_player_alt_selected_area", Prototypes.StageMoveTool, 4)
+        },
+        firstStage: 5,
+      },
+      "filtered send": {
+        act() {
+          setSendTarget(4)
+          useFilteredMoveTool([ctx.wp.getWorldEntity(entity, 2)!])
+        },
+        firstStage: 4,
+      },
+      "bring up": {
+        act: () => useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, 4),
+        firstStage: 4,
+      },
+      bring: {
+        act: () => useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, 1),
+        firstStage: 1,
+      },
+      "bring down": {
+        act: () => useTool("on_player_alt_reverse_selected_area", Prototypes.StageMoveTool, 1),
+        firstStage: 1,
+      },
+      "move by key": {
+        act() {
+          const worldEntity = ctx.wp.getWorldEntity(entity, 5)!
+          ctx.player.teleport(worldEntity.position, worldEntity.surface)
+          ctx.player.selected = worldEntity
+          Events.raiseFakeEvent(CustomInputs.MoveToThisStage, {
+            player_index: ctx.player.index,
+            cursor_position: worldEntity.position,
+          })
+        },
+        firstStage: 5,
+      },
+      "move in the GUI": {
+        act: () => openAndClick(4, L_GuiEntityInfo.MoveToThisStage),
+        firstStage: 4,
+      },
+      "build over a preview": {
+        act: () => ctx.buildByHand(1, "inserter", pos, defines.direction.east),
+        firstStage: 1,
+      },
+      "stage delete": {
+        act: () => useTool("on_player_selected_area", Prototypes.StageDeconstructTool, 4),
+        newLastStage: 3,
+      },
+      "stage delete at the next stage": {
+        act: () => useTool("on_player_reverse_selected_area", Prototypes.StageDeconstructTool, 4),
+        newLastStage: 4,
+      },
+      "stage delete, below an existing last stage": {
+        act: () => useTool("on_player_selected_area", Prototypes.StageDeconstructTool, 3),
+        oldLastStage: 5,
+        newLastStage: 2,
+      },
+      "stage delete cancel": {
+        act: () => useTool("on_player_alt_selected_area", Prototypes.StageDeconstructTool, 5),
+        oldLastStage: 5,
+      },
+      "remove last stage in the GUI": {
+        act: () => openAndClick(4, L_GuiEntityInfo.RemoveLastStage),
+        oldLastStage: 5,
+      },
+    }
+
+    test.each(Object.keys(moves))("%s", (name) => {
+      const { act, firstStage = 2, oldLastStage, newLastStage } = moves[name]
+      buildStagedInserter(oldLastStage)
+      const oldData = getData()
+      expect(oldData.stageDiffs).toEqual({ 3: { override_stack_size: 2 }, 5: { override_stack_size: 3 } })
+
+      act()
+      expect(entity.firstStage).toBe(firstStage)
+      expect(entity.lastStage).toBe(newLastStage)
+
+      // "Build over a preview" pushes its undo item after the event.
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        expect(getData()).toEqual(oldData)
+        ctx.assertEntityCorrect(entity, false)
+      })
+    })
+
+    test("restores the wires in the world", () => {
+      const poles = [pos, pos2].map((position) => ctx.buildEntity(2, { name: "medium-electric-pole", position }))
+      ctx.project.content.addWireConnection({
+        fromEntity: poles[0],
+        toEntity: poles[1],
+        fromId: defines.wire_connector_id.circuit_red,
+        toId: defines.wire_connector_id.circuit_red,
+      })
+      setSendTarget(4)
+      const worldPoles = poles.map((pole) => ctx.wp.getWorldEntity(pole, 2)!)
+      raiseToolEvent("on_player_selected_area", Prototypes.StageMoveTool, worldPoles)
+      expect(poles.map((pole) => pole.firstStage)).toEqual([4, 4])
 
       pressUndo(ctx.player)
-      expect(entity.firstStage).toBe(3)
+      for (const pole of poles) {
+        expect(pole.firstStage).toBe(2)
+        ctx.assertEntityCorrect(pole, false)
+      }
+    })
+
+    test("keeps an edit made since", () => {
+      buildStagedInserter()
+      moves["send"].act()
+      setStackSize(4, 7)
+
+      pressUndo(ctx.player)
+      expect(entity.firstStage).toBe(2)
+      expect(entity.firstValue.override_stack_size).toBe(7)
+      expect(entity.stageDiffs).toEqual({ 5: { override_stack_size: 3 } })
       ctx.assertEntityCorrect(entity, false)
     })
-  })
 
-  describe("send to stage undo", () => {
-    test("restores entity to original stage after send", () => {
-      const entity = ctx.buildEntity(2)
-      getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = 4
-
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageMoveTool,
-        entities: [ctx.wp.getWorldEntity(entity, 2)!],
-        tiles: [],
-        surface: ctx.surfaces[1],
-        area: { left_top: pos, right_bottom: pos },
+    test("after building over a preview, a second undo keeps the entity", () => {
+      buildStagedInserter()
+      const oldData = getData()
+      moves["build over a preview"].act()
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        ctx.player.undo_redo_stack.undo()
+        after_ticks(1, () => {
+          expect(getData()).toEqual(oldData)
+          ctx.assertEntityCorrect(entity, false)
+        })
       })
+    })
+
+    test("after undoing a mine of the moved entity", () => {
+      buildStagedInserter()
+      const oldData = getData()
+      moves["send"].act()
+      ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, 4)!, true)
+      ctx.assertEntityNotPresent(entity)
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        entity = ctx.project.content.findCompatibleEntity(
+          "inserter",
+          pos,
+          nil,
+          4,
+        ) as ProjectEntity<InserterBlueprintEntity>
+        expect(entity.firstStage).toBe(4)
+
+        pressUndo(ctx.player)
+        expect(getData()).toEqual(oldData)
+        ctx.assertEntityCorrect(entity, false)
+      })
+    })
+
+    test("does nothing if a stage was inserted since", () => {
+      buildStagedInserter()
+      moves["send"].act()
+      ctx.project.insertStage(1)
+      const data = getData()
+      expect(data.firstStage).toBe(5)
+
+      pressUndo(ctx.player)
+      expect(getData()).toEqual(data)
+      ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("does nothing if the project was deleted", () => {
+      buildStagedInserter()
+      moves["send"].act()
+      ctx.project.delete()
+
+      pressUndo(ctx.player)
+      expect(entity.firstStage).toBe(4)
+    })
+
+    test("a group is undone last to first", () => {
+      buildStagedInserter()
+      const oldData = getData()
+      const { content } = ctx.project
+      const records = [3, 5].map((stage) => content.setEntityFirstStage(entity, stage)[1]!)
+      pushModItem(ctx.project, ctx.player.index, records)
+
+      pressUndo(ctx.player)
+      expect(getData()).toEqual(oldData)
+      ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("a refusal does not stop the rest of the group", () => {
+      const entities = [pos, pos2, pos3].map((position) => ctx.buildEntity(2, { position }))
+      setSendTarget(4)
+      const worldEntities = entities.map((e) => ctx.wp.getWorldEntity(e, 2)!)
+      raiseToolEvent("on_player_selected_area", Prototypes.StageMoveTool, worldEntities)
+      ctx.project.content.deleteEntity(entities[1])
+
+      pressUndo(ctx.player)
+      expect(entities.map((e) => e.firstStage)).toEqual([2, 4, 2])
+      ctx.assertEntityCorrect(entities[0], false)
+      ctx.assertEntityNotPresent(entities[1])
+      ctx.assertEntityCorrect(entities[2], false)
+    })
+
+    test("moves of the filtered tool that were left over get their own undo item", () => {
+      buildStagedInserter()
+      const oldData = getData()
+      setSendTarget(4)
+      ctx.player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+      markForDeconstruction(ctx.wp.getWorldEntity(entity, 2)!)
+
+      const otherProject = createProject("other", 3)
+      getProjectPlayerData(ctx.player.index, otherProject)!.moveTargetStage = 3
+      const chest = otherProject.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos })!
+      const otherEntity = otherProject.actions.addNewEntity(chest, 1)!
+      useFilteredMoveTool([chest])
+      expect(otherEntity.firstStage).toBe(3)
+
+      pressUndo(ctx.player)
+      expect(otherEntity.firstStage).toBe(1)
       expect(entity.firstStage).toBe(4)
 
       pressUndo(ctx.player)
-      expect(entity.firstStage).toBe(2)
-      ctx.assertEntityCorrect(entity, false)
+      expect(getData()).toEqual(oldData)
     })
   })
 
-  describe("bring to stage undo", () => {
-    test("restores entity to original stage after bring", () => {
-      const entity = ctx.buildEntity(4)
-
-      Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageMoveTool,
-        entities: [ctx.wp.getWorldOrPreviewEntity(entity, 2)!],
-        tiles: [],
-        surface: ctx.surfaces[1],
-        area: { left_top: pos, right_bottom: pos },
-      })
-      expect(entity.firstStage).toBe(2)
-
-      pressUndo(ctx.player)
+  // Each function after a reload runs in a new Lua state, where `ctx` is not set up.
+  test("a stage move with the filtered tool survives reloads", () => {
+    const entity = ctx.buildEntity(2)
+    ctx.project.content.setEntityProp<InserterBlueprintEntity, "override_stack_size">(
+      entity as ProjectEntity<InserterBlueprintEntity>,
+      3,
+      "override_stack_size",
+      nil,
+    )
+    getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = 4
+    ctx.player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+    markForDeconstruction(ctx.wp.getWorldEntity(entity, 2)!)
+  })
+    .after_reload_mods(() => {
+      const player = getPlayer()
+      const surface = getAllProjects()[0].getStage(2)!.getSurface()
+      player.teleport(pos, surface)
+      finishFilteredMove(player, surface)
+    })
+    .after_reload_mods(() => {
+      const [project] = getAllProjects()
+      const entity = project.content.findCompatibleEntity("inserter", pos, nil, 4)!
       expect(entity.firstStage).toBe(4)
-      ctx.assertEntityCorrect(entity, false)
-    })
-  })
 
-  describe("bring down to stage undo", () => {
-    test("restores entity to original stage after bring down", () => {
-      const entity = ctx.buildEntity(4)
-
-      Events.raiseFakeEventNamed("on_player_alt_reverse_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageMoveTool,
-        entities: [ctx.wp.getWorldOrPreviewEntity(entity, 2)!],
-        tiles: [],
-        surface: ctx.surfaces[1],
-        area: { left_top: pos, right_bottom: pos },
-      })
+      pressUndo(getPlayer())
       expect(entity.firstStage).toBe(2)
-
-      pressUndo(ctx.player)
-      expect(entity.firstStage).toBe(4)
-      ctx.assertEntityCorrect(entity, false)
+      expect((entity.getValueAtStage(3) as InserterBlueprintEntity).override_stack_size).toBeNil()
+      assertEntityCorrect(project, entity, false, project.worldPresentation)
     })
-  })
 
-  describe("last stage set undo", () => {
-    test("removes last stage after undo", () => {
-      const entity = ctx.buildEntity(1)
+  test("an undo item that waits for the end of the event survives a reload", () => {
+    ctx.buildEntity(2)
+    ctx.buildByHand(1, "inserter", pos, defines.direction.east)
+  }).after_reload_mods(() => {
+    const [project] = getAllProjects()
+    const entity = project.content.findCompatibleEntity("inserter", pos, nil, 1)!
+    expect(entity.firstStage).toBe(1)
 
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageDeconstructTool,
-        entities: [ctx.wp.getWorldEntity(entity, 3)!],
-        tiles: [],
-        surface: ctx.surfaces[2],
-        area: { left_top: pos, right_bottom: pos },
-      })
-      expect(entity.lastStage).toBe(2)
-
-      pressUndo(ctx.player)
-      expect(entity.lastStage).toBe(nil)
-      ctx.assertEntityCorrect(entity, false)
-    })
-  })
-
-  describe("last stage cancel undo", () => {
-    test("restores last stage after cancel undo", () => {
-      const entity = ctx.buildEntity(1)
-
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageDeconstructTool,
-        entities: [ctx.wp.getWorldEntity(entity, 4)!],
-        tiles: [],
-        surface: ctx.surfaces[3],
-        area: { left_top: pos, right_bottom: pos },
-      })
-      expect(entity.lastStage).toBe(3)
-
-      Events.raiseFakeEventNamed("on_player_alt_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.StageDeconstructTool,
-        entities: [ctx.wp.getWorldEntity(entity, 3)!],
-        tiles: [],
-        surface: ctx.surfaces[2],
-        area: { left_top: pos, right_bottom: pos },
-      })
-      expect(entity.lastStage).toBe(nil)
-
-      pressUndo(ctx.player)
-      expect(entity.lastStage).toBe(3)
-      ctx.assertEntityCorrect(entity, false)
-    })
+    pressUndo(getPlayer())
+    expect(entity.firstStage).toBe(2)
+    assertEntityCorrect(project, entity, false, project.worldPresentation)
   })
 
   describe("group undo", () => {

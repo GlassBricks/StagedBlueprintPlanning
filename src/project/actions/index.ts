@@ -1,20 +1,4 @@
 export { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
-export {
-  EntityUpdateResult,
-  ProjectActions,
-  WireUpdateResult,
-  lastStageChangeUndo,
-  undoBringToStage,
-  undoDeleteEntity,
-  undoManualStageMove,
-  undoSendToStage,
-} from "./ProjectActions"
-export {
-  UndoAction,
-  UndoHandler,
-  onUndoReferenceBuilt,
-  performUndoAction,
-  registerGroupUndoAction,
-  registerUndoAction,
-  registerUndoActionLater,
-} from "./undo"
+export { ProjectActions } from "./ProjectActions"
+export { UndoHandler } from "./undo"
+export { EntityUpdateResult, WireUpdateResult } from "./undo-records"

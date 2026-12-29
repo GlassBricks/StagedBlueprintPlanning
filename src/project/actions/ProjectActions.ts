@@ -17,7 +17,7 @@ import {
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { findUndergroundPair } from "../../entity/underground-belt"
-import { DeleteRecord } from "../../entity/undo-record"
+import { DeleteRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { saveWireConnections } from "../../entity/wires"
 import {
   applyStageInfoExport,
@@ -25,7 +25,7 @@ import {
   parseStageProperties,
   StageInfoExport,
 } from "../../import-export/entity"
-import { assertNever, deepCompare, RegisterClass } from "../../lib"
+import { assertNever, RegisterClass } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { LoopTask, submitTask } from "../../lib/task"
 import { L_GuiTasks, L_Interaction } from "../../locale"
@@ -37,26 +37,7 @@ import { _setWorldUpdatesBlocked, WorldPresenter } from "../WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
 import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"
-import { registerUndoAction, UndoAction } from "./undo"
-import {
-  EntityUpdateResult,
-  lastStageChangeUndo,
-  undoBringToStage,
-  undoDeleteEntity,
-  undoManualStageMove,
-  undoSendToStage,
-  WireUpdateResult,
-} from "./undo-records"
-
-export {
-  EntityUpdateResult,
-  lastStageChangeUndo,
-  undoBringToStage,
-  undoDeleteEntity,
-  undoManualStageMove,
-  undoSendToStage,
-  WireUpdateResult,
-}
+import { EntityUpdateResult, WireUpdateResult } from "./undo-records"
 
 @RegisterClass("ProjectActions")
 export class ProjectActions {
@@ -72,12 +53,13 @@ export class ProjectActions {
 
   // === Entity creation ===
 
-  onEntityCreated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): UndoAction | nil {
+  onEntityCreated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): FirstStageRecord | nil {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
     if (projectEntity) {
       return this.onEntityOverbuilt(projectEntity, entity, stage, byPlayer)
     }
-    return this.tryAddNewEntity(entity, stage, byPlayer)
+    this.tryAddNewEntity(entity, stage, byPlayer)
+    return nil
   }
 
   private onEntityOverbuilt(
@@ -85,7 +67,7 @@ export class ProjectActions {
     luaEntity: LuaEntity,
     stage: StageNumber,
     byPlayer: PlayerIndex | nil,
-  ): UndoAction | nil {
+  ): FirstStageRecord | nil {
     this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, luaEntity)
     if (stage >= projectEntity.firstStage) {
       this.worldPresenter.refreshEntity(projectEntity, stage)
@@ -95,21 +77,20 @@ export class ProjectActions {
     }
   }
 
-  private onPreviewReplaced(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): UndoAction | nil {
+  private onPreviewReplaced(
+    entity: ProjectEntity,
+    stage: StageNumber,
+    byPlayer: PlayerIndex | nil,
+  ): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    const [result] = this.content.setEntityFirstStage(entity, stage)
-    if (result != StageMoveResult.Updated) {
+    const [, record] = this.content.setEntityFirstStage(entity, stage)
+    if (!record) {
       this.worldPresenter.rebuildEntity(entity, stage)
-      return
+      return nil
     }
 
-    createNotification(
-      entity,
-      byPlayer,
-      [L_Interaction.EntityMovedFromStage, this.settings.getStageName(oldStage)],
-      false,
-    )
-    return byPlayer && undoManualStageMove.createAction(byPlayer, { actions: this, entity, oldStage })
+    this.notifyMovedFromStage(entity, oldStage, byPlayer)
+    return record
   }
 
   private tryAddNewEntity(
@@ -118,7 +99,7 @@ export class ProjectActions {
     byPlayer: PlayerIndex | nil,
     stagedInfo?: StageInfoExport,
     items?: BlueprintInsertPlan[],
-  ): UndoAction | nil {
+  ): void {
     if (!allowOverlapDifferentDirection.has(entity.type) && entity.supports_direction) {
       const existingDifferentDirection = this.content.findCompatibleEntity(entity.name, entity.position, nil, stage)
       if (existingDifferentDirection) {
@@ -471,10 +452,9 @@ export class ProjectActions {
     this.worldPresenter.refreshEntity(existing, stage)
   }
 
-  onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber): DeleteRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    const record = projectEntity && this.forceDeleteEntity(projectEntity)
-    return record && undoDeleteEntity.createAction(byPlayer, { actions: this, record })
+    return projectEntity && this.forceDeleteEntity(projectEntity)
   }
 
   onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {
@@ -617,11 +597,11 @@ export class ProjectActions {
 
   // === Selection tools ===
 
-  onStageDeleteUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onStageDeleteUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
     return this.handleStageDelete(entity, stage, byPlayer, false)
   }
 
-  onStageDeleteReverseUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onStageDeleteReverseUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
     return this.handleStageDelete(entity, stage, byPlayer, true)
   }
 
@@ -630,41 +610,30 @@ export class ProjectActions {
     stage: StageNumber,
     byPlayer: PlayerIndex,
     isReverse: boolean,
-  ): UndoAction | nil {
+  ): LastStageRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
     if (!projectEntity) return
     const player = game.get_player(byPlayer)
     const useNextStage = !!player?.mod_settings[Settings.DeleteAtNextStage]?.value != isReverse
     const newLastStage = useNextStage ? stage : stage - 1
-    const oldLastStage = projectEntity.lastStage
-    if (this.userTrySetLastStage(projectEntity, newLastStage, byPlayer)) {
-      return lastStageChangeUndo.createAction(byPlayer, { actions: this, entity: projectEntity, oldLastStage })
-    }
+    return this.userSetLastStage(projectEntity, newLastStage, byPlayer)
   }
 
-  onStageDeleteCancelUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onStageDeleteCancelUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
     if (!projectEntity || projectEntity.lastStage != stage) return
-    return this.userTrySetLastStageWithUndo(projectEntity, nil, byPlayer)
+    return this.userSetLastStage(projectEntity, nil, byPlayer)
   }
 
-  onBringToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onBringToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity) return
-    const oldStage = projectEntity.firstStage
-    if (this.userBringEntityToStage(projectEntity, stage, byPlayer)) {
-      return undoBringToStage.createAction(byPlayer, { actions: this, entity: projectEntity, oldStage })
-    }
+    return projectEntity && this.userBringEntityToStage(projectEntity, stage, byPlayer)
   }
 
-  onBringDownToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onBringDownToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity) return
-    if (projectEntity.firstStage <= stage) return
-    const oldStage = projectEntity.firstStage
-    if (this.userBringEntityToStage(projectEntity, stage, byPlayer)) {
-      return undoBringToStage.createAction(byPlayer, { actions: this, entity: projectEntity, oldStage })
-    }
+    if (!projectEntity || projectEntity.firstStage <= stage) return
+    return this.userBringEntityToStage(projectEntity, stage, byPlayer)
   }
 
   onSendToStageUsed(
@@ -673,24 +642,16 @@ export class ProjectActions {
     toStage: StageNumber,
     onlyIfMatchesFirstStage: boolean,
     byPlayer: PlayerIndex,
-  ): UndoAction | nil {
+  ): FirstStageRecord | nil {
     if (fromStage == toStage) return
     const projectEntity = this.content.findEntityExact(entity, entity.position, fromStage, this.worldPresenter)
     if (!projectEntity || (onlyIfMatchesFirstStage && projectEntity.firstStage != fromStage)) return
-
-    if (this.userSendEntityToStage(projectEntity, fromStage, toStage, byPlayer)) {
-      return undoSendToStage.createAction(byPlayer, {
-        actions: this,
-        entity: projectEntity,
-        oldStage: fromStage,
-      })
-    }
+    return this.userSendEntityToStage(projectEntity, fromStage, toStage, byPlayer)
   }
 
-  onMoveEntityToStageCustomInput(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
+  onMoveEntityToStageCustomInput(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity) return
-    return this.userTryMoveEntityToStageWithUndo(projectEntity, stage, byPlayer)
+    return projectEntity && this.userMoveEntityToStage(projectEntity, stage, byPlayer)
   }
 
   rebuildEntity(worldEntity: LuaEntity, stageNumber: StageNumber): void {
@@ -717,123 +678,68 @@ export class ProjectActions {
 
   // === User stage actions ===
 
-  findCompatibleEntityForUndo(entity: ProjectEntity): ProjectEntity | nil {
-    if (!this.valid) return nil
-    if (!this.content.hasEntity(entity)) {
-      const matching = this.content.findCompatibleWithExistingEntity(entity, entity.firstStage)
-      if (!matching || entity.firstStage != matching.firstStage || !deepCompare(entity.firstValue, matching.firstValue))
-        return nil
-      return matching
-    }
-    return entity
-  }
-
-  userMoveEntityToStageWithUndo(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): void {
-    const undoAction = this.userTryMoveEntityToStageWithUndo(entity, stage, byPlayer)
-    if (undoAction) registerUndoAction(undoAction)
-  }
-
-  userSetLastStageWithUndo(projectEntity: ProjectEntity, newLastStage: StageNumber | nil, byPlayer: PlayerIndex): void {
-    const undoAction = this.userTrySetLastStageWithUndo(projectEntity, newLastStage, byPlayer)
-    if (undoAction) registerUndoAction(undoAction)
-  }
-
-  userBringEntityToStage(projectEntity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): boolean {
-    const oldStage = projectEntity.firstStage
-    if (oldStage == stage) return false
-    const [result] = this.content.setEntityFirstStage(projectEntity, stage)
-    if (result != "updated") {
-      notifyIfMoveError(result, projectEntity, byPlayer)
-      return false
-    }
-    if (oldStage < stage) createIndicator(projectEntity, byPlayer, ">>", Colors.Blueish)
-    return true
-  }
-
-  userSendEntityToStage(
-    projectEntity: ProjectEntity,
-    fromStage: StageNumber,
-    toStage: StageNumber,
-    byPlayer: PlayerIndex,
-  ): boolean {
-    const [result] = this.content.setEntityFirstStage(projectEntity, toStage)
-    if (result != "updated") {
-      notifyIfMoveError(result, projectEntity, byPlayer)
-      return false
-    }
-    if (toStage < fromStage) createIndicator(projectEntity, byPlayer, "<<", Colors.Orange)
-    return true
-  }
-
-  userTryMoveEntityToStage(
-    entity: ProjectEntity,
-    stage: StageNumber,
-    byPlayer: PlayerIndex,
-    returned?: boolean,
-  ): boolean {
+  userMoveEntityToStage(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    const [result] = this.content.setEntityFirstStage(entity, stage)
-    if (result == "updated") {
-      if (returned) {
-        createNotification(
-          entity,
-          byPlayer,
-          [L_Interaction.EntityMovedBackToStage, this.settings.getStageName(stage)],
-          false,
-        )
-      } else {
-        createNotification(
-          entity,
-          byPlayer,
-          [L_Interaction.EntityMovedFromStage, this.settings.getStageName(oldStage)],
-          false,
-        )
-      }
-      return true
-    }
-
-    if (result == "no-change") {
+    const [result, record] = this.content.setEntityFirstStage(entity, stage)
+    if (result == StageMoveResult.Updated) {
+      this.notifyMovedFromStage(entity, oldStage, byPlayer)
+    } else if (result == StageMoveResult.NoChange) {
       createNotification(entity, byPlayer, [L_Interaction.AlreadyAtFirstStage], true)
     } else {
       notifyIfMoveError(result, entity, byPlayer)
     }
-    return false
+    return record
   }
 
-  userTrySetLastStage(
-    projectEntity: ProjectEntity,
+  userSetLastStage(
+    entity: ProjectEntity,
     newLastStage: StageNumber | nil,
-    byPlayer: PlayerIndex | nil,
-  ): boolean {
-    const [result] = this.content.setEntityLastStage(projectEntity, newLastStage)
-    notifyIfMoveError(result, projectEntity, byPlayer)
-    return result == StageMoveResult.Updated
+    byPlayer: PlayerIndex,
+  ): LastStageRecord | nil {
+    const [result, record] = this.content.setEntityLastStage(entity, newLastStage)
+    notifyIfMoveError(result, entity, byPlayer)
+    return record
   }
 
-  private userTryMoveEntityToStageWithUndo(
+  private userBringEntityToStage(
     entity: ProjectEntity,
     stage: StageNumber,
     byPlayer: PlayerIndex,
-  ): UndoAction | nil {
+  ): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    if (this.userTryMoveEntityToStage(entity, stage, byPlayer)) {
-      return undoManualStageMove.createAction(byPlayer, { actions: this, entity, oldStage })
-    }
+    const [result, record] = this.content.setEntityFirstStage(entity, stage)
+    notifyIfMoveError(result, entity, byPlayer)
+    if (record && oldStage < stage) createIndicator(entity, byPlayer, ">>", Colors.Blueish)
+    return record
   }
 
-  private userTrySetLastStageWithUndo(
-    projectEntity: ProjectEntity,
-    stage: StageNumber | nil,
+  private userSendEntityToStage(
+    entity: ProjectEntity,
+    fromStage: StageNumber,
+    toStage: StageNumber,
     byPlayer: PlayerIndex,
-  ): UndoAction | nil {
-    const oldStage = projectEntity.lastStage
-    if (this.userTrySetLastStage(projectEntity, stage, byPlayer)) {
-      return lastStageChangeUndo.createAction(byPlayer, {
-        actions: this,
-        entity: projectEntity,
-        oldLastStage: oldStage,
-      })
-    }
+  ): FirstStageRecord | nil {
+    const [result, record] = this.content.setEntityFirstStage(entity, toStage)
+    notifyIfMoveError(result, entity, byPlayer)
+    if (record && toStage < fromStage) createIndicator(entity, byPlayer, "<<", Colors.Orange)
+    return record
+  }
+
+  private notifyMovedFromStage(entity: ProjectEntity, oldStage: StageNumber, byPlayer: PlayerIndex | nil): void {
+    createNotification(
+      entity,
+      byPlayer,
+      [L_Interaction.EntityMovedFromStage, this.settings.getStageName(oldStage)],
+      false,
+    )
+  }
+
+  // === Undo ===
+
+  /** Undoes what it can. */
+  onGestureUndone(records: readonly UndoRecord[]): void {
+    if (!this.valid) return
+    for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
   }
 }
 

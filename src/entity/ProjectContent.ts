@@ -76,7 +76,6 @@ export interface ProjectContent {
     previousDirection: defines.direction | nil,
     stage: StageNumber,
   ): ProjectEntity | nil
-  findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil
   findEntityExact(
     entity: LuaEntity,
     position: Position,
@@ -366,7 +365,7 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
 
-  findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
+  private findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
     const name = entity.firstValue.name
     return this.findCompatibleWithLuaEntity(
       {

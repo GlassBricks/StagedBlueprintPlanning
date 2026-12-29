@@ -2,7 +2,8 @@
 Version: 2.16.2
 Date: ????
   Changes:
-    - Undoing a force delete now does nothing if another entity has taken its position, or if stages were inserted or deleted since.
+    - Undoing a stage move, a last stage change, or a stage delete now also restores the changes in other stages that it removed.
+    - Undoing a stage move, a last stage change, or a force delete now does nothing if another entity is in the way, if the entity was deleted, or if stages were inserted or deleted since. Undoing a stage move no longer shows a message.
     - Undo items made by this mod before this update no longer do anything.
     - Undoing the deletion of an entity now restores everything about it: changes in later stages, last stage, exclusions from blueprints, and wires.
     - Removed settings remnants, as undo now replaces them. Building over a mined entity no longer restores its settings. Settings remnants in existing saves are deleted.
@@ -10,6 +11,7 @@ Date: ????
   Bugfixes:
     - Fixed that undoing a force delete did not restore wires in the world.
     - Fixed an error when undoing a force delete in a deleted project.
+    - Fixed that undoing a move by the stage move tool put the entity in the stage where the tool was used, if that was not the entity's first stage.
     - Fixed that undoing an upgrade or rotation made by building over an entity did not work if the entity had changes in later stages.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
