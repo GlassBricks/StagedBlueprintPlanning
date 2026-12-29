@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2026 GlassBricks
+//
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
+import expect, { mock } from "tstl-expect"
+import { EntityId, newProjectEntity } from "../../../entity/ProjectEntity"
+import { Events } from "../../../lib"
+import { Pos } from "../../../lib/geometry"
+import { ProjectId } from "../../../project/Project"
+import { DeletionTagName, encodeDeletionTag } from "../../../project/undo/deletion-tags"
+import { pressUndo } from "../../undo-util"
+import { pos, setupEventHandlerTests } from "./_test-setup"
+
+const ctx = setupEventHandlerTests()
+
+function createEntity(name = "iron-chest", innerName?: string): LuaEntity {
+  return ctx.getSurface().create_entity({ name, inner_name: innerName, position: pos, force: "player" })!
+}
+function makeTags(project: ProjectId): Tags {
+  const entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1)
+  entity.id = 7 as EntityId
+  return { [DeletionTagName]: encodeDeletionTag(project, { kind: "delete", epoch: 1, entity, wires: [] }) }
+}
+function raiseBuilt(entity: LuaEntity, tags: Tags): void {
+  Events.raiseFakeEventNamed("on_built_entity", {
+    player_index: 1 as PlayerIndex,
+    entity,
+    tags,
+    consumed_items: nil!,
+  })
+}
+
+test("a mod undo item runs its handler", () => {
+  ctx.TestUndo.register(ctx.getPlayer(), "data")
+  pressUndo(ctx.getPlayer())
+  expect(ctx.getUndoFn()).toHaveBeenCalledWith("data")
+  ctx.setExpectedNumCalls(0)
+})
+
+describe("a tagged build", () => {
+  const actions = () => ctx.getProject().actions
+
+  before_each(() => {
+    actions().onEntityRestored.returns(true)
+  })
+  after_each(() => {
+    mock.reset(actions().onEntityRestored)
+  })
+
+  test.each([
+    ["on_built_entity", 1],
+    ["on_robot_built_entity", nil],
+    ["on_space_platform_built_entity", nil],
+    ["script_raised_revive", nil],
+  ] as const)("restores the entity on %s", (event, player) => {
+    const entity = createEntity()
+    Events.raiseFakeEventNamed(event, { entity, tags: makeTags(ctx.getProject().id), player_index: player } as never)
+
+    expect(actions().onEntityRestored).toHaveBeenCalledWith(entity, 1, expect._)
+    expect(actions().onEntityRestored.calls[0][2]).toMatchTable({ kind: "delete", epoch: 1, entity: { id: 7 } })
+  })
+
+  test("deletes a held entity first", () => {
+    actions().onEntityRestored.invokes(() => {
+      expect(actions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      return true
+    })
+    const held = ctx.getSurface().create_entity({ name: "inserter", position: Pos(4.5, 0.5), force: "player" })!
+    held.destroy({ raise_destroy: true })
+    raiseBuilt(createEntity(), makeTags(ctx.getProject().id))
+
+    expect(actions().onEntityRestored).toHaveBeenCalledTimes(1)
+    ctx.setExpectedNumCalls(2)
+  })
+
+  test("is an ordinary build if the action refuses it", () => {
+    actions().onEntityRestored.returns(false)
+    const entity = createEntity()
+    raiseBuilt(entity, makeTags(ctx.getProject().id))
+    expect(actions().onEntityRestored).toHaveBeenCalledTimes(1)
+    expect(actions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    ctx.setExpectedNumCalls(2)
+  })
+
+  test("is an ordinary build if the tag is for another project", () => {
+    const entity = createEntity()
+    raiseBuilt(entity, makeTags((ctx.getProject().id + 1) as ProjectId))
+    expect(actions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+  })
+
+  test("is ignored if it is a ghost", () => {
+    raiseBuilt(createEntity("entity-ghost", "iron-chest"), makeTags(ctx.getProject().id))
+    ctx.setExpectedNumCalls(0)
+  })
+})

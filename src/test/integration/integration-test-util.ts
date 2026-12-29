@@ -11,7 +11,7 @@ import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { Pos, Position } from "../../lib/geometry"
 import { HighlightTypes } from "../../project/EntityHighlights"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
@@ -187,6 +187,8 @@ export interface EntityTestContext {
     stage: StageNumber,
     args?: Partial<SurfaceCreateEntity>,
   ): ProjectEntity<T>
+  /** Builds as the player does, which adds an undo item. */
+  buildByHand(stage: StageNumber, item: string, position: Position, direction?: defines.direction): void
 }
 
 export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
@@ -243,6 +245,12 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
       assert(entity)
       expect(entity.firstStage).toBe(stage)
       return entity
+    },
+    buildByHand(stage: StageNumber, item: string, position: Position, direction?: defines.direction): void {
+      ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
+      ctx.player.cursor_stack!.set_stack(item)
+      ctx.player.build_from_cursor({ position, direction })
+      ctx.player.cursor_stack!.clear()
     },
   }
 

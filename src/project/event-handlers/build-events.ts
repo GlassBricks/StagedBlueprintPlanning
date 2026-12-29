@@ -1,14 +1,14 @@
 import { BlueprintInsertPlan, LuaEntity, MapPosition, OnPlayerMinedEntityEvent, PlayerIndex } from "factorio:runtime"
 import { oppositedirection } from "util"
-import { Prototypes } from "../../constants"
 import { isWorldEntityProjectEntity } from "../../entity/ProjectEntity"
 import { areUpgradeableTypes } from "../../entity/prototype-info"
 import { StageInfoExport } from "../../import-export/entity"
 import { ProtectedEvents } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { Stage } from "../Project"
-import { onUndoReferenceBuilt, registerUndoActionLater } from "../actions/undo"
+import { registerUndoActionLater } from "../actions/undo"
 import { getStageAtSurface } from "../project-refs"
+import { tagDeletion } from "../undo/deletion-tags"
 import {
   clearToBeFastReplaced,
   getPasteItemRequests,
@@ -16,7 +16,8 @@ import {
   setToBeFastReplaced,
   tryFastReplace,
 } from "./blueprint-paste"
-import { getInnerName, getState, trackIfPendingAutomatic } from "./shared-state"
+import { tryHandleEcho } from "./echo"
+import { getState, trackIfPendingAutomatic } from "./shared-state"
 
 const Events = ProtectedEvents
 
@@ -164,9 +165,9 @@ Events.on_player_mined_entity((e) => {
   if (!stage || !isWorldEntityProjectEntity(entity)) return
 
   if (preMinedItemCalled == nil || isFastReplaceMine(e)) {
-    setToBeFastReplaced(entity, stage)
+    setToBeFastReplaced(entity, stage, e.player_index)
   } else {
-    stage.actions.onEntityDeleted(entity, stage.stageNumber)
+    tagDeletion(stage.project, e.player_index, stage.actions.onEntityDeleted(entity, stage.stageNumber))
   }
 })
 
@@ -174,13 +175,10 @@ Events.on_built_entity((e) => {
   const { entity } = e
   if (!entity.valid) return
 
-  const innerName = getInnerName(entity)
-  if (innerName == Prototypes.UndoReference) {
-    return onUndoReferenceBuilt(e.player_index, entity)
-  }
-
   const lastPreBuild = getState().lastPreBuild
   getState().lastPreBuild = nil
+
+  if (tryHandleEcho(entity, e.tags, e.player_index)) return
 
   const stage = getStageAtSurface(entity.surface_index)
   if (!stage) return

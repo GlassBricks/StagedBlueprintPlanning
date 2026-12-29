@@ -13,3 +13,9 @@ export function pressUndo(player: LuaPlayer): void {
 export function pressRedo(player: LuaPlayer): void {
   assert(player.undo_redo_stack.redo(), "Nothing was redone")
 }
+
+export function clearUndoStacks(player: LuaPlayer): void {
+  const stack = player.undo_redo_stack
+  while (stack.get_undo_item_count() > 0) stack.remove_undo_item(1)
+  while (stack.get_redo_item_count() > 0) stack.remove_redo_item(1)
+}

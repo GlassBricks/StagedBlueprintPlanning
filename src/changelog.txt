@@ -4,6 +4,8 @@ Date: ????
   Changes:
     - Undoing a force delete now does nothing if another entity has taken its position, or if stages were inserted or deleted since.
     - Undo items made by this mod before this update no longer do anything.
+    - Undoing the deletion of an entity now restores everything about it: changes in later stages, last stage, exclusions from blueprints, and wires.
+    - Mining an entity with changes in later stages no longer leaves a settings remnant. Building the entity again by hand no longer restores its changes; undoing the deletion does.
   Bugfixes:
     - Fixed that undoing a force delete did not restore wires in the world.
     - Fixed an error when undoing a force delete in a deleted project.

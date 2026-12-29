@@ -109,6 +109,27 @@ describe("undoing a delete", () => {
     expect(entity.stageDiffs).toEqual({ 3: { name: "fast-inserter" } })
   })
 
+  test("if its id is in use, restores a wire between its own connectors", () => {
+    const { circuit_red, combinator_output_red } = defines.wire_connector_id
+    const entity = newProjectEntity({ name: "arithmetic-combinator" }, { x: 0.5, y: 1 }, 0, 1)
+    content.addEntity(entity)
+    content.addWireConnection({
+      fromEntity: entity,
+      fromId: circuit_red,
+      toEntity: entity,
+      toId: combinator_output_red,
+    })
+    const record = content.deleteEntity(entity)!
+    const other = makeInserter(0)
+    other.id = entity.id
+    content.addEntity(other)
+
+    expect(content.undo(record)).toBe(true)
+    expect(entity.id).not.toBe(other.id)
+    expect(other.wireConnections).toBeNil()
+    expect(Object.keys(entity.wireConnections!)).toEqual([entity])
+  })
+
   test.each([
     ["the same direction", defines.direction.north],
     ["another direction", defines.direction.east],

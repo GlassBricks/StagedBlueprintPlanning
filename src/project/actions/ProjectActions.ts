@@ -150,55 +150,49 @@ export class ProjectActions {
     const projectEntity: ProjectEntity = internalEntity
     this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, entity)
     this.content.addEntity(projectEntity)
-
-    saveWireConnections(
-      this.content,
-      projectEntity,
-      stage,
-      projectEntity.lastStageWith(this.settings),
-      this.worldPresenter,
-    )
+    this.saveWiresOfAddedEntity(projectEntity, stage)
 
     return projectEntity
   }
 
-  // === Entity deletion ===
+  /** False if the build should be handled as an ordinary one. */
+  onEntityRestored(luaEntity: LuaEntity, stage: StageNumber, record: DeleteRecord): boolean {
+    const { entity } = record
+    if (entity.firstStage != stage) return false
 
-  onEntityDeleted(entity: LuaEntityInfo, stage: StageNumber): void {
-    const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
-    if (projectEntity) this.maybeDeleteProjectEntity(projectEntity, stage)
+    UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
+
+    // Before it is in the content, which would otherwise build another world entity.
+    this.worldPresenter.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
+    if (!this.content.undo(record)) {
+      this.worldPresenter.forgetWorldEntity(entity, stage)
+      return false
+    }
+    this.saveWiresOfAddedEntity(entity, stage)
+    return true
   }
 
-  maybeDeleteProjectEntity(projectEntity: ProjectEntity, stage: number): void {
+  /** Saves the wires that Factorio connected by itself. */
+  private saveWiresOfAddedEntity(entity: ProjectEntity, stage: StageNumber): void {
+    saveWireConnections(this.content, entity, stage, entity.lastStageWith(this.settings), this.worldPresenter)
+  }
+
+  // === Entity deletion ===
+
+  onEntityDeleted(entity: LuaEntityInfo, stage: StageNumber): DeleteRecord | nil {
+    const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
+    return projectEntity && this.maybeDeleteProjectEntity(projectEntity, stage)
+  }
+
+  maybeDeleteProjectEntity(projectEntity: ProjectEntity, stage: number): DeleteRecord | nil {
     const firstStage = projectEntity.firstStage
     if (firstStage != stage) {
       if (firstStage < stage) {
         this.worldPresenter.rebuildEntity(projectEntity, stage)
       }
-      return
+      return nil
     }
-    this.deleteEntityOrCreateSettingsRemnant(projectEntity)
-  }
-
-  deleteEntityOrCreateSettingsRemnant(entity: ProjectEntity): void {
-    if (this.shouldMakeSettingsRemnant(entity)) {
-      this.content.makeEntitySettingsRemnant(entity)
-    } else {
-      this.content.deleteEntity(entity)
-    }
-  }
-
-  private shouldMakeSettingsRemnant(entity: ProjectEntity): boolean {
-    if (entity.hasStageDiff()) return true
-    const connections = entity.wireConnections
-    if (!connections) return false
-    const stage = entity.firstStage
-    for (const [otherEntity] of connections) {
-      if (this.worldPresenter.getWorldEntity(otherEntity, stage) == nil) {
-        return true
-      }
-    }
-    return false
+    return this.content.deleteEntity(projectEntity)
   }
 
   forceDeleteEntity(entity: ProjectEntity): DeleteRecord | nil {

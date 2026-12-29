@@ -137,6 +137,18 @@ describe("delete()", () => {
   })
 })
 
+describe("forget()", () => {
+  test("removes the entry, but does not destroy it", () => {
+    const obj = mockObj("a1")
+    storage.set(entityA, "alpha", 1, obj)
+    storage.set(entityA, "alpha", 2, mockObj("a2"))
+    storage.forget(entityA, "alpha", 1)
+    expect(storage.get(entityA, "alpha", 1)).toBeNil()
+    expect(storage.get(entityA, "alpha", 2)).not.toBeNil()
+    expect(obj.destroyed).toBe(false)
+  })
+})
+
 describe("deleteAllOfType()", () => {
   test("removes all stages for one type, preserves other types", () => {
     storage.set(entityA, "alpha", 1, mockObj("a"))

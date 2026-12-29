@@ -21,7 +21,7 @@ repos:
 - [x] Phase 1: Tests press undo for real ✅
 - [x] Phase 2: Force-delete undo uses a record ✅
 - [x] Phase 3: Undoing an upgrade works ✅
-- [ ] Phase 4: Undoing a mine restores staged data — **stop for manual checks**
+- [x] Phase 4: Undoing a mine restores staged data ✅
 - [ ] Phase 5: Settings remnants are gone
 
 **Part 2: content rules and undo records**
@@ -186,17 +186,18 @@ a script destroy to act at once; they must wait a tick.
 
 - [x] `bun run test`
 
-## Phase 4: Undoing a mine restores staged data
+## Phase 4: Undoing a mine restores staged data ✅
 
 The largest phase. Settings remnants protect entities with stage diffs until **4d**, so 4a to 4c lose nothing, and
 4d can be reverted alone.
 
 ### Commits
 
-- [ ] **4a** Encode and decode `DeletedEntityTag` (unused)
-- [ ] **4b** Tag deletions, by every route (written, not read)
-- [ ] **4c** Read the tag: id and wires come back
-- [ ] **4d** Stop making settings remnants: staged data comes back too
+- [x] **4a** Encode and decode `DeletedEntityTag` (unused)
+- [x] **4b** Tag deletions, by every route (written, not read)
+- [x] **4c** Read the tag: id and wires come back
+- [x] **4d** Stop making settings remnants: staged data comes back too
+- [x] **4e** Ignore a tag at another position; test hand mining and robots outside the editor
 
 ### Change Outline
 
@@ -247,17 +248,20 @@ one set it up with `content.makeEntitySettingsRemnant` until 5b.
 
 #### Automated Verification
 
-- [ ] `bun run test`
+- [x] `bun run test`
 
 #### Manual Verification
 
 In the editor, on an entity with stage diffs and a wire to another entity. Check staged data and wires after each
 undo.
 
-- [ ] Deconstruction planner over an area: undo, redo, undo
-- [ ] Vanilla cut (Ctrl+X): undo, redo, undo
-- [ ] Mine by hand, then a normal build elsewhere, then undo twice
-- [ ] Outside the editor: undo a mine leaves a ghost; reviving it restores staged data
+- [x] Deconstruction planner over an area: undo, redo, undo
+- [x] Vanilla cut (Ctrl+X): undo, redo, undo
+
+Now automated in `src/test/integration/deletion-tags.test.ts`:
+
+- [x] Mine by hand, then a normal build elsewhere, then undo twice
+- [x] Outside the editor: undo a mine leaves a ghost; reviving it restores staged data (by hand, and with robots)
 
 ## Phase 5: Settings remnants are gone
 
@@ -531,7 +535,7 @@ TDD: [every call site and what it becomes](03-tdd-content-patches.md#each-direct
 +    saveWireConnections(...)
 ```
 
-- 11a removes the temporary order in `onEntityRestored` from phase 4.
+- 11a removes the temporary order in `onEntityRestored` from phase 4, with `WorldPresenter.forgetWorldEntity`.
 - 11b: a dirty underground belt whose world type is wrong is flipped first, as `resetUnderground` does today. The
   pair and neighbour refreshes stay direct until phase 12.
 - 11c: a stage has one mark, and rebuild > missing > dirty.

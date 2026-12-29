@@ -5,9 +5,9 @@
 import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import { ProjectEntity } from "../../entity/ProjectEntity"
 import { Events } from "../../lib"
-import { Pos, Position } from "../../lib/geometry"
+import { Pos } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { pressRedo, pressUndo } from "../undo-util"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
@@ -284,13 +284,6 @@ describe("undo-redo", () => {
     })
   })
 
-  function buildByHand(stage: StageNumber, item: string, position: Position, direction?: defines.direction): void {
-    ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
-    ctx.player.cursor_stack!.set_stack(item)
-    ctx.player.build_from_cursor({ position, direction })
-    ctx.player.cursor_stack!.clear()
-  }
-
   describe("building over an entity, then undo, redo, undo", () => {
     const { east, south } = defines.direction
 
@@ -321,7 +314,7 @@ describe("undo-redo", () => {
       applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
         e.inserter_stack_size_override = 2
       })
-      buildByHand(2, "fast-inserter", pos, east)
+      ctx.buildByHand(2, "fast-inserter", pos, east)
       assertEachStep(
         [entity],
         () => expect(entity.firstValue.name).toBe("inserter"),
@@ -332,7 +325,7 @@ describe("undo-redo", () => {
     test("rotated belt", () => {
       const entity = ctx.buildEntity(2, { name: "transport-belt" })
       ctx.project.content.applyEntityUpgrade(entity, 4, { name: "fast-transport-belt" })
-      buildByHand(2, "transport-belt", pos, south)
+      ctx.buildByHand(2, "transport-belt", pos, south)
       assertEachStep(
         [entity],
         () => expect(entity.direction).toBe(east),
@@ -349,7 +342,7 @@ describe("undo-redo", () => {
         ctx.project.content.applyEntityUpgrade(entity, 4, { name: "express-underground-belt" })
       }
       const names = () => pair.map((entity) => entity.firstValue.name)
-      buildByHand(2, "fast-underground-belt", pos, east)
+      ctx.buildByHand(2, "fast-underground-belt", pos, east)
       assertEachStep(
         pair,
         () => expect(names()).toEqual(["underground-belt", "underground-belt"]),
@@ -360,7 +353,7 @@ describe("undo-redo", () => {
 
   describe("build and mine by hand", () => {
     test("undoing a build deletes the entity, and redo adds it again", () => {
-      buildByHand(2, "iron-chest", pos)
+      ctx.buildByHand(2, "iron-chest", pos)
       expect(ctx.project.content.countNumEntities()).toBe(1)
       pressUndo(ctx.player)
       expect(ctx.project.content.countNumEntities()).toBe(0)
@@ -369,7 +362,7 @@ describe("undo-redo", () => {
     })
 
     test("undoing the build of a car deletes it by the next tick", () => {
-      buildByHand(2, "car", pos)
+      ctx.buildByHand(2, "car", pos)
       expect(ctx.project.content.countNumEntities()).toBe(1)
       pressUndo(ctx.player)
       after_ticks(1, () => expect(ctx.project.content.countNumEntities()).toBe(0))

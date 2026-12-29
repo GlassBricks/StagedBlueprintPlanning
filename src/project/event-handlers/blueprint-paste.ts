@@ -15,11 +15,13 @@ import { DelayedEvent } from "../../lib/delayed-event"
 import { Pos } from "../../lib/geometry"
 import { Migrations } from "../../lib/migration"
 import { Stage } from "../Project"
+import { tagDeletion } from "../undo/deletion-tags"
 
 const Events = ProtectedEvents
 
 export interface ToBeFastReplacedEntity extends LuaEntityInfo {
   readonly stage: Stage
+  readonly player: PlayerIndex | nil
 }
 
 interface BlueprintPasteState {
@@ -49,7 +51,9 @@ function replaceHeldDelete(newValue: ToBeFastReplacedEntity | nil): void {
   const held = pasteState.toBeFastReplaced
   // Before the delete, which can raise events that hold another one.
   pasteState.toBeFastReplaced = newValue
-  if (held?.stage.valid) held.stage.actions.onEntityDeleted(held, held.stage.stageNumber)
+  if (!held?.stage.valid) return
+  const { stage, player } = held
+  tagDeletion(stage.project, player, stage.actions.onEntityDeleted(held, stage.stageNumber))
 }
 
 export function clearToBeFastReplaced(): void {
@@ -59,7 +63,7 @@ export function clearToBeFastReplaced(): void {
 const ClearToBeFastReplacedEvent = DelayedEvent<nil>("clearToBeFastReplaced", clearToBeFastReplaced)
 
 /** Holds the delete of `entity` until a matching build turns it into an update, or until the end of the tick. */
-export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
+export function setToBeFastReplaced(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): void {
   const isUnderground = entity.type == "underground-belt"
   replaceHeldDelete({
     name: entity.name,
@@ -69,6 +73,7 @@ export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
     surface: entity.surface,
     belt_to_ground_type: isUnderground ? entity.belt_to_ground_type : nil,
     stage,
+    player,
   })
   ClearToBeFastReplacedEvent(nil)
 }
