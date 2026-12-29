@@ -50,10 +50,17 @@
   built with `iterateValues`, which ignores a diff at the first stage, while `getValueAtStage` applies it.
 - The migration runs after 5a's, because refreshing a settings remnant would build it again.
 
+## Phase 7
+
+- Copies keep the nil placeholder itself (`deepCopyWithDiffValues` in `src/utils/diff-value.ts`), as it is compared by
+  identity. Plain `deepCopy` would break it.
+- A vehicle does not fold or drop its stage properties when it moves, as before. They stay under the old stage number,
+  so they apply again when it moves back.
+
 ## Follow-ups
 
 - **To decide, for 9b:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an
-  exclusion on migration, import, paste and undo of a delete. `setEntityExcludedFromBlueprints` could refuse it.
+  exclusion on migration, import, paste, and undo of a delete or last-stage change. `setEntityExcludedFromBlueprints` could refuse it.
 - Discarding a stage can leave a diff at the first stage, so that the world shows the old value: seen with a space
   platform hub with a diff at stage 2, after discarding stage 1. This was so before this work.
 - Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0. This was so before this work.

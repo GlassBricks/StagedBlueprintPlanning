@@ -93,12 +93,13 @@ type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRec
 
 | Record | Holds | Copies |
 | ------ | ----- | ------ |
-| First-stage move | entity id, old and new stage, the **fold** | the old values of the first-value properties the fold overwrote |
+| First-stage move | entity id, old and new stage, the **fold** | the fold: its values also stay in the first value |
 | Last-stage change | entity id, old and new stage, the dropped diffs | none: the tables move from the entity to the record |
 | Delete | the entity object, and its wires as `[own connector, other id, other connector]` | the wire list |
 | Exclude from blueprints | entity id, stage, whether it was excluded | none |
 
-Every record also holds the content's **epoch** when it was made.
+Every record also holds the content's **epoch** when it was made. A record shares no table with an entity in the
+content, so undo copies a fold or dropped diffs when it puts them back.
 
 ```text
 raise first stage 2 -> 5, recipe "gear" from stage 2 and "pipe" from stage 3
