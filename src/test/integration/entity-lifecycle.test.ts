@@ -10,7 +10,7 @@ import { StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { Events } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { BBox, Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { pressUndo } from "../undo-util"
@@ -441,6 +441,61 @@ describe("multi-stage propagation", () => {
       expect(ctx.wp.getWorldOrPreviewEntity(entity, stage)).toBeNil()
     }
     ctx.assertEntityCorrect(entity, false)
+  })
+})
+
+describe("mined at a later stage", () => {
+  function mine(entity: LuaEntity): void {
+    entity.minable_flag = true
+    assert(ctx.player.mine_entity(entity, true), "not mined")
+    expect(entity.valid).toBe(false)
+  }
+
+  test("several wired poles, one after the other: all are rebuilt, with wires", () => {
+    const positions = [pos, pos.add(3, 0), pos.add(6, 0)]
+    const poles = positions.map((position) => ctx.buildEntity(2, { name: "small-electric-pole", position }))
+    expect(poles[1].wireConnections).toBeAny()
+    for (const pole of poles) mine(ctx.wp.getWorldEntity(pole, 4)!)
+
+    for (const pole of poles) ctx.assertEntityCorrect(pole, false)
+    after_ticks(2, () => {
+      for (const pole of poles) ctx.assertEntityCorrect(pole, false)
+    })
+  })
+
+  test("a pair of underground belts: both are rebuilt", () => {
+    const args = { name: "underground-belt", direction: defines.direction.east }
+    const left = ctx.buildEntity(2, { ...args, type: "input" })
+    const right = ctx.buildEntity(2, { ...args, type: "output", position: pos.add(2, 0) })
+    for (const entity of [left, right]) mine(ctx.wp.getWorldEntity(entity, 4)!)
+
+    ctx.assertEntityCorrect(left, false)
+    ctx.assertEntityCorrect(right, false)
+    expect(ctx.wp.getWorldEntity(left, 4)!.underground_belt_neighbour).toEqual(ctx.wp.getWorldEntity(right, 4))
+  })
+
+  test("a deconstructed area: everything is rebuilt by the next tick", () => {
+    const entities = [pos, pos.add(1, 0), pos.add(2, 0)].map((position) => ctx.buildEntity(2, { position }))
+    const oldEntities = entities.map((entity) => ctx.wp.getWorldEntity(entity, 4)!)
+    for (const oldEntity of oldEntities) oldEntity.minable_flag = true
+    ctx.surfaces[3].deconstruct_area({ area: BBox.around(pos, 4), force: "player", player: ctx.player })
+    for (const oldEntity of oldEntities) expect(oldEntity.valid).toBe(false)
+    after_ticks(2, () => {
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+    })
+  })
+})
+
+test("clearing a surface rebuilds its entities, and shows nothing of those that end before its stage", () => {
+  const entity = ctx.buildEntity(1, { position: pos })
+  const ended = ctx.buildEntity(1, { position: pos.add(2, 0) })
+  const later = ctx.buildEntity(5, { position: pos.add(4, 0) })
+  ctx.project.content.setEntityLastStage(ended, 2)
+  ctx.surfaces[3].clear()
+  after_ticks(2, () => {
+    ctx.assertEntityCorrect(entity, false)
+    ctx.assertEntityCorrect(ended, false)
+    ctx.assertEntityCorrect(later, false)
   })
 })
 

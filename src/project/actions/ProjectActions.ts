@@ -96,7 +96,7 @@ export class ProjectActions {
     const oldStage = entity.firstStage
     const [, record] = this.content.setEntityFirstStage(entity, stage)
     if (!record) {
-      this.worldPresenter.rebuildEntity(entity, stage)
+      this.transactions.markForRebuild(entity, stage)
       return nil
     }
 
@@ -176,7 +176,8 @@ export class ProjectActions {
     const firstStage = projectEntity.firstStage
     if (firstStage != stage) {
       if (firstStage < stage) {
-        this.worldPresenter.rebuildEntity(projectEntity, stage)
+        // The old world entity still exists while the event runs.
+        this.transactions.markForRebuild(projectEntity, stage)
       }
       return nil
     }
@@ -481,9 +482,7 @@ export class ProjectActions {
 
   onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
-    if (projectEntity) {
-      this.worldPresenter.deleteEntityAtStage(projectEntity, stage)
-    }
+    if (projectEntity) this.transactions.markMissing(projectEntity, stage)
   }
 
   // === Staged info / value ===
@@ -557,12 +556,17 @@ export class ProjectActions {
     }
 
     const train = luaEntity.train
-    if (train) {
-      const projectEntities = train.carriages.map((e) => this.content.findCompatibleWithLuaEntity(e, nil, stage)!)
-      this.worldPresenter.rebuildAllEntitiesTogether(projectEntities)
-    } else {
-      this.worldPresenter.rebuildEntity(entity, stage)
+    if (!train) {
+      this.transactions.markForRebuild(entity, stage)
+      return
     }
+    // Together, so that all carriages are out of the way before any is built.
+    this.transactions.transaction(() => {
+      for (const carriage of train.carriages) {
+        const projectEntity = this.content.findCompatibleWithLuaEntity(carriage, nil, stage)
+        if (projectEntity) this.transactions.markForRebuild(projectEntity, stage)
+      }
+    })
   }
 
   setVehicleLocationHere(entity: MovableProjectEntity): void {
@@ -679,7 +683,7 @@ export class ProjectActions {
   rebuildEntity(worldEntity: LuaEntity, stageNumber: StageNumber): void {
     this.transactions.transaction(() => {
       const projectEntity = this.getCompatibleAtCurrentStageOrAdd(worldEntity, stageNumber, nil, nil)
-      if (projectEntity) this.worldPresenter.rebuildEntity(projectEntity, stageNumber)
+      if (projectEntity) this.transactions.markForRebuild(projectEntity, stageNumber)
     })
   }
 
@@ -691,9 +695,9 @@ export class ProjectActions {
 
   onSurfaceCleared(stage: StageNumber): void {
     const area = this.content.computeBoundingBox()
-    for (const entity of this.content.allEntities()) {
-      this.worldPresenter.deleteEntityAtStage(entity, stage)
-    }
+    this.transactions.transaction(() => {
+      for (const entity of this.content.allEntities()) this.transactions.markMissing(entity, stage)
+    })
     if (area) prepareArea(this.surfaces.getSurface(stage)!, area)
   }
 

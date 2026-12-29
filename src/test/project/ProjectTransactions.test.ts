@@ -213,6 +213,27 @@ describe("marks", () => {
     expect(flushes).toEqual([[[entity, { marks: marksOf([3, "dirty"], [2, "dirty"]) }]]])
   })
 
+  test.each<[weaker: StageMark, stronger: StageMark]>([
+    ["dirty", "missing"],
+    ["dirty", "rebuild"],
+    ["missing", "rebuild"],
+  ])("%s gives way to %s, whichever comes first", (weaker, stronger) => {
+    const entity = addEntity()
+    const markers = {
+      dirty: () => transactions.markDirty(entity, 2),
+      missing: () => transactions.markMissing(entity, 2),
+      rebuild: () => transactions.markForRebuild(entity, 2),
+    }
+    for (const order of [
+      [weaker, stronger],
+      [stronger, weaker],
+    ]) {
+      flushes = []
+      transactions.transaction(() => order.forEach((mark) => markers[mark]()))
+      expect(flushes).toEqual([[[entity, { marks: marksOf([2, stronger]) }]]])
+    }
+  })
+
   test("dirty without a stage: every stage", () => {
     const entity = addEntity()
     transactions.transaction(() => {

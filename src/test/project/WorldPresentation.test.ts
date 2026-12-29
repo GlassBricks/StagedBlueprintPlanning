@@ -331,6 +331,17 @@ describe("onFlush()", () => {
     content = project.content
   })
 
+  /** Runs once, for the next entity built. */
+  let onBuilt: (() => void) | nil
+  Events.script_raised_built(() => {
+    const action = onBuilt
+    onBuilt = nil
+    action?.()
+  })
+  after_each(() => {
+    onBuilt = nil
+  })
+
   function transaction(fn: () => void): void {
     project.transactions.transaction(fn)
   }
@@ -502,6 +513,108 @@ describe("onFlush()", () => {
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
   })
 
+  test("for rebuild: makes the world entity of only that stage again, with wires", () => {
+    content.addEntity(entity)
+    setWorldStackSizes(9)
+    const oldEntity = wp().getWorldEntity(entity, 3)!
+    project.transactions.markForRebuild(entity, 3)
+    expect(oldEntity.valid).toBe(false)
+    expect(getWorldStackSizes()).toEqual([9, 9, 1, 9])
+    expect(stagesWithUpdatedWires(entity)).toEqual([3])
+  })
+
+  test("for rebuild: destroys all of them before it builds the first", () => {
+    const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+    content.addEntity(entity)
+    content.addEntity(other)
+    const oldEntities = [entity, other].map((each) => wp().getWorldEntity(each, 2)!)
+    onBuilt = () => {
+      for (const oldEntity of oldEntities) expect(oldEntity.valid).toBe(false)
+      expect(wp().getWorldEntity(other, 2)).toBeNil()
+    }
+    transaction(() => {
+      project.transactions.markForRebuild(entity, 2)
+      project.transactions.markForRebuild(other, 2)
+    })
+    expect(onBuilt).toBeNil()
+    for (const each of [entity, other]) expect(wp().getWorldEntity(each, 2)).toBeAny()
+  })
+
+  test("missing: shows a preview with an error, and leaves the other stages alone", () => {
+    entity._asMut().applyUpgradeAtStage(2, { name: "fast-inserter" })
+    content.addEntity(entity)
+    setWorldStackSizes(9)
+    project.transactions.markMissing(entity, 2)
+    assertHasPreview(2)
+    expect(findPreviewEntity(2).name).toBe(Prototypes.PreviewEntityPrefix + "fast-inserter")
+    expect(stagesWithHighlight(entity, "errorOutline")).toEqual([2])
+    for (const stage of [1, 3, 4]) expect(wp().getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(9)
+  })
+
+  describe("a marked stage that is updated anyway", () => {
+    test("missing: is not rebuilt, and the stages after it still get the change", () => {
+      content.addEntity(entity)
+      // The next update must not use the settings of this one.
+      content.addEntity(newProjectEntity({ name: "inserter", override_stack_size: 7 }, Pos(2.5, 0.5), 0, 1))
+      transaction(() => {
+        setStackSize(2, 2)
+        project.transactions.markMissing(entity, 2)
+      })
+      expect(wp().getWorldEntity(entity, 2)).toBeNil()
+      expect(stagesWithHighlight(entity, "errorOutline")).toEqual([2])
+      for (const stage of [3, 4]) expect(wp().getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(2)
+    })
+
+    test("missing: is not rebuilt when an earlier stage is dirty", () => {
+      entity._asMut().setLastStage(4)
+      content.addEntity(entity)
+      transaction(() => {
+        project.transactions.markMissing(entity, 3)
+        project.transactions.markDirty(entity, 1)
+      })
+      expect([1, 2, 3, 4].map((stage) => wp().hasErrorAt(entity, stage))).toEqual([false, false, true, false])
+    })
+
+    test("for rebuild: is made again with the change", () => {
+      content.addEntity(entity)
+      const oldEntities = [1, 2, 3, 4].map((stage) => wp().getWorldEntity(entity, stage)!)
+      transaction(() => {
+        setStackSize(2, 2)
+        project.transactions.markForRebuild(entity, 3)
+      })
+      expect(getWorldStackSizes()).toEqual([1, 2, 2, 2])
+      expect(oldEntities.map((oldEntity) => oldEntity.valid)).toEqual([true, true, false, true])
+    })
+  })
+
+  describe("a mark in a stage the entity is not in", () => {
+    test.each(["markDirty", "markMissing", "markForRebuild"] as const)("%s", (mark) => {
+      const mut = entity._asMut()
+      mut.setFirstStage(2)
+      mut.setLastStage(3)
+      content.addEntity(entity)
+      transaction(() => {
+        project.transactions[mark](entity, 1)
+        project.transactions[mark](entity, 4)
+      })
+      assertHasPreview(1)
+      assertEntityCorrect(2)
+      assertEntityCorrect(3)
+      assertNothingPresent(4)
+      expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
+    })
+  })
+
+  test.each(["markDirty", "markMissing", "markForRebuild"] as const)("%s, then deleted: only destroys", (mark) => {
+    content.addEntity(entity)
+    transaction(() => {
+      project.transactions[mark](entity, 2)
+      content.deleteEntity(entity)
+    })
+    for (const stage of $range(1, 4)) assertNothingPresent(stage)
+    expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
+  })
+
   describe("adopted", () => {
     function createAt(stage: StageNumber, stackSize: number): LuaEntity {
       const value: TestEntity = { name: "inserter", override_stack_size: stackSize }
@@ -647,6 +760,18 @@ describe("onFlush()", () => {
       expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
     })
 
+    test("ignores marks", () => {
+      const oldEntity = wp().getWorldEntity(entity, 2)!
+      setWorldStackSizes(9)
+      transaction(() => {
+        project.transactions.markForRebuild(entity, 2)
+        project.transactions.markMissing(entity, 3)
+        project.transactions.markDirty(entity, 4)
+      })
+      expect(oldEntity.valid).toBe(true)
+      expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
+    })
+
     test("adopts an entity, but does not update it", () => {
       wp().getWorldEntity(entity, 2)!.destroy()
       const value: TestEntity = { name: "inserter", override_stack_size: 5 }
@@ -663,16 +788,6 @@ describe("onFlush()", () => {
   })
 
   describe("a write raised while it builds", () => {
-    let onBuilt: ((builtEntity: LuaEntity) => void) | nil
-    Events.script_raised_built((e) => {
-      const action = onBuilt
-      onBuilt = nil
-      action?.(e.entity)
-    })
-    after_each(() => {
-      onBuilt = nil
-    })
-
     test("deletes an entity that is still to be built: does not build it", () => {
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
       onBuilt = () => content.deleteEntity(other)
@@ -688,6 +803,26 @@ describe("onFlush()", () => {
       }
     })
 
+    test("marks an entity for rebuild: is rebuilt once, before or after its own turn", () => {
+      content.addEntity(entity)
+      const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+      content.addEntity(other)
+      const oldEntity = wp().getWorldEntity(other, 2)!
+      let rebuilt: LuaEntity | nil
+      onBuilt = () => {
+        project.transactions.markForRebuild(other, 2)
+        rebuilt = wp().getWorldEntity(other, 2)
+      }
+      transaction(() => {
+        project.transactions.markForRebuild(entity, 2)
+        project.transactions.markDirty(other, 2)
+      })
+      expect(oldEntity.valid).toBe(false)
+      expect(rebuilt).toBeAny()
+      expect(wp().getWorldEntity(other, 2)).toBe(rebuilt)
+      expect(surfaces[1].count_entities_filtered({ name: "iron-chest" })).toBe(1)
+    })
+
     test("changes an entity: reaches the world", () => {
       content.addEntity(entity)
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
@@ -698,16 +833,6 @@ describe("onFlush()", () => {
       expect(wp().getWorldEntity(other, 4)).toBeAny()
     })
   })
-})
-
-test("deleteEntityAtStage", () => {
-  entity._asMut().applyUpgradeAtStage(2, { name: "fast-inserter" })
-  wp().updateWorldEntities(entity, 1)
-  wp().deleteEntityAtStage(entity, 2)
-  expect(findMainEntity(2)).toBeNil()
-  expect(findPreviewEntity(2)?.name).toBe(Prototypes.PreviewEntityPrefix + "fast-inserter")
-  assertEntityCorrect(1)
-  assertEntityCorrect(3)
 })
 
 describe("underground pair", () => {
