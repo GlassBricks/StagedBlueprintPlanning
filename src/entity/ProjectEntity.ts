@@ -49,6 +49,10 @@ OnPrototypeInfoLoaded.addListener((info) => {
 /** 1 indexed */
 export type StageNumber = number
 
+export type EntityId = number & {
+  _entityId: never
+}
+
 export type WireConnections = ReadonlyLuaMap<ProjectEntity, LuaSet<ProjectWireConnection>>
 
 export interface NameAndQuality {
@@ -70,6 +74,8 @@ export interface StageCount {
  * Read-only public interface.
  */
 export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlyStagedValue<T, StageDiff<T>> {
+  /** Unique within a project. Given by `ProjectContent` when the entity is added, and kept after it is deleted. */
+  readonly id: EntityId | nil
   readonly position: Position
   readonly direction: defines.direction
   readonly isSettingsRemnant?: true
@@ -111,6 +117,7 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
  */
 export interface InternalProjectEntity<T extends Entity = Entity>
   extends ProjectEntity<T>, StagedValue<T, StageDiff<T>> {
+  id: EntityId | nil
   position: Position
   direction: defines.direction
 
@@ -186,6 +193,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
   extends BaseStagedValue<T, StageDiff<T>>
   implements InternalProjectEntity<T>
 {
+  id: EntityId | nil
   position: Position
   direction: defines.direction
 

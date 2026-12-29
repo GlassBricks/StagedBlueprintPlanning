@@ -13,6 +13,7 @@ import { ProjectTile } from "../tiles/ProjectTile"
 import { Entity, EntityIdentification, UnstagedEntityProps } from "./Entity"
 import { LinkedMap2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import {
+  EntityId,
   InserterProjectEntity,
   NameAndQuality,
   ProjectEntity,
@@ -92,6 +93,7 @@ export interface MutableProjectContent extends ProjectContent {
   endBatch(): void
   batch(fn: () => void): void
 
+  /** Gives the entity an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
   /** Deleted entities should be able to be re-added, preserving connections. */
   deleteEntity(entity: ProjectEntity): void
@@ -164,6 +166,8 @@ interface BatchedNotification {
 class ProjectContentImpl implements MutableProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
   entities = new LuaSet<ProjectEntity>()
+  byId = new LuaMap<EntityId, ProjectEntity>()
+  private nextEntityId = 1 as EntityId
   private observer: ContentObserver | nil
 
   private batchDepth = 0
@@ -415,6 +419,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const { entities } = this
     if (entities.has(entity)) return
     entities.add(entity)
+    this.registerId(entity)
     const { x, y } = entity.position
     this.byPosition.add(x, y, entity)
 
@@ -422,10 +427,22 @@ class ProjectContentImpl implements MutableProjectContent {
     this.observer?.onEntityAdded(entity)
   }
 
+  private registerId(entity: ProjectEntity): void {
+    const { byId } = this
+    let { id } = entity
+    if (id == nil || byId.has(id)) {
+      id = this.nextEntityId
+      this.nextEntityId = (id + 1) as EntityId
+      entity._asMut().id = id
+    }
+    byId.set(id, entity)
+  }
+
   deleteEntity(entity: ProjectEntity): void {
     const { entities } = this
     if (!entities.has(entity)) return
     entities.delete(entity)
+    this.byId.delete(entity.id!)
     const { x, y } = entity.position
     this.byPosition.delete(x, y, entity)
 
@@ -659,8 +676,10 @@ class ProjectContentImpl implements MutableProjectContent {
 }
 export function _assertCorrect(content: ProjectContent): void {
   assume<ProjectContentImpl>(content)
-  const { entities } = content
+  const { entities, byId } = content
+  assert(table_size(byId) == table_size(entities))
   for (const entity of entities) {
+    assert(entity.id != nil && byId.get(entity.id) == entity)
     const points = entity.wireConnections
     if (points) {
       for (const [otherEntity, connections] of points) {

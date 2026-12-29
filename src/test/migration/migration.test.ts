@@ -5,6 +5,7 @@
 import { AssemblingMachineBlueprintEntity, InserterBlueprintEntity } from "factorio:runtime"
 import * as mod_gui from "mod-gui"
 import expect from "tstl-expect"
+import { _assertCorrect } from "../../entity/ProjectContent"
 import { ProjectEntity } from "../../entity/ProjectEntity"
 import { Pos, Position } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
@@ -52,6 +53,7 @@ function assertProjectCorrect(project: Project): void {
     expect(surface.valid).toBe(true)
     expect(getStageAtSurface(surface.index)).toBe(stage)
   }
+  _assertCorrect(project.content)
   for (const entity of project.content.allEntities()) {
     assertEntityCorrect(project, entity, false, project.worldPresentation)
   }
@@ -99,6 +101,13 @@ describe("migrated save", () => {
 
   test("all projects are correct", () => {
     for (const project of getAllProjects()) assertProjectCorrect(project)
+  })
+
+  testPart("general", "a new entity gets an unused id", (project) => {
+    const surface = project.getStage(1)!.getSurface()
+    surface.create_entity({ name: "iron-chest", position: Pos(-5.5, 0.5), force: "player", raise_built: true })
+    findEntity(project, "iron-chest", Pos(-5.5, 0.5))
+    assertProjectCorrect(project)
   })
 
   testPart("player", "mod button from before migrating still works", (project) => {

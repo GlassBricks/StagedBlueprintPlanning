@@ -14,7 +14,7 @@ import {
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
 import { newMap2d } from "../entity/map2d"
-import { StageNumber } from "../entity/ProjectEntity"
+import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
@@ -356,5 +356,24 @@ Migrations.to("2.16.0", () => {
     for (const entity of project.content.allEntities()) {
       delete (entity as unknown as OldProjectEntity).isNewRollingStock
     }
+  }
+})
+
+Migrations.to($CURRENT_VERSION, () => {
+  interface MigratedContent {
+    byId: LuaMap<EntityId, ProjectEntity>
+    nextEntityId: EntityId
+  }
+  for (const project of getAllProjects()) {
+    const byId = new LuaMap<EntityId, ProjectEntity>()
+    let nextEntityId = 1 as EntityId
+    for (const entity of project.content.allEntities()) {
+      entity._asMut().id = nextEntityId
+      byId.set(nextEntityId, entity)
+      nextEntityId = (nextEntityId + 1) as EntityId
+    }
+    const content = project.content as unknown as MigratedContent
+    content.byId = byId
+    content.nextEntityId = nextEntityId
   }
 })
