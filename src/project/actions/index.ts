@@ -13,7 +13,6 @@ export {
 export {
   UndoAction,
   UndoHandler,
-  _simulateUndo,
   onUndoReferenceBuilt,
   performUndoAction,
   registerGroupUndoAction,

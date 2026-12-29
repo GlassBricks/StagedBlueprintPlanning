@@ -61,8 +61,6 @@ export function UndoHandler<T>(name: string, fn: UndoFn<T>): UndoHandler<T> {
   }
 }
 
-let _lastUndoIndex: number | nil
-
 function registerUndo(handlerName: string, player: LuaPlayer, data: unknown) {
   const playerData = getPlayerData(player.index)
   const index = playerData.nextUndoEntryIndex
@@ -78,8 +76,6 @@ function registerUndo(handlerName: string, player: LuaPlayer, data: unknown) {
 
   playerData.undoEntries[index] = { handlerName, data }
   playerData.nextUndoEntryIndex = (index % Constants.MAX_UNDO_ENTRIES) + 1
-
-  _lastUndoIndex = index
 
   return index
 }
@@ -156,10 +152,6 @@ export function onUndoReferenceBuilt(this: void, playerIndex: PlayerIndex, entit
   doUndoEntryAtIndex(playerIndex, index)
 }
 
-export function _simulateUndo(player: LuaPlayer, index = _lastUndoIndex ?? error("No undo action to simulate")): void {
-  doUndoEntryAtIndex(player.index, index)
-  _lastUndoIndex = nil
-}
 export function performUndoAction(action: UndoAction): void {
   doUndoEntry(game.get_player(action.playerIndex)!, action)
 }

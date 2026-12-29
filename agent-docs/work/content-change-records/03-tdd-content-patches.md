@@ -684,8 +684,8 @@ PA is `src/project/actions/ProjectActions.ts`, and UG is `src/project/actions/un
 
 Tests press undo for real with `player.undo_redo_stack.undo()` and `redo()`, new in Factorio 2.1.28 (finding 9).
 
-- A test helper declares both methods until typed-factorio has them, and asserts what they return. A false
-  return means nothing was applied, which a test would otherwise miss.
+- typed-factorio has both methods from 4.10.0. A test helper asserts what they return. A false return means
+  nothing was applied, which a test would otherwise miss.
 - `_simulateUndo` goes away. It skips the ghost, the ring lookup from `on_built_entity` and the player's stack.
 - Only the tests need 2.1.28. The mod never calls `undo()`, so `base >= 2.1.0` stays.
 

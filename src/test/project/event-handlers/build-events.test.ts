@@ -3,7 +3,7 @@ import expect, { mock } from "tstl-expect"
 import { oppositedirection } from "util"
 import { Events } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
-import { _simulateUndo } from "../../../project/actions/undo"
+import { pressUndo } from "../../undo-util"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 import direction = defines.direction
 
@@ -32,7 +32,7 @@ describe("add", () => {
     expect(ctx.getProject().actions.onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
 
     after_ticks(1, () => {
-      _simulateUndo(player)
+      pressUndo(player)
       expect(ctx.getUndoFn()).toHaveBeenCalledWith("overbuild preview")
     })
   })
