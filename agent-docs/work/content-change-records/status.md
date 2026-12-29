@@ -80,7 +80,10 @@
 - Median time for 3000 entities over 5 stages, before and after 10b: undoing a force delete of wired poles 865 ms ->
   223 ms; force delete and stage delete 6 to 9% slower, as each entity still flushes on its own until 11d; the rest
   about the same.
-- Not tested: the changed 2.14.0 and 2.2.0 migrations, because the oldest test save is from 2.15.0.
+- The changed 2.14.0 migration was checked once by hand, not in `test:migration`, on a save from 2.13.3. That release is
+  for Factorio 2.0, so it was built from `ea91be79` with patches to load in 2.1: `factorio_version`, the selection mode
+  flags, `minable_flag`, and no `bplib`. The fixture also needed changes, and had no `stagedData` part.
+- Not tested: the changed 2.2.0 migration.
 
 ## Phase 11
 
@@ -97,17 +100,32 @@
 - Median time for 3000 entities over 5 stages, before and after: stage delete 77 -> 66 ms for wired poles and 63 -> 57 ms
   for inserters. The rest differs by no more than the noise.
 
+## Phase 12
+
+- For the pair and the world neighbour, only the type is corrected. A full refresh would rebuild the first end of a pair
+  when the second one dies. Upgrading one end by script leaves the other alone, so only its type can be wrong.
+- Flipping never changes which belts are connected, so one pass after all updates is enough, in any order.
+- Actions still call `destroy`, `rotate` and `cancel_upgrade` on the `LuaEntity` that the player acted on. These handle
+  the input, and do not update the world from the content.
+- Time for 3000 underground belts over 5 stages: building, stage delete, force delete and their undos are 12 to 33%
+  slower (at most about 55 ms), for looking up pairs and updating their highlights. Upgrading 500 pairs is 12 to 17%
+  faster.
+- Excluding from blueprints now does nothing in a stage that the entity is not in, at the user's request.
+
 ## Follow-ups
+
+- An underground upgrade that is refused because it would change the pair is applied at the belt's first stage, but
+  reverted at the current one. The belt ends up upgraded from its first stage, with the old belt as a stage diff.
+- Lowering the last stage of an entity with errors leaves error outlines in the stages past it. Seen in random runs.
+- After a player's upgrade, a belt nearby can be flipped with no error shown. Seen once in random runs; not traced.
+- After migrating the 2.13.3 save, an entity with changes in later stages has no highlight for them. The code from before
+  this work does the same.
 
 - Resetting a train of 3 carriages leaves the third uncoupled. This was so before this work.
 - Pasting an upgraded entity over an existing one loses the paste's wires. This was so before this work.
 - Refreshing one stage can also update later stages, without their wires. This was so before this work.
 - Undoing a force delete of a train together with its rails may try to build the train before the rails. This was so
   before this work. Found by reading the code; not tested.
-- **To decide:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an exclusion
-  on migration, import, paste, and undo of a delete or last-stage change. Undoing it does nothing but uses up the undo
-  item, because undo refuses a stage the entity is not in. `setEntityExcludedFromBlueprints` could refuse it instead.
-  The changelog entry for undoing exclusions then changes too.
 - Discarding a stage can leave a diff at the first stage, so that the world shows the old value: seen with a space
   platform hub with a diff at stage 2, after discarding stage 1. This was so before this work.
 - Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0. This was so before this work.

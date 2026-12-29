@@ -558,7 +558,7 @@ The last direct entity writes go away.
 
 ### Commits
 
-- [ ] **12a** `onFlush` refreshes an underground belt's pair and world neighbour; remove unused `WorldPresenter`
+- [x] **12a** `onFlush` refreshes an underground belt's pair and world neighbour; remove unused `WorldPresenter`
       methods
 
 ### Change Outline
@@ -585,8 +585,8 @@ is not the pair.
 
 #### Automated Verification
 
-- [ ] `bun run check`
-- [ ] No action writes to world entities directly, except tiles and whole-stage operations
+- [x] `bun run check`
+- [x] No action writes to world entities directly, except tiles and whole-stage operations
 
 #### Manual Verification
 

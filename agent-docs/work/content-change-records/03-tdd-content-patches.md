@@ -276,7 +276,7 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 | Dirty | refresh that stage, unless a row above covers it |
 | For rebuild | destroy that stage's world entity, then refresh |
 | Missing | show a preview; do not rebuild |
-| It is an underground belt | refresh its pair. If its world neighbour is not its pair in the content, refresh that neighbour too |
+| It is an underground belt | correct the type of its pair, and of its world neighbour if that is another belt, unless that makes a neighbour wrong; update their highlights |
 
 ### What the player can notice
 
@@ -403,6 +403,7 @@ cleanup must compare the placeholder by identity first.
 setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): LuaMultiReturn<[StageMoveResult, FirstStageRecord?]>
 setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): LuaMultiReturn<[StageMoveResult, LastStageRecord?]>
 /** Nil if nothing changed. */
+/** Nil if nothing changed, or if the entity is not in that stage. */
 setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil
 deleteEntity(entity: ProjectEntity): DeleteRecord | nil
 /** False if refused. */
