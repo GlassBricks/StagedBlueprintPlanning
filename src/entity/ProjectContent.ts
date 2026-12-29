@@ -36,6 +36,15 @@ import { getUndergroundDirection } from "./underground-belt"
 import { DeleteRecord, SavedWire } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
+export declare const enum StageMoveResult {
+  Updated = "updated",
+  NoChange = "no-change",
+  CannotMovePastLastStage = "cannot-move-past-last-stage",
+  CannotMoveBeforeFirstStage = "cannot-move-before-first-stage",
+  IntersectsAnotherEntity = "intersects-another-entity",
+  EntityIsPersistent = "entity-is-persistent",
+}
+
 export interface ContentObserver {
   onEntityAdded(entity: ProjectEntity): void
   onEntityDeleted(entity: ProjectEntity): void
@@ -111,8 +120,10 @@ export interface MutableProjectContent extends ProjectContent {
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void
 
-  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): void
-  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): void
+  /** Only moves the entity if the result is `Updated`. */
+  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult
+  /** Only moves the last stage if the result is `Updated`. */
+  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult
 
   adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean
   setEntityProp<T extends Entity, K extends keyof T>(
@@ -567,7 +578,10 @@ class ProjectContentImpl implements MutableProjectContent {
     this.notifyEntityChanged(entity, entity.firstStage)
   }
 
-  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): void {
+  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
+    const result = this.checkFirstStageMove(entity, stage)
+    if (result != StageMoveResult.Updated) return result
+
     const oldFirstStage = entity.firstStage
     const oldLastStage = entity.lastStage
     entity._asMut().setFirstStage(stage)
@@ -575,12 +589,49 @@ class ProjectContentImpl implements MutableProjectContent {
     if (entity.lastStage != oldLastStage) {
       this.notifyLastStageChanged(entity, oldLastStage)
     }
+    return result
   }
 
-  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): void {
+  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
+    const result = this.checkLastStageMove(entity, stage)
+    if (result != StageMoveResult.Updated) return result
+
     const oldLastStage = entity.lastStage
     entity._asMut().setLastStage(stage)
     this.notifyLastStageChanged(entity, oldLastStage)
+    return result
+  }
+
+  private checkFirstStageMove(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
+    if (entity.isPersistent() && stage != 1) return StageMoveResult.EntityIsPersistent
+    if (entity.firstStage == stage) return StageMoveResult.NoChange
+    if (entity.isMovable()) return StageMoveResult.Updated
+    if (entity.lastStage && stage > entity.lastStage) return StageMoveResult.CannotMovePastLastStage
+    if (this.hasEntityBelow(entity, stage)) return StageMoveResult.IntersectsAnotherEntity
+    return StageMoveResult.Updated
+  }
+
+  private checkLastStageMove(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
+    if (entity.isPersistent()) return StageMoveResult.EntityIsPersistent
+    if (entity.isMovable() || entity.lastStage == stage) return StageMoveResult.NoChange
+    if (stage != nil && stage < entity.firstStage) return StageMoveResult.CannotMoveBeforeFirstStage
+    if (this.hasEntityAbove(entity, stage)) return StageMoveResult.IntersectsAnotherEntity
+    return StageMoveResult.Updated
+  }
+
+  /** Whether another entity is in the stages from `newFirstStage` up to this entity. */
+  private hasEntityBelow(entity: ProjectEntity, newFirstStage: StageNumber): boolean {
+    if (newFirstStage >= entity.firstStage) return false
+    const found = this.findCompatibleWithExistingEntity(entity, newFirstStage)
+    return found != nil && found != entity
+  }
+
+  /** Whether another entity is in the stages from this entity up to `newLastStage`. */
+  private hasEntityAbove(entity: ProjectEntity, newLastStage: StageNumber | nil): boolean {
+    const { lastStage } = entity
+    if (lastStage == nil || (newLastStage != nil && newLastStage < lastStage)) return false
+    const found = this.findCompatibleWithExistingEntity(entity, lastStage + 1)
+    return found != nil && (newLastStage == nil || found.firstStage <= newLastStage)
   }
 
   adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean {

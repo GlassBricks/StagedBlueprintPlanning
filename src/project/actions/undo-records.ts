@@ -15,15 +15,6 @@ export declare const enum WireUpdateResult {
   NoChange = "no-change",
 }
 
-export declare const enum StageMoveResult {
-  Updated = "updated",
-  NoChange = "no-change",
-  CannotMovePastLastStage = "cannot-move-past-last-stage",
-  CannotMoveBeforeFirstStage = "cannot-move-before-first-stage",
-  IntersectsAnotherEntity = "intersects-another-entity",
-  EntityIsPersistent = "entity-is-persistent",
-}
-
 interface DeleteUndoData {
   actions: ProjectActions
   record: DeleteRecord

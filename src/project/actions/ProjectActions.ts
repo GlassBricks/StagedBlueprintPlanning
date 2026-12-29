@@ -1,7 +1,7 @@
 import { BlueprintInsertPlan, LocalisedString, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
 import { Colors, Settings } from "../../constants"
 import { Entity, LuaEntityInfo, TrainEntity } from "../../entity/Entity"
-import { MutableProjectContent } from "../../entity/ProjectContent"
+import { MutableProjectContent, StageMoveResult } from "../../entity/ProjectContent"
 import {
   getNameAndQuality,
   InserterProjectEntity,
@@ -41,7 +41,6 @@ import { registerUndoAction, UndoAction } from "./undo"
 import {
   EntityUpdateResult,
   lastStageChangeUndo,
-  StageMoveResult,
   undoBringToStage,
   undoDeleteEntity,
   undoManualStageMove,
@@ -52,7 +51,6 @@ import {
 export {
   EntityUpdateResult,
   lastStageChangeUndo,
-  StageMoveResult,
   undoBringToStage,
   undoDeleteEntity,
   undoManualStageMove,
@@ -99,7 +97,7 @@ export class ProjectActions {
 
   private onPreviewReplaced(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): UndoAction | nil {
     const oldStage = entity.firstStage
-    if (this.trySetFirstStage(entity, stage) != StageMoveResult.Updated) {
+    if (this.content.setEntityFirstStage(entity, stage) != StageMoveResult.Updated) {
       this.worldPresenter.rebuildEntity(entity, stage)
       return
     }
@@ -485,63 +483,6 @@ export class ProjectActions {
     }
   }
 
-  // === Stage move ===
-
-  trySetFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
-    const result = this.checkCanSetFirstStage(entity, stage)
-    if (result == StageMoveResult.Updated) {
-      this.content.setEntityFirstStage(entity, stage)
-    }
-    return result
-  }
-
-  trySetLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
-    const result = this.checkCanSetLastStage(entity, stage)
-    if (result == StageMoveResult.Updated) {
-      this.content.setEntityLastStage(entity, stage)
-    }
-    return result
-  }
-
-  private checkCanSetFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
-    if (entity.isPersistent() && stage != 1) return StageMoveResult.EntityIsPersistent
-    if (entity.firstStage == stage) return StageMoveResult.NoChange
-    if (entity.isMovable()) return StageMoveResult.Updated
-    if (entity.lastStage && stage > entity.lastStage) return StageMoveResult.CannotMovePastLastStage
-
-    if (!this.firstStageChangeWillIntersect(entity, stage)) {
-      return StageMoveResult.IntersectsAnotherEntity
-    }
-    return StageMoveResult.Updated
-  }
-
-  private checkCanSetLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
-    if (entity.isPersistent()) return StageMoveResult.EntityIsPersistent
-    if (entity.isMovable()) return StageMoveResult.NoChange
-    const oldLastStage = entity.lastStage
-    if (oldLastStage == stage) return StageMoveResult.NoChange
-    if (stage != nil && stage < entity.firstStage) return StageMoveResult.CannotMoveBeforeFirstStage
-
-    if (!this.lastStageChangeWillIntersect(entity, stage)) {
-      return StageMoveResult.IntersectsAnotherEntity
-    }
-
-    return StageMoveResult.Updated
-  }
-
-  private firstStageChangeWillIntersect(entity: ProjectEntity, newStage: StageNumber): boolean {
-    if (newStage >= entity.firstStage) return true
-    const foundBelow = this.content.findCompatibleWithExistingEntity(entity, newStage)
-    return foundBelow == nil || foundBelow == entity
-  }
-
-  private lastStageChangeWillIntersect(entity: ProjectEntity, newStage: StageNumber | nil): boolean {
-    const { lastStage } = entity
-    if (lastStage == nil || (newStage != nil && newStage < lastStage)) return true
-    const foundAbove = this.content.findCompatibleWithExistingEntity(entity, lastStage + 1)
-    return foundAbove == nil || (newStage != nil && foundAbove.firstStage > newStage)
-  }
-
   // === Staged info / value ===
 
   private setValueFromStagedInfo(
@@ -556,22 +497,20 @@ export class ProjectActions {
     this.content.batch(() => {
       const targetStage = info.firstStage
       if (targetStage != entity.firstStage) {
-        const result = this.checkCanSetFirstStage(entity, targetStage)
+        const result = this.content.setEntityFirstStage(entity, targetStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
         }
-        this.content.setEntityFirstStage(entity, targetStage)
       }
       const lastStage = info.lastStage
       const oldLastStage = entity.lastStage
       if (lastStage != oldLastStage) {
-        const result = this.checkCanSetLastStage(entity, lastStage)
+        const result = this.content.setEntityLastStage(entity, lastStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
         }
-        this.content.setEntityLastStage(entity, lastStage)
       }
 
       const oldStageDiffs = entity.stageDiffs
@@ -806,7 +745,7 @@ export class ProjectActions {
   userBringEntityToStage(projectEntity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): boolean {
     const oldStage = projectEntity.firstStage
     if (oldStage == stage) return false
-    const result = this.trySetFirstStage(projectEntity, stage)
+    const result = this.content.setEntityFirstStage(projectEntity, stage)
     if (result != "updated") {
       notifyIfMoveError(result, projectEntity, byPlayer)
       return false
@@ -821,7 +760,7 @@ export class ProjectActions {
     toStage: StageNumber,
     byPlayer: PlayerIndex,
   ): boolean {
-    const result = this.trySetFirstStage(projectEntity, toStage)
+    const result = this.content.setEntityFirstStage(projectEntity, toStage)
     if (result != "updated") {
       notifyIfMoveError(result, projectEntity, byPlayer)
       return false
@@ -837,7 +776,7 @@ export class ProjectActions {
     returned?: boolean,
   ): boolean {
     const oldStage = entity.firstStage
-    const result = this.trySetFirstStage(entity, stage)
+    const result = this.content.setEntityFirstStage(entity, stage)
     if (result == "updated") {
       if (returned) {
         createNotification(
@@ -870,7 +809,7 @@ export class ProjectActions {
     newLastStage: StageNumber | nil,
     byPlayer: PlayerIndex | nil,
   ): boolean {
-    const result = this.trySetLastStage(projectEntity, newLastStage)
+    const result = this.content.setEntityLastStage(projectEntity, newLastStage)
     notifyIfMoveError(result, projectEntity, byPlayer)
     return result == StageMoveResult.Updated
   }
