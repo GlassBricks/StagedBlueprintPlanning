@@ -44,21 +44,23 @@ Events.on_load(() => {
   pasteState = storage.blueprintPasteState
 })
 
-export function clearToBeFastReplaced(): void {
-  const { toBeFastReplaced } = pasteState
-  if (toBeFastReplaced) {
-    const { stage } = toBeFastReplaced
-    if (stage.valid) {
-      const { stageNumber } = stage
-      stage.actions.onEntityDeleted(toBeFastReplaced, stageNumber)
-    }
-    pasteState.toBeFastReplaced = nil
-  }
+function replaceHeldDelete(newValue: ToBeFastReplacedEntity | nil): void {
+  const held = pasteState.toBeFastReplaced
+  // Before the delete, which can raise events that hold another one.
+  pasteState.toBeFastReplaced = newValue
+  if (held?.stage.valid) held.stage.actions.onEntityDeleted(held, held.stage.stageNumber)
 }
 
+export function clearToBeFastReplaced(): void {
+  replaceHeldDelete(nil)
+}
+
+const ClearToBeFastReplacedEvent = DelayedEvent<nil>("clearToBeFastReplaced", clearToBeFastReplaced)
+
+/** Holds the delete of `entity` until a matching build turns it into an update, or until the end of the tick. */
 export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
   const isUnderground = entity.type == "underground-belt"
-  const newValue: ToBeFastReplacedEntity = {
+  replaceHeldDelete({
     name: entity.name,
     type: entity.type,
     position: entity.position,
@@ -66,10 +68,8 @@ export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
     surface: entity.surface,
     belt_to_ground_type: isUnderground ? entity.belt_to_ground_type : nil,
     stage,
-  }
-
-  clearToBeFastReplaced()
-  pasteState.toBeFastReplaced = newValue
+  })
+  ClearToBeFastReplacedEvent(nil)
 }
 
 export function getToBeFastReplaced(): ToBeFastReplacedEntity | nil {

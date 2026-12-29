@@ -60,6 +60,7 @@ Events.on_blueprint_settings_pasted((event) => {
 })
 
 Events.on_pre_build((e) => {
+  clearToBeFastReplaced()
   const player = game.get_player(e.player_index)!
 
   const surface = player.surface
@@ -82,7 +83,6 @@ Events.on_pre_build((e) => {
     item: item.name,
     event: e,
   }
-  clearToBeFastReplaced()
 
   if (!e.created_by_moving) return
   const stage = getStageAtSurface(surface.index)
@@ -220,9 +220,9 @@ function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIndex): b
   const toBeFastReplaced = getToBeFastReplaced()
   if (!toBeFastReplaced) return
 
-  if (isFastReplaceable(toBeFastReplaced, entity)) {
-    stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, toBeFastReplaced.direction, player)
+  if (toBeFastReplaced.stage == stage && isFastReplaceable(toBeFastReplaced, entity)) {
     clearToBeFastReplacedField()
+    stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, toBeFastReplaced.direction, player)
     return true
   }
   clearToBeFastReplaced()
