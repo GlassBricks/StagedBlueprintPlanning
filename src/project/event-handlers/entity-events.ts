@@ -1,6 +1,7 @@
 import { UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
 import { handleTileMined } from "../../tiles/tile-events"
+import { attachDeletionTags } from "../undo/deletion-tags"
 import { clearToBeFastReplaced } from "./blueprint-paste"
 import {
   getStageAtEntity,
@@ -48,8 +49,14 @@ Events.script_raised_destroy((e) => {
     }
   }
 })
-Events.on_undo_applied(clearToBeFastReplaced)
-Events.on_redo_applied(clearToBeFastReplaced)
+Events.on_undo_applied((e) => {
+  clearToBeFastReplaced()
+  attachDeletionTags(e.player_index, "redo")
+})
+Events.on_redo_applied((e) => {
+  clearToBeFastReplaced()
+  attachDeletionTags(e.player_index, "undo")
+})
 Events.registerEarly(defines.events.on_object_destroyed, (e) => {
   if (e.type != defines.target_type.entity) return
   maybeDestroyObjectForStage(e.useful_id as UnitNumber)

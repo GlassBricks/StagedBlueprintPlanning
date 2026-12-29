@@ -9,6 +9,7 @@ import { Pos } from "../../lib/geometry"
 import { Stage } from "../Project"
 import { onUndoReferenceBuilt, registerUndoActionLater } from "../actions/undo"
 import { getStageAtSurface } from "../project-refs"
+import { tagDeletion } from "../undo/deletion-tags"
 import {
   clearToBeFastReplaced,
   getPasteItemRequests,
@@ -164,9 +165,9 @@ Events.on_player_mined_entity((e) => {
   if (!stage || !isWorldEntityProjectEntity(entity)) return
 
   if (preMinedItemCalled == nil || isFastReplaceMine(e)) {
-    setToBeFastReplaced(entity, stage)
+    setToBeFastReplaced(entity, stage, e.player_index)
   } else {
-    stage.actions.onEntityDeleted(entity, stage.stageNumber)
+    tagDeletion(stage.project, e.player_index, stage.actions.onEntityDeleted(entity, stage.stageNumber))
   }
 })
 

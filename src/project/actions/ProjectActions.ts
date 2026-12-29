@@ -164,28 +164,28 @@ export class ProjectActions {
 
   // === Entity deletion ===
 
-  onEntityDeleted(entity: LuaEntityInfo, stage: StageNumber): void {
+  onEntityDeleted(entity: LuaEntityInfo, stage: StageNumber): DeleteRecord | nil {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
-    if (projectEntity) this.maybeDeleteProjectEntity(projectEntity, stage)
+    return projectEntity && this.maybeDeleteProjectEntity(projectEntity, stage)
   }
 
-  maybeDeleteProjectEntity(projectEntity: ProjectEntity, stage: number): void {
+  maybeDeleteProjectEntity(projectEntity: ProjectEntity, stage: number): DeleteRecord | nil {
     const firstStage = projectEntity.firstStage
     if (firstStage != stage) {
       if (firstStage < stage) {
         this.worldPresenter.rebuildEntity(projectEntity, stage)
       }
-      return
+      return nil
     }
-    this.deleteEntityOrCreateSettingsRemnant(projectEntity)
+    return this.deleteEntityOrCreateSettingsRemnant(projectEntity)
   }
 
-  deleteEntityOrCreateSettingsRemnant(entity: ProjectEntity): void {
+  deleteEntityOrCreateSettingsRemnant(entity: ProjectEntity): DeleteRecord | nil {
     if (this.shouldMakeSettingsRemnant(entity)) {
       this.content.makeEntitySettingsRemnant(entity)
-    } else {
-      this.content.deleteEntity(entity)
+      return nil
     }
+    return this.content.deleteEntity(entity)
   }
 
   private shouldMakeSettingsRemnant(entity: ProjectEntity): boolean {

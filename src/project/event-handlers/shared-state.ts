@@ -6,6 +6,7 @@ import { ProtectedEvents } from "../../lib"
 import { Stage } from "../Project"
 import { UndoAction } from "../actions/undo"
 import { getStageAtSurface } from "../project-refs"
+import { tagDeletion } from "../undo/deletion-tags"
 import { setToBeFastReplaced, tryFastReplace } from "./blueprint-paste"
 
 const Events = ProtectedEvents
@@ -89,12 +90,12 @@ export function luaEntityCreated(entity: LuaEntity, player: PlayerIndex | nil): 
 
 export function luaEntityDeleted(entity: LuaEntity): void {
   const stage = getStageAtEntity(entity)
-  if (stage) stage.actions.onEntityDeleted(entity, stage.stageNumber)
+  if (stage) tagDeletion(stage.project, nil, stage.actions.onEntityDeleted(entity, stage.stageNumber))
 }
 
 export function luaEntityDestroyedByScript(entity: LuaEntity): void {
   const stage = getStageAtEntity(entity)
-  if (stage) setToBeFastReplaced(entity, stage)
+  if (stage) setToBeFastReplaced(entity, stage, nil)
 }
 
 export function luaEntityPossiblyUpdated(entity: LuaEntity, player: PlayerIndex | nil): void {
