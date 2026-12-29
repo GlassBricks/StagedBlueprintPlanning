@@ -14,7 +14,7 @@ import {
   shiftNumberKeysUp,
 } from "../lib"
 import { StageNumber } from "./ProjectEntity"
-import type { Fold } from "./undo-record"
+import type { DroppedData, Fold } from "./undo-record"
 
 export interface ReadonlyStagedValue<T, D> {
   readonly firstValue: T
@@ -42,7 +42,8 @@ export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
   setFirstValueDirectly(value: T): void
   /** Returns what was folded into the first value, or removed. */
   setFirstStage(stage: StageNumber): Fold<D> | nil
-  setLastStage(stage: StageNumber | nil): void
+  /** Returns what was removed. */
+  setLastStage(stage: StageNumber | nil): DroppedData<D> | nil
   setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, D> | nil): void
 
   adjustValueAtStage(stage: StageNumber, value: T): boolean
@@ -121,24 +122,18 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
     return taken
   }
 
-  setLastStage(stage: StageNumber | nil): void {
-    if (this.oneStageOnly()) {
-      return
-    }
+  setLastStage(stage: StageNumber | nil): DroppedData<D> | nil {
+    if (this.oneStageOnly()) return nil
     assert(!stage || stage >= this.firstStage, "stage must be >= first stage")
     const { lastStage } = this
-    if (stage && (lastStage == nil || stage < lastStage)) this.moveLastStageDown(stage)
+    const dropped = stage && (lastStage == nil || stage < lastStage) ? this.moveLastStageDown(stage) : nil
     this.lastStage = stage
+    return dropped
   }
 
-  protected moveLastStageDown(newLastStage: number): void {
-    const { stageDiffs } = this
-    if (stageDiffs && (this.lastStage == nil || newLastStage < this.lastStage)) {
-      for (const [stageNumber] of pairs(stageDiffs)) {
-        if (stageNumber > newLastStage) delete stageDiffs[stageNumber]
-      }
-      if (isEmpty(stageDiffs)) delete this.stageDiffs
-    }
+  protected moveLastStageDown(newLastStage: StageNumber): DroppedData<D> | nil {
+    const stageDiffs = this.takeStageDiffs(newLastStage + 1, math.huge)
+    return stageDiffs && { stageDiffs }
   }
 
   setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, D> | nil): void {

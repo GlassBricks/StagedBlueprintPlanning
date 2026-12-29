@@ -42,7 +42,7 @@ test("rebuildStage", () => {
     position: pos.add(3, 0),
     direction: direction.west,
   })
-  expect(ctx.project.content.setEntityLastStage(entityPastLastStage, 1)).toEqual(StageMoveResult.Updated)
+  expect(ctx.project.content.setEntityLastStage(entityPastLastStage, 1)[0]).toEqual(StageMoveResult.Updated)
   entityPresent._asMut()._applyDiffAtStage(4, { name: "bulk-inserter" })
   ctx.wp.refreshAllEntities(entityPresent)
   ctx.assertEntityCorrect(entityPresent, false)

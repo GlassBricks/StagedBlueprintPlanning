@@ -507,7 +507,7 @@ export class ProjectActions {
       const lastStage = info.lastStage
       const oldLastStage = entity.lastStage
       if (lastStage != oldLastStage) {
-        const result = this.content.setEntityLastStage(entity, lastStage)
+        const [result] = this.content.setEntityLastStage(entity, lastStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
@@ -805,7 +805,7 @@ export class ProjectActions {
     newLastStage: StageNumber | nil,
     byPlayer: PlayerIndex | nil,
   ): boolean {
-    const result = this.content.setEntityLastStage(projectEntity, newLastStage)
+    const [result] = this.content.setEntityLastStage(projectEntity, newLastStage)
     notifyIfMoveError(result, projectEntity, byPlayer)
     return result == StageMoveResult.Updated
   }

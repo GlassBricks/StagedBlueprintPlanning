@@ -171,7 +171,7 @@ describe("MutableProjectContent mutations", () => {
       expectNotMoved(entity, () => content.setEntityFirstStage(entity, stage)[0], expected)
     }
     function expectLastStageNotMoved(entity: ProjectEntity, stage: StageNumber | nil, expected: StageMoveResult): void {
-      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage), expected)
+      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage)[0], expected)
     }
 
     test("moving to the same stage changes nothing", () => {
@@ -190,7 +190,7 @@ describe("MutableProjectContent mutations", () => {
     test("the last stage can move to the first stage, but not before it", () => {
       const entity = addEntity("inserter", 2, 4)
       expectLastStageNotMoved(entity, 1, StageMoveResult.CannotMoveBeforeFirstStage)
-      expect(content.setEntityLastStage(entity, 2)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(entity, 2)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(2)
     })
 
@@ -208,7 +208,7 @@ describe("MutableProjectContent mutations", () => {
       addEntity("fast-inserter", 5)
       expectLastStageNotMoved(entity, 5, StageMoveResult.IntersectsAnotherEntity)
       expectLastStageNotMoved(entity, nil, StageMoveResult.IntersectsAnotherEntity)
-      expect(content.setEntityLastStage(entity, 4)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(4)
     })
 
@@ -216,7 +216,7 @@ describe("MutableProjectContent mutations", () => {
       const rail = addEntity("straight-rail", 1, 2, defines.direction.north)
       const crossing = addEntity("straight-rail", 3, nil, defines.direction.east)
       expect(content.setEntityFirstStage(crossing, 1)[0]).toBe(StageMoveResult.Updated)
-      expect(content.setEntityLastStage(rail, nil)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(rail, nil)[0]).toBe(StageMoveResult.Updated)
     })
 
     test("a persistent entity stays in every stage", () => {

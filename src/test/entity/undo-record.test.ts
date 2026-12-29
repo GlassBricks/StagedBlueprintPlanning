@@ -12,7 +12,7 @@ import {
   StageNumber,
   StagePropertiesData,
 } from "../../entity/ProjectEntity"
-import { FirstStageRecord, UndoRecord } from "../../entity/undo-record"
+import { FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { visitAll } from "../../lib"
 import { getNilPlaceholder, NilPlaceholder } from "../../utils/diff-value"
 
@@ -103,6 +103,12 @@ function expectNoSharedTables(record: UndoRecord, entity: ProjectEntity): void {
 
 function moveFirstStage(entity: ProjectEntity, stage: StageNumber): FirstStageRecord {
   const [, record] = content.setEntityFirstStage(entity, stage)
+  notifications = []
+  return assert(record)
+}
+
+function moveLastStage(entity: ProjectEntity, stage: StageNumber | nil): LastStageRecord {
+  const [, record] = content.setEntityLastStage(entity, stage)
   notifications = []
   return assert(record)
 }
@@ -323,4 +329,174 @@ describe("undoing a first stage move", () => {
     expect(car.lastStage).toBe(2)
     expect(getStagedData(car)).toBe(before)
   })
+})
+
+describe("undoing a last stage change", () => {
+  describe.each<[string, StageNumber | nil]>([
+    ["7", 7],
+    ["none", nil],
+  ])("after lowering %s -> 4", (_, oldLastStage) => {
+    let entity: ProjectEntity<TestEntity>
+    let before: string
+    let record: LastStageRecord
+    const expectedNotifications = ["last stage was 4"]
+    before_each(() => {
+      entity = addEntity(
+        2,
+        { recipe: "gear", filter: 1 },
+        {
+          lastStage: oldLastStage,
+          stageDiffs: {
+            3: { recipe: "pipe" },
+            5: { recipe: "belt", condition: { count: 5 } },
+            6: { filter: nilPlaceholder },
+          },
+          stageProperties: {
+            unstagedValue: { 4: { _forTest: [4] }, 5: { _forTest: [5] } },
+            excludedFromBlueprints: { 2: true, 6: true },
+          },
+        },
+      )
+      before = getStagedData(entity)
+      record = moveLastStage(entity, 4)
+    })
+
+    test("the record holds what was dropped", () => {
+      expect(record).toEqual({
+        kind: "last-stage",
+        epoch: record.epoch,
+        entity: entity.id!,
+        oldLastStage,
+        newLastStage: 4,
+        dropped: {
+          stageDiffs: { 5: { recipe: "belt", condition: { count: 5 } }, 6: { filter: nilPlaceholder } },
+          stageProperties: { unstagedValue: { 5: { _forTest: [5] } }, excludedFromBlueprints: { 6: true } },
+        },
+      })
+      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toBe(nilPlaceholder)
+    })
+
+    test("nothing edited: restores everything", () => {
+      expectUndone(record, entity, expectedNotifications)
+      expect(getStagedData(entity)).toBe(before)
+    })
+
+    test("a dropped property edited in a lower stage: restores the later stages and keeps the edit", () => {
+      content.setEntityProp(entity, 4, "recipe", "inserter")
+      expectUndone(record, entity, expectedNotifications)
+      expect(entity.stageDiffs).toEqual({
+        3: { recipe: "pipe" },
+        4: { recipe: "inserter" },
+        5: { recipe: "belt", condition: { count: 5 } },
+        6: { filter: nilPlaceholder },
+      })
+    })
+
+    test("a dropped diff made redundant by an edit is not restored", () => {
+      content.setEntityProp(entity, 3, "recipe", "belt")
+      content.setEntityProp(entity, 4, "filter", nil)
+      expectUndone(record, entity, expectedNotifications)
+      expect(entity.lastStage).toBe(oldLastStage)
+      expect(entity.stageDiffs).toEqual({
+        3: { recipe: "belt" },
+        4: { filter: nilPlaceholder },
+        5: { condition: { count: 5 } },
+      })
+      expect(entity.getUnstagedValue(5)).toEqual({ _forTest: [5] })
+      expect(entity.isExcludedFromBlueprints(6)).toBe(true)
+    })
+
+    test("a property set to an empty table does not make its dropped removal redundant", () => {
+      content.setEntityProp(entity, 4, "filter", {})
+      expectUndone(record, entity, expectedNotifications)
+      expect(entity.getValueAtStage(5)!.filter).toEqual({})
+      expect(entity.getValueAtStage(6)!.filter).toBeNil()
+    })
+
+    test("the last stage moved again: moves back to the old last stage, without the dropped data", () => {
+      content.setEntityLastStage(entity, 5)
+      expectUndone(record, entity, ["last stage was 5"])
+      expect(entity.lastStage).toBe(oldLastStage)
+      expect(entity.stageDiffs).toEqual({ 3: { recipe: "pipe" } })
+      expect(entity.isExcludedFromBlueprints(6)).toBe(false)
+    })
+
+    test("already back at the old last stage: not refused, and changes nothing", () => {
+      content.setEntityLastStage(entity, oldLastStage)
+      const movedBack = getStagedData(entity)
+      expectUndone(record, entity, [])
+      expect(getStagedData(entity)).toBe(movedBack)
+    })
+
+    test("the entity and the record share no tables, before or after undo", () => {
+      expectNoSharedTables(record, entity)
+      const recordBefore = serpent.block(record)
+      content.setEntityProp(entity, 3, "recipe", "belt")
+      expectUndone(record, entity, expectedNotifications)
+      expectNoSharedTables(record, entity)
+
+      content.setEntityProp(entity, 6, "filter", 6)
+      content.setEntityUnstagedValue(entity, 5, nil)
+      expect(serpent.block(record)).toBe(recordBefore)
+    })
+
+    test("refuses if the entity is gone", () => {
+      content.deleteEntity(entity)
+      expectRefused(record, entity)
+      expect(content.hasEntity(entity)).toBe(false)
+    })
+
+    test("refuses if another entity is now in the old stages", () => {
+      addEntity(6, {}, { name: "assembling-machine-2" })
+      expectRefused(record, entity)
+    })
+
+    test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
+      content[method](8)
+      expectRefused(record, entity)
+    })
+  })
+
+  test("after raising 3 -> 6: moves back down, with nothing dropped to restore", () => {
+    const entity = addEntity(2, { recipe: "gear" }, { lastStage: 3, stageDiffs: { 3: { recipe: "pipe" } } })
+    const before = getStagedData(entity)
+    const record = moveLastStage(entity, 6)
+    expect(record.dropped).toBeNil()
+    expectUndone(record, entity, ["last stage was 6"])
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test("refuses to move before the first stage", () => {
+    const entity = addEntity(2, {}, { lastStage: 3 })
+    const record = moveLastStage(entity, 6)
+    content.setEntityFirstStage(entity, 5)
+    expectRefused(record, entity)
+  })
+
+  test("after dropping only stage properties: restores them", () => {
+    const entity = addEntity(2, {}, { stageProperties: { excludedFromBlueprints: { 3: true, 5: true } } })
+    const before = getStagedData(entity)
+    const record = moveLastStage(entity, 4)
+    expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
+    expectUndone(record, entity, ["last stage was 4"])
+    expect(getStagedData(entity)).toBe(before)
+    expect(entity.hasStageDiff()).toBe(false)
+  })
+})
+
+test("undoing a first and a last stage change of the same entity, in reverse order, restores everything", () => {
+  const entity = addEntity(
+    2,
+    { recipe: "gear" },
+    {
+      stageDiffs: { 3: { recipe: "pipe" }, 5: { recipe: "belt" }, 7: { recipe: "gear" } },
+      stageProperties: { excludedFromBlueprints: { 2: true, 5: true, 7: true } },
+    },
+  )
+  const before = getStagedData(entity)
+  const firstStageRecord = moveFirstStage(entity, 5)
+  const lastStageRecord = moveLastStage(entity, 6)
+  expectUndone(lastStageRecord, entity, ["last stage was 6"])
+  expectUndone(firstStageRecord, entity, ["changed from 2"])
+  expect(getStagedData(entity)).toBe(before)
 })

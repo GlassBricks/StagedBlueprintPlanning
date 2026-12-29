@@ -9,7 +9,7 @@ import type { EntityId, ProjectEntity, StageNumber, StagePropertiesData } from "
 import type { StageDiff } from "./stage-diff"
 
 /** Plain data, which shares no tables with an entity in the content, except in a `DeleteRecord`. */
-export type UndoRecord = FirstStageRecord | DeleteRecord
+export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord
 
 interface BaseRecord {
   /** Stamped by the content, and checked by `undo`. */
@@ -29,6 +29,20 @@ export interface Fold<D = StageDiff<Entity>> {
   /** Old values of the first-value properties the fold overwrote. */
   readonly firstValue: D
   readonly stageDiffs: PRRecord<StageNumber, D>
+  readonly stageProperties?: StagePropertiesData
+}
+
+export interface LastStageRecord extends BaseRecord {
+  readonly kind: "last-stage"
+  readonly entity: EntityId
+  readonly oldLastStage: StageNumber | nil
+  readonly newLastStage: StageNumber | nil
+  readonly dropped?: DroppedData
+}
+
+/** What lowering the last stage removed from the stages above it. */
+export interface DroppedData<D = StageDiff<Entity>> {
+  readonly stageDiffs?: PRRecord<StageNumber, D>
   readonly stageProperties?: StagePropertiesData
 }
 
