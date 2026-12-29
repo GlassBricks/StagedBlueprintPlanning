@@ -27,8 +27,6 @@
 
 ## Phase 4
 
-Automated checks pass; the manual checks are pending.
-
 - Tags match on direction only for types that can overlap in different directions. A turret's undo action has no
   direction, so matching on it would lose the staged data of a turret that does not face north.
 - `untaggedDeletions` is a map by match key. An entry is removed once attached, so an older action can't get its tag.

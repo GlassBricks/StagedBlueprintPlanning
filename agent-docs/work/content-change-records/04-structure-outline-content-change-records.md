@@ -21,7 +21,7 @@ repos:
 - [x] Phase 1: Tests press undo for real ✅
 - [x] Phase 2: Force-delete undo uses a record ✅
 - [x] Phase 3: Undoing an upgrade works ✅
-- [ ] Phase 4: Undoing a mine restores staged data — **stop for manual checks**
+- [x] Phase 4: Undoing a mine restores staged data ✅
 - [ ] Phase 5: Settings remnants are gone
 
 **Part 2: content rules and undo records**
@@ -186,7 +186,7 @@ a script destroy to act at once; they must wait a tick.
 
 - [x] `bun run test`
 
-## Phase 4: Undoing a mine restores staged data
+## Phase 4: Undoing a mine restores staged data ✅
 
 The largest phase. Settings remnants protect entities with stage diffs until **4d**, so 4a to 4c lose nothing, and
 4d can be reverted alone.
@@ -255,8 +255,8 @@ one set it up with `content.makeEntitySettingsRemnant` until 5b.
 In the editor, on an entity with stage diffs and a wire to another entity. Check staged data and wires after each
 undo.
 
-- [ ] Deconstruction planner over an area: undo, redo, undo
-- [ ] Vanilla cut (Ctrl+X): undo, redo, undo
+- [x] Deconstruction planner over an area: undo, redo, undo
+- [x] Vanilla cut (Ctrl+X): undo, redo, undo
 
 Now automated in `src/test/integration/deletion-tags.test.ts`:
 
