@@ -2,7 +2,7 @@
 Version: 2.16.2
 Date: ????
   Changes:
-    - Undoing a force delete now does nothing if another entity has taken its position, or if stages were inserted or deleted since.
+    - Undoing a force delete is now refused, with a message, if another entity has taken its position, or if stages were inserted or deleted since.
     - Undo items made by this mod before this update no longer do anything.
   Bugfixes:
     - Fixed that undoing a force delete did not restore wires in the world.

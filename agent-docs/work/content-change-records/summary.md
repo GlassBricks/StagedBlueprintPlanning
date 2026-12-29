@@ -6,8 +6,20 @@
   typed-factorio 4.10.0, which had just been published.
 - The new typings needed no other code changes.
 
+## Phase 2
+
+- Undoing a delete never refuses because of a vehicle at the same position, since it may have driven away. The TDD's
+  refusal rule read literally would refuse it. For types in `allowOverlapDifferentDirection`, `isPositionTaken` uses
+  the content's normal matching, which finds vehicles only by unit number.
+- Undo in a deleted project does nothing and shows no message. It raised an error before.
+- Only force-delete undo returns "refused". The stage-move handlers keep their own messages until phase 8, to avoid
+  showing two.
+- Until phase 5, a settings remnant counts as taking the position.
+
 ## Follow-ups
 
+- For phase 4: if a restored entity gets a new id because its old one is in use, a wire between two of its own
+  connectors would look up the old id and attach to the other entity.
 - `src/test/project/event-handlers/selection-tools.test.ts`: "force delete custom input", "force delete" and
   "staged cut" set their `onEntityForceDeleteUsed` stub after raising the event, so they rely on a stub from an earlier
   test. The first two fail when run alone; "staged cut" was not tried alone. Moving the stub above the event should

@@ -130,6 +130,8 @@ export declare const enum L_Interaction {
   EntityMovedFromStage = "bp100.interaction.entity-moved-from-stage",
   /** Entity moved back to __1__ */
   EntityMovedBackToStage = "bp100.interaction.entity-moved-back-to-stage",
+  /** Could not fully undo: the project has changed */
+  CouldNotFullyUndo = "bp100.interaction.could-not-fully-undo",
   /** Upgrading this will change the underground pair */
   CannotUpgradeUndergroundChangedPair = "bp100.interaction.cannot-upgrade-underground-changed-pair",
   /** Cannot move entity past last stage */

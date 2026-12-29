@@ -8,6 +8,7 @@ import { Constants, Prototypes } from "../../constants"
 import { getPlayerData, onPlayerDataInitSince } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
 import { Migrations } from "../../lib/migration"
+import { notifyUndoRefused } from "./notifications"
 import floor = math.floor
 
 interface UndoEntry {
@@ -36,7 +37,8 @@ export interface UndoAction {
   data: unknown
 }
 
-export type UndoFn<T> = (this: void, player: LuaPlayer, data: T) => void
+/** May return false if refused. */
+export type UndoFn<T> = (this: void, player: LuaPlayer, data: T) => boolean | void
 
 // export type UndoHandler<T> = (this: void, player: LuaPlayer, data: T) => number
 /** @noSelf */
@@ -48,7 +50,7 @@ export interface UndoHandler<T> {
   createAction(player: PlayerIndex, data: T): UndoAction
 }
 
-const undoHandlers: Record<string, (this: void, player: LuaPlayer, data: any) => void> = {}
+const undoHandlers: Record<string, UndoFn<any>> = {}
 
 export function UndoHandler<T>(name: string, fn: UndoFn<T>): UndoHandler<T> {
   if (name in undoHandlers) error(`Undo handler already registered: ${name}`)
@@ -116,10 +118,11 @@ function registerUndoLater(handlerName: string, player: LuaPlayer, data: unknown
   FutureUndoEvent([player, handlerName, data])
 }
 
-function doUndoEntry(player: LuaPlayer, entry: UndoEntry): void {
+/** Returns false if any part was refused. */
+function doUndoEntry(player: LuaPlayer, entry: UndoEntry): boolean {
   const handler = undoHandlers[entry.handlerName]
   if (!handler) error(`Undo handler not found: ${entry.handlerName}`)
-  handler(player, entry.data)
+  return handler(player, entry.data) != false
 }
 function doUndoEntryAtIndex(playerIndex: PlayerIndex, undoIndex: number): void {
   const playerData = getPlayerData(playerIndex)
@@ -129,15 +132,17 @@ function doUndoEntryAtIndex(playerIndex: PlayerIndex, undoIndex: number): void {
   playerData.nextUndoEntryIndex = undoIndex
   const player = game.get_player(playerIndex)!
   assert(player)
-  doUndoEntry(player, entry)
+  if (!doUndoEntry(player, entry)) notifyUndoRefused(player)
 }
 
 UndoHandler("_undoGroup", (player, actions: UndoAction[]) => {
   // for (const action of actions) doUndoEntry(player, action)
   // do actions in reverse
+  let refused = false
   for (const i of $range(actions.length, 1, -1)) {
-    doUndoEntry(player, actions[i - 1])
+    if (!doUndoEntry(player, actions[i - 1])) refused = true
   }
+  return !refused
 })
 
 export function onUndoReferenceBuilt(this: void, playerIndex: PlayerIndex, entity: LuaEntity): void {

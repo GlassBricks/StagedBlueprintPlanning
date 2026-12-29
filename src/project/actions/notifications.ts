@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { Color, ColorArray, LocalisedString, LuaSurface, PlayerIndex } from "factorio:runtime"
+import { Color, ColorArray, LocalisedString, LuaPlayer, LuaSurface, PlayerIndex } from "factorio:runtime"
 import { L_Game } from "../../constants"
 import { ProjectEntity } from "../../entity/ProjectEntity"
 import { assertNever } from "../../lib"
@@ -77,3 +77,11 @@ export function notifyIfMoveError(result: StageMoveResult, entity: ProjectEntity
     assertNever(result)
   }
 }
+
+export function notifyUndoRefused(player: LuaPlayer): void {
+  player.create_local_flying_text({ text: [L_Interaction.CouldNotFullyUndo], create_at_cursor: true })
+  player.play_sound({ path: "utility/cannot_build" })
+}
+
+// noinspection JSUnusedGlobalSymbols
+export const _mockable = true

@@ -19,7 +19,7 @@ repos:
 **Part 1: entity ids and deletion tags replace settings remnants**
 
 - [x] Phase 1: Tests press undo for real ✅
-- [ ] Phase 2: Force-delete undo uses a record
+- [x] Phase 2: Force-delete undo uses a record ✅
 - [ ] Phase 3: Undoing an upgrade works
 - [ ] Phase 4: Undoing a mine restores staged data — **stop for manual checks**
 - [ ] Phase 5: Settings remnants are gone
@@ -92,16 +92,16 @@ In `undo.test.ts`, undoing twice replaces the explicit `index2`, `index1`.
 - [x] `bun run test:migration` passes
 - [x] `git grep _simulateUndo src` finds nothing
 
-## Phase 2: Force-delete undo uses a record
+## Phase 2: Force-delete undo uses a record ✅
 
 The smallest use of a record from start to finish. Deletion tags need the same ids, epoch and `DeleteRecord`.
 
 ### Commits
 
-- [ ] **2a** Entity ids **[migration]**
-- [ ] **2b** Epoch **[migration]**
-- [ ] **2c** `deleteEntity` returns a `DeleteRecord`, and force-delete undo passes it to `content.undo` **[migration]**
-- [ ] **2d** One message when an undo is refused
+- [x] **2a** Entity ids **[migration]**
+- [x] **2b** Epoch **[migration]**
+- [x] **2c** `deleteEntity` returns a `DeleteRecord`, and force-delete undo passes it to `content.undo` **[migration]**
+- [x] **2d** One message when an undo is refused
 
 ### Change Outline
 
@@ -151,8 +151,8 @@ once for the whole entry, so a group shows one message.
 
 #### Automated Verification
 
-- [ ] `bun run test`
-- [ ] `bun run test:migration`
+- [x] `bun run test`
+- [x] `bun run test:migration`
 
 ## Phase 3: Undoing an upgrade works
 

@@ -8,7 +8,9 @@ import { Prototypes } from "../../constants"
 import { ProjectEntity } from "../../entity/ProjectEntity"
 import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
+import * as _notifications from "../../project/actions/notifications"
 import { getProjectPlayerData } from "../../project/player-project-data"
+import { moduleMock } from "../module-mock"
 import { pressUndo } from "../undo-util"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -18,6 +20,7 @@ const pos3 = Pos(14.5, 10.5)
 
 describe("undo-redo", () => {
   const ctx = setupEntityIntegrationTest()
+  const notifications = moduleMock(_notifications, false)
 
   function forceDelete(entities: LuaEntity[]): void {
     Events.raiseFakeEventNamed("on_player_selected_area", {
@@ -81,6 +84,29 @@ describe("undo-redo", () => {
 
       pressUndo(ctx.player)
       expect(ctx.project.content.hasEntity(entity)).toBe(false)
+      expect(notifications.notifyUndoRefused).not.toHaveBeenCalled()
+    })
+
+    test("shows a message if a stage was inserted since", () => {
+      const entity = ctx.buildEntity(3)
+      forceDelete([ctx.wp.getWorldEntity(entity, 3)!])
+      ctx.project.insertStage(2)
+
+      pressUndo(ctx.player)
+      ctx.assertEntityNotPresent(entity)
+      expect(notifications.notifyUndoRefused).toHaveBeenCalledTimes(1)
+    })
+
+    test("a group restores what it can, and shows one message for all that was refused", () => {
+      const positions = [pos, pos2, pos3]
+      const entities = positions.map((position) => ctx.buildEntity(3, { position }))
+      forceDelete(entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!))
+      const [new1, new3] = [pos, pos3].map((position) => ctx.buildEntity(3, { position }))
+
+      pressUndo(ctx.player)
+      expect(ctx.project.content.countNumEntities()).toBe(3)
+      for (const entity of [new1, entities[1], new3]) ctx.assertEntityCorrect(entity, false)
+      expect(notifications.notifyUndoRefused).toHaveBeenCalledTimes(1)
     })
 
     test("restores entity after force delete", () => {
@@ -261,6 +287,7 @@ describe("undo-redo", () => {
       ctx.assertEntityCorrect(entity1, false)
       ctx.assertEntityCorrect(entity2, false)
       ctx.assertEntityCorrect(entity3, false)
+      expect(notifications.notifyUndoRefused).not.toHaveBeenCalled()
     })
   })
 })

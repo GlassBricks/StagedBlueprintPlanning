@@ -43,7 +43,7 @@ interface LastStageChangeRecord extends ProjectEntityRecord {
 }
 
 export const undoDeleteEntity = UndoHandler<DeleteUndoData>("delete entity", (_, { actions, record }) => {
-  if (actions.valid) actions.content.undo(record)
+  if (actions.valid) return actions.content.undo(record)
 })
 
 export const undoManualStageMove = UndoHandler<StageChangeRecord>(
