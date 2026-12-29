@@ -32,6 +32,46 @@ test("counts number of entities correctly", () => {
   expect(content.countNumEntities()).toBe(0)
 })
 
+describe("entity ids", () => {
+  function addFoo(): ProjectEntity {
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+    content.addEntity(entity)
+    return entity
+  }
+
+  test("each added entity gets its own id", () => {
+    const [entity1, entity2] = [addFoo(), addFoo()]
+    expect(entity1.id).toBeAny()
+    expect(entity2.id).toBeAny()
+    expect(entity1.id).not.toBe(entity2.id)
+  })
+
+  test("a deleted entity's id is not reused", () => {
+    const entity = addFoo()
+    content.deleteEntity(entity)
+    expect(addFoo().id).not.toBe(entity.id)
+  })
+
+  test("an entity added back keeps its id", () => {
+    const entity = addFoo()
+    const { id } = entity
+    content.deleteEntity(entity)
+    content.addEntity(entity)
+    expect(entity.id).toBe(id)
+  })
+
+  test("an entity whose id is in use gets a new one", () => {
+    const existing = addFoo()
+    const { id } = existing
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+    entity.id = id
+    content.addEntity(entity)
+    expect(existing.id).toBe(id)
+    expect(entity.id).toBeAny()
+    expect(entity.id).not.toBe(id)
+  })
+})
+
 describe("findCompatible", () => {
   test("matches name and direction", () => {
     const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)

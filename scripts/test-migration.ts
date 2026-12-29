@@ -7,7 +7,7 @@ import * as path from "path"
 import { ensureFixtureSave, repoRoot, runBin } from "./migration-release.js"
 
 /** Besides the latest release: the last release before each storage change. See agent-docs/Migrations.md. */
-const olderVersions = ["2.15.0"]
+const olderVersions = ["2.15.0", "2.16.1"]
 
 async function getLatestRelease(): Promise<string> {
   const changelog = await fsp.readFile(path.join(repoRoot, "src/changelog.txt"), "utf8")
