@@ -26,7 +26,7 @@ repos:
 
 **Part 2: content rules and undo records**
 
-- [ ] Phase 6: Content enforces its rules
+- [x] Phase 6: Content enforces its rules ✅
 - [ ] Phase 7: `content.undo` reverses stage moves
 - [ ] Phase 8: Tools and GUI use records
 - [ ] Phase 9: GUI delete and exclude from blueprints are undoable
@@ -305,16 +305,16 @@ remnants in existing saves are deleted.
 
 # Part 2: Content Rules and Undo Records
 
-## Phase 6: Content enforces its rules
+## Phase 6: Content enforces its rules ✅
 
 Undoing a stage move relies on the content refusing bad moves and cleaning up staged data.
 
 ### Commits
 
-- [ ] **6a** Stage checks move into `ProjectContent`
-- [ ] **6b** `cleanUpStagedData`, used by `addEntity` **[migration]**
-- [ ] **6c** `setStagedData` replaces the two paste writes
-- [ ] **6d** Book import writes through the content
+- [x] **6a** Stage checks move into `ProjectContent`
+- [x] **6b** `cleanUpStagedData`, used by `addEntity` **[migration]**
+- [x] **6c** `setStagedData` replaces the two paste writes
+- [x] **6d** Book import writes through the content
 
 ### Change Outline
 
@@ -346,8 +346,8 @@ table next to the nil placeholder. `from-blueprint-book.test.ts` stays as it is.
 
 #### Automated Verification
 
-- [ ] `bun run test`
-- [ ] `bun run test:migration`
+- [x] `bun run test`
+- [x] `bun run test:migration`
 
 ## Phase 7: `content.undo` reverses stage moves
 

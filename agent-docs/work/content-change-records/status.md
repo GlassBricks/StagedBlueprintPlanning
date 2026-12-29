@@ -44,8 +44,21 @@
 - `onTryFixEntity` is merged into `onCleanupToolUsed`, its only caller.
 - Not tested: remnants in saves from before 2.15.0, which the migration test does not cover.
 
+## Phase 6
+
+- 6b's migration refreshes each entity it changes. Some have highlights for data that is removed. Also, the world is
+  built with `iterateValues`, which ignores a diff at the first stage, while `getValueAtStage` applies it.
+- The migration runs after 5a's, because refreshing a settings remnant would build it again.
+
 ## Follow-ups
 
+- **To decide, for 9b:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an
+  exclusion on migration, import, paste and undo of a delete. `setEntityExcludedFromBlueprints` could refuse it.
+- Discarding a stage can leave a diff at the first stage, so that the world shows the old value: seen with a space
+  platform hub with a diff at stage 2, after discarding stage 1. This was so before this work.
+- Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0. This was so before this work.
+- `trimDiffs` still uses `deepCompare`, so an edit may confuse a real empty table with the nil placeholder. Found by
+  reading the code.
 - Outside the editor, upgrading a tagged ghost before it is revived would probably be reverted to the tag's entity.
   Found by reading the code; not tested.
 - `src/test/project/event-handlers/selection-tools.test.ts`: "force delete custom input", "force delete" and
