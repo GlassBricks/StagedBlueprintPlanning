@@ -14,8 +14,6 @@ flow: tdd
 
 ## Research Question
 
-From `01-research-questions-content-and-undo.md`:
-
 1. Which rules about entities and wires does other code rely on, and where is each enforced?
 2. Does the `ContentObserver` path alone bring the world in line with a content change?
 3. What holds a `ProjectEntity` object, and for how long?
@@ -33,19 +31,17 @@ Every Factorio claim carries its source:
 
 | Mark | Source |
 | ---- | ------ |
-| **O** | Observed in-game this session: Factorio 2.1.25, headless `factorio-test`, editor controller unless stated. Scripts and raw output are in [`02-experiments/`](02-experiments/); "run1 E5" names the run and block. |
-| **P** | Earlier experiments, `agent-docs/scratch/undo-system-revision.md`, "Open Questions > Resolved". |
+| **O** | Observed in-game, headless `factorio-test`, editor controller unless stated. Everything about undoing and redoing was observed on Factorio 2.1.28 and can be rerun with [`02-undo-experiments.test.ts.txt`](02-undo-experiments.test.ts.txt). The rest was observed on 2.1.25; those scripts and outputs are in git, `02-experiments/` at commit `be6f38d6`. |
+| **P** | Observed in-game in February 2026 on Factorio 2.0, with undo and redo pressed by hand. No script or output was kept, so confirm on 2.1 where no other mark stands beside it. |
 | **B** | Factorio behaviour as understood for 2.1, not observed in a run here. Confirm in-game before relying on it. |
 | **I** | Inferred from the above, not seen directly. |
 
-Two limits apply to the **O** rows:
+One limit applies to the **O** rows (the **P** rows used real key presses for undo and redo):
 
 - Player actions were made through Lua stand-ins (`player.build_from_cursor`, `player.mine_entity`,
   `entity.rotate{by_player}`, `entity.copy_settings`, `entity.order_upgrade`). The build, mine, rotate and
-  settings paste stand-ins behave as the player's own action does (**B**); drags, planners and wires have no
-  stand-in.
-- No undo or redo was performed. Released Factorio has no script trigger
-  ([finding 9](#9-released-factorio-has-no-script-trigger-for-undo)), so the undo sequence in findings 6 and 7 is **B** plus **P**.
+  settings paste stand-ins behave as the player's own action does (**B**); drags and planners have no
+  stand-in. `player.drag_wire` may stand in for wires; it was not tried.
 
 `src/` is identical at the questions document's commit (`62e2c7e0`) and at `7db88903`.
 
@@ -72,7 +68,8 @@ other ends of its wires and destroys its world objects; the object keeps its val
 wire map. Undo records hold the object in `storage` with no purge. Re-adding the same object has no position,
 stage or project check.
 
-**Factorio's undo stack is per player, 100 items, and scriptable except for the trigger.** A script can add
+**Factorio's undo stack is per player, 100 items, and fully scriptable from 2.1.28.** A script can press undo
+and redo ([finding 9](#9-from-2128-a-script-can-undo-and-redo)), add
 `built-entity`, `removed-entity`, `upgraded-entity` and `built-tile` actions and attach tags to any action.
 Whether the item is already on the stack when the mod's handler runs depends on the action: yes for build,
 rotate, flip, tile and blueprint paste; no for mine, settings paste and planner selections. On undo, Factorio
@@ -240,10 +237,14 @@ What `undoDeleteEntity` does not do:
 - Update world wires **(I)**: `onEntityAdded` does not call `updateWires`, and `syncIngoingConnections` fires
   no `onWiresChanged`. `addNewEntity` calls `saveWireConnections` afterwards (PA:157); re-add does not.
 
-The other four undo records (`undo-records.ts:43-81`) go through `findCompatibleEntityForUndo` (PA:833-842):
-nil when `!actions.valid`; the same object when it is still a member; otherwise a compatible entity with equal
-`firstStage` and `deepCompare`-equal `firstValue`. They then run the normal `trySetFirstStage` /
-`trySetLastStage` checks.
+Only five actions register a mod undo: force delete, manual stage move, send to stage, bring to stage, and last
+stage change. A selection tool joins its entities' records into one `_undoGroup` entry (`undo.ts:96-109`).
+Settings, wire, stage-diff and paste changes register none.
+
+The four records other than `undoDeleteEntity` (`undo-records.ts:43-81`) go through
+`findCompatibleEntityForUndo` (PA:833-842): nil when `!actions.valid`; the same object when it is still a
+member; otherwise a compatible entity with equal `firstStage` and `deepCompare`-equal `firstValue`. They then
+run the normal `trySetFirstStage` / `trySetLastStage` checks.
 
 Identity and membership:
 
@@ -272,26 +273,39 @@ All rows are for the editor controller. "Required" means the typings give `playe
 
 | Player action | Events the mod handles | `player_index` | Undo actions Factorio creates | On the stack when the handler runs? |
 | ------------- | ---------------------- | -------------- | ----------------------------- | ----------------------------------- |
-| Build by hand, including over a ghost | `on_pre_build` EH `build-events.ts:62`; `on_built_entity` :167 | required | One new item per build: `built-entity`; `removed-entity` for conflicting ghosts (**B**) | `on_pre_build`: no. `on_built_entity`: **yes** (**O** run1 E5, run2 R5; **B**) |
+| Build by hand, including over a ghost | `on_pre_build` EH `build-events.ts:62`; `on_built_entity` :167 | required | One new item per build: `built-entity`; `removed-entity` for conflicting ghosts (**B**) | `on_pre_build`: no. `on_built_entity`: **yes** (**O**; **B**) |
 | Drag-build (belts, pipes) | Same two, once per placed entity | required | The drag's later steps merge into the first step's item. Electric poles: a new item per pole | `on_built_entity`: yes, the item holds the drag so far (**B**) |
 | Rail planner | `on_built_entity` per rail, no `on_pre_build` | required | One item per planner action | **No**: pushed after all rails are built (**B**) |
-| Mine | `on_pre_player_mined_item` `build-events.ts:104`; `on_player_mined_entity` :151 | required | One new item per mined entity: `removed-entity` | **No**: pushed after `on_player_mined_item` (**O** run1 E5; **B**) |
-| Rotate | `on_player_rotated_entity` EH `entity-events.ts:62` | required | New item per keypress: `rotated-entity` | **Yes** (**O** run1 E5; **B**) |
+| Mine | `on_pre_player_mined_item` `build-events.ts:104`; `on_player_mined_entity` :151 | required | One new item per mined entity: `removed-entity` | **No**: pushed after `on_player_mined_item` (**O**; **B**) |
+| Rotate | `on_player_rotated_entity` EH `entity-events.ts:62` | required | New item per keypress: `rotated-entity` | **Yes** (**O**; **B**) |
 | Flip | `on_player_flipped_entity` `entity-events.ts:60` | required | New item: `rotated-entity`; there is no flip type | Yes (**B**) |
-| Fast replace by building over | `on_pre_build`, `on_pre_player_mined_item`, `on_player_mined_entity`, `on_built_entity` | required | One item `[removed-entity old, built-entity new]`; no `upgraded-entity` | Mined events: no. `on_built_entity`: **yes**, both actions (**O** run2 R5; **B**) |
+| Fast replace by building over | `on_pre_build`, `on_pre_player_mined_item`, `on_player_mined_entity`, `on_built_entity` | required | One item `[removed-entity old, built-entity new]`; no `upgraded-entity` | Mined events: no. `on_built_entity`: **yes**, both actions (**O**; **B**) |
 | Upgrade planner, one entity or an area (editor instant upgrade) | `on_player_mined_entity` with no pre-mined event, then `on_built_entity`. Other controllers: `on_marked_for_upgrade` `entity-events.ts:64` | mined, built: required. marked: optional | One item per selection: `upgraded-entity` per entity | **No**: pushed after the whole selection (**B**). Not observed: `order_upgrade{player}` writes straight into a same-tick top item, so it does not stand in for the planner |
-| Settings paste | `on_entity_settings_pasted` `entity-events.ts:53` | required | New item per destination: `copy-entity-settings` | **No**, in both the pre and post event (**O** run1 E5; **B**) |
+| Settings paste | `on_entity_settings_pasted` `entity-events.ts:53` | required | New item per destination: `copy-entity-settings` | **No**, in both the pre and post event (**O**; **B**) |
 | Wire add and remove | No wire events exist. Custom inputs `bp100_build` EH `wire-events.ts:35` and `bp100_remove-pole-cables` :41 mark the entity; `on_selected_entity_changed` :44 saves its wires | required | New item per click: `wire-added` / `wire-removed` (**B**) | At the custom input: not determined. At `on_selected_entity_changed`, when the mod writes content: yes, and other items may sit above it **(I)** |
-| Blueprint paste | `on_pre_build` (blueprint branch) `build-events.ts:66-70`; `on_built_entity` per new entity; `on_blueprint_settings_pasted` :52 per existing entity | pre-build, built: required. settings pasted: optional | One new item per stamp, never merged: `built-entity` per new entity; `copy-entity-settings`, `rotated-entity`, `upgraded-modules` for existing ones; `upgraded-entity` only in super-forced mode | `on_pre_build`: no. `on_built_entity` and `on_blueprint_settings_pasted`: **yes**, all actions present (**P**; **O** run1 E5; **B**). Exception: a super-forced instant upgrade raises its `on_built_entity` before the push (**B**) |
-| Deconstruction planner over an area | Editor instant deconstruction: `script_raised_destroy` `entity-events.ts:26` per entity. Other controllers: nothing until the entity is removed | none on `script_raised_destroy` | One item per selection: `removed-entity` per entity | Per-entity events: no. `on_player_deconstructed_area`: yes (**B**). `deconstruct_area{player}`: item added after the events (**O** run1 E5) |
+| Blueprint paste | `on_pre_build` (blueprint branch) `build-events.ts:66-70`; `on_built_entity` per new entity; `on_blueprint_settings_pasted` :52 per existing entity | pre-build, built: required. settings pasted: optional | One new item per stamp, never merged: `built-entity` per new entity; `copy-entity-settings`, `rotated-entity`, `upgraded-modules` for existing ones; `upgraded-entity` only in super-forced mode | `on_pre_build`: no. `on_built_entity` and `on_blueprint_settings_pasted`: **yes**, all actions present (**P**; **O**; **B**). Exception: a super-forced instant upgrade raises its `on_built_entity` before the push (**B**) |
+| Deconstruction planner over an area | Editor instant deconstruction: `script_raised_destroy` `entity-events.ts:26` per entity. Other controllers: nothing until the entity is removed | none on `script_raised_destroy` | One item per selection: `removed-entity` per entity | Per-entity events: no. `on_player_deconstructed_area`: yes (**B**). `deconstruct_area{player}`: item added after the events (**O**) |
 | Mod selection tools: `bp100_cleanup-tool`, `-stage-move-tool`, `-stage-deconstruct-tool`, `-staged-copy-tool`, `-staged-cut-tool`, `-force-delete-tool`, `-exclude-from-blueprints-tool` | `on_player_*selected_area` through `src/lib/selection-tool.ts:35-40` | required | **None** (**B**) | Nothing to find. The mod then adds its own item (finding 8) |
 | `bp100_filtered-stage-move-tool`, a deconstruction item | `on_marked_for_deconstruction` EH `selection-tools.ts:206`; `on_player_deconstructed_area` :227 | marked: optional, and the handler returns without it. area: required | As a deconstruction planner: one `removed-entity` item per selection **(B, I)** | Per-entity: no. Area event: yes **(B)** |
 | Edit in the mod's entity GUI (`ui/opened-entity.tsx`) | `on_gui_click` handlers | required | None | Nothing to find |
 | Edit in a vanilla entity GUI | `on_gui_closed` `entity-events.ts:54` | required | None (**B**) | Nothing to find |
-| Tile build | `on_player_built_tile` `tiles/tile-events.ts:47` | required | One item per build action: `built-tile` per tile | Yes (**O** run1 E5; **B**) |
+| Tile build | `on_player_built_tile` `tiles/tile-events.ts:47` | required | One item per build action: `built-tile` per tile | Yes (**O**; **B**) |
+
+Mining a project entity at a stage after its first leaves **no** undo item (**O**). Probably because the mod
+rebuilds the entity in the handler, so the action is no longer valid when Factorio pushes it **(I)**.
 
 In the editor a pasted blueprint's entities start as ghosts and are revived one at a time: at the first
-`on_built_entity` the other actions' `target.name` still read `entity-ghost` (**O** run1 E5).
+`on_built_entity` the other actions' `target.name` still read `entity-ghost` (**O**).
+
+Tagging or extending a paste's undo item from `on_built_entity` (**P**):
+
+- The item already holds every action at the first `on_built_entity`, so its last action is not the one for the
+  current entity. Tagging `item.length` each time overwrote one tag three times in a three-entity paste. The
+  action's `target.position` can identify the entity **(I)**; this was not tried.
+- `create_entity{player, undo_index = 1}` in the handler adds its action to the paste's item. One undo then
+  reverses the paste and the added entity together, and the added action's tags reach `on_undo_applied`.
+- Outside the editor, without construction robots, the paste leaves ghosts. Undo removed those ghosts but only
+  marked the script-made real entity for deconstruction; redo cancelled the mark.
 
 How the mod tells the events of one action apart (EH `shared-state.ts:12-22`, `build-events.ts:62-231`,
 `blueprint-paste.ts:20-81`):
@@ -329,20 +343,22 @@ and `toBeFastReplaced` are empty. Tests drive actions with real API calls (`play
 ### 5. Actions hold live entity references, and "automatic" placement means the top item if it was made this tick
 
 A `built-entity` action stores a reference to the entity, not a copy. Its `target` is read from the live entity
-each time (**O** run2 R2: it showed a recipe and filter set after the build). A `removed-entity` action stores
+each time (**O**: it showed a recipe and filter set after the build). A `removed-entity` action stores
 a copy: settings, module requests as `insert_plan`, wires to live entities, a train schedule, and a ghost's
-tags. It does not store inventory contents (**O** run2 R2; **B**).
+tags. It does not store inventory contents (**O**; **B**).
 
 | What happens to the entity | The action afterwards |
 | -------------------------- | --------------------- |
-| Revived from a ghost, upgraded, fast-replaced, died into a ghost | Follows the entity (revive: **O** run1 E5; the rest **B**) |
-| Teleported | Still targeted (**B**) |
-| Destroyed with `{player}`, so a `removed-entity` is recorded | Keeps `target`, loses `surface_index` (**O** run1 E1, run2 R2) |
-| Destroyed by script without a player, or its surface is deleted | Stays in the item as `{type, tags}` only: invalid (**O** run2 R6, run3 R7) |
+| Revived from a ghost, upgraded, fast-replaced, died into a ghost | Follows the entity (revive: **O**; the rest **B**) |
+| Fast-replaced by a script call without `player` | Invalid (**O**) |
+| Destroyed by an undo, then rebuilt by a later undo or redo | Valid again (**O**) |
+| Teleported | Still targeted, at the new position (**O**) |
+| Destroyed with `{player}`, so a `removed-entity` is recorded | Keeps `target`, loses `surface_index` (**O**) |
+| Destroyed by script without a player, or its surface is deleted | Stays in the item as `{type, tags}` only: invalid (**O**) |
 
-`get_undo_item_count` counts invalid and empty items (**O** run1 E4, run2 R6).
+`get_undo_item_count` counts invalid and empty items (**O**).
 
-Where a script-made action goes (**O** run1 E1, run2 R3; **B**):
+Where a script-made action goes (**O**; **B**):
 
 | `player` | `undo_index` | Result |
 | -------- | ------------ | ------ |
@@ -352,12 +368,12 @@ Where a script-made action goes (**O** run1 E1, run2 R3; **B**):
 | set | `n >= 1` | The n-th most recent item, 1 being the top. Beyond the count: error `undo_index out of bounds: n > count` |
 
 `entity.rotate{by_player}`, `entity.copy_settings(src, by_player)`, `player.mine_entity` and
-`player.build_from_cursor` always start a new item (**O** run2 R3).
+`player.build_from_cursor` always start a new item (**O**).
 
 ### 6. Undo pops the item, applies its actions in reverse, pushes a new inverse item, then raises `on_undo_applied`
 
-Redo is the same with the stacks swapped. **P** observed the event order for a build and a blueprint paste; the
-rest is **B**. What a mod sees when the player undoes:
+Redo is the same with the stacks swapped. The sequence, the example and the table of stack tops below are
+**O**. What a mod sees when the player undoes:
 
 ```text
 1. The newest valid item leaves the undo stack. Invalid and empty items above it are dropped.
@@ -378,24 +394,26 @@ Example for an item `[a1, a2, a3]`: echo events of a3, then a2, then a1; the red
 | Echo events of a redo | Unchanged | Next redo item |
 | `on_redo_applied` | The new inverse item, stamped with this tick | Next redo item |
 
-A script call with `player` and no `undo_index` therefore behaves differently by moment **(I from B)**: in an
-echo event of an undo it starts a new item and clears the redo stack; in `on_redo_applied` it writes into the
-item that was just redone.
+A script call with `player` and no `undo_index` therefore behaves differently by moment (**O**): in an echo
+event of an undo, or in `on_undo_applied`, it starts a new item and clears the redo stack; in
+`on_redo_applied` it writes into the item that was just redone. A handler can tag the new inverse item:
+`set_redo_tag` in `on_undo_applied`, `set_undo_tag` in `on_redo_applied` (**O**).
 
 What each action type does when undone. No echo event carries `mod_name`; `on_undo_applied` and
 `on_redo_applied` carry `player_index` and `actions` only (**B**).
 
 | Action undone | Editor (instant) | Other controllers | Inverse action |
 | ------------- | ---------------- | ----------------- | -------------- |
-| `built-entity` | `script_raised_destroy {entity}`, **no `player_index`**; entity destroyed (**P**; **B**) | `on_marked_for_deconstruction {player_index}`; entity stays, marked. Ghost target: `on_pre_ghost_deconstructed`, then destroyed (**P**; **B**) | `removed-entity` |
-| `removed-entity` | A ghost is made and silently revived: `on_built_entity {player_index, entity = real entity, tags = the action's tags}` (**P**; **B**). If the removed entity was itself a ghost, it stays a ghost (finding 10) | Entity still marked: `on_cancelled_deconstruction {player_index}`. Entity gone: `on_built_entity {entity = ghost, tags = the action's tags}` | `built-entity` |
-| `upgraded-entity` | `on_player_mined_entity` with no pre-mined event, then `on_built_entity`, both with `player_index` (**B**) | `on_marked_for_upgrade` or `on_cancelled_upgrade` | `upgraded-entity` |
-| `rotated-entity` | `on_player_rotated_entity {player_index}` (**B**) | Same | `rotated-entity` |
-| `copy-entity-settings` | **No event found** (**B**) | Same | `copy-entity-settings` |
+| `built-entity` | `script_raised_destroy {entity}`, **no `player_index`**; entity destroyed (**O**) | `on_marked_for_deconstruction {player_index}`; entity stays, marked (**P**; **O**, god). Ghost target: `on_pre_ghost_deconstructed`, then destroyed (**O**, god) | `removed-entity` |
+| `removed-entity` | A ghost is made and silently revived: `on_built_entity {player_index, entity = real entity, tags = the action's tags}` (**O**). If the removed entity was itself a ghost, it stays a ghost (finding 10) | Entity still marked: `on_cancelled_deconstruction {player_index}`. Entity gone: `on_built_entity {entity = ghost, tags = the action's tags}` (**O**, god) | `built-entity` |
+| `upgraded-entity` | `on_player_mined_entity` with no pre-mined event, then `on_built_entity`, both with `player_index` (**O**) | `on_marked_for_upgrade` or `on_cancelled_upgrade` | `upgraded-entity` |
+| `rotated-entity` | `on_player_rotated_entity {player_index}` (**O**) | Same | `rotated-entity` |
+| `copy-entity-settings` | **No event** (**O**) | Same | `copy-entity-settings` |
 | `wire-added`, `wire-removed` | **No event**: Factorio has no wire events (**B**) | Same | The opposite |
-| `built-tile`, `removed-tile` | Makes a tile proxy or tile ghost; whether the editor applies it at once was not determined (**B**) | `on_built_entity` for a tile ghost | Tile actions |
+| `built-tile`, `removed-tile` | Hand-built concrete (**O**): undo restores the old tile at once, with `script_raised_destroy` for a `deconstructible-tile-proxy`. Redo raises `on_built_entity` for a `tile-ghost` and leaves the ghost: the tile is not built | `on_built_entity` for a tile ghost | Tile actions |
 
-`actions` in the event and the item on the other stack do not line up by index (**B**; the last line is **I**):
+`actions` in the event and the item on the other stack do not line up by index (invalid actions and reversed
+order **O**; the last line is **I**):
 
 - `actions` lists the undone item's actions in forward order, as they were before applying. Invalid actions are
   left out, though `get_undo_item` still returns them as `{type, tags}`.
@@ -403,23 +421,23 @@ What each action type does when undone. No echo event carries `mod_name`; `on_un
 - The inverse item is new. Inverses are appended in reverse order, and an action can add zero, one or several.
 - `inverse[j]` matches `actions[n - 1 - j]` only when every action is valid, succeeds, and adds one inverse.
 
-Tags are not copied to the inverse item (**P**; **B**); a ghost target is the exception
+Tags are not copied to the inverse item (**O**); a ghost target is the exception
 ([finding 10](#10-a-ghost-anchor-survives-undo-and-redo-as-long-as-the-restored-ghost-is-kept)). One path does
 move them: a `removed-entity` action's tags become the `tags` of the `on_built_entity` raised when it is undone,
-and the tags of the restored ghost (**B**). The mod reads `e.tags.bp100` in that event (`build-events.ts:190`).
+and the tags of the restored ghost (**O**). The mod reads `e.tags.bp100` in that event (`build-events.ts:190`).
 
-When the world no longer matches (all **B** unless marked):
+When the world no longer matches:
 
 | Situation | What Factorio does |
 | --------- | ------------------ |
-| An action's target is gone | The action is invalid: left out of `actions`, not applied |
-| No action of the item is valid, or the item is empty | The item is dropped silently, with no event and nothing pushed. The same key press goes on to the next valid item |
-| `removed-entity` and the position is now blocked | Buildability check fails; the action is skipped and adds no inverse |
-| Target belongs to another force | `built-entity`: nothing happens but it counts as applied. Others: skipped |
-| Every valid action fails | The item is used up, nothing is pushed on the other stack, `on_undo_applied` still fires |
-| The item's first valid action is on a surface the player is not viewing, or the item was added more than a minute before the last item undone (before now, when none was undone since) | A real Ctrl+Z asks the player to confirm first. Each stage of a project is its own surface |
-| Surface deleted | Items stay, with invalid actions (**O** run2 R6) |
-| Player changes force | Both stacks are cleared |
+| An action's target is gone | The action is invalid: left out of `actions`, not applied (**O**) |
+| No action of the item is valid, or the item is empty | The item is dropped silently, with no event and nothing pushed. The same key press goes on to the next valid item (**O**) |
+| `removed-entity` and the position is now blocked | Buildability check fails; the action is skipped and adds no inverse (**O**) |
+| Target belongs to another force | `built-entity`: nothing happens but it counts as applied. Others: skipped (**B**) |
+| Every valid action fails | The item is used up, nothing is pushed on the other stack, `on_undo_applied` still fires (**O**) |
+| The item's first valid action is on a surface the player is not viewing, or the item was added more than a minute before the last item undone (before now, when none was undone since) | A real Ctrl+Z asks the player to confirm first (**B**). `undo()` does not ask, and works from another stage (**O**). Each stage of a project is its own surface |
+| Surface deleted | Items stay, with invalid actions (**O**) |
+| Player changes force | Both stacks are cleared (**B**) |
 
 ### 7. The mod has no `on_undo_applied` handler: echo events run through the same handlers as live actions
 
@@ -427,8 +445,8 @@ When the world no longer matches (all **B** unless marked):
 inner name `bp100_undo-reference` in `on_built_entity` (`build-events.ts:171-174`). `mod_name` checks only skip
 the mod's own raises (`entity-events.ts:20, 27`).
 
-Combining finding 6 with the handlers gives what a vanilla undo does to a project today. Every row is **I**:
-none was run.
+Combining finding 6 with the handlers gives what a vanilla undo does to a project today. The editor rows for a
+build, a mine, an upgrade, a rotate at the first stage and the mod's own item are **O**; the rest is **I**.
 
 | Echo event | Handler | Effect on the project |
 | ---------- | ------- | --------------------- |
@@ -447,26 +465,32 @@ it (PA:91-93, 844-850).
 
 ### 8. A script can add entity and tile actions and tag any action; a table with many non-sequence keys is slow to write
 
-Calls that record an action when given `player` (**O** runs 1-3; **B**):
+A script cannot add an action without a real entity or tile operation, and cannot change an action's own data.
+`LuaUndoRedoStack` (`typed-factorio/runtime/generated/classes.d.ts:39473`) only reads items, removes items or
+actions, and gets, sets or removes tags; 2.1.28 adds `undo` and `redo` (finding 9). The action types
+(`concepts.d.ts:4294`) are `built-entity`, `removed-entity`, `upgraded-entity`, `upgraded-modules`,
+`rotated-entity`, `copy-entity-settings`, `wire-added`, `wire-removed`, `built-tile` and `removed-tile`.
+
+Calls that record an action when given `player` (**O**; **B**):
 
 | Call | Action | Events at the call (editor) |
 | ---- | ------ | --------------------------- |
 | `surface.create_entity{player, undo_index}` | `built-entity` | None unless `raise_built` |
 | `entity.destroy{player, undo_index}` | `removed-entity` | None unless `raise_destroy` |
-| `entity.order_deconstruction(force, player, undo_index)` | `removed-entity`, added after the event | `script_raised_destroy`, no `player_index`; the entity is destroyed at once. God controller: `on_marked_for_deconstruction {player_index}`, entity marked (**O** run2 R4) |
+| `entity.order_deconstruction(force, player, undo_index)` | `removed-entity`, added after the event | `script_raised_destroy`, no `player_index`; the entity is destroyed at once. God controller: `on_marked_for_deconstruction {player_index}`, entity marked (**O**) |
 | `entity.order_upgrade{player, undo_index}` | `upgraded-entity` | `on_player_mined_entity`, `on_built_entity` |
 | `surface.set_tiles(tiles, ..., player, undo_index)` | `built-tile` per changed tile | None unless `raise_event` |
-| `surface.deconstruct_area{player}` / `cancel_deconstruct_area{player}` | `removed-entity` / `built-entity` per entity (**O** run1 E5; cancel in the god controller, run3 R8) | `script_raised_destroy` / `on_cancelled_deconstruction` |
-| `create_entity{fast_replace = true, player}` | `[removed-entity old, built-entity new]` (**O** run2 R5) | The mined events, with `player_index` |
+| `surface.deconstruct_area{player}` / `cancel_deconstruct_area{player}` | `removed-entity` / `built-entity` per entity (**O**; cancel in the god controller) | `script_raised_destroy` / `on_cancelled_deconstruction` |
+| `create_entity{fast_replace = true, player}` | `[removed-entity old, built-entity new]` (**O**) | The mined events, with `player_index` |
 
-Calls that record nothing: `entity.cancel_deconstruction(force, player)` (**O** run2 R4), wire connector
-`connect_to` / `disconnect_from`, which also raise no event (**O** run1 E5), `revive`, `clone`, and any script
-write to an entity setting (**O** run2 R5; **B**).
+Calls that record nothing: `entity.cancel_deconstruction(force, player)` (**O**), wire connector
+`connect_to` / `disconnect_from`, which also raise no event (**O**), `revive`, `clone`, and any script
+write to an entity setting (**O**; **B**).
 
-Undoing and redoing these is as in finding 6. A real undo also shows the player the usual flying text
+Undoing and redoing these is as in finding 6 (**O** for create, destroy and upgrade). A real undo also shows the player the usual flying text
 (**B**).
 
-Which entities a script can record an action for (**O** run2 R1; reasons **B**):
+Which entities a script can record an action for (**O**; reasons **B**):
 
 | Entity | `create_entity{player}` | `destroy{player}` | Reason |
 | ------ | ----------------------- | ----------------- | ------ |
@@ -478,12 +502,12 @@ Which entities a script can record an action for (**O** run2 R1; reasons **B**):
 | `big-rock`, `fish` | `built-entity` | nothing; the built action goes invalid | No item places them |
 | `set_tiles` with `player` | `built-tile` | n/a | Valid while the surface exists (**B**) |
 
-What the mod's own undo leaves on Factorio's stack today (**O** run3 R7): `registerUndo` (`undo.ts:65-84`)
+What the mod's own undo leaves on Factorio's stack today (**O**): `registerUndo` (`undo.ts:65-84`)
 creates an `entity-ghost` of `bp100_undo-reference` at `[index, 0]` on the player's surface and mines it with
 `player.mine_entity`. Each registration adds one item, `[removed-entity bp100_undo-reference@index,0]`. The
 world entities the mod creates on other stages add nothing, because those calls pass no player.
 
-Tag round trips (**O** run1 E2). Each action has its own named tags.
+Tag round trips (**O**). Each action has its own named tags.
 
 | Value written | Value read back |
 | ------------- | --------------- |
@@ -501,7 +525,7 @@ Tag round trips (**O** run1 E2). Each action has its own named tags.
 Tag names can hold `:`, `.`, spaces and non-ASCII. A read returns a copy. `get_undo_tag` of a missing name is
 nil; `get_undo_tags` of an action with no tags is nil, not `{}` (**P**; **B**).
 
-Cost, headless on this machine (**O** run1 E3-E4, run5):
+Cost, headless on this machine (**O**):
 
 | Tag value | `set_undo_tag` | `get_undo_tag` |
 | --------- | -------------- | -------------- |
@@ -524,42 +548,44 @@ Lists cost linear time; one table with k non-sequence keys costs about k² to wr
 
 Stack limits:
 
-- 100 items per stack; a new item drops the oldest (**O** run1 E4; **B**). No limit on actions per item
+- 100 items per stack; a new item drops the oldest (**O**; **B**). No limit on actions per item
   was found; 5,000 worked.
-- One undo stack and one redo stack per player. An item can span surfaces. Both stacks, with tags, are saved in
-  the map (**B**).
-- Removing an item's last action leaves an empty item that still counts (**O** run1 E4). It still answers to
+- One undo stack and one redo stack per player. Both stacks, with tags, are saved in the map (**B**).
+- One item can span surfaces and mix create and destroy actions. Undo and redo raise all of its echo events in one
+  tick, and each action keeps its own tags (**P**).
+- Removing an item's last action leaves an empty item that still counts (**O**). It still answers to
   `undo_index = 1`, and undo skips it (**B**).
-- The redo stack is cleared by any new undo item whatever made it, script calls included, and by a merge into
-  the top item during a drag (**B**). Writing into an existing item (`undo_index >= 1`, or the automatic
-  same-tick case) does not clear redo (**B**, finding 11). Pushing the inverse item during undo or redo does not
+- The redo stack is cleared by any new undo item whatever made it, script calls included (**O**), and by a merge
+  into the top item during a drag (**B**). Writing into an existing item (`undo_index >= 1`, or the automatic
+  same-tick case) does not clear redo (**O**, finding 11). Pushing the inverse item during undo or redo does not
   clear the other stack (**B**).
 
-### 9. Released Factorio has no script trigger for undo
+### 9. From 2.1.28 a script can undo and redo
 
-On 2.1.25 (**O** run1 E6): `LuaPlayer` and `LuaUndoRedoStack` have no `undo` or `redo`; `game.simulation` is
-nil in a normal game; `script.raise_event(defines.events.on_undo_applied, ...)` errors with "can't be raised
-through script". A real undo comes only from the player's input (**B**). A custom input linked to `undo` only
-notifies mods, and `factorio-test` has no input helper.
+```ts
+player.undo_redo_stack.undo(): boolean     // raises on_undo_applied
+player.undo_redo_stack.redo(): boolean     // raises on_redo_applied
+```
 
-[`02-experiments/run4-real-undo.test.ts.txt`](02-experiments/run4-real-undo.test.ts.txt) holds undo and redo
-experiments for findings 6 and 7. It has given no results: it needs a Factorio version in which a script can
-trigger undo.
+- They act "as if the player used undo", without the sound or the confirmation for old items (API docs). All
+  events are raised before the call returns (**O**).
+- They return whether an action was applied. When every valid action fails, `on_undo_applied` still fires but the
+  call returns false (**O**).
+- They work headless under `factorio-test`, in the tick the item was made (**O**).
+- typed-factorio 4.9.0, the latest release, describes 2.1.25 and lacks both. Declare them until it catches up, as
+  the experiment script does.
+- Before 2.1.28 there was no trigger, so today's tests call `_simulateUndo` (`undo.ts:158`). It runs the mod's
+  undo record directly and skips Factorio's stack, the undo-reference ghost and `on_built_entity`.
 
-Stand-ins on released Factorio:
-
-| Stand-in | What it skips |
-| -------- | ------------- |
-| `_simulateUndo` (`undo.ts:158`), which today's tests use | Factorio's stack, the undo-reference ghost and `on_built_entity`: it calls the mod's undo record directly |
-| Hand-built: read `get_undo_item(1)`, make the world changes by script, `remove_undo_item(1)`, call the mod's handler with `{player_index, actions}` | Factorio's own effects and event order, the inverse item, the tag hand-off to restored ghosts, the filtering of invalid actions |
+Still without a script stand-in: dragging with a planner or selection tool, vanilla cut, belt drags, and the
+confirmation prompt.
 
 ### 10. A ghost anchor survives undo and redo as long as the restored ghost is kept
 
-Findings 10 to 14 are follow-up lookups made while revising the TDD. Findings 10 to 13 are **B** unless marked;
-none was run in-game.
+Findings 10 to 14 are follow-up lookups made while revising the TDD. Findings 10 to 13 are **B** unless marked.
 
 Finding 10 corrects finding 6 in two places: a `removed-entity` whose target was a ghost comes back as a ghost
-in every controller, and its tags do reach the redo side, through the ghost.
+in every controller, and its tags do reach the redo side, through the ghost. The cycle below is **O**.
 
 ```text
 script: ghost.destroy{player, undo_index}
@@ -579,11 +605,20 @@ redo
   alike.
 - The inverse item is pushed only if it is still valid after every action has applied. If a handler destroys G'
   inside `on_built_entity`, as `onUndoReferenceBuilt` does today (`src/project/actions/undo.ts:146-156`), nothing
-  is pushed to the redo stack. This answers open question 4.
+  is pushed to the redo stack (**O**).
 - The cycle has no limit **(I)**.
+- **A `[built-entity, removed-entity]` pair for one ghost needs no kept ghost** (**O**). Make it with
+  `create_entity{player, undo_index = 0}`, `ghost.destroy{player, undo_index = 1}`, and tag action 2. Every undo
+  and every redo raises `on_built_entity` with the tags; Factorio then removes the ghost itself, and the tags are
+  on the new inverse item. Observed with `simple-entity-with-owner`. With `bp100_undo-reference`, today's handler
+  destroys the ghost first, which was not tried.
+- The same pair on a real entity, with instant deconstruction, raises `on_built_entity` and then
+  `script_raised_destroy` on every undo and every redo, and leaves no entity (**P**).
 - Restoring checks buildability as a blueprint ghost. An equal entity at the same position fails that check.
   `bp100_undo-reference` has no `collision_box`, and zero-size boxes never collide, so identical ghosts can share
-  a position **(I)**. Whether a tile check can reject a zero box was not determined.
+  a position **(I)**. It is
+  restored at every position tried, ungenerated chunks included; `simple-entity-with-owner`, which has a collision
+  box, was refused at some of the same positions (**O**, cause not determined).
 - A failed check consumes the action and adds no inverse. The action still appears in `on_undo_applied.actions`.
 - The player sees flying text on every undo and redo: "Undo deconstruction of <entity name>". There are no
   alerts.
@@ -592,7 +627,7 @@ redo
 
 - `undo_index = n >= 1` appends at the end of item n's actions. n counts from the top over all items, valid or
   not. It reaches the undo stack only.
-- Appending does not clear the redo stack or change the item's age; only a new item does. An append is not
+- Appending does not clear the redo stack (**O**) or change the item's age; only a new item does. An append is not
   validity-checked, unlike a new item.
 - `remove_undo_action(i, a)` erases one action and later actions shift down. An emptied item stays and still
   counts. `remove_undo_item(i)` erases the item. The redo versions match. Neither has other side effects.
@@ -666,7 +701,8 @@ Key files, not exhaustive.
 
 - `src/test/entity/`, `src/test/project/`, `src/test/project/event-handlers/`, `src/test/integration/` (helpers: `integration-test-util.ts`, `Project-mock.ts`, `_test-setup.ts`)
 
-**Experiments**: [`02-experiments/`](02-experiments/), runs 1-5, each a script and its output.
+**Experiments**: [`02-undo-experiments.test.ts.txt`](02-undo-experiments.test.ts.txt). Its header says how to run it
+and add to it.
 
 ## Architecture Documentation
 
@@ -687,16 +723,9 @@ Factorio event
 
 ## Open Questions
 
-1. **The undo and redo sequence was not observed this session.** Findings 6 and 7 rest on **B** and the earlier
-   experiments. `run4-real-undo.test.ts.txt` covers them once a script can trigger undo; until then, check by
-   hand.
-2. **Does the custom input `bp100_build` fire before or after the wire item is on the stack?** Not determined.
-3. **What does `bp100_filtered-stage-move-tool` do in the editor with instant deconstruction?** The
+1. **Does the custom input `bp100_build` fire before or after the wire item is on the stack?** Not determined.
+2. **What does `bp100_filtered-stage-move-tool` do in the editor with instant deconstruction?** The
    editor is understood to raise `script_raised_destroy` and destroy the entity instead of raising
    `on_marked_for_deconstruction`, which is the event the tool's handler listens to. Its tests use fake events.
-4. **Does a redo of the mod's undo-reference item do anything?** Answered in finding 10 (**B**): the mod
-   destroys the restored ghost in its handler, so no redo item is pushed. Not observed in-game.
-5. **Tile undo in the editor**: whether the tile proxy or ghost made by undoing a tile action is applied at
-   once, and which events follow. Not determined.
-6. **Real planner and drag gestures** (deconstruction planner, upgrade planner, belt drag, wires) were not
+3. **Real planner and drag gestures** (deconstruction planner, upgrade planner, belt drag, wires) were not
    observed; their rows in finding 4 are **B**.

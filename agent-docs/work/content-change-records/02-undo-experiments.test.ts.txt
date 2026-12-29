@@ -1,0 +1,386 @@
+// Undo and redo experiments behind 02-research-content-and-undo.md. Needs Factorio >= 2.1.28.
+//
+//   cp <this file> src/test/zz-undo-exp.test.ts
+//   bunx tstl && bunx factorio-test run "zz undo"
+//   cat factorio-test-data-dir/script-output/undo-exp.txt
+//   rm src/test/zz-undo-exp*
+//
+// To add an experiment: set up the world, then call steps("label", "uru") to undo, redo, undo. Every event
+// and both stack tops are logged.
+import { LuaEntity, LuaForce, LuaPlayer, LuaSurface, OnObjectDestroyedEvent, UndoRedoAction } from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { Events } from "../lib"
+import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration/integration-test-util"
+
+// typed-factorio 4.9.0 describes 2.1.25, which has neither method
+declare module "factorio:runtime" {
+  interface LuaUndoRedoStack {
+    undo(): boolean
+    redo(): boolean
+  }
+}
+
+const FILE = "undo-exp.txt"
+const DELETED = "bp100Deleted"
+const LOGGED = [
+  "on_built_entity",
+  "on_player_mined_entity",
+  "on_player_rotated_entity",
+  "on_player_built_tile",
+  "on_marked_for_deconstruction",
+  "on_cancelled_deconstruction",
+  "on_pre_ghost_deconstructed",
+  "script_raised_destroy",
+  "on_undo_applied",
+  "on_redo_applied",
+] as const
+
+let player: LuaPlayer
+let surface: LuaSurface
+let hook: ((name: string) => void) | nil
+
+const out = (line: string) => helpers.write_file(FILE, line + "\n", true)
+
+function brief(actions: UndoRedoAction[]): string {
+  return actions
+    .map((a) => {
+      const target = "target" in a ? `${a.target?.name}@${serpent.line(a.target?.position)}` : ""
+      return `${a.type} ${target}${a.tags ? ` tags=${serpent.line(a.tags)}` : ""}`
+    })
+    .join(" | ")
+}
+function stacks(): string {
+  const s = player.undo_redo_stack
+  const [undos, redos] = [s.get_undo_item_count(), s.get_redo_item_count()]
+  return `undo#${undos} [${undos > 0 ? brief(s.get_undo_item(1)) : ""}]  redo#${redos} [${redos > 0 ? brief(s.get_redo_item(1)) : ""}]`
+}
+function clearStacks() {
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  while (s.get_redo_item_count() > 0) s.remove_redo_item(1)
+}
+function worldAt(x: number, y: number): string {
+  return surface
+    .find_entities_filtered({ position: { x, y } })
+    .map((e) => (e.type == "entity-ghost" ? `ghost(${e.ghost_name})` : e.name))
+    .join(", ")
+}
+function steps(label: string, sequence: string, report?: () => string) {
+  out(`\n## ${label}\nbefore  ${stacks()}`)
+  for (const i of $range(1, sequence.length)) {
+    const isUndo = string.sub(sequence, i, i) == "u"
+    out(isUndo ? "UNDO" : "REDO")
+    const applied = isUndo ? player.undo_redo_stack.undo() : player.undo_redo_stack.redo()
+    out(`  returned ${tostring(applied)}  ${stacks()}${report ? `\n  ${report()}` : ""}`)
+  }
+  clearStacks()
+}
+function create(name: string, x: number, y: number, undoIndex?: number, innerName?: string): LuaEntity {
+  const entity = surface.create_entity({
+    name,
+    inner_name: innerName,
+    position: { x, y },
+    force: "player",
+    player: undoIndex != nil ? player : nil,
+    undo_index: undoIndex,
+  } as never)
+  if (!entity) error(`could not create ${name}`)
+  return entity as LuaEntity
+}
+function buildByHand(item: string, x: number, y: number) {
+  player.cursor_stack!.set_stack({ name: item, count: 5 })
+  player.build_from_cursor({ position: { x, y }, terrain_building_size: 1 })
+  player.cursor_stack!.clear()
+}
+function tagTop(stack: "undo" | "redo", name: string, value: string) {
+  const s = player.undo_redo_stack
+  const actions = stack == "undo" ? s.get_undo_item(1) : s.get_redo_item(1)
+  for (const i of $range(1, actions.length)) {
+    if (stack == "undo") s.set_undo_tag(1, i, name, `${value} ${i}`)
+    else s.set_redo_tag(1, i, name, `${value} ${i}`)
+  }
+}
+
+const previousHandlers = new LuaMap<defines.events, ((e: never) => void) | false>()
+function tapEvents() {
+  for (const name of LOGGED) {
+    const id = defines.events[name] as defines.events
+    const previous = script.get_event_handler(id as never) as ((e: never) => void) | nil
+    previousHandlers.set(id, previous ?? false)
+    script.on_event(
+      id as never,
+      (e: { mod_name?: string; player_index?: number; entity?: LuaEntity; tags?: object }) => {
+        if (e.mod_name == nil) {
+          const entity = e.entity?.valid ? e.entity.name : "-"
+          out(`  ${name} player=${e.player_index} entity=${entity} tags=${serpent.line(e.tags)}\n      ${stacks()}`)
+          hook?.(name)
+        }
+        previous?.(e as never)
+      },
+    )
+  }
+}
+function untapEvents() {
+  for (const [id, previous] of previousHandlers) script.on_event(id as never, (previous || nil) as never)
+}
+
+describe("zz undo", () => {
+  const ctx = setupEntityIntegrationTest()
+  before_all(() => {
+    player = game.players[1]
+    helpers.write_file(FILE, `Factorio ${script.active_mods.base}\n`, false)
+    tapEvents()
+  })
+  before_each(() => {
+    surface = ctx.surfaces[1]
+    player.teleport([0, 0], surface)
+    clearStacks()
+  })
+  after_each(() => {
+    hook = nil
+    clearStacks()
+    player.cursor_stack?.clear()
+    if (player.controller_type != defines.controllers.editor) player.toggle_map_editor()
+  })
+  after_all(() => {
+    untapEvents()
+    player.teleport([0, 0], game.surfaces[1])
+  })
+
+  function describeEntities(): string {
+    const parts: string[] = []
+    for (const e of ctx.project.content.allEntities()) {
+      parts.push(`${e.firstValue.name} first=${e.firstStage} diff=${e.hasStageDiff()} remnant=${e.isSettingsRemnant}`)
+    }
+    return parts.join("; ")
+  }
+
+  test("each action type", () => {
+    buildByHand("iron-chest", 0.5, 0.5)
+    tagTop("undo", "k", "built")
+    steps("build", "uru", describeEntities)
+
+    const rotated = create("inserter", 4.5, 0.5)
+    rotated.rotate({ by_player: player })
+    steps("rotate", "ur", () => `direction ${rotated.direction}`)
+
+    create("iron-chest", 6.5, 0.5).order_upgrade({ target: "steel-chest", force: "player", player })
+    steps("instant upgrade", "ur", () => worldAt(6.5, 0.5))
+
+    const [from, to] = [create("assembling-machine-2", 10.5, 0.5), create("assembling-machine-2", 14.5, 0.5)]
+    from.set_recipe("iron-gear-wheel")
+    to.set_recipe("copper-cable")
+    to.copy_settings(from, player)
+    steps("settings paste", "ur", () => tostring(to.get_recipe()[0]?.name))
+
+    buildByHand("iron-chest", 18.5, 0.5)
+    clearStacks()
+    buildByHand("steel-chest", 18.5, 0.5)
+    steps("fast replace", "ur", () => worldAt(18.5, 0.5))
+
+    buildByHand("concrete", 22.5, 0.5)
+    steps("tile", "ur", () => `${surface.get_tile(22, 0).name} [${worldAt(22.5, 0.5)}]`)
+  })
+
+  test("blueprint paste: order and indexes", () => {
+    player.cursor_stack!.set_stack("blueprint")
+    player.cursor_stack!.set_blueprint_entities([
+      { entity_number: 1, name: "iron-chest", position: { x: 0.5, y: 0.5 } },
+      { entity_number: 2, name: "inserter", position: { x: 1.5, y: 0.5 } },
+      { entity_number: 3, name: "steel-chest", position: { x: 2.5, y: 0.5 } },
+    ])
+    player.build_from_cursor({ position: { x: 1.5, y: 10.5 } })
+    player.cursor_stack!.clear()
+    tagTop("undo", "i", "paste")
+    hook = (name) => {
+      if (name == "on_undo_applied") tagTop("redo", "i", "redo")
+    }
+    steps("blueprint paste", "ur")
+  })
+
+  test("the world no longer matches", () => {
+    create("iron-chest", 0.5, 20.5, 0).destroy()
+    steps("target destroyed by script", "u")
+
+    create("iron-chest", 2.5, 20.5).destroy({ player, undo_index: 0 })
+    create("steel-chest", 2.5, 20.5)
+    steps("removed-entity, position taken", "ur")
+
+    const first = create("iron-chest", 4.5, 20.5, 0)
+    create("iron-chest", 6.5, 20.5, 1)
+    first.destroy()
+    steps("one invalid and one valid action", "u")
+
+    create("iron-chest", 8.5, 20.5, 0)
+    create("iron-chest", 10.5, 20.5, 0).destroy()
+    steps("invalid item above a valid one", "u")
+
+    create("iron-chest", 12.5, 20.5, 0).teleport({ x: 14.5, y: 20.5 })
+    steps("target teleported", "u")
+
+    create("iron-chest", 16.5, 20.5, 0)
+    surface.create_entity({ name: "steel-chest", position: [16.5, 20.5], force: "player", fast_replace: true })
+    steps("target fast-replaced by script, no player", "u")
+
+    buildByHand("iron-chest", 18.5, 20.5)
+    player.teleport([0, 0], ctx.surfaces[3])
+    steps("player is viewing another stage", "u")
+  })
+
+  test("what clears the redo stack", () => {
+    const calls: Record<string, () => void> = {
+      "create_entity undo_index=0": () => create("iron-chest", 4.5, 30.5, 0),
+      "create_entity undo_index=1": () => create("iron-chest", 4.5, 30.5, 1),
+      "destroy undo_index=1": () => create("iron-chest", 4.5, 30.5).destroy({ player, undo_index: 1 }),
+      set_undo_tag: () => player.undo_redo_stack.set_undo_tag(1, 1, "x", 1),
+      remove_undo_item: () => player.undo_redo_stack.remove_undo_item(1),
+      "build by hand": () => buildByHand("iron-chest", 4.5, 30.5),
+    }
+    out("\n## redo items left after each call, from 1")
+    for (const [label, call] of pairs(calls)) {
+      clearStacks()
+      for (const e of surface.find_entities([
+        [0, 30],
+        [6, 31],
+      ]))
+        e.destroy()
+      create("iron-chest", 0.5, 30.5, 0)
+      create("iron-chest", 2.5, 30.5, 0)
+      player.undo_redo_stack.undo()
+      call()
+      out(`${label}: ${player.undo_redo_stack.get_redo_item_count()}`)
+    }
+  })
+
+  test("ghost anchors", () => {
+    const inner = "simple-entity-with-owner"
+    create("entity-ghost", 0.5, 5.5, nil, inner).destroy({ player, undo_index: 0 })
+    tagTop("undo", "payload", "anchor")
+    steps("ghost anchor: [removed]", "uru", () => `left behind: ${worldAt(0.5, 5.5)}`)
+
+    create("entity-ghost", 2.5, 5.5, 0, inner).destroy({ player, undo_index: 1 })
+    tagTop("undo", "payload", "anchor")
+    steps("ghost anchor: [built, removed]", "uru", () => `left behind: ${worldAt(2.5, 5.5)}`)
+  })
+
+  test("where a ghost anchor can be restored", () => {
+    out("\n## ghost anchor by prototype and position")
+    for (const inner of [Prototypes.UndoReference, "simple-entity-with-owner"]) {
+      for (const y of [5.5, 40.5, 200.5]) {
+        clearStacks()
+        const chunk = { x: 0, y: math.floor(y / 32) }
+        create("entity-ghost", 0.5, y, nil, inner).destroy({ player, undo_index: 0 })
+        const world = `generated=${surface.is_chunk_generated(chunk)} charted=${(player.force as LuaForce).is_chunk_charted(surface, chunk)}`
+        out(`${inner} y=${y} ${world} undo returned ${player.undo_redo_stack.undo()}`)
+      }
+    }
+  })
+
+  test("god controller", () => {
+    player.set_controller({ type: defines.controllers.god })
+    player.teleport([0, 0], surface)
+    buildByHand("iron-chest", 0.5, 15.5)
+    steps("god: build", "ur", () => worldAt(0.5, 15.5))
+    player.mine_entity(create("iron-chest", 4.5, 15.5), true)
+    tagTop("undo", "k", "mined")
+    steps("god: mine", "uru", () => worldAt(4.5, 15.5))
+  })
+
+  /** Tags the top undo item at the end of the tick of a mine, then again in on_redo_applied. */
+  function tagDeletionsAsInTdd() {
+    let registration: number | nil
+    const onDestroyed = script.get_event_handler(defines.events.on_object_destroyed) as (
+      e: OnObjectDestroyedEvent,
+    ) => void
+    script.on_event(defines.events.on_object_destroyed, (e) => {
+      if (e.registration_number == registration) tagTop("undo", DELETED, "end of tick")
+      onDestroyed(e)
+    })
+    after_test(() => script.on_event(defines.events.on_object_destroyed, onDestroyed))
+    hook = (name) => {
+      if (name == "on_player_mined_entity") {
+        const object = rendering.draw_text({ surface, target: [0, 0], text: "", color: [0, 0, 0] })
+        registration = script.register_on_object_destroyed(object)[0]
+        object.destroy()
+      }
+      if (name == "on_redo_applied") tagTop("undo", DELETED, "on_redo_applied")
+    }
+  }
+
+  test("mine at the first stage, tags attached as in the TDD", () => {
+    async()
+    const entity = ctx.buildEntity(2)
+    applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
+      e.inserter_stack_size_override = 2
+    })
+    clearStacks()
+    tagDeletionsAsInTdd()
+    player.mine_entity(ctx.wp.getWorldEntity(entity, 2)!, true)
+    after_ticks(2, () => {
+      steps("mine at the first stage", "uru", describeEntities)
+      done()
+    })
+  })
+
+  test("fast replace by an unrelated entity, tags attached as in the TDD", () => {
+    async()
+    buildByHand("iron-chest", 10.5, 10.5)
+    tagDeletionsAsInTdd()
+    buildByHand("steel-chest", 10.5, 10.5)
+    after_ticks(2, () => {
+      steps("fast replace, then undo the first build too", "uuu", describeEntities)
+      done()
+    })
+  })
+
+  test("script calls inside undo and redo events", () => {
+    const moments = [
+      ["script_raised_destroy", "u"],
+      ["on_undo_applied", "u"],
+      ["on_redo_applied", "ur"],
+    ] as const
+    moments.forEach(([event, sequence], i) => {
+      create("iron-chest", 0.5 + 2 * i, 20.5, 0)
+      hook = (name) => {
+        if (name != event) return
+        hook = nil
+        surface.create_entity({ name: "iron-chest", position: [0.5 + 2 * i, 24.5], force: "player", player })
+        out(`  create_entity{player} -> ${stacks()}`)
+      }
+      steps(`create_entity{player} inside ${event}`, sequence)
+    })
+  })
+
+  test("other project gestures", () => {
+    const entity = ctx.buildEntity(2)
+    clearStacks()
+    surface = ctx.surfaces[2]
+    player.teleport([0, 0], surface)
+    player.mine_entity(ctx.wp.getWorldEntity(entity, 3)!, true)
+    steps("mine at a later stage", "u", describeEntities)
+
+    surface = ctx.surfaces[0]
+    player.teleport([0, 0], surface)
+    Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
+      player_index: player.index,
+      item: Prototypes.StageMoveTool,
+      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 1)!],
+      tiles: [],
+      surface,
+      area: { left_top: { x: 10, y: 10 }, right_bottom: { x: 11, y: 11 } },
+    })
+    steps("mod undo of a stage move", "ur", describeEntities)
+
+    surface = ctx.surfaces[1]
+    player.teleport([0, 0], surface)
+    surface.deconstruct_area({
+      area: [
+        [9, 9],
+        [12, 12],
+      ],
+      force: "player",
+      player,
+    })
+    steps("deconstruct_area", "u", describeEntities)
+  })
+})

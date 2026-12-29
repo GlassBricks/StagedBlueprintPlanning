@@ -54,7 +54,7 @@ ProjectContent ──observer──► ProjectTransactions ──one onFlush─�
 
 ### Entity data is mutable, and only the content module writes to it
 
-- All entity data is plain and changed in place. There are no snapshots and no shared read-only tables.
+- All entity data is plain and changed in place.
 - An entity can be written freely while it is being created. Once it is in the content, only `ProjectContent`
   writes to it.
 - One file breaks this today: `src/import-export/from-blueprint-book.ts` updates existing entities
@@ -268,6 +268,8 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 
 ## Program Design
 
+%%todo: visually show new architecture%%
+
 ### File layout
 
 ```diff
@@ -334,7 +336,7 @@ export type SavedWire = readonly [
 property in `fold.stageDiffs`:
 
 ```text
-foldUntouched(entity, fold):
+foldStillApplies(entity, fold):
   for each property in fold.firstValue:
     left = the value of property in the highest stage of fold.stageDiffs that has it
     if entity.firstValue[property] != left: return false      -- deepCompare; the nil placeholder means absent
@@ -357,7 +359,7 @@ putBackEntity(entity: ProjectEntity, wires: readonly SavedWire[]): boolean
 undo(record: UndoRecord): boolean
 /** Paste. Cleans up the staged data. */
 setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void
-getEntityById(id: EntityId): ProjectEntity | nil
+getEntityById(id: EntityId): ProjectEntity | nil // todo: why would this be needed on ContenTChanges?
 getEpoch(): number
 ```
 
@@ -585,13 +587,24 @@ See `agent-docs/Migrations.md`.
 | Stage moves, refusals, cleanup, `putBackEntity` | on a content, no surfaces: content before, call, content after and the result |
 | `content.undo` | do, then undo, restores the content; one test per row of the undo table, plus dropped diffs, wires, a missing other end, a taken position |
 | Encoding a tag | encode a delete record, decode it, get the same entity and wires |
-| Attaching tags | mine with `player.mine_entity`, then read `get_undo_item`. Runs on released Factorio |
+| Attaching tags | one test per row of the attach table: act, then read the tag from the stack. The planner row uses `surface.deconstruct_area{player}`, then raises `on_player_deconstructed_area` |
 | `tryHandleEcho` | with a stub `ProjectActions`: each echo reaches its action; a tag for another project is an ordinary build |
-| Restoring from a tag | raise a fake `on_built_entity` with the tag; check staged data, id, wires, and each ordinary-build case |
-| Mod undo end to end | today's `undo-redo.test.ts` cases through `_simulateUndo`, plus an old epoch and the single message |
+| Restoring from a tag | mine, `undo()`; check staged data, id and wires. For each ordinary-build case, overwrite the tag with `set_undo_tag` before `undo()` |
+| Full cycle | mine, undo, redo, undo; and build, undo, redo. Staged data and id survive each time |
+| Mod undo end to end | today's `undo-redo.test.ts` cases through `undo()`, plus an old epoch and the single message |
 | `ProjectTransactions` | with a recording `WorldUpdater`: nesting, a write outside a transaction, `flush` inside one, a write raised during a flush |
 | `onFlush` | each row of the reaction table; an adopted `LuaEntity` is updated in place; a missing one is not rebuilt |
-| The real undo and redo cycle | by hand before release; no script can trigger undo (finding 9) |
+| Planner drags, vanilla cut | by hand before release; no script stand-in (finding 9) |
+
+Tests press undo for real with `player.undo_redo_stack.undo()` and `redo()`, new in Factorio 2.1.28 (finding 9).
+
+- A test helper declares both methods until typed-factorio has them, and asserts what they return. A false
+  return means nothing was applied, which a test would otherwise miss.
+- `_simulateUndo` goes away. It skips the ghost, the ring lookup from `on_built_entity` and the player's stack. Its
+  callers in `src/test/` move to the helper as the first step of part 1, before any behaviour changes, so they
+  check the old undo path too. `migration.test.ts` and `undo.test.ts` pass an explicit ring index, so they need
+  the right item on top of the stack instead.
+- Only the tests need 2.1.28. The mod never calls `undo()`, so `base >= 2.1.0` stays.
 
 ## Patterns to Follow
 
@@ -617,24 +630,30 @@ in existing saves, and for the undo changes.
 Out of scope:
 
 - Undo for anything mod undo does not cover today: property reset and move-down, exclude from blueprints, the
-  delete button in the entity GUI. Also redo of mod gestures.
+  delete button in the entity GUI. Also redo of mod gestures. %%todo: reconsider. what can be cheaply added? %%
 - Undo data for Factorio-owned gestures beyond deleted entities.
 - Wire storage: both ends keep their wires, as today.
-- `_asMut()`, the mutating half of `StagedValue`, `_next` and `isNewRollingStock`.
+- `_asMut()`, the mutating half of `StagedValue`, `_next`.
 - Tiles, stage insert, merge and discard, and whole-stage world operations.
 - Removing `flush()`.
 
 ## Facts to Establish First
 
-Part 1 depends on facts 1 to 4, part 3 on fact 5.
+Established on 2.1.28 with `02-undo-experiments.test.ts.txt`, in the editor:
+
+- The end-of-tick handler finds the `removed-entity` action after `on_player_mined_entity`, also when an unrelated
+  entity fast-replaces the old one.
+- Mine, undo, redo, undo: each undo passes the tag to `on_built_entity`. The redo's new undo item has no tag, so
+  `on_redo_applied` must attach it again, as the attach table says. Build, undo, redo works the same way through
+  `on_undo_applied`.
+- The action has the surface of the entity's first stage, its position and its name.
+
+Still open. Part 1 depends on fact 1, part 3 on fact 2.
 
 | # | To establish | How | If it does not hold |
 | - | ------------ | --- | ------------------- |
-| 1 | The end-of-tick handler finds the `removed-entity` action after `on_player_mined_entity`, including fast replace by an unrelated entity | test on released Factorio | attach at the player's next event |
-| 2 | With the deconstruction planner, and with vanilla cut, the item is on the stack in `on_player_deconstructed_area` | by hand | attach at end of tick, trying the players who acted |
-| 3 | Full cycle in the editor: mine, undo, redo, undo keeps the tag's data each time | by hand | keep remnants; parts 2 and 3 still stand |
-| 4 | A deleted entity's `removed-entity` action has the surface of the entity's first stage, its position and its first value's name | test, with fact 1 | `tagFactorioItem` also takes the `LuaEntityInfo` being deleted |
-| 5 | A refresh after adopting a vehicle or train does not undo a move the player made | test | `adopt` does not mark movable types dirty |
+| 1 | With the deconstruction planner, and with vanilla cut, the item is on the stack in `on_player_deconstructed_area`. `deconstruct_area{player}` pushes it after the per-entity events, but does not raise the area event | by hand | attach at end of tick, trying the players who acted |
+| 2 | A refresh after adopting a vehicle or train does not undo a move the player made | test | `adopt` does not mark movable types dirty |
 
 ## Open Question
 

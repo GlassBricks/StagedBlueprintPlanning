@@ -25,7 +25,7 @@ completed.
 
 ## Undo
 
-**Undo record**: What the mod remembers to take back one stage move, last-stage change or delete of one entity. _Avoid_: patch, change record, undo action
+**Undo record**: The data the mod remembers to undo one stage move, last-stage change or delete of one entity. _Avoid_: patch, change record, undo action
 
 **Epoch**: A per-project counter that advances whenever stages are inserted, merged or discarded. Undo data from an older epoch is not applied.
 
