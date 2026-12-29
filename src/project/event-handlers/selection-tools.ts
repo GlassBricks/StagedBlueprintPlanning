@@ -12,6 +12,7 @@ import { getPlayerData, ProtectedEvents } from "../../lib"
 import { addSelectionToolHandlers } from "../../lib/selection-tool"
 import { L_Interaction } from "../../locale"
 import { createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
+import type { ProjectActions } from "../actions/ProjectActions"
 import { getProjectPlayerData } from "../player-project-data"
 import { Project } from "../Project"
 import { getStageAtSurface } from "../project-refs"
@@ -20,12 +21,18 @@ import { getStageAtEntityOrPreview, getState } from "./shared-state"
 
 const Events = ProtectedEvents
 
-function collectRecords(entities: readonly LuaEntity[], action: (entity: LuaEntity) => UndoRecord | nil): UndoRecord[] {
+function collectRecords(
+  { transactions }: ProjectActions,
+  entities: readonly LuaEntity[],
+  action: (entity: LuaEntity) => UndoRecord | nil,
+): UndoRecord[] {
   const records: UndoRecord[] = []
-  for (const entity of entities) {
-    const record = action(entity)
-    if (record) records.push(record)
-  }
+  transactions.transaction(() => {
+    for (const entity of entities) {
+      const record = action(entity)
+      if (record) records.push(record)
+    }
+  })
   return records
 }
 
@@ -41,16 +48,18 @@ function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   const updateLater: LuaEntity[] = []
   const { stageNumber } = stage
   const { actions } = stage
-  for (const entity of e.entities) {
-    if (entity.train) {
-      updateLater.push(entity)
-    } else {
+  actions.transactions.transaction(() => {
+    for (const entity of e.entities) {
+      if (entity.train) {
+        updateLater.push(entity)
+      } else {
+        actions.onCleanupToolUsed(entity, stageNumber)
+      }
+    }
+    for (const entity of updateLater) {
       actions.onCleanupToolUsed(entity, stageNumber)
     }
-  }
-  for (const entity of updateLater) {
-    actions.onCleanupToolUsed(entity, stageNumber)
-  }
+  })
 }
 
 addSelectionToolHandlers(Prototypes.CleanupTool, {
@@ -72,7 +81,7 @@ function stageMoveToolUsed(e: OnPlayerSelectedAreaEvent): void {
   const { stageNumber } = stage
   const { actions } = stage
   const onlyIfMatchesFirstStage = e.name != defines.events.on_player_alt_selected_area
-  const records = collectRecords(e.entities, (entity) =>
+  const records = collectRecords(actions, e.entities, (entity) =>
     actions.onSendToStageUsed(entity, stageNumber, targetStage, onlyIfMatchesFirstStage, playerIndex),
   )
   pushModItem(stage.project, playerIndex, records)
@@ -92,7 +101,7 @@ function selectionToolUsed(
 
   const { stageNumber, actions } = stage
   const playerIndex = e.player_index
-  const records = collectRecords(e.entities, (entity) => actions[action](entity, stageNumber, playerIndex))
+  const records = collectRecords(actions, e.entities, (entity) => actions[action](entity, stageNumber, playerIndex))
   pushModItem(stage.project, playerIndex, records)
 }
 
@@ -150,7 +159,9 @@ function forceDeleteToolUsed(event: OnPlayerSelectedAreaEvent): void {
   const stage = getStageAtSurface(event.surface.index)
   if (!stage) return
   const { stageNumber, actions } = stage
-  const records = collectRecords(event.entities, (entity) => actions.onEntityForceDeleteUsed(entity, stageNumber))
+  const records = collectRecords(actions, event.entities, (entity) =>
+    actions.onEntityForceDeleteUsed(entity, stageNumber),
+  )
   pushModItem(stage.project, event.player_index, records)
 }
 
@@ -163,7 +174,7 @@ function excludeFromBlueprintsToolUsed(e: OnPlayerSelectedAreaEvent, excluded: b
   const stage = getStageAtSurface(e.surface.index)
   if (!stage) return
   const { stageNumber, actions } = stage
-  const records = collectRecords(e.entities, (entity) =>
+  const records = collectRecords(actions, e.entities, (entity) =>
     actions.onExcludeFromBlueprintsUsed(entity, stageNumber, excluded),
   )
   pushModItem(stage.project, e.player_index, records)
@@ -218,7 +229,10 @@ Events.on_marked_for_deconstruction((e) => {
   if (!playerData) return
   const targetStage = playerData.moveTargetStage
   if (!targetStage) return
-  const record = stage.actions.onSendToStageUsed(entity, stage.stageNumber, targetStage, true, playerIndex)
+  const { actions, stageNumber } = stage
+  const record = actions.transactions.transaction(() =>
+    actions.onSendToStageUsed(entity, stageNumber, targetStage, true, playerIndex),
+  )
   if (record) addFilteredStageMove(stage.project, playerIndex, record)
 })
 
