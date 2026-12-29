@@ -6,11 +6,11 @@
 import { InserterBlueprintEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
+import { StageMoveResult } from "../../entity/ProjectContent"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
-import { StageMoveResult } from "../../project/actions"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
@@ -42,7 +42,7 @@ test("rebuildStage", () => {
     position: pos.add(3, 0),
     direction: direction.west,
   })
-  expect(ctx.project.actions.trySetLastStage(entityPastLastStage, 1)).toEqual(StageMoveResult.Updated)
+  expect(ctx.project.content.setEntityLastStage(entityPastLastStage, 1)).toEqual(StageMoveResult.Updated)
   entityPresent._asMut()._applyDiffAtStage(4, { name: "bulk-inserter" })
   ctx.wp.refreshAllEntities(entityPresent)
   ctx.assertEntityCorrect(entityPresent, false)
@@ -126,7 +126,7 @@ describe("stage deletion", () => {
       name: "inserter",
       position: pos.add(3, 0),
     })
-    ctx.project.actions.trySetLastStage(entityWithLastStage, 3)
+    ctx.project.content.setEntityLastStage(entityWithLastStage, 3)
 
     return { entityAtStage, entityAfterStage, entityWithLastStage }
   }

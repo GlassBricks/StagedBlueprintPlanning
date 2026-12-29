@@ -1,5 +1,11 @@
 import expect, { mock } from "tstl-expect"
-import { _assertCorrect, ContentObserver, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import {
+  _assertCorrect,
+  ContentObserver,
+  MutableProjectContent,
+  newProjectContent,
+  StageMoveResult,
+} from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
 import { ProjectWireConnection } from "../../entity/wire-connection"
 
@@ -134,6 +140,97 @@ describe("MutableProjectContent mutations", () => {
       observer.onEntityLastStageChanged.clear()
       content.setEntityLastStage(entity, 3)
       expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, 5)
+    })
+  })
+
+  describe("refused stage moves", () => {
+    function addEntity(
+      name: string,
+      firstStage: StageNumber,
+      lastStage?: StageNumber,
+      direction: defines.direction = 0,
+    ): ProjectEntity {
+      const entity = newProjectEntity({ name }, { x: 0, y: 0 }, direction, firstStage)
+      entity.setLastStage(lastStage)
+      content.addEntity(entity)
+      return entity
+    }
+
+    function expectNotMoved(entity: ProjectEntity, move: () => StageMoveResult, expected: StageMoveResult): void {
+      const { firstStage, lastStage } = entity
+      observer.onEntityChanged.clear()
+      observer.onEntityLastStageChanged.clear()
+
+      expect(move()).toBe(expected)
+      expect(entity.firstStage).toBe(firstStage)
+      expect(entity.lastStage).toBe(lastStage)
+      expect(observer.onEntityChanged).not.toHaveBeenCalled()
+      expect(observer.onEntityLastStageChanged).not.toHaveBeenCalled()
+    }
+    function expectFirstStageNotMoved(entity: ProjectEntity, stage: StageNumber, expected: StageMoveResult): void {
+      expectNotMoved(entity, () => content.setEntityFirstStage(entity, stage), expected)
+    }
+    function expectLastStageNotMoved(entity: ProjectEntity, stage: StageNumber | nil, expected: StageMoveResult): void {
+      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage), expected)
+    }
+
+    test("moving to the same stage changes nothing", () => {
+      const entity = addEntity("inserter", 2, 4)
+      expectFirstStageNotMoved(entity, 2, StageMoveResult.NoChange)
+      expectLastStageNotMoved(entity, 4, StageMoveResult.NoChange)
+    })
+
+    test("the first stage can move to the last stage, but not past it", () => {
+      const entity = addEntity("inserter", 2, 4)
+      expectFirstStageNotMoved(entity, 5, StageMoveResult.CannotMovePastLastStage)
+      expect(content.setEntityFirstStage(entity, 4)).toBe(StageMoveResult.Updated)
+      expect(entity.firstStage).toBe(4)
+    })
+
+    test("the last stage can move to the first stage, but not before it", () => {
+      const entity = addEntity("inserter", 2, 4)
+      expectLastStageNotMoved(entity, 1, StageMoveResult.CannotMoveBeforeFirstStage)
+      expect(content.setEntityLastStage(entity, 2)).toBe(StageMoveResult.Updated)
+      expect(entity.lastStage).toBe(2)
+    })
+
+    test("the first stage can move down to another entity, but not over it", () => {
+      addEntity("inserter", 1, 2)
+      const entity = addEntity("fast-inserter", 5)
+      expectFirstStageNotMoved(entity, 2, StageMoveResult.IntersectsAnotherEntity)
+      expectFirstStageNotMoved(entity, 1, StageMoveResult.IntersectsAnotherEntity)
+      expect(content.setEntityFirstStage(entity, 3)).toBe(StageMoveResult.Updated)
+      expect(entity.firstStage).toBe(3)
+    })
+
+    test("the last stage can move up to another entity, but not over it", () => {
+      const entity = addEntity("inserter", 1, 2)
+      addEntity("fast-inserter", 5)
+      expectLastStageNotMoved(entity, 5, StageMoveResult.IntersectsAnotherEntity)
+      expectLastStageNotMoved(entity, nil, StageMoveResult.IntersectsAnotherEntity)
+      expect(content.setEntityLastStage(entity, 4)).toBe(StageMoveResult.Updated)
+      expect(entity.lastStage).toBe(4)
+    })
+
+    test("a crossing rail is not in the way", () => {
+      const rail = addEntity("straight-rail", 1, 2, defines.direction.north)
+      const crossing = addEntity("straight-rail", 3, nil, defines.direction.east)
+      expect(content.setEntityFirstStage(crossing, 1)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(rail, nil)).toBe(StageMoveResult.Updated)
+    })
+
+    test("a persistent entity stays in every stage", () => {
+      const hub = addEntity("space-platform-hub", 1)
+      expectFirstStageNotMoved(hub, 2, StageMoveResult.EntityIsPersistent)
+      expectLastStageNotMoved(hub, 2, StageMoveResult.EntityIsPersistent)
+    })
+
+    test("a vehicle's last stage only moves with its first stage", () => {
+      const car = addEntity("car", 2)
+      expectLastStageNotMoved(car, 3, StageMoveResult.NoChange)
+      expect(content.setEntityFirstStage(car, 4)).toBe(StageMoveResult.Updated)
+      expect(car.firstStage).toBe(4)
+      expect(car.lastStage).toBe(4)
     })
   })
 

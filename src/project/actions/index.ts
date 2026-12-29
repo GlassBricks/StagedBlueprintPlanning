@@ -2,7 +2,6 @@ export { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateE
 export {
   EntityUpdateResult,
   ProjectActions,
-  StageMoveResult,
   WireUpdateResult,
   lastStageChangeUndo,
   undoBringToStage,
