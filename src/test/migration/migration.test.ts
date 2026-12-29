@@ -12,6 +12,7 @@ import { getPlayerData } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { getPlayer } from "../../lib/test/misc"
+import { HighlightTypes } from "../../project/EntityHighlights"
 import { getAllProjects, Project } from "../../project/Project"
 import { getStageAtSurface } from "../../project/project-refs"
 import { AllProjectsName } from "../../ui/AllProjectsDec"
@@ -115,6 +116,34 @@ describe("migrated save", () => {
     )
     const { name } = pole.firstValue
     expect(entityNames).toEqual([[Prototypes.PreviewEntityPrefix + name], [name], [name]])
+  })
+
+  testPart("stagedData", "redundant and out of range staged data is cleaned up", (project) => {
+    const wp = project.worldPresentation
+    const stages = [1, 2, 3, 4, 5, 6]
+    const stagesWithHighlight = (entity: ProjectEntity, type: keyof HighlightTypes) =>
+      stages.filter((stage) => wp.entityStorage.get(entity, type, stage) != nil)
+
+    const assembler = getAssembler(project)
+    expect(assembler.firstStage).toBe(2)
+    expect(assembler.lastStage).toBe(5)
+    expect(stages.map((stage) => assembler.getValueAtStage(stage)?.recipe ?? "none")).toEqual([
+      "none",
+      "copper-cable",
+      "copper-cable",
+      "iron-stick",
+      "iron-stick",
+      "none",
+    ])
+    expect(assembler.stageDiffs).toEqual({ 4: { recipe: "iron-stick" } })
+    expect(assembler.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
+    expect(stagesWithHighlight(assembler, "configChangedHighlight")).toEqual([4])
+    expect(stagesWithHighlight(assembler, "configChangedLaterHighlight")).toEqual([2, 3])
+    expect(stagesWithHighlight(assembler, "excludedFromBlueprintsHighlight")).toEqual([3])
+
+    const chest = findEntity(project, "iron-chest", Pos(5.5, 0.5))
+    expect(chest.getPropertyAllStages("excludedFromBlueprints")).toBeNil()
+    expect(stagesWithHighlight(chest, "excludedFromBlueprintsHighlight")).toEqual([])
   })
 
   testPart("player", "GUI elements are moved out of player data", () => {

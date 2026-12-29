@@ -19,7 +19,7 @@ import { toggleAllProjects } from "../../ui/AllProjects"
 import { teleportToProject } from "../../ui/player-current-stage"
 
 /** Each part creates one project, with the same name as the part. */
-export type FixturePart = "trains" | "general" | "remnants" | "player"
+export type FixturePart = "trains" | "general" | "remnants" | "stagedData" | "player"
 
 export interface MigrationFixture {
   parts: FixturePart[]
@@ -85,7 +85,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     project.getStage(2)!.getSettings().blueprintOverrideSettings.appendStageNumbersToIcons.set(false)
   },
 
-  // Before "player", which needs its undo item to stay the newest.
+  // This and "stagedData" are before "player", which needs its undo item to stay the newest.
   remnants(player) {
     const project = createProject("remnants", 3)
     const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
@@ -102,6 +102,45 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     const entities = Object.keys(project.content.allEntities()) as { isSettingsRemnant?: true }[]
     const numRemnants = entities.filter((entity) => entity.isSettingsRemnant).length
     if (numRemnants != 2) error(`Expected 2 settings remnants, got ${numRemnants}`)
+  },
+
+  /** Staged data that newer versions clean up. */
+  stagedData(player) {
+    const project = createProject("stagedData", 6)
+    const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
+
+    const chest = { name: "iron-chest", position: { x: 5.5, y: 0.5 } }
+    build(surface2, chest)
+    const [preview] = surface1.find_entities_filtered({ position: chest.position })
+    useSelectionTool(player, Prototypes.ExcludeFromBlueprintsTool, preview)
+
+    // The staged copy tool does not make such a blueprint, but pasting never checked it.
+    const assembler = { name: "assembling-machine-1", position: { x: 0.5, y: 0.5 } }
+    build(surface2, { ...assembler, recipe: "iron-gear-wheel" })
+    const stageInfo = {
+      firstStage: 2,
+      lastStage: 5,
+      firstValue: { name: assembler.name, recipe: "iron-gear-wheel", recipe_quality: "normal" },
+      stageDiffs: {
+        "2": { recipe: "copper-cable" },
+        "3": { recipe: "copper-cable" },
+        "4": { recipe: "iron-stick" },
+        "6": { recipe: "pipe" },
+      },
+      stageProperties: { excludedFromBlueprints: { "1": true, "3": true, "6": true } },
+    }
+    player.teleport(assembler.position, surface2)
+    player.cursor_stack!.set_stack("blueprint")
+    player.cursor_stack!.set_blueprint_entities([
+      { ...assembler, entity_number: 1, recipe: "iron-gear-wheel", tags: { bp100: stageInfo } },
+    ])
+    player.build_from_cursor({ position: assembler.position })
+    player.cursor_stack!.clear()
+
+    const entities = Object.keys(project.content.allEntities()) as { stageDiffs?: Record<number, unknown> }[]
+    if (!entities.some(({ stageDiffs }) => stageDiffs && table_size(stageDiffs) == 4)) {
+      error("Expected the pasted entity to have 4 stage diffs")
+    }
   },
 
   player(player) {

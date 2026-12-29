@@ -5,6 +5,9 @@
 
 import { BlueprintEntity } from "factorio:runtime"
 import expect from "tstl-expect"
+import { AssemblingMachineEntity } from "../../entity/Entity"
+import { ProjectEntity } from "../../entity/ProjectEntity"
+import { StageInfoExport } from "../../import-export/entity"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -385,6 +388,56 @@ describe("blueprinting", () => {
     expect(ctx.wp.getWorldEntity(pole, 2)).toEqual(pole2)
 
     ctx.assertEntityCorrect(pole, false)
+  })
+})
+
+describe("pasting staged data that needs to be cleaned up", () => {
+  const stageInfo: StageInfoExport<AssemblingMachineEntity> = {
+    firstStage: 2,
+    lastStage: 5,
+    firstValue: { name: "assembling-machine-1", recipe: "iron-gear-wheel", recipe_quality: "normal" },
+    stageDiffs: {
+      2: { recipe: "copper-cable" },
+      3: { recipe: "copper-cable" },
+      4: { recipe: "iron-stick" },
+      6: { recipe: "pipe" },
+    },
+    stageProperties: { excludedFromBlueprints: { 1: true, 3: true, 6: true } },
+  }
+
+  function pasteAtStage2(): void {
+    const stack = ctx.player.cursor_stack!
+    stack.set_stack("blueprint")
+    stack.set_blueprint_entities([
+      { entity_number: 1, name: "assembling-machine-1", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
+    ])
+    ctx.player.teleport(pos, ctx.surfaces[1])
+    ctx.player.build_from_cursor({ position: pos })
+  }
+
+  function assertPastedAndCleanedUp(): void {
+    const [entity] = Object.keys(ctx.project.content.allEntities()) as ProjectEntity<AssemblingMachineEntity>[]
+    expect(entity.lastStage).toBe(5)
+    expect([2, 3, 4, 5].map((stage) => entity.getValueAtStage(stage)!.recipe)).toEqual([
+      "copper-cable",
+      "copper-cable",
+      "iron-stick",
+      "iron-stick",
+    ])
+    expect(entity.stageDiffs).toEqual({ 4: { recipe: "iron-stick" } })
+    expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
+    ctx.assertEntityCorrect(entity, false)
+    for (const stage of $range(1, 6)) {
+      const hasHighlight = ctx.wp.entityStorage.get(entity, "configChangedHighlight", stage) != nil
+      expect(hasHighlight)
+        .comment(`stage ${stage}`)
+        .toBe(stage == 4)
+    }
+  }
+
+  test("as a new entity", () => {
+    pasteAtStage2()
+    assertPastedAndCleanedUp()
   })
 })
 

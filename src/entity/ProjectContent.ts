@@ -32,6 +32,7 @@ import {
   RotationType,
 } from "./prototype-info"
 import { getRegisteredProjectEntity } from "./registration"
+import { cleanUpStagedData } from "./staged-data-cleanup"
 import { getUndergroundDirection } from "./underground-belt"
 import { DeleteRecord, SavedWire } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
@@ -102,7 +103,7 @@ export interface MutableProjectContent extends ProjectContent {
   endBatch(): void
   batch(fn: () => void): void
 
-  /** Gives the entity an id if it has none, or if its id is in use. */
+  /** Cleans up the entity's staged data. Gives it an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil
@@ -430,6 +431,7 @@ class ProjectContentImpl implements MutableProjectContent {
   addEntity(entity: ProjectEntity): void {
     const { entities } = this
     if (entities.has(entity)) return
+    cleanUpStagedData(entity._asMut())
     entities.add(entity)
     this.registerId(entity)
     const { x, y } = entity.position
