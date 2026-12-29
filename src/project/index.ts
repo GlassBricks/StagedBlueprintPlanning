@@ -348,7 +348,7 @@ Migrations.to("2.14.4", () => {
   }
 })
 
-Migrations.to($CURRENT_VERSION, () => {
+Migrations.to("2.16.0", () => {
   interface OldProjectEntity {
     isNewRollingStock?: true
   }

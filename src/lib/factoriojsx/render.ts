@@ -469,4 +469,4 @@ export function moveGuiElements(): void {
   }
 }
 
-Migrations.early($CURRENT_VERSION, moveGuiElements)
+Migrations.early("2.16.0", moveGuiElements)
