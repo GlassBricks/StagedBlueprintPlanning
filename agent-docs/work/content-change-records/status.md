@@ -20,7 +20,9 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 ## Easy to break
 
 - **Factorio ends a loop over a table early if a key that was deleted during the loop is looked up.** So
-  `content.hasEntity` looks up by id, not in the `entities` set.
+  `content.allEntities()` gives a snapshot. A loop over it must check `content.hasEntity` if it can delete other
+  entities, also through an event. Loops inside `ProjectContent` use `byId` directly, and must not delete.
+- Older migrations use `allEntities()`, so `byId` is made in a `Migrations.early`.
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
   remnants, whose deletion notifies it, and remnants before normalizing staged data, which would build them again.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.

@@ -44,8 +44,9 @@ describe("encoding a deletion", () => {
       pos,
       defines.direction.east,
       2,
+      nil,
+      7 as EntityId,
     )
-    entity.id = 7 as EntityId
     entity.setLastStage(5)
     entity._applyDiffAtStage(3, { override_stack_size: nilPlaceholder })
     entity._applyDiffAtStage(5, { name: "fast-inserter" })
@@ -74,8 +75,7 @@ describe("encoding a deletion", () => {
   })
 
   test("the entity gets the direction of the LuaEntity", () => {
-    const entity = newProjectEntity({ name: "inserter" }, pos, defines.direction.west, 1)
-    entity.id = 7 as EntityId
+    const entity = newProjectEntity({ name: "inserter" }, pos, defines.direction.west, 1, nil, 7 as EntityId)
     const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
 
     const result = readDeletionTag(createInserter(), throughUndoStack(tag))!
@@ -89,8 +89,14 @@ describe("encoding a deletion", () => {
     expect(readDeletionTag(luaEntity, { other: 1 })).toBeNil()
     expect(readDeletionTag(luaEntity, { [DeletionTagName]: { version: 2 } })).toBeNil()
 
-    const entity = newProjectEntity({ name: "inserter" }, Pos(11.5, 10.5), defines.direction.east, 1)
-    entity.id = 7 as EntityId
+    const entity = newProjectEntity(
+      { name: "inserter" },
+      Pos(11.5, 10.5),
+      defines.direction.east,
+      1,
+      nil,
+      7 as EntityId,
+    )
     const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
     expect(readDeletionTag(luaEntity, { [DeletionTagName]: tag as unknown as AnyBasic })).toBeNil()
   })

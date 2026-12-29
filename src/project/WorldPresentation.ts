@@ -4,7 +4,6 @@ import { UnstagedEntityProps } from "../entity/Entity"
 import { MutableProjectContent } from "../entity/ProjectContent"
 import {
   isWorldEntityProjectEntity,
-  MovableProjectEntity,
   ProjectEntity,
   StageNumber,
   UndergroundBeltProjectEntity,
@@ -267,9 +266,9 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     })) {
       if (entity.name.startsWith(Prototypes.PreviewEntityPrefix)) entity.destroy()
     }
+    const firstEntities: ProjectEntity[] = []
     const elevatedRails: ProjectEntity[] = []
-    const finalEntities: MovableProjectEntity[] = []
-
+    const finalEntities: ProjectEntity[] = []
     for (const entity of this.content.allEntities()) {
       const type = nameToType.get(entity.firstValue.name) ?? ""
       if (type in elevatedRailTypes) {
@@ -277,14 +276,14 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       } else if (type in movableTypes || type in trainSignalTypes) {
         finalEntities.push(entity)
       } else {
-        this.refreshEntity(entity, stage)
+        firstEntities.push(entity)
       }
     }
-    for (const entity of elevatedRails) {
-      this.refreshEntity(entity, stage)
-    }
-    for (const entity of finalEntities) {
-      this.refreshEntity(entity, stage)
+    for (const entities of [firstEntities, elevatedRails, finalEntities]) {
+      for (const entity of entities) {
+        // Building an entity can raise events that delete others.
+        if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
+      }
     }
   }
 

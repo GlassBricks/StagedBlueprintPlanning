@@ -6,7 +6,7 @@
 import expect from "tstl-expect"
 import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
-import { newProjectEntity, ProjectEntity, StageDiffs } from "../../entity/ProjectEntity"
+import { newProjectEntity, StageDiffs } from "../../entity/ProjectEntity"
 import {
   deserializeAllEntities,
   deserializeEntity,
@@ -130,8 +130,7 @@ test("serializeAllEntities", () => {
     toId,
   })
 
-  const entities = newLuaSet<ProjectEntity>(entity1, entity2)
-  const [export1, export2] = serializeAllEntities(entities)
+  const [export1, export2] = serializeAllEntities([entity1, entity2])
 
   expect(export1).toMatchTable({ entityNumber: 1 })
   expect(export2).toMatchTable({ entityNumber: 2 })
@@ -160,7 +159,7 @@ describe("deserializeAllEntities", () => {
       },
     ])
 
-    const [entity] = Object.keys(content.allEntities())
+    const [entity] = content.allEntities()
     expect([2, 3, 4].map((stage) => entity.getValueAtStage(stage))).toEqual([
       { name: "foo", a: 2 },
       { name: "foo", a: 2 },

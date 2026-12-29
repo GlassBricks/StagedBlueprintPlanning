@@ -94,7 +94,8 @@ export interface ProjectContent {
   findCompatibleFromPreviewOrLuaEntity(entity: LuaEntity, stage: StageNumber): ProjectEntity | nil
 
   countNumEntities(): number
-  allEntities(): ReadonlyLuaSet<ProjectEntity>
+  /** A snapshot. If something in a loop over it can delete other entities, check `hasEntity`. */
+  allEntities(): ProjectEntity[]
 
   tiles: ReadonlyMap2D<ProjectTile>
   /**
@@ -106,7 +107,7 @@ export interface ProjectContent {
 export interface MutableProjectContent extends ProjectContent {
   setObserver(observer: ContentObserver | nil): void
 
-  /** Normalizes the entity's staged data. Gives it an id if it has none, or if its id is in use. */
+  /** Normalizes the entity's staged data. The entity's id must not be in use. */
   addEntity(entity: ProjectEntity): void
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil
@@ -183,9 +184,8 @@ OnPrototypeInfoLoaded.addListener((i) => {
 @RegisterClass("EntityMap")
 class ProjectContentImpl implements MutableProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
-  entities = new LuaSet<ProjectEntity>()
+  /** All entities. */
   byId = new LuaMap<EntityId, ProjectEntity>()
-  private nextEntityId = 1 as EntityId
   /** Advances whenever stage numbers change, so that undo data from before is not applied. */
   epoch = 1
   private observer: ContentObserver | nil
@@ -197,10 +197,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   hasEntity(entity: ProjectEntity): boolean {
-    // Not `entities.has`: Factorio ends a loop over a table early if a key that was deleted during it is looked up, and
-    // this is called when an entity is deleted during a loop over `allEntities()`.
-    const { id } = entity
-    return id != nil && this.byId.get(id) == entity
+    return this.byId.get(entity.id) == entity
   }
 
   findCompatibleEntity(
@@ -250,7 +247,7 @@ class ProjectContentImpl implements MutableProjectContent {
     if (movableTypes.has(type)) {
       if (entity.object_name == "LuaEntity") {
         const registered = getRegisteredProjectEntity(entity as LuaEntity)
-        if (registered && this.entities.has(registered)) return registered
+        if (registered && this.hasEntity(registered)) return registered
       }
       return nil
     }
@@ -320,19 +317,21 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   countNumEntities(): number {
-    return table_size(this.entities)
+    return table_size(this.byId)
   }
-  allEntities(): ReadonlyLuaSet<ProjectEntity> {
-    return this.entities
+  allEntities(): ProjectEntity[] {
+    const result: ProjectEntity[] = []
+    for (const [, entity] of this.byId) result.push(entity)
+    return result
   }
 
   computeBoundingBox(): BoundingBox | nil {
-    if (isEmpty(this.entities) && isEmpty(this.tiles)) return nil
+    if (this.byId.isEmpty() && isEmpty(this.tiles)) return nil
     let minX = Infinity,
       minY = Infinity,
       maxX = -Infinity,
       maxY = -Infinity
-    for (const entity of this.entities) {
+    for (const [, entity] of this.byId) {
       const { x, y } = entity.position
       if (x < minX) minX = x
       if (y < minY) minY = y
@@ -351,33 +350,19 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   addEntity(entity: ProjectEntity): void {
-    const { entities } = this
-    if (entities.has(entity)) return
+    const { byId } = this
+    assert(!byId.has(entity.id), "The entity's id is in use")
     normalizeStagedData(entity._asMut())
-    entities.add(entity)
-    this.registerId(entity)
+    byId.set(entity.id, entity)
     const { x, y } = entity.position
     this.byPosition.add(x, y, entity)
 
     this.observer?.onEntityAdded(entity)
   }
 
-  private registerId(entity: ProjectEntity): void {
-    const { byId } = this
-    let { id } = entity
-    if (id == nil || byId.has(id)) {
-      id = this.nextEntityId
-      this.nextEntityId = (id + 1) as EntityId
-      entity._asMut().id = id
-    }
-    byId.set(id, entity)
-  }
-
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil {
-    const { entities } = this
-    if (!entities.has(entity)) return nil
-    entities.delete(entity)
-    this.byId.delete(entity.id!)
+    if (!this.hasEntity(entity)) return nil
+    this.byId.delete(entity.id)
     const { x, y } = entity.position
     this.byPosition.delete(x, y, entity)
 
@@ -428,12 +413,12 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   private undoDelete({ entity, wires }: DeleteRecord): boolean {
-    if (this.isPositionTaken(entity)) return false
+    // The id is in use if the entity was already restored, from another copy of the same deletion tag.
+    if (this.byId.has(entity.id) || this.isPositionTaken(entity)) return false
 
-    const savedId = entity.id
     this.addEntity(entity)
     for (const [fromId, otherEntityId, toId] of wires) {
-      const toEntity = otherEntityId == savedId ? entity : this.byId.get(otherEntityId)
+      const toEntity = this.byId.get(otherEntityId)
       if (toEntity) this.addWireConnection({ fromEntity: entity, fromId, toEntity, toId })
     }
     return true
@@ -472,7 +457,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   changeEntityPosition(entity: ProjectEntity, position: Position): boolean {
-    if (!this.entities.has(entity)) return false
+    if (!this.hasEntity(entity)) return false
     const { x, y } = entity.position
     const { x: newX, y: newY } = position
     if (x == newX && y == newY) return false
@@ -486,7 +471,7 @@ class ProjectContentImpl implements MutableProjectContent {
 
   insertStage(stageNumber: StageNumber): void {
     this.epoch += 1
-    for (const entity of this.entities) {
+    for (const [, entity] of this.byId) {
       entity._asMut().insertStage(stageNumber)
     }
     for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
@@ -497,7 +482,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
   mergeStage(stageNumber: StageNumber): void {
     this.epoch += 1
-    for (const entity of this.entities) {
+    for (const [, entity] of this.byId) {
       entity._asMut().mergeStage(stageNumber)
     }
     for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
@@ -512,7 +497,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const deleted: ProjectEntity[] = []
     const updated: ProjectEntity[] = []
     const updatedTiles: MapPosition[] = []
-    for (const entity of this.entities) {
+    for (const [, entity] of this.byId) {
       if (entity.firstStage == stageNumber && !entity.isPersistent()) {
         deleted.push(entity)
       } else {
@@ -565,7 +550,7 @@ class ProjectContentImpl implements MutableProjectContent {
     return $multi(result, {
       kind: "first-stage",
       epoch: this.epoch,
-      entity: entity.id!,
+      entity: entity.id,
       oldStage: oldFirstStage,
       newStage: stage,
       fold,
@@ -585,7 +570,7 @@ class ProjectContentImpl implements MutableProjectContent {
     return $multi(result, {
       kind: "last-stage",
       epoch: this.epoch,
-      entity: entity.id!,
+      entity: entity.id,
       oldLastStage,
       newLastStage: stage,
       dropped,
@@ -701,7 +686,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (!changed) return nil
     this.observer?.onEntityChanged(entity, stage)
-    return { kind: "exclude", epoch: this.epoch, entity: entity.id!, stage, wasExcluded: !excluded }
+    return { kind: "exclude", epoch: this.epoch, entity: entity.id, stage, wasExcluded: !excluded }
   }
 
   addWireConnection(connection: ProjectWireConnection): void {
@@ -746,7 +731,7 @@ function getSavedWires(entity: ProjectEntity): SavedWire[] {
   for (const [, connections] of wireConnections) {
     for (const connection of connections) {
       const [otherEntity, thisId, otherId] = getDirectionalInfo(connection, entity)
-      result.push([thisId, otherEntity.id!, otherId])
+      result.push([thisId, otherEntity.id, otherId])
     }
   }
   return result
@@ -754,15 +739,13 @@ function getSavedWires(entity: ProjectEntity): SavedWire[] {
 
 export function _assertCorrect(content: ProjectContent): void {
   assume<ProjectContentImpl>(content)
-  const { entities, byId } = content
-  assert(table_size(byId) == table_size(entities))
-  for (const entity of entities) {
-    assert(entity.id != nil && byId.get(entity.id) == entity)
+  for (const [id, entity] of content.byId) {
+    assert(entity.id == id)
     assert(!normalizeStagedData(entity._asMut()), "The staged data was not normalized")
     const points = entity.wireConnections
     if (points) {
       for (const [otherEntity, connections] of points) {
-        assert(entities.has(otherEntity))
+        assert(content.hasEntity(otherEntity))
         for (const connection of connections) {
           assert(otherEntity.wireConnections?.get(entity)?.has(connection))
         }

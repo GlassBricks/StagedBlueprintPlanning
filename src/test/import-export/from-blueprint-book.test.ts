@@ -97,7 +97,7 @@ function getWorldTile(project: Project, x: number, y: number, stage: StageNumber
 }
 
 function findEntities(project: Project, name: string): ProjectEntity[] {
-  return Object.keys(project.content.allEntities()).filter((entity) => entity.firstValue.name == name)
+  return project.content.allEntities().filter((entity) => entity.firstValue.name == name)
 }
 
 function getOnlyEntity(project: Project, name: string): ProjectEntity {

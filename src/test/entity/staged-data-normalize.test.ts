@@ -5,13 +5,7 @@
 import expect from "tstl-expect"
 import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
-import {
-  EntityId,
-  InternalProjectEntity,
-  newProjectEntity,
-  StageDiffsInternal,
-  StageNumber,
-} from "../../entity/ProjectEntity"
+import { InternalProjectEntity, newProjectEntity, StageDiffsInternal, StageNumber } from "../../entity/ProjectEntity"
 import { normalizeStagedData } from "../../entity/staged-data-normalize"
 import { nilPlaceholder } from "../../utils/diff-value"
 
@@ -169,18 +163,9 @@ test("a vehicle only keeps staged data in its one stage", () => {
   expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 2: true })
 })
 
-describe("addEntity", () => {
-  test.each([
-    ["has no id", nil],
-    ["has a free id", 10],
-    ["has an id in use", 1],
-  ])("normalizes an entity that %s", (_, id) => {
-    const content = newProjectContent()
-    content.addEntity(newProjectEntity({ name: "foo" }, { x: 5, y: 0 }, 0, 1))
-    const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 2 } })
-    entity.id = id as EntityId | nil
-    content.addEntity(entity)
-    expect(entity.stageDiffs).toEqual({ 3: { a: 2 } })
-    expect(content.countNumEntities()).toBe(2)
-  })
+test("addEntity normalizes the entity", () => {
+  const content = newProjectContent()
+  const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 2 } })
+  content.addEntity(entity)
+  expect(entity.stageDiffs).toEqual({ 3: { a: 2 } })
 })
