@@ -16,6 +16,7 @@ import {
   setCurrentValuesOf,
 } from "../utils/properties-obj"
 import { deserializeAllEntities, EntityExport, serializeAllEntities } from "./entity"
+import { deserializeTiles, serializeTiles, TilesExport } from "./tiles"
 
 const nilOverrideMarker = "__nil"
 
@@ -23,6 +24,7 @@ export interface ProjectExport {
   name?: string
   stages?: StageExport[]
   entities?: EntitiesExport
+  tiles?: TilesExport
   surfaceSettings?: SurfaceSettings
   defaultBlueprintSettings?: Partial<OverrideableBlueprintSettings>
   landfillTile?: string | nil
@@ -37,14 +39,16 @@ export interface StageExport extends Partial<StageSettings> {
 }
 
 export function exportProject(project: Project): ProjectExport {
+  const stagedTilesEnabled = project.settings.stagedTilesEnabled.get()
   return {
     name: project.settings.projectName.get(),
     defaultBlueprintSettings: getCurrentValues(project.settings.defaultBlueprintSettings),
     surfaceSettings: project.settings.surfaceSettings,
     stages: project.getAllStages().map(exportStage),
     entities: serializeAllEntities(project.content.allEntities()),
+    tiles: stagedTilesEnabled ? serializeTiles(project.content.tiles) : nil,
     landfillTile: project.settings.landfillTile.get(),
-    stagedTilesEnabled: project.settings.stagedTilesEnabled.get(),
+    stagedTilesEnabled,
   }
 }
 
@@ -102,6 +106,7 @@ export function importProjectDataOnly(data: ProjectExport): Project {
 
   const content = newProjectContent()
   deserializeAllEntities(content, assert(data.entities))
+  if (data.tiles != nil) deserializeTiles(content, data.tiles)
 
   const result = createProject(data.name ?? "", numStages, data?.surfaceSettings, content)
 

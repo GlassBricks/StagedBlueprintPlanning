@@ -1,7 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: ????
-  Changes:
+  Minor features:
+    - Exporting a project to a string now includes tiles, if staged tiles are enabled.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.0
 Date: 2026-12-28
