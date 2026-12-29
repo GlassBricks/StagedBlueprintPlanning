@@ -132,22 +132,13 @@ describe.each([
     ctx.assertEntityNotPresent(entity)
   })
 
-  test("deleting entity may create settings remnant", () => {
-    const entity = buildEntity(3)
-    entity._asMut()._applyDiffAtStage(4, { override_stack_size: 2 })
-    const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
-    ctx.player.mine_entity(worldEntity, true)
-    expect(worldEntity.valid).toBe(false)
-    ctx.assertIsSettingsRemnant(entity)
-  })
-
   if (name.includes("inserter")) {
     describe("reviving settings remnants", () => {
       test.each([1, 2, 3, 4, 5, 6])("settings remnant 1->3->5, revive at stage %d", (reviveStage) => {
         const entity = buildEntity<InserterBlueprintEntity>(1)
         entity._asMut()._applyDiffAtStage(3, { override_stack_size: 2 })
         entity._asMut()._applyDiffAtStage(5, { override_stack_size: 3 })
-        ctx.project.actions.deleteEntityOrCreateSettingsRemnant(entity)
+        ctx.project.content.makeEntitySettingsRemnant(entity)
         ctx.assertIsSettingsRemnant(entity)
 
         assert(ctx.project.actions.tryReviveSettingsRemnant(entity, reviveStage))
@@ -171,7 +162,7 @@ describe.each([
       test("settings remnant 2->3, revive at stage 1", () => {
         const entity = buildEntity<InserterBlueprintEntity>(2)
         entity._asMut()._applyDiffAtStage(3, { override_stack_size: 3 })
-        ctx.project.actions.deleteEntityOrCreateSettingsRemnant(entity)
+        ctx.project.content.makeEntitySettingsRemnant(entity)
         ctx.assertIsSettingsRemnant(entity)
 
         ctx.project.actions.tryReviveSettingsRemnant(entity, 1)

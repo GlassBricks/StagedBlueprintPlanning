@@ -8,7 +8,7 @@ import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { pressUndo } from "../undo-util"
-import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
+import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
 const pos2 = Pos(12.5, 10.5)
@@ -36,12 +36,7 @@ describe("selection-tools", () => {
 
     test("deletes settings remnant", () => {
       const entity = ctx.buildEntity(3)
-      applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
-        e.inserter_stack_size_override = 2
-      })
-
-      const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
-      ctx.player.mine_entity(worldEntity, true)
+      ctx.project.content.makeEntitySettingsRemnant(entity)
       ctx.assertIsSettingsRemnant(entity)
 
       Events.raiseFakeEventNamed("on_player_selected_area", {

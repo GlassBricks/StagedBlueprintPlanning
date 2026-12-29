@@ -2,15 +2,15 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity } from "factorio:runtime"
+import { LuaEntity, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
-import { EntityId, ProjectEntity } from "../../entity/ProjectEntity"
+import { EntityId, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ProjectId } from "../../project/Project"
 import { DeletedEntityTag, DeletionTagName } from "../../project/undo/deletion-tags"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
-import { setupEntityIntegrationTest } from "./integration-test-util"
+import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
 const pos2 = Pos(12.5, 10.5)
@@ -22,15 +22,12 @@ describe("deletion tags", () => {
     clearUndoStacks(ctx.player)
   })
 
-  function mine(entity: ProjectEntity, stage = entity.firstStage): void {
-    ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, stage)!, true)
+  function mine(entity: ProjectEntity, stage?: StageNumber): void {
+    ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, stage ?? entity.firstStage)!, true)
   }
-  function deconstructArea(): void {
+  function deconstructArea(leftTop: MapPositionArray = [8, 8], rightBottom: MapPositionArray = [14, 14]): void {
     ctx.surfaces[1].deconstruct_area({
-      area: [
-        [8, 8],
-        [14, 14],
-      ],
+      area: [leftTop, rightBottom],
       force: "player",
       player: ctx.player,
     })
@@ -40,6 +37,14 @@ describe("deletion tags", () => {
     const entity = ctx.project.content.findCompatibleEntity(name, position, nil, 1)
     assert(entity, `no ${name}`)
     return entity
+  }
+
+  function assertPolesWired(pole1: ProjectEntity, pole2: ProjectEntity): void {
+    const connections = pole1.wireConnections?.get(pole2)
+    assert(connections, "no wires")
+    expect(Object.keys(connections).map((connection) => connection.fromId)).toContain(circuit_red)
+    ctx.assertEntityCorrect(pole1, false)
+    ctx.assertEntityCorrect(pole2, false)
   }
 
   /** The deleted entity's id for each action in the item, or false for an action without a tag. */
@@ -200,13 +205,6 @@ describe("deletion tags", () => {
         toId: circuit_red,
       })
       return [pole1, pole2]
-    }
-    function assertPolesWired(pole1: ProjectEntity, pole2: ProjectEntity): void {
-      const connections = pole1.wireConnections?.get(pole2)
-      assert(connections, "no wires")
-      expect(Object.keys(connections).map((connection) => connection.fromId)).toContain(circuit_red)
-      ctx.assertEntityCorrect(pole1, false)
-      ctx.assertEntityCorrect(pole2, false)
     }
 
     /** Changes the tag of the only action in the top undo item. */
@@ -382,45 +380,112 @@ describe("deletion tags", () => {
     })
   })
 
-  describe("staged data and id survive", () => {
+  describe("staged data, wires and id survive", () => {
+    const lateNeighbourPos = Pos(10.5, 12.5)
+
+    /** Its wire goes to an entity that is only a preview in the first stage of `entity`. */
     function addStagedData(entity: ProjectEntity): void {
-      ctx.project.content.setEntityLastStage(entity, 5)
-      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      const neighbour = ctx.buildEntity(3, { name: "medium-electric-pole", position: lateNeighbourPos })
+      const { content } = ctx.project
+      content.addWireConnection({ fromEntity: entity, fromId: circuit_red, toEntity: neighbour, toId: circuit_red })
+      content.setEntityLastStage(entity, 5)
+      content.setEntityExcludedFromBlueprints(entity, 3, true)
+      content.applyEntityUpgrade(entity, 4, { name: "medium-electric-pole", quality: "rare" })
+      expect(entity.stageDiffs).toEqual({ 4: { quality: "rare" } })
+    }
+    function assertDeleted(): void {
+      expect(ctx.project.content.countNumEntities()).toBe(1)
+      expect(findEntity("medium-electric-pole", lateNeighbourPos).wireConnections).toBeNil()
     }
     function assertRestored(original: ProjectEntity): void {
-      expect(ctx.project.content.countNumEntities()).toBe(1)
-      const restored = findEntity(original.firstValue.name)
-      expect(restored).toMatchTable({ id: original.id, firstStage: 2, lastStage: 5 })
-      expect(restored.isExcludedFromBlueprints(3)).toBe(true)
-      ctx.assertEntityCorrect(restored, false)
+      expect(ctx.project.content.countNumEntities()).toBe(2)
+      const restored = findEntity("medium-electric-pole")
+      const { id, firstValue, stageDiffs, stageProperties } = original as ProjectEntity & { stageProperties: object }
+      expect(restored).toMatchTable({ id, firstStage: 2, lastStage: 5 })
+      expect(restored).toMatchTable({ firstValue, stageDiffs, stageProperties })
+
+      assertPolesWired(restored, findEntity("medium-electric-pole", lateNeighbourPos))
     }
 
-    test("mine, undo, redo, undo", () => {
-      const entity = ctx.buildEntity(2)
+    test.each([
+      ["mine", (entity: ProjectEntity) => mine(entity)],
+      ["deconstruct", () => deconstructArea([9, 9], [12, 12])],
+    ] as const)("%s, undo, redo, undo", (_, deleteEntity) => {
+      const entity = ctx.buildEntity(2, { name: "medium-electric-pole" })
       addStagedData(entity)
-      mine(entity)
-      after_ticks(1, () => {
+      deleteEntity(entity)
+      after_ticks(2, () => {
+        assertDeleted()
         pressUndo(ctx.player)
         assertRestored(entity)
         pressRedo(ctx.player)
-        expect(ctx.project.content.countNumEntities()).toBe(0)
+        assertDeleted()
         pressUndo(ctx.player)
         assertRestored(entity)
       })
     })
 
     test("build, undo, redo, undo, redo", () => {
-      ctx.buildByHand(2, "inserter", pos, defines.direction.east)
-      const entity = findEntity("inserter")
+      ctx.buildByHand(2, "medium-electric-pole", pos)
+      const entity = findEntity("medium-electric-pole")
       addStagedData(entity)
       function undoAndRedo(): void {
         pressUndo(ctx.player)
-        expect(ctx.project.content.countNumEntities()).toBe(0)
+        assertDeleted()
         pressRedo(ctx.player)
         assertRestored(entity)
       }
       undoAndRedo()
       undoAndRedo()
+    })
+
+    test("a pair of underground belts, deconstructed together", () => {
+      const pair = [
+        ctx.buildEntity(2, { name: "underground-belt", type: "input" }),
+        ctx.buildEntity(2, { name: "underground-belt", type: "output", position: pos2 }),
+      ]
+      for (const belt of pair) ctx.project.content.applyEntityUpgrade(belt, 4, { name: "fast-underground-belt" })
+
+      function assertPairRestored(): void {
+        for (const belt of pair) {
+          const restored = findEntity("underground-belt", belt.position)
+          expect(restored).toMatchTable({ id: belt.id, direction: belt.direction, firstValue: belt.firstValue })
+          expect(restored.stageDiffs).toEqual({ 4: { name: "fast-underground-belt" } })
+          ctx.assertEntityCorrect(restored, false)
+        }
+      }
+      deconstructArea()
+      after_ticks(2, () => {
+        expect(ctx.project.content.countNumEntities()).toBe(0)
+        pressUndo(ctx.player)
+        assertPairRestored()
+        pressRedo(ctx.player)
+        expect(ctx.project.content.countNumEntities()).toBe(0)
+        pressUndo(ctx.player)
+        assertPairRestored()
+      })
+    })
+  })
+
+  test("building over a mined entity by hand does not restore its staged data", () => {
+    const entity = ctx.buildEntity(2)
+    applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
+      e.inserter_stack_size_override = 2
+    })
+    mine(entity)
+    ctx.assertEntityNotPresent(entity)
+    after_ticks(1, () => {
+      ctx.buildByHand(2, "inserter", pos, defines.direction.east)
+      const built = findEntity("inserter")
+      expect(built.id).not.toBe(entity.id)
+      expect(built.hasStageDiff()).toBe(false)
+
+      pressUndo(ctx.player)
+      pressUndo(ctx.player)
+      const restored = findEntity("inserter")
+      expect(restored.id).toBe(entity.id)
+      expect(restored.stageDiffs).toEqual({ 4: { override_stack_size: 2 } })
+      ctx.assertEntityCorrect(restored, false)
     })
   })
 })

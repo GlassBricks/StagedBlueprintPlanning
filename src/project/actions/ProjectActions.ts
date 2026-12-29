@@ -192,28 +192,7 @@ export class ProjectActions {
       }
       return nil
     }
-    return this.deleteEntityOrCreateSettingsRemnant(projectEntity)
-  }
-
-  deleteEntityOrCreateSettingsRemnant(entity: ProjectEntity): DeleteRecord | nil {
-    if (this.shouldMakeSettingsRemnant(entity)) {
-      this.content.makeEntitySettingsRemnant(entity)
-      return nil
-    }
-    return this.content.deleteEntity(entity)
-  }
-
-  private shouldMakeSettingsRemnant(entity: ProjectEntity): boolean {
-    if (entity.hasStageDiff()) return true
-    const connections = entity.wireConnections
-    if (!connections) return false
-    const stage = entity.firstStage
-    for (const [otherEntity] of connections) {
-      if (this.worldPresenter.getWorldEntity(otherEntity, stage) == nil) {
-        return true
-      }
-    }
-    return false
+    return this.content.deleteEntity(projectEntity)
   }
 
   forceDeleteEntity(entity: ProjectEntity): DeleteRecord | nil {
