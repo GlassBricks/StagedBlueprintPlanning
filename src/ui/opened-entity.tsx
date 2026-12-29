@@ -213,7 +213,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   }
 
   private deleteEntity() {
-    this.actions.forceDeleteEntity(this.entity)
+    this.pushUndo(this.actions.forceDeleteEntity(this.entity))
   }
 
   private renderStageDiffSettings(stageDiff: StageDiff<BlueprintEntity>): Element {

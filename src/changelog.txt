@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.2
 Date: ????
+  Minor features:
+    - Deleting an entity with the button in the entity info GUI can now be undone.
   Changes:
     - Undoing a stage move, a last stage change, or a stage delete now also restores the changes in other stages that it removed.
     - Undoing a stage move, a last stage change, or a force delete now does nothing if another entity is in the way, if the entity was deleted, or if stages were inserted or deleted since. Undoing a stage move no longer shows a message.

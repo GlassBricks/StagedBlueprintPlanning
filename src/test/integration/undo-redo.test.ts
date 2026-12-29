@@ -63,6 +63,27 @@ describe("undo-redo", () => {
     })
   }
 
+  /** An editor setting that lets the player open previews. */
+  function allowOpeningPreviews(): void {
+    const settings = ctx.player.editor_settings!
+    ctx.player.editor_settings = { ...settings, show_additional_entity_info_gui: true }
+    after_test(() => {
+      ctx.player.editor_settings = settings
+    })
+  }
+  function openGui(entity: ProjectEntity, stage: StageNumber): ElementWrapper {
+    const worldEntity = ctx.wp.getWorldOrPreviewEntity(entity, stage)!
+    ctx.player.teleport(worldEntity.position, worldEntity.surface)
+    ctx.player.opened = worldEntity
+    after_test(() => {
+      ctx.player.opened = nil
+    })
+    return new ElementWrapper(ctx.player.gui.relative["bp100:EntityProjectInfo"]!)
+  }
+  function clickButton(gui: ElementWrapper, caption: L_GuiEntityInfo): void {
+    gui.find("button", (button) => (button.caption as [string])[0] == caption).click()
+  }
+
   describe("force delete undo", () => {
     function buildWiredEntities(): [ProjectEntity, ProjectEntity] {
       const entity1 = ctx.buildEntity(3, { name: "medium-electric-pole" })
@@ -105,6 +126,34 @@ describe("undo-redo", () => {
 
       pressUndo(ctx.player)
       assertWired(entity1, entity2)
+    })
+
+    test("restores an entity deleted in the GUI, with its stage diffs and wires", () => {
+      ctx.createEntity(5, { name: "stone-wall" })
+      const entity = ctx.buildEntity(3, { name: "medium-electric-pole" })
+      const pole = ctx.buildEntity(3, { name: "medium-electric-pole", position: pos2 })
+      ctx.project.content.applyEntityUpgrade(entity, 4, { name: "medium-electric-pole", quality: "legendary" })
+      ctx.project.content.addWireConnection({
+        fromEntity: entity,
+        toEntity: pole,
+        fromId: defines.wire_connector_id.circuit_red,
+        toId: defines.wire_connector_id.circuit_red,
+      })
+      ctx.assertEntityCorrect(entity, 5)
+      const { id } = entity
+
+      allowOpeningPreviews()
+      clickButton(openGui(entity, 5), L_GuiEntityInfo.DeleteEntity)
+      ctx.assertEntityNotPresent(entity)
+      expect(pole.wireConnections).toBeNil()
+      expect(ctx.player.opened).toBeNil()
+
+      pressUndo(ctx.player)
+      expect(entity.id).toBe(id)
+      expect(entity.stageDiffs).toEqual({ 4: { quality: "legendary" } })
+      expect(entity.wireConnections?.get(pole)).toBeAny()
+      ctx.assertEntityCorrect(entity, 5)
+      ctx.assertEntityCorrect(pole, false)
     })
 
     test("does nothing if the project was deleted", () => {
@@ -185,15 +234,7 @@ describe("undo-redo", () => {
       getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = stage
     }
     function openAndClick(stage: StageNumber, buttonCaption: L_GuiEntityInfo): void {
-      const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
-      ctx.player.teleport(worldEntity.position, worldEntity.surface)
-      ctx.player.opened = worldEntity
-      after_test(() => {
-        ctx.player.opened = nil
-      })
-      new ElementWrapper(ctx.player.gui.relative["bp100:EntityProjectInfo"]!)
-        .find("button", (button) => (button.caption as [string])[0] == buttonCaption)
-        .click()
+      clickButton(openGui(entity, stage), buttonCaption)
     }
 
     interface StageMove {
