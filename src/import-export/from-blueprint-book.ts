@@ -90,7 +90,7 @@ function importEntities(content: MutableProjectContent, entitiesByStage: Bluepri
 
     for (const entity of previousStageEntities) {
       if (!thisStageEntities.has(entity) && !entity.isPersistent()) {
-        entity._asMut().setLastStage(stage - 1)
+        content.setEntityLastStage(entity, stage - 1)
       }
     }
     previousStageEntities = thisStageEntities
@@ -102,8 +102,8 @@ function importEntity(content: MutableProjectContent, entity: BlueprintEntity, s
   const direction = entity.direction ?? 0
   const existing = content.findCompatibleEntity(entity.name, entity.position, direction, stage)
   if (existing) {
-    updateEntityAtStage(existing, value, stage)
-    existing._asMut().setUnstagedValue(stage, unstagedValue)
+    updateEntityAtStage(content, existing, value, stage)
+    content.setEntityUnstagedValue(existing, stage, unstagedValue)
     return existing
   }
 
@@ -114,13 +114,18 @@ function importEntity(content: MutableProjectContent, entity: BlueprintEntity, s
   return newEntity
 }
 
-function updateEntityAtStage(entity: ProjectEntity, value: Mutable<Entity>, stage: StageNumber): void {
+function updateEntityAtStage(
+  content: MutableProjectContent,
+  entity: ProjectEntity,
+  value: Mutable<Entity>,
+  stage: StageNumber,
+): void {
   if (entity.isUndergroundBelt()) {
     assume<UndergroundBeltEntity>(value)
     // input/output cannot vary by stage
     value.type = entity.firstValue.type
   }
-  entity._asMut().adjustValueAtStage(stage, value)
+  content.adjustEntityValue(entity, stage, value)
 }
 
 function importWires(
