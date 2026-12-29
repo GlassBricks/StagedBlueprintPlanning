@@ -56,11 +56,11 @@ describe("MutableProjectContent mutations", () => {
       expect(observer.onEntityAdded).toHaveBeenCalledWith(entity)
     })
 
-    test("does not fire if entity already added", () => {
+    test("is an error, and does not fire, if entity already added", () => {
       const entity = makeEntity()
       content.addEntity(entity)
       observer.onEntityAdded.clear()
-      content.addEntity(entity)
+      expect(() => content.addEntity(entity)).toThrow("in use")
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
     })
   })

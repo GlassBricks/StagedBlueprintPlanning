@@ -44,7 +44,7 @@ declare const storage: {
 }
 
 export function encodeDeletionTag(project: ProjectId, { epoch, entity, wires }: DeleteRecord): DeletedEntityTag {
-  return { version: 1, project, epoch, id: entity.id!, info: serializeEntity(entity), wires }
+  return { version: 1, project, epoch, id: entity.id, info: serializeEntity(entity), wires }
 }
 
 /** Makes the entity from the tag, in the direction of `luaEntity`. */
@@ -58,8 +58,7 @@ export function readDeletionTag(
   // A blueprint copied from a tagged ghost keeps the tag.
   if (!Pos.equals(luaEntity.position, tag.info.position)) return nil
 
-  const entity = deserializeEntity({ ...tag.info, direction: luaEntity.direction })
-  entity._asMut().id = tag.id
+  const entity = deserializeEntity({ ...tag.info, direction: luaEntity.direction }, tag.id)
   return { project: tag.project, record: { kind: "delete", epoch: tag.epoch, entity, wires: tag.wires } }
 }
 

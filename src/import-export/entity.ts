@@ -7,6 +7,7 @@ import { BlueprintWire, MapPosition } from "factorio:runtime"
 import { Entity } from "../entity/Entity"
 import { MutableProjectContent } from "../entity/ProjectContent"
 import {
+  EntityId,
   InternalProjectEntity,
   newProjectEntity,
   ProjectEntity,
@@ -117,8 +118,8 @@ export function applyStageInfoExport(entity: InternalProjectEntity, info: StageI
   entity.setStagedData(entity.firstValue, stageDiffs, parseStageProperties(info))
 }
 
-export function deserializeEntity(info: EntityExport): ProjectEntity {
-  const entity = newProjectEntity(info.firstValue, info.position, info.direction ?? 0, info.firstStage)
+export function deserializeEntity(info: EntityExport, id?: EntityId): ProjectEntity {
+  const entity = newProjectEntity(info.firstValue, info.position, info.direction ?? 0, info.firstStage, nil, id)
   applyStageInfoExport(entity, info)
   return entity
 }
@@ -128,14 +129,12 @@ function legacyToStageProperties(info: StageInfoExport): StagePropertiesExport |
   return { unstagedValue: info.unstagedValue as StagePropertiesExport["unstagedValue"] }
 }
 
-export function serializeAllEntities(entities: ReadonlyLuaSet<ProjectEntity>): EntityExport[] {
+export function serializeAllEntities(entities: readonly ProjectEntity[]): EntityExport[] {
   const entityMap = new LuaMap<ProjectEntity, number>()
   const result: EntityExport[] = []
 
-  const entitysArr = Object.keys(entities)
-
   let thisEntityNumber = 0
-  for (const entity of entitysArr) {
+  for (const entity of entities) {
     thisEntityNumber++
     const newLocal = serializeEntity(entity, thisEntityNumber)
     result.push(newLocal)
@@ -144,7 +143,7 @@ export function serializeAllEntities(entities: ReadonlyLuaSet<ProjectEntity>): E
 
   // pass 2: wires
   thisEntityNumber = 0
-  for (const thisEntity of entitysArr) {
+  for (const thisEntity of entities) {
     thisEntityNumber++
     const thisExport = result[thisEntityNumber - 1]
     const wires = thisEntity.wireConnections

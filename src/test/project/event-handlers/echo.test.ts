@@ -20,8 +20,7 @@ function createEntity(name = "iron-chest", innerName?: string): LuaEntity {
   return ctx.getSurface().create_entity({ name, inner_name: innerName, position: pos, force: "player" })!
 }
 function makeTags(project: ProjectId): Tags {
-  const entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1)
-  entity.id = 7 as EntityId
+  const entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1, nil, 7 as EntityId)
   return { [DeletionTagName]: encodeDeletionTag(project, { kind: "delete", epoch: 1, entity, wires: [] }) }
 }
 function raiseBuilt(entity: LuaEntity, tags: Tags): void {

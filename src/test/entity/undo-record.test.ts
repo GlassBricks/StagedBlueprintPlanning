@@ -159,7 +159,7 @@ describe("undoing a first stage move", () => {
       expect(record).toEqual({
         kind: "first-stage",
         epoch: record.epoch,
-        entity: entity.id!,
+        entity: entity.id,
         oldStage: 2,
         newStage: 5,
         fold: {
@@ -363,7 +363,7 @@ describe("undoing a last stage change", () => {
       expect(record).toEqual({
         kind: "last-stage",
         epoch: record.epoch,
-        entity: entity.id!,
+        entity: entity.id,
         oldLastStage,
         newLastStage: 4,
         dropped: {
@@ -505,7 +505,7 @@ describe("undoing an exclusion from blueprints", () => {
       expect(record).toEqual({
         kind: "exclude",
         epoch: record.epoch,
-        entity: entity.id!,
+        entity: entity.id,
         stage: 4,
         wasExcluded: !excluded,
       })

@@ -6,7 +6,13 @@
 import expect, { mock } from "tstl-expect"
 import { LuaEntityInfo } from "../../entity/Entity"
 import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
-import { InternalProjectEntity, newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import {
+  EntityId,
+  InternalProjectEntity,
+  newProjectEntity,
+  ProjectEntity,
+  StageNumber,
+} from "../../entity/ProjectEntity"
 import { getPrototypeRotationType, RotationType } from "../../entity/prototype-info"
 import { registerEntity } from "../../entity/registration"
 import { DeleteRecord } from "../../entity/undo-record"
@@ -61,15 +67,32 @@ describe("entity ids", () => {
     expect(entity.id).toBe(id)
   })
 
-  test("an entity whose id is in use gets a new one", () => {
-    const existing = addFoo()
-    const { id } = existing
-    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    entity.id = id
-    content.addEntity(entity)
-    expect(existing.id).toBe(id)
-    expect(entity.id).toBeAny()
-    expect(entity.id).not.toBe(id)
+  test("entities in different contents have different ids", () => {
+    const other = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+    newProjectContent().addEntity(other)
+    expect(addFoo().id).not.toBe(other.id)
+  })
+
+  test("a given id is not given to a later entity", () => {
+    const id = (addFoo().id + 1) as EntityId
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, id)
+    expect(entity.id).toBe(id)
+    expect(addFoo().id).toBeGreaterThan(id)
+  })
+
+  test("adding an entity whose id is in use is an error", () => {
+    const { id } = addFoo()
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, id)
+    expect(() => content.addEntity(entity)).toThrow("in use")
+    expect(content.countNumEntities()).toBe(1)
+  })
+
+  test("allEntities() is a snapshot", () => {
+    const entities = [addFoo(), addFoo()]
+    const snapshot = content.allEntities()
+    for (const entity of snapshot) content.deleteEntity(entity)
+    expect(snapshot).toEqual(entities)
+    expect(content.allEntities()).toEqual([])
   })
 })
 
@@ -109,7 +132,7 @@ describe("undoing a delete", () => {
     expect(entity.stageDiffs).toEqual({ 3: { name: "fast-inserter" } })
   })
 
-  test("if its id is in use, restores a wire between its own connectors", () => {
+  test("restores a wire between its own connectors", () => {
     const { circuit_red, combinator_output_red } = defines.wire_connector_id
     const entity = newProjectEntity({ name: "arithmetic-combinator" }, { x: 0.5, y: 1 }, 0, 1)
     content.addEntity(entity)
@@ -120,14 +143,15 @@ describe("undoing a delete", () => {
       toId: combinator_output_red,
     })
     const record = content.deleteEntity(entity)!
-    const other = makeInserter(0)
-    other.id = entity.id
-    content.addEntity(other)
 
     expect(content.undo(record)).toBe(true)
-    expect(entity.id).not.toBe(other.id)
-    expect(other.wireConnections).toBeNil()
     expect(Object.keys(entity.wireConnections!)).toEqual([entity])
+  })
+
+  test("refuses if its id is in use", () => {
+    const record = addAndDelete(makeInserter(0))
+    content.addEntity(newProjectEntity({ name: "foo" }, { x: 5, y: 5 }, 0, 1, nil, record.entity.id))
+    assertRefused(record)
   })
 
   test.each([

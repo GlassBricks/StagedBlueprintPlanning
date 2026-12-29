@@ -76,8 +76,8 @@ export interface StageCount {
  * Read-only public interface.
  */
 export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlyStagedValue<T, StageDiff<T>> {
-  /** Unique within a project. Given by `ProjectContent` when the entity is added, and kept after it is deleted. */
-  readonly id: EntityId | nil
+  /** Unique within a save, and kept after the entity is deleted. Only an entity made again from a deletion tag reuses one. */
+  readonly id: EntityId
   readonly position: Position
   readonly direction: defines.direction
   readonly wireConnections?: WireConnections
@@ -118,7 +118,6 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
  */
 export interface InternalProjectEntity<T extends Entity = Entity>
   extends ProjectEntity<T>, StagedValue<T, StageDiff<T>> {
-  id: EntityId | nil
   position: Position
   direction: defines.direction
   // Writable for `normalizeStagedData`.
@@ -191,6 +190,22 @@ export function orientationToDirection(orientation: RealOrientation | nil): defi
   return floor(orientation * 16 + 0.5) % 16
 }
 
+declare const storage: {
+  nextEntityId?: EntityId
+}
+
+function takeNewEntityId(): EntityId {
+  const id = storage.nextEntityId ?? (1 as EntityId)
+  storage.nextEntityId = (id + 1) as EntityId
+  return id
+}
+
+/** The id can be from another save, such as a later save of the same game, so it may not have been taken yet. */
+function reuseEntityId(id: EntityId): EntityId {
+  storage.nextEntityId = math.max(storage.nextEntityId ?? 1, id + 1) as EntityId
+  return id
+}
+
 // kinda messy
 // 4 years ago me was only so kind
 @RegisterClass("AssemblyEntity")
@@ -198,7 +213,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
   extends BaseStagedValue<T, StageDiff<T>>
   implements InternalProjectEntity<T>
 {
-  id: EntityId | nil
+  readonly id: EntityId
   position: Position
   direction: defines.direction
 
@@ -208,8 +223,9 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   stageProperties?: StagePropertiesData
 
-  constructor(firstStage: StageNumber, firstValue: T, position: Position, direction: defines.direction) {
+  constructor(firstStage: StageNumber, firstValue: T, position: Position, direction: defines.direction, id?: EntityId) {
     super(firstStage, firstValue)
+    this.id = id != nil ? reuseEntityId(id) : takeNewEntityId()
     this.position = position
     this.direction = direction
     if (this.oneStageOnly()) {
@@ -599,8 +615,9 @@ export function newProjectEntity<E extends Entity>(
   direction: defines.direction,
   stageNumber: StageNumber,
   unstagedValue?: UnstagedEntityProps,
+  id?: EntityId,
 ): InternalProjectEntity<E> {
-  const result = new ProjectEntityImpl(stageNumber, entity, position, direction)
+  const result = new ProjectEntityImpl(stageNumber, entity, position, direction, id)
   if (unstagedValue) result.setUnstagedValue(stageNumber, unstagedValue)
   return result
 }

@@ -7,7 +7,7 @@ import * as mod_gui from "mod-gui"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { _assertCorrect } from "../../entity/ProjectContent"
-import { ProjectEntity } from "../../entity/ProjectEntity"
+import { EntityId, ProjectEntity } from "../../entity/ProjectEntity"
 import { getPlayerData } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
@@ -120,7 +120,7 @@ describe("migrated save", () => {
 
   testPart("remnants", "settings remnants are deleted, with their wires and world objects", (project) => {
     const pole = findEntity(project, "medium-electric-pole", Pos(5.5, 3.5))
-    expect(Object.keys(project.content.allEntities())).toEqual([pole])
+    expect(project.content.allEntities()).toEqual([pole])
     expect(pole.wireConnections).toBeNil()
 
     const entityNames = project.getAllStages().map((stage) =>
@@ -188,6 +188,13 @@ describe("migrated save", () => {
     for (const [, data] of pairs(storage.players)) {
       expect((data as { guiElements?: unknown }).guiElements).toBeNil()
     }
+  })
+
+  test("entity ids are unique in the save", () => {
+    const entities = getAllProjects().flatMap((project) => project.content.allEntities())
+    const ids = new LuaSet<EntityId>()
+    for (const { id } of entities) ids.add(id)
+    expect(table_size(ids)).toBe(entities.length)
   })
 
   test("all projects are correct", () => {

@@ -34,6 +34,9 @@ import { ProjectTransactions } from "./ProjectTransactions"
 import { getDefaultSurfaceSettings, readSurfaceSettings, SurfaceSettings, updateStageSurfaceName } from "./surfaces"
 import { WorldPresentation } from "./WorldPresentation"
 
+declare const storage: {
+  nextEntityId?: EntityId
+}
 declare const luaLength: LuaLength<Record<number, any>, number>
 
 interface OldStage {
@@ -135,10 +138,34 @@ Migrations.early("2.14.0", () => {
   }
 })
 
+// Early, as other migrations use `allEntities()`, which reads `byId`.
+Migrations.early($CURRENT_VERSION, () => {
+  interface MigratedContent {
+    entities?: LuaSet<ProjectEntity>
+    byId: LuaMap<EntityId, ProjectEntity>
+    epoch: number
+  }
+  let nextEntityId = 1
+  for (const project of getAllProjects()) {
+    const content = project.content as unknown as MigratedContent
+    const byId = new LuaMap<EntityId, ProjectEntity>()
+    for (const entity of content.entities!) {
+      const id = nextEntityId as EntityId
+      nextEntityId++
+      ;(entity as Mutable<ProjectEntity>).id = id
+      byId.set(id, entity)
+    }
+    delete content.entities
+    content.byId = byId
+    content.epoch = 1
+  }
+  storage.nextEntityId = nextEntityId as EntityId
+})
+
 Migrations.to("2.2.0", () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
-      if (entity.isMovable()) {
+      if (project.content.hasEntity(entity) && entity.isMovable()) {
         const oldLastStage = entity.lastStage
         if (oldLastStage != entity.firstStage) {
           entity._asMut().setLastStage(entity.firstStage)
@@ -362,27 +389,6 @@ Migrations.to("2.16.0", () => {
 })
 
 Migrations.to($CURRENT_VERSION, () => {
-  interface MigratedContent {
-    byId: LuaMap<EntityId, ProjectEntity>
-    nextEntityId: EntityId
-    epoch: number
-  }
-  for (const project of getAllProjects()) {
-    const byId = new LuaMap<EntityId, ProjectEntity>()
-    let nextEntityId = 1 as EntityId
-    for (const entity of project.content.allEntities()) {
-      entity._asMut().id = nextEntityId
-      byId.set(nextEntityId, entity)
-      nextEntityId = (nextEntityId + 1) as EntityId
-    }
-    const content = project.content as unknown as MigratedContent
-    content.byId = byId
-    content.nextEntityId = nextEntityId
-    content.epoch = 1
-  }
-})
-
-Migrations.to($CURRENT_VERSION, () => {
   interface OldContent {
     batchDepth?: number
   }
@@ -392,14 +398,14 @@ Migrations.to($CURRENT_VERSION, () => {
   }
 })
 
-// After the migrations above: deleting an entity needs its id, and notifies the ProjectTransactions.
+// After the migration above: deleting an entity notifies the ProjectTransactions.
 Migrations.to($CURRENT_VERSION, () => {
   interface OldProjectEntity {
     isSettingsRemnant?: true
   }
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
-      if (!(entity as OldProjectEntity).isSettingsRemnant) continue
+      if (!project.content.hasEntity(entity) || !(entity as OldProjectEntity).isSettingsRemnant) continue
       project.content.deleteEntity(entity)
       // deleteEntity only destroys highlights of the current types, which may not include the remnant one.
       project.worldPresentation.entityStorage.deleteAllForEntity(entity)
@@ -411,6 +417,7 @@ Migrations.to($CURRENT_VERSION, () => {
 Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
+      if (!project.content.hasEntity(entity)) continue
       if (normalizeStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
     }
   }

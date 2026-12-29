@@ -285,7 +285,7 @@ describe("deletion tags", () => {
       after_ticks(1, () => {
         const { wires } = ctx.player.undo_redo_stack.get_undo_tag(1, 1, DeletionTagName) as unknown as DeletedEntityTag
         expect(wires).toEqual([[circuit_red, entity.id, combinator_output_red]])
-        changeTag({ id: other.id!, wires: [[circuit_red, other.id!, combinator_output_red]] })
+        changeTag({ id: other.id, wires: [[circuit_red, other.id, combinator_output_red]] })
         pressUndo(ctx.player)
 
         const restored = findEntity("selector-combinator", entity.position)

@@ -416,7 +416,7 @@ describe("pasting staged data that needs to be normalized", () => {
   }
 
   function assertPastedAndNormalized(): void {
-    const [entity] = Object.keys(ctx.project.content.allEntities()) as ProjectEntity<AssemblingMachineEntity>[]
+    const [entity] = ctx.project.content.allEntities() as ProjectEntity<AssemblingMachineEntity>[]
     expect(entity.lastStage).toBe(5)
     expect([2, 3, 4, 5].map((stage) => entity.getValueAtStage(stage)!.recipe)).toEqual([
       "copper-cable",
