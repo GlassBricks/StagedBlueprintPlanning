@@ -1,7 +1,6 @@
 import { BlueprintInsertPlan, LuaEntity, MapPosition, OnPlayerMinedEntityEvent, PlayerIndex } from "factorio:runtime"
 import { oppositedirection } from "util"
 import { Prototypes } from "../../constants"
-import { LuaEntityInfo } from "../../entity/Entity"
 import { isWorldEntityProjectEntity } from "../../entity/ProjectEntity"
 import { areUpgradeableTypes } from "../../entity/prototype-info"
 import { StageInfoExport } from "../../import-export/entity"
@@ -12,11 +11,10 @@ import { onUndoReferenceBuilt, registerUndoActionLater } from "../actions/undo"
 import { getStageAtSurface } from "../project-refs"
 import {
   clearToBeFastReplaced,
-  clearToBeFastReplacedField,
   getPasteItemRequests,
-  getToBeFastReplaced,
   onPreBlueprintPasteNative,
   setToBeFastReplaced,
+  tryFastReplace,
 } from "./blueprint-paste"
 import { getInnerName, getState, trackIfPendingAutomatic } from "./shared-state"
 
@@ -99,6 +97,14 @@ Events.on_pre_build((e) => {
   if (hoveredEntity != nil) {
     stage.actions.onUndergroundBeltDragRotated(hoveredEntity, stage.stageNumber, e.player_index)
   }
+})
+
+Events.on_player_cursor_stack_changed(() => {
+  getState().lastPreBuild = nil
+})
+
+Events.on_player_changed_surface(() => {
+  getState().lastPreBuild = nil
 })
 
 Events.on_pre_player_mined_item(() => {
@@ -215,19 +221,3 @@ Events.on_built_entity((e) => {
     registerUndoActionLater(undoAction)
   }
 })
-
-function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIndex): boolean | nil {
-  const toBeFastReplaced = getToBeFastReplaced()
-  if (!toBeFastReplaced) return
-
-  if (toBeFastReplaced.stage == stage && isFastReplaceable(toBeFastReplaced, entity)) {
-    clearToBeFastReplacedField()
-    stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, toBeFastReplaced.direction, player)
-    return true
-  }
-  clearToBeFastReplaced()
-}
-
-function isFastReplaceable(old: LuaEntityInfo, next: LuaEntityInfo): boolean {
-  return Pos.equals(old.position, next.position) && areUpgradeableTypes(old.name, next.name)
-}

@@ -1,10 +1,12 @@
 import { UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
 import { handleTileMined } from "../../tiles/tile-events"
+import { clearToBeFastReplaced } from "./blueprint-paste"
 import {
   getStageAtEntity,
   luaEntityCreated,
   luaEntityDeleted,
+  luaEntityDestroyedByScript,
   luaEntityDied,
   luaEntityMarkedForUpgrade,
   luaEntityPossiblyUpdated,
@@ -42,10 +44,12 @@ Events.script_raised_destroy((e) => {
         if (entity.valid) entity.destroy()
       }
     } else {
-      luaEntityDeleted(entity)
+      luaEntityDestroyedByScript(entity)
     }
   }
 })
+Events.on_undo_applied(clearToBeFastReplaced)
+Events.on_redo_applied(clearToBeFastReplaced)
 Events.registerEarly(defines.events.on_object_destroyed, (e) => {
   if (e.type != defines.target_type.entity) return
   maybeDestroyObjectForStage(e.useful_id as UnitNumber)

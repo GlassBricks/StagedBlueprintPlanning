@@ -6,6 +6,7 @@ import { ProtectedEvents } from "../../lib"
 import { Stage } from "../Project"
 import { UndoAction } from "../actions/undo"
 import { getStageAtSurface } from "../project-refs"
+import { setToBeFastReplaced, tryFastReplace } from "./blueprint-paste"
 
 const Events = ProtectedEvents
 
@@ -81,6 +82,7 @@ export function luaEntityCreated(entity: LuaEntity, player: PlayerIndex | nil): 
   if (!stage) return
   if (isWorldEntityProjectEntity(entity)) {
     trackIfPendingAutomatic(entity)
+    if (tryFastReplace(entity, stage, player)) return
     stage.actions.onEntityCreated(entity, stage.stageNumber, player)
   }
 }
@@ -88,6 +90,11 @@ export function luaEntityCreated(entity: LuaEntity, player: PlayerIndex | nil): 
 export function luaEntityDeleted(entity: LuaEntity): void {
   const stage = getStageAtEntity(entity)
   if (stage) stage.actions.onEntityDeleted(entity, stage.stageNumber)
+}
+
+export function luaEntityDestroyedByScript(entity: LuaEntity): void {
+  const stage = getStageAtEntity(entity)
+  if (stage) setToBeFastReplaced(entity, stage)
 }
 
 export function luaEntityPossiblyUpdated(entity: LuaEntity, player: PlayerIndex | nil): void {

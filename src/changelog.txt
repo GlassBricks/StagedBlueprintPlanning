@@ -7,6 +7,7 @@ Date: ????
   Bugfixes:
     - Fixed that undoing a force delete did not restore wires in the world.
     - Fixed an error when undoing a force delete in a deleted project.
+    - Fixed that undoing an upgrade or rotation made by building over an entity did not work if the entity had changes in later stages.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28

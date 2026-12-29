@@ -9,11 +9,12 @@ import {
   Tags,
 } from "factorio:runtime"
 import { LuaEntityInfo } from "../../entity/Entity"
+import { areUpgradeableTypes } from "../../entity/prototype-info"
 import { isEmpty, Mutable, ProtectedEvents } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
+import { Pos } from "../../lib/geometry"
 import { Migrations } from "../../lib/migration"
 import { Stage } from "../Project"
-import { getState } from "./shared-state"
 
 const Events = ProtectedEvents
 
@@ -72,12 +73,22 @@ export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
   ClearToBeFastReplacedEvent(nil)
 }
 
-export function getToBeFastReplaced(): ToBeFastReplacedEntity | nil {
-  return pasteState.toBeFastReplaced
+/** Returns true if `entity` replaced the held entity. If it does not match, the held delete goes through. */
+export function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): boolean {
+  const held = pasteState.toBeFastReplaced
+  if (!held) return false
+
+  if (held.stage != stage || !isFastReplaceable(held, entity)) {
+    clearToBeFastReplaced()
+    return false
+  }
+  pasteState.toBeFastReplaced = nil
+  stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, held.direction, player)
+  return true
 }
 
-export function clearToBeFastReplacedField(): void {
-  pasteState.toBeFastReplaced = nil
+function isFastReplaceable(old: LuaEntityInfo, next: LuaEntityInfo): boolean {
+  return Pos.equals(old.position, next.position) && areUpgradeableTypes(old.name, next.name)
 }
 
 export function getInnerBlueprint(stack: BaseItemStack | nil): LuaItemStack | nil {
@@ -156,14 +167,6 @@ function blueprintHasEntities(stack: LuaItemStack): boolean {
     stack.valid_for_read && stack.is_blueprint && stack.is_blueprint_setup() && stack.get_blueprint_entity_count() > 0
   )
 }
-
-Events.on_player_cursor_stack_changed(() => {
-  getState().lastPreBuild = nil
-})
-
-Events.on_player_changed_surface(() => {
-  getState().lastPreBuild = nil
-})
 
 export function _resetBlueprintPasteState(): void {
   for (const [k] of pairs(pasteState)) {

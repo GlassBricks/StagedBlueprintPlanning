@@ -121,7 +121,7 @@ describe.each([
       raise_destroyed: true,
     })
     expect(worldEntity.valid).toBe(false)
-    ctx.assertEntityCorrect(entity, false)
+    after_ticks(1, () => ctx.assertEntityCorrect(entity, false))
   })
 
   test("can delete entity at first stage", () => {
