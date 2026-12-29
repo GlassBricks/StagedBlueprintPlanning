@@ -378,13 +378,35 @@ describe("MutableProjectContent mutations", () => {
     })
   })
 
-  describe("setEntityValue()", () => {
-    test("fires onEntityChanged", () => {
-      const entity = makeEntity()
+  describe("setStagedData()", () => {
+    test("replaces all staged data, and fires onEntityChanged once", () => {
+      const entity = makeEntity(0, 2)
       content.addEntity(entity)
+      content.adjustEntityValue(entity, 3, { name: "fast-inserter" })
+      content.setEntityExcludedFromBlueprints(entity, 3, true)
       observer.onEntityChanged.clear()
-      content.setEntityValue(entity, { name: "transport-belt" }, nil)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
+
+      content.setStagedData(entity, { name: "transport-belt" }, { 4: { name: "fast-transport-belt" } }, nil)
+      expect(entity.firstValue).toEqual({ name: "transport-belt" })
+      expect(entity.stageDiffs).toEqual({ 4: { name: "fast-transport-belt" } })
+      expect(entity.isExcludedFromBlueprints(3)).toBe(false)
+      expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
+      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
+    })
+
+    test("cleans up the new staged data", () => {
+      const entity = makeEntity(0, 2)
+      content.addEntity(entity)
+      content.setEntityLastStage(entity, 4)
+      content.setStagedData(
+        entity,
+        { name: "inserter" },
+        { 2: { name: "fast-inserter" }, 3: { name: "fast-inserter" }, 5: { name: "bulk-inserter" } },
+        { excludedFromBlueprints: { 1: true, 4: true, 5: true } },
+      )
+      expect(entity.firstValue).toEqual({ name: "fast-inserter" })
+      expect(entity.stageDiffs).toBeNil()
+      expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 4: true })
     })
   })
 

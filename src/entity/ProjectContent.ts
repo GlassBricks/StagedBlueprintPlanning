@@ -32,6 +32,7 @@ import {
   RotationType,
 } from "./prototype-info"
 import { getRegisteredProjectEntity } from "./registration"
+import { cleanUpStagedData } from "./staged-data-cleanup"
 import { getUndergroundDirection } from "./underground-belt"
 import { DeleteRecord, SavedWire } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
@@ -102,7 +103,7 @@ export interface MutableProjectContent extends ProjectContent {
   endBatch(): void
   batch(fn: () => void): void
 
-  /** Gives the entity an id if it has none, or if its id is in use. */
+  /** Cleans up the entity's staged data. Gives it an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil
@@ -142,14 +143,18 @@ export interface MutableProjectContent extends ProjectContent {
     prop: K,
   ): StageNumber | nil
 
-  setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void
+  /** Replaces all staged data except the first and last stage, and cleans it up. The arguments may be modified. */
+  setStagedData(
+    entity: ProjectEntity,
+    firstValue: Entity,
+    stageDiffs: StageDiffs | nil,
+    stageProperties: StagePropertiesData | nil,
+  ): void
 
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean
   clearEntityUnstagedValues(entity: ProjectEntity): void
 
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): boolean
-
-  replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void
 
   addWireConnection(connection: ProjectWireConnection): void
   removeWireConnection(connection: ProjectWireConnection): void
@@ -430,6 +435,7 @@ class ProjectContentImpl implements MutableProjectContent {
   addEntity(entity: ProjectEntity): void {
     const { entities } = this
     if (entities.has(entity)) return
+    cleanUpStagedData(entity._asMut())
     entities.add(entity)
     this.registerId(entity)
     const { x, y } = entity.position
@@ -685,10 +691,17 @@ class ProjectContentImpl implements MutableProjectContent {
     return result
   }
 
-  setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void {
+  setStagedData(
+    entity: ProjectEntity,
+    firstValue: Entity,
+    stageDiffs: StageDiffs | nil,
+    stageProperties: StagePropertiesData | nil,
+  ): void {
     const internal = entity._asMut()
     internal.setFirstValueDirectly(firstValue)
     internal.setStageDiffsDirectly(stageDiffs)
+    internal.setStagePropertiesDirectly(stageProperties)
+    cleanUpStagedData(internal)
     this.notifyEntityChanged(entity, entity.firstStage)
   }
 
@@ -707,11 +720,6 @@ class ProjectContentImpl implements MutableProjectContent {
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (changed) this.notifyEntityChanged(entity, stage)
     return changed
-  }
-
-  replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void {
-    entity._asMut().setStagePropertiesDirectly(props)
-    this.notifyEntityChanged(entity, entity.firstStage)
   }
 
   addWireConnection(connection: ProjectWireConnection): void {

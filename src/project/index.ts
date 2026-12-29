@@ -15,6 +15,7 @@ import {
 } from "../blueprints/blueprint-settings"
 import { newMap2d } from "../entity/map2d"
 import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
+import { cleanUpStagedData } from "../entity/staged-data-cleanup"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
@@ -391,6 +392,15 @@ Migrations.to($CURRENT_VERSION, () => {
       project.content.deleteEntity(entity)
       // deleteEntity only destroys highlights of the current types, which may not include the remnant one.
       project.worldPresentation.entityStorage.deleteAllForEntity(entity)
+    }
+  }
+})
+
+// After the migration above: refreshing a settings remnant would build it again.
+Migrations.to($CURRENT_VERSION, () => {
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) {
+      if (cleanUpStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
     }
   }
 })

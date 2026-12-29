@@ -4,9 +4,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
+import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageDiffs } from "../../entity/ProjectEntity"
 import {
+  deserializeAllEntities,
   deserializeEntity,
   EntityExport,
   ExportNilPlaceholder,
@@ -148,6 +150,50 @@ test("serializeAllEntities", () => {
 
   expect(export1.wires).toEqual([[1, fromId, 2, toId]])
   expect(export2.wires).toEqual([[2, toId, 1, fromId]])
+})
+
+describe("deserializeAllEntities", () => {
+  test("cleans up staged data without changing any stage", () => {
+    const content = newProjectContent()
+    deserializeAllEntities(content, [
+      {
+        entityNumber: 1,
+        position: { x: 1, y: 2 },
+        firstStage: 2,
+        lastStage: 4,
+        firstValue: { name: "foo", a: 1 } as Entity,
+        stageDiffs: {
+          2: { a: 2 },
+          3: { a: 2, b: { __nil: true } },
+          4: { a: { __nil: true } },
+          5: { a: 5 },
+        } as StageDiffsExport,
+        stageProperties: { excludedFromBlueprints: { 1: true, 3: true } },
+      },
+    ])
+
+    const [entity] = Object.keys(content.allEntities())
+    expect([2, 3, 4].map((stage) => entity.getValueAtStage(stage))).toEqual([
+      { name: "foo", a: 2 },
+      { name: "foo", a: 2 },
+      { name: "foo" },
+    ])
+    expect(entity.stageDiffs).toEqual({ 4: { a: getNilPlaceholder() } })
+    expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
+  })
+
+  test("keeps overlapping entities", () => {
+    const content = newProjectContent()
+    const entity: EntityExport = {
+      entityNumber: 1,
+      position: { x: 1, y: 2 },
+      firstStage: 1,
+      lastStage: nil,
+      firstValue: { name: "inserter" },
+    }
+    deserializeAllEntities(content, [entity, { ...entity, entityNumber: 2, firstStage: 2 }])
+    expect(content.countNumEntities()).toBe(2)
+  })
 })
 
 describe("stage properties export/import", () => {
