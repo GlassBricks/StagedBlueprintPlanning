@@ -9,10 +9,12 @@ import { Prototypes } from "../../constants"
 import { Entity, UndergroundBeltEntity } from "../../entity/Entity"
 import { MutableProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
-import { createEntity, createPreviewEntity, saveEntity } from "../../entity/save-load"
+import { createEntity, createPreviewEntity, forceFlipUnderground, saveEntity } from "../../entity/save-load"
+import { findUndergroundPair } from "../../entity/underground-belt"
 import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { HighlightTypes } from "../../project/EntityHighlights"
+import { _deleteAllProjects, createProject } from "../../project/Project"
 import { _setWorldUpdatesBlocked, WorldPresentation } from "../../project/WorldPresentation"
 import { createProjectTile } from "../../tiles/ProjectTile"
 import { createRollingStock } from "../entity/createRollingStock"
@@ -300,14 +302,6 @@ describe("updateWorldEntities()", () => {
     expect(luaEntity.get_module_inventory()?.get_item_count("productivity-module-3")).toBe(4)
     expect(luaEntity.item_request_proxy?.insert_plan).toEqual([plateInsertPlan])
   })
-})
-
-test("rebuildEntity replaces old value", () => {
-  wp().refreshEntity(entity, 2)
-  const value = assertEntityCorrect(2)
-  wp().rebuildEntity(entity, 2)
-  expect(value.valid).toBe(false)
-  assertEntityCorrect(2)
 })
 
 test("updateWorldEntities recreates entity when position changes", () => {
@@ -881,8 +875,9 @@ describe("underground pair", () => {
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
       underground_belt_neighbour: leftWorldEntity,
     })
-    expect(wp().hasErrorAt(rightUg, 1)).toBe(true)
-    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeAny()
+    // Connecting to it flips the belt, which is then flipped back, as the neighbour is not in the project.
+    expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
+    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
   })
   test("deleting both ends in one transaction destroys both", () => {
     project.transactions.transaction(() => {
@@ -942,6 +937,177 @@ describe("underground pair", () => {
       belt_to_ground_type: "input",
       direction: defines.direction.east,
     })
+  })
+})
+
+describe("onFlush() with connected underground belts", () => {
+  const { east, west } = defines.direction
+  type Belt = ProjectEntity<UndergroundBeltEntity>
+
+  // Whether an update can flip a belt depends on the project of its surface.
+  before_each(() => {
+    const { surfaces, settings, content, worldPresentation, actions } = createProject("test", 4)
+    project = { surfaces, settings, content, worldPresentation, transactions: actions.transactions }
+  })
+  after_each(() => {
+    _deleteAllProjects()
+  })
+
+  function addBelt(x: number, type: "input" | "output"): Belt {
+    const belt = newProjectEntity<UndergroundBeltEntity>({ name: "underground-belt", type }, Pos(x, 0.5), east, 1)
+    project.content.addEntity(belt)
+    return belt
+  }
+  function flipInContent(belt: Belt): void {
+    project.content.setEntityDirection(belt, belt.direction == east ? west : east)
+    project.content.setTypeProperty(belt, belt.firstValue.type == "input" ? "output" : "input")
+  }
+  function flipInWorld(belt: Belt, stage: StageNumber): void {
+    forceFlipUnderground(wp().getWorldEntity(belt, stage)!)
+  }
+  /** Also checks that the highlights show the same. */
+  function stagesWithError(belt: Belt): StageNumber[] {
+    const stages = [1, 2, 3, 4]
+    const shown = stages.filter((stage) => wp().entityStorage.get(belt, "errorOutline", stage) != nil)
+    expect(shown).toEqual(stages.filter((stage) => wp().hasErrorAt(belt, stage)))
+    return shown
+  }
+  function expectConnected(belt1: Belt, belt2: Belt, stage: StageNumber): void {
+    const neighbor = wp().getWorldEntity(belt1, stage)!.underground_belt_neighbour
+    expect(neighbor).not.toBeNil()
+    expect(neighbor).toEqual(wp().getWorldEntity(belt2, stage))
+  }
+
+  describe("a pair", () => {
+    let left: Belt
+    let right: Belt
+    before_each(() => {
+      left = addBelt(0.5, "input")
+      right = addBelt(2.5, "output")
+      expectConnected(left, right, 1)
+    })
+
+    test.each([false, true])("rotated and upgraded, reversed: %s", (reversed) => {
+      project.transactions.transaction(() => {
+        for (const belt of reversed ? [right, left] : [left, right]) {
+          flipInContent(belt)
+          project.content.applyEntityUpgrade(belt, 1, { name: "fast-underground-belt" })
+        }
+      })
+      for (const stage of $range(1, 4)) {
+        expectConnected(left, right, stage)
+        for (const belt of [left, right]) {
+          expect(wp().getWorldEntity(belt, stage)).toMatchTable({ name: "fast-underground-belt", direction: west })
+        }
+      }
+      expect(stagesWithError(left)).toEqual([])
+      expect(stagesWithError(right)).toEqual([])
+    })
+
+    test.each([false, true])("both dirty and wrong in the world, reversed: %s", (reversed) => {
+      flipInWorld(left, 2)
+      expect(wp().hasErrorAt(right, 2)).toBe(true)
+      project.transactions.transaction(() => {
+        for (const belt of reversed ? [right, left] : [left, right]) project.transactions.markDirty(belt, 2)
+      })
+      expect(stagesWithError(left)).toEqual([])
+      expect(stagesWithError(right)).toEqual([])
+    })
+
+    test("only one end changed in the content: shows an error there, and leaves the other end alone", () => {
+      const rightWorldEntity = wp().getWorldEntity(right, 1)
+      project.transactions.transaction(() => flipInContent(left))
+      expect(stagesWithError(left)).toEqual([1, 2, 3, 4])
+      expect(stagesWithError(right)).toEqual([])
+      expect(wp().getWorldEntity(right, 1)).toEqual(rightWorldEntity)
+    })
+
+    test("deleting the end that kept the other from being flipped", () => {
+      project.transactions.transaction(() => flipInContent(left))
+      expect(stagesWithError(left)).toEqual([1, 2, 3, 4])
+      project.content.deleteEntity(right)
+      expect(stagesWithError(left)).toEqual([])
+    })
+
+    test("a dirty end that is gone from the world: is built, and its pair is flipped back", () => {
+      wp().getWorldEntity(left, 2)!.destroy()
+      flipInWorld(right, 2)
+      project.transactions.markDirty(left, 2)
+      expectConnected(left, right, 2)
+      expect(stagesWithError(left)).toEqual([])
+      expect(stagesWithError(right)).toEqual([])
+    })
+
+    test("a missing end: its pair is flipped back", () => {
+      wp().getWorldEntity(left, 2)!.destroy()
+      flipInWorld(right, 2)
+      project.transactions.markMissing(left, 2)
+      expect(stagesWithError(left)).toEqual([2])
+      expect(stagesWithError(right)).toEqual([])
+    })
+
+    test.each([false, true])("both ends go missing, in one transaction: %s", (inOneTransaction) => {
+      const markBoth = () => {
+        for (const belt of [left, right]) project.transactions.markMissing(belt, 2)
+      }
+      if (inOneTransaction) project.transactions.transaction(markBoth)
+      else markBoth()
+      for (const belt of [left, right]) {
+        expect(wp().getWorldEntity(belt, 2)).toBeNil()
+        expect(stagesWithError(belt)).toEqual([2])
+      }
+    })
+  })
+
+  describe("a world neighbour that is not the pair", () => {
+    let left: Belt
+    let middle: Belt
+    let right: Belt
+    before_each(() => {
+      left = addBelt(0.5, "input")
+      middle = addBelt(1.5, "output")
+      right = addBelt(2.5, "output")
+      project.transactions.markMissing(middle, 2)
+      expect(findUndergroundPair(project.content, left, 2)).toBe(middle)
+      expectConnected(left, right, 2)
+    })
+
+    test("is flipped along with a dirty belt, and shows an error", () => {
+      project.transactions.transaction(() => {
+        flipInContent(left)
+        flipInContent(middle)
+        project.transactions.markMissing(middle, 2)
+      })
+      expect(stagesWithError(left)).toEqual([2])
+      expect(stagesWithError(right)).toEqual([])
+
+      project.transactions.markDirty(left, 2)
+      expect(stagesWithError(left)).toEqual([])
+      expect(stagesWithError(right)).toEqual([2])
+    })
+
+    test("is flipped back along with the belt", () => {
+      flipInWorld(left, 2)
+      wp().updateAllHighlights(right)
+      expect(stagesWithError(right)).toEqual([2])
+      project.transactions.markDirty(left, 2)
+      expect(stagesWithError(left)).toEqual([])
+      expect(stagesWithError(right)).toEqual([])
+    })
+  })
+
+  test("a belt that is connected to another when its neighbour ends there shows if that flips it", () => {
+    const left = addBelt(0.5, "input")
+    const middle = addBelt(1.5, "output")
+    const right = addBelt(2.5, "output")
+    project.transactions.transaction(() => {
+      flipInContent(left)
+      flipInContent(middle)
+    })
+    project.content.setEntityLastStage(middle, 2)
+    expectConnected(left, middle, 2)
+    expectConnected(left, right, 3)
+    expect([...stagesWithError(left), ...stagesWithError(right)]).toEqual([3, 4])
   })
 })
 

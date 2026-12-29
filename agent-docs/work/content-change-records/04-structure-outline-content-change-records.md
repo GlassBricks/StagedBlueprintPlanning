@@ -35,7 +35,7 @@ repos:
 
 - [x] Phase 10: `ProjectTransactions` replaces `batch` ✅
 - [x] Phase 11: Actions mark instead of write ✅
-- [ ] Phase 12: Underground pairs refresh in `onFlush` — **stop for manual checks**
+- [x] Phase 12: Underground pairs refresh in `onFlush` ✅
 
 ## Rules for Every Commit
 
@@ -552,13 +552,13 @@ selection flushes once. The existing integration tests cover the rest.
 
 - [x] `bun run test`
 
-## Phase 12: Underground pairs refresh in `onFlush`
+## Phase 12: Underground pairs refresh in `onFlush` ✅
 
 The last direct entity writes go away.
 
 ### Commits
 
-- [ ] **12a** `onFlush` refreshes an underground belt's pair and world neighbour; remove unused `WorldPresenter`
+- [x] **12a** `onFlush` refreshes an underground belt's pair and world neighbour; remove unused `WorldPresenter`
       methods
 
 ### Change Outline
@@ -585,17 +585,17 @@ is not the pair.
 
 #### Automated Verification
 
-- [ ] `bun run check`
-- [ ] No action writes to world entities directly, except tiles and whole-stage operations
+- [x] `bun run check`
+- [x] No action writes to world entities directly, except tiles and whole-stage operations
 
 #### Manual Verification
 
 In a real project, watch the world after each action.
 
-- [ ] Drag belts and undergrounds; rotate and upgrade underground pairs, at the first stage and later ones
-- [ ] Use each selection tool on a large area, then undo
-- [ ] Paste a blueprint over existing entities; build over a preview; mine at a later stage
-- [ ] Place, move and reset a train
+- [x] Drag belts and undergrounds; rotate and upgrade underground pairs, at the first stage and later ones
+- [x] Use each selection tool on a large area, then undo
+- [x] Paste a blueprint over existing entities; build over a preview; mine at a later stage
+- [x] Place, move and reset a train
 
 ## Open Questions
 

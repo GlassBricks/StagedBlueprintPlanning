@@ -288,7 +288,7 @@ describe.each([
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {
-        ctx.wp.rebuildEntity(entity, stage)
+        ctx.project.actions.transactions.markForRebuild(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {

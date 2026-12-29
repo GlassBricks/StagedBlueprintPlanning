@@ -107,7 +107,7 @@ export interface ProjectContent {
 export interface MutableProjectContent extends ProjectContent {
   setObserver(observer: ContentObserver | nil): void
 
-  /** Cleans up the entity's staged data. Gives it an id if it has none, or if its id is in use. */
+  /** Normalizes the entity's staged data. Gives it an id if it has none, or if its id is in use. */
   addEntity(entity: ProjectEntity): void
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil

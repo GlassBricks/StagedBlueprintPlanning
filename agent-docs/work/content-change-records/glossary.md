@@ -5,11 +5,13 @@ completed.
 
 ## Content
 
-**Content rule**: A rule that holds for a project's entities whoever changes them, and depends only on the content. A change that breaks one is refused or cleaned up.
+**Content rule**: A rule that holds for a project's entities whoever changes them, and depends only on the content. A change that breaks one is refused or **normalized**.
 
 **Gesture rule**: A rule that depends on where or how the player acted, such as rotating at a later stage.
 
-**Fold**: To merge an entity's stage diffs into its first value when its first stage moves up past them. Also the diffs and old values removed that way. _Avoid_: collapse, squash
+**Normalize**: To rewrite an entity's staged data into its one normal form, with nothing that has no effect or is outside the entity's stages. Its value at each of its stages stays the same. _Avoid_: clean up (only for the player's cleanup tool), trim
+
+**Fold**: The part of **normalizing** that merges stage diffs into the first value, when the first stage has moved up past them. Also the diffs and old values removed that way. _Avoid_: collapse, squash
 
 ## World
 
