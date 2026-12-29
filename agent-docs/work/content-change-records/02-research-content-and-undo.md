@@ -284,7 +284,7 @@ All rows are for the editor controller. "Required" means the typings give `playe
 | Settings paste | `on_entity_settings_pasted` `entity-events.ts:53` | required | New item per destination: `copy-entity-settings` | **No**, in both the pre and post event (**O**; **B**) |
 | Wire add and remove | No wire events exist. Custom inputs `bp100_build` EH `wire-events.ts:35` and `bp100_remove-pole-cables` :41 mark the entity; `on_selected_entity_changed` :44 saves its wires | required | New item per click: `wire-added` / `wire-removed` (**B**) | At the custom input: not determined. At `on_selected_entity_changed`, when the mod writes content: yes, and other items may sit above it **(I)** |
 | Blueprint paste | `on_pre_build` (blueprint branch) `build-events.ts:66-70`; `on_built_entity` per new entity; `on_blueprint_settings_pasted` :52 per existing entity | pre-build, built: required. settings pasted: optional | One new item per stamp, never merged: `built-entity` per new entity; `copy-entity-settings`, `rotated-entity`, `upgraded-modules` for existing ones; `upgraded-entity` only in super-forced mode | `on_pre_build`: no. `on_built_entity` and `on_blueprint_settings_pasted`: **yes**, all actions present (**P**; **O**; **B**). Exception: a super-forced instant upgrade raises its `on_built_entity` before the push (**B**) |
-| Deconstruction planner over an area | Editor instant deconstruction: `script_raised_destroy` `entity-events.ts:26` per entity. Other controllers: nothing until the entity is removed | none on `script_raised_destroy` | One item per selection: `removed-entity` per entity | Per-entity events: no. `on_player_deconstructed_area`: yes (**B**). `deconstruct_area{player}`: item added after the events (**O**) |
+| Deconstruction planner over an area | Editor instant deconstruction: `script_raised_destroy` `entity-events.ts:26` per entity. Other controllers: nothing until the entity is removed | none on `script_raised_destroy` | One item per selection: `removed-entity` per entity | Per-entity events: no. `on_player_deconstructed_area`: yes (**O**, by hand on 2.1.28). Vanilla cut raises the same per-entity events but no area event; its item is there at the end of the tick (**O**, by hand on 2.1.28). `deconstruct_area{player}`: item added after the events (**O**) |
 | Mod selection tools: `bp100_cleanup-tool`, `-stage-move-tool`, `-stage-deconstruct-tool`, `-staged-copy-tool`, `-staged-cut-tool`, `-force-delete-tool`, `-exclude-from-blueprints-tool` | `on_player_*selected_area` through `src/lib/selection-tool.ts:35-40` | required | **None** (**B**) | Nothing to find. The mod then adds its own item (finding 8) |
 | `bp100_filtered-stage-move-tool`, a deconstruction item | `on_marked_for_deconstruction` EH `selection-tools.ts:206`; `on_player_deconstructed_area` :227 | marked: optional, and the handler returns without it. area: required | As a deconstruction planner: one `removed-entity` item per selection **(B, I)** | Per-entity: no. Area event: yes **(B)** |
 | Edit in the mod's entity GUI (`ui/opened-entity.tsx`) | `on_gui_click` handlers | required | None | Nothing to find |
@@ -582,7 +582,7 @@ confirmation prompt.
 
 ### 10. A ghost anchor survives undo and redo as long as the restored ghost is kept
 
-Findings 10 to 14 are follow-up lookups made while revising the TDD. Findings 10 to 13 are **B** unless marked.
+Findings 10 to 15 are follow-up lookups made while revising the TDD. Findings 10 to 13 are **B** unless marked.
 
 Finding 10 corrects finding 6 in two places: a `removed-entity` whose target was a ghost comes back as a ghost
 in every controller, and its tags do reach the redo side, through the ghost. The cycle below is **O**.
@@ -672,6 +672,19 @@ item's age, clears redo, and happens before `on_built_entity`.
 | Deferred work | `DelayedEvent` registers a destroyed render object and runs on `on_object_destroyed`, at the end of the current or next tick (`src/lib/delayed-event.ts:24-44`). `registerUndoActionLater` uses it for hand builds only (`build-events.ts:213`). The only always-on `on_tick` is `src/lib/task.tsx:150` |
 | `EntityStorage` | `LuaMap<ProjectEntity, LuaMap<type, LuaMap<StageNumber, object>>>`, keyed by entity object, 8 public methods that all take the entity, one instance per `WorldPresentation`, in `storage` (`project/EntityStorage.ts:16-101`; `WorldPresentation.ts:111`) |
 | `newProjectEntity` | 4 call sites outside tests (`import-export/entity.ts:147`; `import-export/from-blueprint-book.ts:53`; PA:1017, 1028) and 104 in tests. `src/test/entity/ProjectEntity.test.ts` works only on entities that are in no content |
+
+### 15. Facts looked up for the program design review
+
+| Topic | Fact |
+| ----- | ---- |
+| Fast replace by an upgrade or a rotated copy, first stage | The mod updates the entity and deletes nothing, but Factorio's item is `[removed-entity old, built-entity new]`. Undo raises `script_raised_destroy` for the new entity, which the mod handles as a delete, then `on_built_entity` for the old one (**O**) |
+| The same, today | With a stage diff, the delete makes a settings remnant, and the build revives it: stage diffs survive, but the entity stays upgraded, so undo appears to do nothing. Without one, the entity is deleted and added again (**O**) |
+| Holding that delete back | Prototype: `script_raised_destroy` calls `setToBeFastReplaced`, and `on_undo_applied` and `on_redo_applied` call `clearToBeFastReplaced`. Undo, redo, undo of an upgrade, a rotated belt and an upgraded underground pair then each update the same entity and keep its stage diffs; undoing a plain build still deletes (**O**). Two existing tests failed, both because they expect a script destroy to act at once |
+| `isFastReplaceable` (EH `build-events.ts`) | Compares position and type, not surface or stage |
+| Mining a vehicle that has moved | The action has the position it was mined at. The content has the position it was built at (**O**) |
+| Two rails crossing at one position | Two `removed-entity` actions that differ only in `target.direction`, absent for north (**O**) |
+| Refreshing a vehicle | `updateEntity` never moves one: it only adds equipment, or rebuilds it in place when its name or quality changed (`entity/save-load.ts`). `updateWorldEntitiesInRange` skips its position check for movable types |
+| World write missing from finding 2's counts | `forceFlipUnderground(worldEntity)` at UG:50, for a refused rotation |
 
 ## Code References
 

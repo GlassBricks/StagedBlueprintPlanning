@@ -383,4 +383,60 @@ describe("zz undo", () => {
     })
     steps("deconstruct_area", "u", describeEntities)
   })
+
+  /** Tags the top item at the end of the tick of a mine, and the inverse item of every undo and redo. */
+  function tagMinesAndEchoes() {
+    tagDeletionsAsInTdd()
+    const onMineOrRedo = hook!
+    hook = (name) => {
+      if (name == "on_undo_applied" && player.undo_redo_stack.get_redo_item_count() > 0) tagTop("redo", DELETED, name)
+      if (name != "on_redo_applied" || player.undo_redo_stack.get_undo_item_count() > 0) onMineOrRedo(name)
+    }
+  }
+
+  for (const withDiff of [true, false]) {
+    test(`fast replace by an upgrade, stage diff: ${withDiff}`, () => {
+      async()
+      const entity = ctx.buildEntity(2)
+      if (withDiff) {
+        applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
+          e.inserter_stack_size_override = 2
+        })
+      }
+      clearStacks()
+      tagMinesAndEchoes()
+      player.cursor_stack!.set_stack({ name: "fast-inserter", count: 5 })
+      player.build_from_cursor({ position: { x: 10.5, y: 10.5 }, direction: defines.direction.east })
+      player.cursor_stack!.clear()
+      after_ticks(2, () => {
+        steps(`fast replace by an upgrade, stage diff: ${withDiff}`, "uru", describeEntities)
+        done()
+      })
+    })
+  }
+
+  test("mine a car that has moved since it was built", () => {
+    const entity = ctx.buildEntity(2, { name: "car" })
+    clearStacks()
+    const car = ctx.wp.getWorldEntity(entity, 2)!
+    car.teleport({ x: 20.5, y: 14.5 })
+    out(`\ncar position in the content: ${serpent.line(entity.position)}`)
+    player.mine_entity(car, true)
+    steps("mine a car that has moved since it was built", "u", describeEntities)
+  })
+
+  test("deconstruct crossing rails", () => {
+    for (const direction of [defines.direction.north, defines.direction.east]) {
+      surface.create_entity({ name: "straight-rail", position: [31, 31], direction, force: "player" })
+    }
+    surface.deconstruct_area({
+      area: [
+        [29, 29],
+        [33, 33],
+      ],
+      force: "player",
+      player,
+    })
+    out(`\n## deconstruct crossing rails\n${serpent.line(player.undo_redo_stack.get_undo_item(1))}`)
+  })
 })

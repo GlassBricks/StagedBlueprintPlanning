@@ -2,13 +2,12 @@
 type: design-tdd
 repos:
   - identifier: "GlassBricks/StagedBlueprintPlanning"
-    sha: "f49ceb77de96168b99b800aeb4402dfe89a418a4"
+    sha: "4c18635b4deb2d38c29cf97cc45d5741f1f46c27"
 ---
 
 # Technical Design: Content Rules, Undo Records, and One World Flush
 
-Status: the decisions in System Design are agreed. Program Design is a draft: names and signatures marked
-**(proposed)** have not been discussed.
+Status: System Design and Program Design are approved.
 
 This replaces the patch-based design. What was dropped, and when to look at it again, is in
 [`ideas-if-everything-becomes-undoable.md`](ideas-if-everything-becomes-undoable.md).
@@ -20,7 +19,8 @@ Three parts, built in this order. Each can ship alone, and part 3 can be postpon
 
 1. **Entity ids and deletion tags replace settings remnants.** A settings remnant is what the mod keeps today
    when an entity with stage diffs is deleted. In its place, a delete stores the entity's staged data in a tag
-   on Factorio's own undo action.
+   on Factorio's own undo action. This part also adds what tags need: delete records, `content.undo` for them,
+   and the epoch.
 2. **Content methods enforce the content rules, and the undoable ones return an undo record.** The
    hand-written undo handlers go away.
 3. **The world is updated once per transaction.** Content changes and marks gather, and one flush applies
@@ -49,7 +49,7 @@ ProjectContent ──observer──► ProjectTransactions ──one onFlush─�
 | `ProjectContent` | Entities, wires, content rules, making and applying undo records | the world, players, Factorio's undo stack |
 | `ProjectActions` | One action per event: finds the entity, applies gesture rules, notifies | ghosts, undo tags, undo items |
 | `ProjectTransactions` | When the world is updated, and with what | content rules, undo |
-| Undo items | How a record becomes a Factorio undo item and comes back | how to undo a record |
+| Undo items: `mod-items.ts`, `deletion-tags.ts` | How a record becomes a Factorio undo item and comes back | how to undo a record |
 | `WorldPresentation` | World entities, wires and highlights | why something changed |
 
 ### Entity data is mutable, and only the content module writes to it
@@ -66,7 +66,7 @@ ProjectContent ──observer──► ProjectTransactions ──one onFlush─�
 | Write | Can it refuse? | What it does |
 | ----- | -------------- | ------------ |
 | Move the first or last stage | **Yes**: past the other end, overlaps another entity, or persistent entity | folds or drops the diffs outside the new range, as today |
-| Put back a deleted entity | **Yes**: something has taken its position | today nothing checks this |
+| Put back a deleted entity | **Yes**: something has taken its position, including the same kind of entity facing another way, as when building | today nothing checks this |
 | Add an entity by build, paste or import | No | staged data from a paste or import is cleaned up. Overlapping entities in an import are kept, as today |
 | Paste staged data onto an existing entity | Only its stage moves, as today | the new values are cleaned up |
 | Any other edit | No | keeps diffs minimal, as today |
@@ -82,11 +82,11 @@ stage property outside the range     remove it
 
 ### An undoable write returns an undo record
 
-Mod undo covers what it covers today: first-stage moves, last-stage changes and force delete. One action
-produces at most one record.
+Mod undo covers what it covers today (first-stage moves, last-stage changes and force delete), plus the delete
+button in the entity GUI and "exclude from blueprints" (tool and GUI). One action produces at most one record.
 
 ```ts
-type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord
+type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRecord
 ```
 
 | Record | Holds | Copies |
@@ -94,6 +94,9 @@ type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord
 | First-stage move | entity id, old and new stage, the **fold** | the old values of the first-value properties the fold overwrote |
 | Last-stage change | entity id, old and new stage, the dropped diffs | none: the tables move from the entity to the record |
 | Delete | the entity object, and its wires as `[own connector, other id, other connector]` | the wire list |
+| Exclude from blueprints | entity id, stage, whether it was excluded | none |
+
+Every record also holds the content's **epoch** when it was made.
 
 ```text
 raise first stage 2 -> 5, recipe "gear" from stage 2 and "pipe" from stage 3
@@ -118,7 +121,11 @@ undo first-stage move:
 
 undo last-stage change:                           -- same refusals
   set lastStage to oldLastStage
-  if lastStage was still newLastStage: put the dropped diffs back
+  if lastStage was still newLastStage: put the dropped diffs back, then clean up
+
+undo exclude from blueprints:
+  entity is gone, or not in that stage            -> refuse
+  set it back to wasExcluded
 
 undo delete:
   position taken                                  -> refuse
@@ -135,10 +142,10 @@ undo delete:
 - The fold is restored whole or not at all.
 - An entity already at the stage undo wants is not a refusal.
 - Dropped `lastStage` diffs need no edit check: the stages they belong to did not exist, so nothing could
-  edit them.
+  edit them. They do need cleanup: an edit in a lower stage may have made one redundant.
 - A gesture over many entities is undone in reverse order. One refusal does not stop the rest.
-- The **epoch** is a number on the content that stage insert, merge and discard advance. An undo item from an
-  older epoch does nothing.
+- The **epoch** is a number on the content that stage insert, merge and discard advance. The content refuses a
+  record from an older epoch.
 - **Messages:** if anything was refused, or the epoch is old, the player gets one message per undo: "Could not
   fully undo: the project has changed". Otherwise undo is silent, including when a fold is lost.
 
@@ -148,17 +155,17 @@ The record cannot say: a force delete and a mine return the same kind.
 
 | Gesture | Owner | The handler calls | On undo |
 | ------- | ----- | ----------------- | ------- |
-| Mod tool, GUI stage change, force-delete tool or key | mod | `pushModItem(records)`: a hidden ghost, and a ring entry with the records | `onGestureUndone` |
+| Mod tool, GUI stage change or delete, force-delete tool or key | mod | `pushModItem(records)`: a hidden ghost, and a ring entry with the records | `onGestureUndone` |
 | Build over a preview | both: Factorio has the build, the mod has the stage move | `pushModItem`, after the event, as today | both |
-| Mine, deconstruct; undo of a build; redo of a mine | Factorio | `tagFactorioItem(record)`: a `bp100Deleted` tag on its `removed-entity` action | `onEntityRestored` |
+| Mine, deconstruct; undo of a build; redo of a mine | Factorio | `tagDeletion(record)`: a `bp100Deleted` tag on its `removed-entity` action | `onEntityRestored` |
 | Everything else | Factorio | nothing | the echo runs through the normal handlers, as today |
 
 Every build handler first checks for an echo that carries mod data:
 
 ```text
 tryHandleEcho(luaEntity, tags, player):
-  a mod item's ghost   -> actions.onGestureUndone(records, epoch, player)
-  a bp100Deleted tag   -> actions.onEntityRestored(luaEntity, stage, restored)
+  a mod item's ghost   -> actions.onGestureUndone(records, player)
+  a bp100Deleted tag   -> actions.onEntityRestored(luaEntity, stage, record)
   otherwise            -> false: an ordinary build
 ```
 
@@ -172,37 +179,43 @@ sequenceDiagram
     participant F as Factorio
     participant H as event handlers
     participant A as ProjectActions
-    participant U as undo items
+    participant U as deletion-tags
     F->>H: on_player_mined_entity
     H->>A: onEntityDeleted
     A-->>H: delete record
-    H->>U: tagFactorioItem(project, player, record)
+    H->>U: tagDeletion(project, player, record)
     Note over U: encode the tag, hold it in storage
     F->>F: push [removed-entity]
     F->>U: end of tick
     U->>F: find the action, set_undo_tag("bp100Deleted", tag)
     Note over F: later, the player presses undo
     F->>H: on_built_entity { entity, tags }
-    H->>U: readEcho(entity, tags)
-    H->>A: onEntityRestored(entity, stage, restored)
+    H->>U: readDeletionTag(entity, tags)
+    H->>A: onEntityRestored(entity, stage, record)
 ```
 
 - A tag is written for every entity a Factorio-owned gesture deletes, with or without stage diffs. The entity
   comes back with its old id, so older undo records still find it. If that id is in use, it gets a new one.
+- Vehicles and trains are the exception and get no tag. The undo action has the position where the vehicle was
+  mined, but the content has the position where it was built (finding 15). Undoing the mine works as it does
+  today.
 - A mine at a later stage deletes nothing, so it returns no record and gets no tag.
 
-The undo item does not exist yet when the mine handler runs (finding 4), so undo items attaches the tag in a
-later event:
+The undo item does not exist yet when the mine handler runs (finding 4), so `deletion-tags.ts` attaches the tag
+in a later event:
 
 | Delete arrives through | Player known from | Attach during | To |
 | ---------------------- | ----------------- | ------------- | -- |
 | `on_player_mined_entity` | the event | end of tick | undo stack |
-| Deconstruction planner in the editor: `script_raised_destroy`, no player | `on_player_deconstructed_area`, which follows it | that event | undo stack, top item |
+| Deconstruction planner or vanilla cut in the editor: `script_raised_destroy`, no player | whichever connected player has a matching action | end of tick | undo stack |
 | Undo of a build: `script_raised_destroy`, no player | `on_undo_applied` | that event | **redo** stack, top item |
 | Redo of a mine: `script_raised_destroy`, no player | `on_redo_applied` | that event | undo stack, top item |
-| Robot, space platform, another mod | nobody | never | staged data is lost |
+| Robot, space platform, another mod | whichever connected player has a matching action | end of tick | usually no action matches, and staged data is lost |
 
-- Matching uses action type, surface, position and entity name, not action indexes (finding 6).
+- Matching uses action type, surface, position, direction and entity name, not action indexes (finding 6). Two
+  crossing rails differ only in direction (finding 15).
+- Undoing an upgrade by building over writes no tag, because it deletes nothing: see
+  [the held delete](#a-script-destroy-waits-for-a-matching-build-as-a-mine-does).
 - `onEntityRestored` returns false when the tag's epoch is old, the position is taken, or the stage is not the
   entity's first. The build is then an ordinary build, with no message.
 - Outside the editor, undoing a delete leaves a tagged ghost, ignored until something revives it.
@@ -236,8 +249,12 @@ If `WorldPresentation` can work it out from the content change, `ProjectActions`
 | ------------------- | ---- | ------------ |
 | This `LuaEntity` is the world entity of (entity, stage) | `adopt` | now, and it is marked dirty if the association changed |
 | The world may not match the content: a refused rotate, move or upgrade, stripped item requests, the fix tool | `markDirty` | at the flush: the stage is refreshed |
-| The world entity must be made again: mined at a later stage, a refused build over a preview, a train reset | `markDirty` with `rebuild` | at the flush: destroyed, then built |
+| The world entity must be made again: mined at a later stage, a refused build over a preview, a train reset | `markForRebuild` | at the flush: destroyed, then built |
 | The world entity is gone and stays gone: it died, or its surface was cleared | `markMissing` | at the flush: shown as a preview |
+
+A refresh can't replace `markForRebuild`. In the handler of a mine at a later stage the old `LuaEntity` still
+exists, so a refresh would update it just before Factorio removes it. And a refresh never moves a vehicle
+(finding 15).
 
 Tiles and whole-stage operations (rebuild, disable, enable) keep their direct calls.
 
@@ -250,7 +267,8 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 | Last stage changed | create or destroy the stages in between |
 | Changed from stage `s` | update from `s` |
 | Wires changed | update its wires |
-| Dirty | refresh that stage, unless a row above covers it. With `rebuild`, destroy first |
+| Dirty | refresh that stage, unless a row above covers it |
+| For rebuild | destroy that stage's world entity, then refresh |
 | Missing | show a preview; do not rebuild |
 | It is an underground belt | refresh its pair. If its world neighbour is not its pair in the content, refresh that neighbour too |
 
@@ -263,18 +281,33 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 | Undo a force delete when the position is taken | two entities in one place | refused, with a message |
 | Undo a mod gesture after a stage was inserted or deleted | runs with old stage numbers | refused, with a message |
 | Undo a stage move of an entity mined and built again by hand | finds a similar entity | refused (new id). After undoing the mine, it works |
+| Undo an upgrade by building over, on an entity with stage diffs | nothing seems to happen | the upgrade is undone, stage diffs kept |
 | Undo a stage move | "moved back to stage N", `>>` or `<<` | silent |
+| Delete button in the entity GUI; exclude from blueprints | no undo | undoable |
 | Settings remnants in existing saves | kept | deleted by the migration |
 
 ## Program Design
 
-%%todo: visually show new architecture%%
+### Records go up from the content and come back down through one method
+
+```text
+event handlers, GUI
+  tryHandleEcho ─────────► actions.onGestureUndone(records) | onEntityRestored(luaEntity, stage, record)
+  records = actions.onX() ─► pushModItem(records)               undo/mod-items.ts      ghost + ring
+  record = onEntityDeleted() ► tagDeletion(record)              undo/deletion-tags.ts  bp100Deleted
+ProjectActions
+  content.setEntityFirstStage, setEntityLastStage,
+          setEntityExcludedFromBlueprints, deleteEntity         return a record
+  content.undo(record)                                          false if refused
+  transactions.adopt, markDirty, markForRebuild, markMissing    (part 3)
+ProjectContent ──observer──► ProjectTransactions ──onFlush──► WorldPresentation
+```
 
 ### File layout
 
 ```diff
  src/entity/
- ├── ProjectContent.ts           + ids, epoch, rules, undo(record), putBack
+ ├── ProjectContent.ts           + ids, epoch, rules, undo(record)
 +├── undo-record.ts              UndoRecord types
 +├── staged-data-cleanup.ts      cleanUpStagedData(entity)
  ├── ProjectEntity.ts            + id; stage moves hand back what they fold or drop
@@ -283,23 +316,27 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 +├── ProjectTransactions.ts      ContentObserver; gathers, flushes          (part 3)
  ├── WorldPresentation.ts        implements WorldUpdater                     (part 3)
 +├── undo/
-+│   ├── undo-items.ts           pushModItem, tagFactorioItem, readEcho
-+│   ├── undo-ring.ts            the ghost and ring from actions/undo.ts
-+│   └── deletion-tags.ts        encode and attach bp100Deleted
++│   ├── mod-items.ts            pushModItem, takeModItem: the ghost and ring from actions/undo.ts
++│   └── deletion-tags.ts        tagDeletion, attachDeletionTags, readDeletionTag
  ├── event-handlers/
 +│   └── echo.ts                 tryHandleEcho
  └── actions/
--    ├── undo.ts                 moves to undo/undo-ring.ts
+-    ├── undo.ts                 moves to undo/mod-items.ts
 -    └── undo-records.ts         handlers removed; result enums move to the modules that return them
 ```
 
-`undo/` imports neither `ProjectActions` nor content methods. `ProjectActions` imports nothing from `undo/`.
+`undo/` imports neither `ProjectActions` nor content methods. `ProjectActions` imports nothing from `undo/`. The
+two files in `undo/` share nothing; `tryHandleEcho` asks each in turn.
 
-### Undo records are plain data **(proposed)**
+### Undo records are plain data
 
 ```ts
 // src/entity/undo-record.ts
-export interface FirstStageRecord {
+interface BaseRecord {
+  /** Stamped by the content, and checked by `undo`. */
+  readonly epoch: number
+}
+export interface FirstStageRecord extends BaseRecord {
   readonly kind: "first-stage"
   readonly entity: EntityId
   readonly oldStage: StageNumber
@@ -313,17 +350,23 @@ export interface Fold {
   readonly stageDiffs: StageDiffs
   readonly stageProperties?: StagePropertiesData
 }
-export interface LastStageRecord {
+export interface LastStageRecord extends BaseRecord {
   readonly kind: "last-stage"
   readonly entity: EntityId
   readonly oldLastStage: StageNumber | nil
   readonly newLastStage: StageNumber | nil
   readonly dropped?: { readonly stageDiffs?: StageDiffs; readonly stageProperties?: StagePropertiesData }
 }
-export interface DeleteRecord {
+export interface DeleteRecord extends BaseRecord {
   readonly kind: "delete"
   readonly entity: ProjectEntity
   readonly wires: readonly SavedWire[]
+}
+export interface ExcludeRecord extends BaseRecord {
+  readonly kind: "exclude"
+  readonly entity: EntityId
+  readonly stage: StageNumber
+  readonly wasExcluded: boolean
 }
 export type SavedWire = readonly [
   thisConnector: defines.wire_connector_id,
@@ -346,38 +389,51 @@ foldStillApplies(entity, fold):
 `deepCompare` treats the nil placeholder `{}` as equal to any empty table (finding 14), so this check and the
 cleanup must compare the placeholder by identity first.
 
-### Content methods return the result and the record **(proposed)**
+### `content.undo` is the only way to reverse a change
 
 ```ts
 // src/entity/ProjectContent.ts, MutableProjectContent
 setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): LuaMultiReturn<[StageMoveResult, FirstStageRecord?]>
 setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): LuaMultiReturn<[StageMoveResult, LastStageRecord?]>
+/** Nil if nothing changed. */
+setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil
 deleteEntity(entity: ProjectEntity): DeleteRecord | nil
-/** Adds a deleted entity again, with the wires whose other end exists. False if its position is taken. */
-putBackEntity(entity: ProjectEntity, wires: readonly SavedWire[]): boolean
 /** False if refused. */
 undo(record: UndoRecord): boolean
 /** Paste. Cleans up the staged data. */
-setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void
-getEntityById(id: EntityId): ProjectEntity | nil // todo: why would this be needed on ContenTChanges?
-getEpoch(): number
+setStagedData(
+  entity: ProjectEntity,
+  firstValue: Entity,
+  stageDiffs: StageDiffs | nil,
+  stageProperties: StagePropertiesData | nil,
+): void
 ```
 
+- Ids and the epoch stay behind this interface. Only `undo` looks up an id or compares an epoch.
+- `setStagedData` replaces `setEntityValue` and `replaceEntityStageProperties`. As two calls, cleanup would run
+  before the new stage properties arrive.
 - `StageMoveResult` keeps its values, so `notifyIfMoveError` and its messages stay as they are.
 - `checkCanSetFirstStage`, `checkCanSetLastStage` and the two overlap checks move here from
-  `src/project/actions/ProjectActions.ts:549-586`.
-- `putBackEntity` refuses when `findCompatibleWithExistingEntity(entity, entity.firstStage)` finds an entity
-  whose first stage is not above `entity.lastStage`.
-- `deleteEntity` saves the wires and clears them from both ends. `putBackEntity` adds them with
-  `addWireConnection`, so the world wires update too, which re-adding does not do today (finding 3).
-  `syncIngoingConnections` is then not needed.
-- `addEntity` gives an entity the next id if it has none. `ProjectContent` keeps `byId` beside its `entities`
-  set.
+  `src/project/actions/ProjectActions.ts:545-582`.
+- `deleteEntity` saves the wires and clears them from both ends. Undoing it adds them with `addWireConnection`,
+  so the world wires update too, which re-adding does not do today (finding 3). `syncIngoingConnections` is then
+  not needed.
+- `addEntity` cleans up staged data. It gives the entity the next id if it has none, or if its id is in use.
+  `ProjectContent` keeps `byId` beside its `entities` set.
+
+```text
+undo delete refuses if some entity at the position
+  is compatible with it                       -- in any direction, unless allowOverlapDifferentDirection has its type
+  and its stage range overlaps the entity's
+```
 
 ### Actions pass the record up
 
 Actions that return `UndoAction | nil` today return `UndoRecord | nil`. `onEntityDeleted` returns
 `DeleteRecord | nil`. The `userX` / `userXWithUndo` pairs become one method each.
+
+The buttons in `src/ui/opened-entity.tsx` call `pushModItem` themselves: move to this stage, remove last stage,
+delete, and cancel exclude from blueprints.
 
 ```diff
  onSendToStageUsed(entity, fromStage, toStage, onlyIfMatchesFirstStage, byPlayer)
@@ -387,41 +443,35 @@ Actions that return `UndoAction | nil` today return `UndoRecord | nil`. `onEntit
 ```
 
 ```ts
-onGestureUndone(records: readonly UndoRecord[], epoch: number, byPlayer: PlayerIndex): void
-onEntityRestored(entity: LuaEntity, stage: StageNumber, restored: RestoredEntity): boolean
-
-export interface RestoredEntity {
-  readonly id: EntityId
-  readonly epoch: number
-  readonly info: StageInfoExport // always with firstValue
-  readonly wires: readonly SavedWire[]
-}
+onGestureUndone(records: readonly UndoRecord[], byPlayer: PlayerIndex): void
+/** False if the build should be handled as an ordinary one. */
+onEntityRestored(luaEntity: LuaEntity, stage: StageNumber, record: DeleteRecord): boolean
 ```
 
 ```text
-onGestureUndone(records, epoch, player):
+onGestureUndone(records, player):
   if not valid: return
-  if epoch != content.getEpoch(): notify; return
   transaction:
     for record in records, last to first: refused ||= not content.undo(record)
   if refused: notify once
 
-onEntityRestored(luaEntity, stage, restored):
-  if restored.epoch != content.getEpoch() or restored.info.firstStage != stage: return false
-  entity = new entity from luaEntity and restored.info, cleaned up; its id if unused
+onEntityRestored(luaEntity, stage, record):
+  entity = record.entity                       -- decoded from the tag, not yet in the content
+  if entity.firstStage != stage: return false
+  fixNewUndergroundBelt(...)                   -- as addNewEntity
   transaction:
-    if not content.putBackEntity(entity, restored.wires): return false
+    if not content.undo(record): return false
     adopt(entity, stage, luaEntity);  flush();  saveWireConnections(...)     -- as addNewEntity
   return true
 ```
 
-Before part 3 there is no transaction. Both then use today's order: `replaceWorldOrPreviewEntity`, then add.
-The overlap check has to run before the `LuaEntity` is adopted.
+Before part 3 there is no transaction, and adding an entity builds its world entities at once. Until then
+`onEntityRestored` adopts the `LuaEntity` first, and forgets the association if `undo` refuses.
 
-### Handlers collect records and hand them to undo items
+### Handlers collect records and hand them on
 
 ```ts
-// src/project/undo/undo-items.ts (proposed)
+// src/project/undo/mod-items.ts
 /** Does nothing if there are no records. */
 export function pushModItem(
   project: Project,
@@ -429,8 +479,17 @@ export function pushModItem(
   records: readonly UndoRecord[],
   afterEvent?: boolean,
 ): void
-export function tagFactorioItem(project: Project, player: PlayerIndex | nil, record: DeleteRecord | nil): void
-export function readEcho(entity: LuaEntity, tags: Tags | nil): Echo | nil
+/** Destroys the ghost and removes its entry from the ring. */
+export function takeModItem(player: PlayerIndex, ghost: LuaEntity): UndoEntry | nil
+
+// src/project/undo/deletion-tags.ts
+export function tagDeletion(project: Project, player: PlayerIndex | nil, record: DeleteRecord | nil): void
+export function attachDeletionTags(player: PlayerIndex, stack: "undo" | "redo"): void
+/** Makes the entity from the tag, at the LuaEntity's position and direction. */
+export function readDeletionTag(
+  luaEntity: LuaEntity,
+  tags: Tags | nil,
+): { project: ProjectId; record: DeleteRecord } | nil
 ```
 
 ```diff
@@ -448,33 +507,39 @@ export function readEcho(entity: LuaEntity, tags: Tags | nil): Echo | nil
 +  )
 ```
 
-- `collectRecords` replaces the same loop in four handlers of `selection-tools.ts`. From part 3 the handler
+- `collectRecords` replaces the same loop in four handlers of `selection-tools.ts`, and the exclude tool uses it
+  too. From part 3 the handler
   also opens a transaction around it.
 - The filtered stage-move tool spans events. It keeps collecting in `EventHandlerState`, as
   `accumulatedUndoActions` does today.
-- The three callers of `onEntityDeleted` (`build-events.ts:163`, `blueprint-paste.ts:53`, `shared-state.ts:77`)
-  pass its result to `tagFactorioItem`.
+- The three callers of `onEntityDeleted` (`build-events.ts:163`, `blueprint-paste.ts:53`, `shared-state.ts:90`)
+  pass its result to `tagDeletion`.
 - `toBeFastReplaced` gains the player index, because clearing it can turn into a delete.
 
 The ring entry changes shape:
 
 ```diff
 -interface UndoEntry { handlerName: string; data: unknown }
-+interface UndoEntry { project: ProjectId; epoch: number; records: readonly UndoRecord[] }
++interface UndoEntry { project: ProjectId; records: readonly UndoRecord[] }
 ```
 
 ### Tags are attached by matching the undo action
 
 ```ts
 // src/project/undo/deletion-tags.ts
-interface DeletedEntityTag extends RestoredEntity {
+interface DeletedEntityTag {
   readonly version: 1
   readonly project: ProjectId
+  readonly epoch: number
+  readonly id: EntityId
+  readonly info: StageInfoExport // always with firstValue
+  readonly wires: readonly SavedWire[]
 }
-// in storage, owned by undo items
+// in storage
 untaggedDeletions?: {
   surface: SurfaceIndex
   position: Position
+  direction: defines.direction
   name: string
   player: PlayerIndex | nil
   tag: DeletedEntityTag
@@ -482,43 +547,72 @@ untaggedDeletions?: {
 ```
 
 ```text
-tagFactorioItem(project, player, record):
-  if record == nil: return
+tagDeletion(project, player, record):
+  if record == nil or record.entity is movable: return
   tag = { version, project, epoch, id, info: the entity in export form, wires: record.wires }
-  append { surface of its first stage, position, firstValue.name, player, tag } to untaggedDeletions
+  append { surface of its first stage, position, direction, firstValue.name, player, tag } to untaggedDeletions
   if it was empty: schedule endOfTick
 
 attach(player, stack, deletions, depth):
-  wanted = deletions keyed by "surface:x:y:name"
+  wanted = deletions keyed by "surface:x:y:direction:name"
+  -- an action has no direction when it is north
   for each of the top `depth` items, newest first:
     for each removed-entity action that is valid and has no bp100Deleted tag:
       if its key is in wanted: set the tag; remove the key
     stop when wanted is empty
 
-on_player_deconstructed_area: attach(player, undo, all, depth 1)
-on_undo_applied:              attach(player, redo, all, depth 1)
-on_redo_applied:              attach(player, undo, all, depth 1)
-endOfTick:                    for each player with deletions: attach(player, undo, theirs, depth 5)
-                              clear untaggedDeletions
+on_undo_applied:  attach(player, redo, all, depth 1)
+on_redo_applied:  attach(player, undo, all, depth 1)
+endOfTick:        for each connected player: attach(player, undo, theirs and those with no player, depth 5)
+                  clear untaggedDeletions
 ```
 
 - The export form is what `serializeEntity` in `src/import-export/entity.ts` writes, and it is already
   tag-safe.
 - `untaggedDeletions` is in `storage`, so a save before the delayed event loses nothing.
+- Planner and cut are both handled at the end of the tick, because cut never raises
+  `on_player_deconstructed_area`. Their deletions have no player, so matching finds whose stack has the action.
 - The depth of 5 covers other items pushed before the delayed event runs, which can be in the next tick.
 - When two wired entities are deleted together, the first one deleted holds their wire. Undo restores that one
   last, when the other end exists again.
 
+### A script destroy waits for a matching build, as a mine does
+
+Undoing an upgrade destroys the new entity and builds the old one. Settings remnants keep the stage diffs today.
+Instead, `script_raised_destroy` holds its delete with `setToBeFastReplaced`, which only `on_player_mined_entity`
+uses today. A matching build is then an ordinary update of the same entity (finding 15).
+
+```text
+undo of "fast-inserter over inserter"
+  script_raised_destroy(fast-inserter)   setToBeFastReplaced
+  on_built_entity(inserter)              tryFastReplace matches: onEntityPossiblyUpdated
+  on_undo_applied                        nothing left to delete
+```
+
+| The held delete goes through on | |
+| ------------------------------- | - |
+| the next held delete, `on_pre_build`, or a build that does not match | as today |
+| `on_undo_applied`, `on_redo_applied` | new; before tags are attached |
+| end of tick | new; before tags are attached |
+
+- `luaEntityCreated` calls `tryFastReplace` too. Otherwise another mod's upgrade by script would match the entity
+  still waiting to be deleted, and the late delete would remove it.
+- `isFastReplaceable` also compares the stage, because one undo can span stages.
+- An entity that another mod destroys by script leaves the project at the end of that tick or during the next one, not at
+  once. The held delete is in `storage`.
+
 ### `ProjectTransactions` extends today's batched notification
 
 ```ts
-// src/project/ProjectTransactions.ts (proposed)
+// src/project/ProjectTransactions.ts
 export class ProjectTransactions implements ContentObserver {
   constructor(world: WorldUpdater)
   transaction(fn: () => void): void
   flush(): void
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void
-  markDirty(entity: ProjectEntity, stage?: StageNumber, rebuild?: boolean): void
+  /** Without a stage: every stage. */
+  markDirty(entity: ProjectEntity, stage?: StageNumber): void
+  markForRebuild(entity: ProjectEntity, stage: StageNumber): void
   markMissing(entity: ProjectEntity, stage: StageNumber): void
 }
 export interface PendingUpdate {
@@ -527,7 +621,7 @@ export interface PendingUpdate {
   lastStageChanged?: true
   oldLastStage?: StageNumber
   wiresChanged?: true
-  marks?: WorldMark[] // { stage?, kind: "dirty" | "rebuild" | "missing" }
+  marks?: LuaMap<StageNumber, "dirty" | "missing" | "rebuild">
 }
 export interface WorldUpdater {
   /** Records the association now. Returns whether it changed. */
@@ -543,6 +637,8 @@ flush():
   if taken is not empty: world.onFlush(taken)
 ```
 
+- A stage has one mark. A stronger one replaces a weaker one: rebuild > missing > dirty.
+- `markDirty` without a stage sets `minChangedStage` to 1.
 - A deleted entity stays in `pending`, and `onFlush` checks `content.hasEntity`. This also covers an entity
   added and deleted in one transaction, or deleted and put back.
 - The transaction depth is restored if `fn` raises, as `batch` does today.
@@ -557,17 +653,17 @@ PA is `src/project/actions/ProjectActions.ts`, and UG is `src/project/actions/un
 
 | Today | Sites | Becomes |
 | ----- | ----- | ------- |
-| `replaceWorldOrPreviewEntity` | PA:90, 154, 263, 288, 812 | `adopt` |
-| `refreshEntity`, `refreshAllEntities`, `resetUnderground`, where the content did not change | PA:95, 359, 379, 495, 502, 661, 848; UG:41, 45, 86, 129-130 | `markDirty` |
-| `rebuildEntity`, `rebuildAllEntitiesTogether` | PA:105, 179, 668, 670, 813 | `markDirty` with `rebuild` |
-| `refreshEntity` on an underground's pair or world neighbour | PA:435; UG:58, 132, 134, 155, 181 | nothing: `onFlush` does it |
-| `deleteEntityAtStage` | PA:517, 826 | `markMissing` |
-| `updateTiles`, `rebuildStage` | `tile-actions.ts`, PA:978 | unchanged |
+| `replaceWorldOrPreviewEntity` | PA:90, 150, 259, 284, 808 | `adopt` |
+| `refreshEntity`, `refreshAllEntities`, `resetUnderground`, `forceFlipUnderground`, where the content did not change | PA:95, 355, 375, 491, 498, 657, 844; UG:41, 45, 50, 86, 129-130 | `markDirty` |
+| `rebuildEntity`, `rebuildAllEntitiesTogether` | PA:105, 175, 664, 666, 809 | `markForRebuild` |
+| `refreshEntity` on an underground's pair or world neighbour | PA:431; UG:58, 132, 134, 155, 181 | nothing: `onFlush` does it |
+| `deleteEntityAtStage` | PA:513, 822 | `markMissing` |
+| `updateTiles`, `rebuildStage` | `tile-actions.ts`, PA:974 | unchanged |
 
-- PA:848 goes away with settings remnants in part 1.
-- A paste whose stage move is refused adopts at PA:263 and never refreshes today. `adopt` fixes that when the
+- PA:844 goes away with settings remnants in part 1.
+- A paste whose stage move is refused adopts at PA:259 and never refreshes today. `adopt` fixes that when the
   association changed. When it did not, the action calls `markDirty`.
-- The reads after a write at PA:162 and PA:425 need the `flush()` described in System Design. Those at UG:150
+- The reads after a write at PA:153 and PA:421 need the `flush()` described in System Design. Those at UG:150
   and 153 move into `onFlush`.
 
 ### Migrations
@@ -584,12 +680,13 @@ See `agent-docs/Migrations.md`.
 
 | What can be wrong | Test |
 | ----------------- | ---- |
-| Stage moves, refusals, cleanup, `putBackEntity` | on a content, no surfaces: content before, call, content after and the result |
-| `content.undo` | do, then undo, restores the content; one test per row of the undo table, plus dropped diffs, wires, a missing other end, a taken position |
+| Stage moves, refusals, cleanup | on a content, no surfaces: content before, call, content after and the result |
+| `content.undo` | do, then undo, restores the content; one test per row of the undo table, plus dropped diffs, a dropped diff made redundant by an edit, exclude from blueprints, wires, a missing other end, a position taken by the same kind of entity in the same or another direction, an old epoch |
 | Encoding a tag | encode a delete record, decode it, get the same entity and wires |
-| Attaching tags | one test per row of the attach table: act, then read the tag from the stack. The planner row uses `surface.deconstruct_area{player}`, then raises `on_player_deconstructed_area` |
+| Attaching tags | one test per row of the attach table: act, then read the tag from the stack. Also two crossing rails, and a vehicle, which gets none. The planner row uses `surface.deconstruct_area{player}` |
 | `tryHandleEcho` | with a stub `ProjectActions`: each echo reaches its action; a tag for another project is an ordinary build |
 | Restoring from a tag | mine, `undo()`; check staged data, id and wires. For each ordinary-build case, overwrite the tag with `set_undo_tag` before `undo()` |
+| Held deletes | upgrade, rotated belt and underground pair: undo, redo, undo keeps the entity and its stage diffs; undo of a plain build deletes; a script destroy with no build deletes by the next tick; a script destroy and upgrade in one tick updates. Two existing tests that expect a script destroy to act at once must wait |
 | Full cycle | mine, undo, redo, undo; and build, undo, redo. Staged data and id survive each time |
 | Mod undo end to end | today's `undo-redo.test.ts` cases through `undo()`, plus an old epoch and the single message |
 | `ProjectTransactions` | with a recording `WorldUpdater`: nesting, a write outside a transaction, `flush` inside one, a write raised during a flush |
@@ -629,17 +726,18 @@ in existing saves, and for the undo changes.
 
 Out of scope:
 
-- Undo for anything mod undo does not cover today: property reset and move-down, exclude from blueprints, the
-  delete button in the entity GUI. Also redo of mod gestures. %%todo: reconsider. what can be cheaply added? %%
+- Undo of property reset and move-down: it needs a general way to keep old values, and a rule for later edits.
+- Redo of mod gestures: cheap in the content, but on Factorio's side it needs a ghost trick that was not tried
+  with `bp100_undo-reference` (finding 10).
 - Undo data for Factorio-owned gestures beyond deleted entities.
 - Wire storage: both ends keep their wires, as today.
 - `_asMut()`, the mutating half of `StagedValue`, `_next`.
 - Tiles, stage insert, merge and discard, and whole-stage world operations.
 - Removing `flush()`.
 
-## Facts to Establish First
+## Facts Established First
 
-Established on 2.1.28 with `02-undo-experiments.test.ts.txt`, in the editor:
+On 2.1.28 in the editor, with `02-undo-experiments.test.ts.txt` unless noted:
 
 - The end-of-tick handler finds the `removed-entity` action after `on_player_mined_entity`, also when an unrelated
   entity fast-replaces the old one.
@@ -647,15 +745,6 @@ Established on 2.1.28 with `02-undo-experiments.test.ts.txt`, in the editor:
   `on_redo_applied` must attach it again, as the attach table says. Build, undo, redo works the same way through
   `on_undo_applied`.
 - The action has the surface of the entity's first stage, its position and its name.
-
-Still open. Part 1 depends on fact 1, part 3 on fact 2.
-
-| # | To establish | How | If it does not hold |
-| - | ------------ | --- | ------------------- |
-| 1 | With the deconstruction planner, and with vanilla cut, the item is on the stack in `on_player_deconstructed_area`. `deconstruct_area{player}` pushes it after the per-entity events, but does not raise the area event | by hand | attach at end of tick, trying the players who acted |
-| 2 | A refresh after adopting a vehicle or train does not undo a move the player made | test | `adopt` does not mark movable types dirty |
-
-## Open Question
-
-Does `markDirty` need the `rebuild` flag, or is a refresh enough at each of its five sites? This can be
-settled in part 3.
+- With the deconstruction planner and with vanilla cut, the item is not on the stack in the first
+  `script_raised_destroy`, but is at the end of the tick. The planner raises `on_player_deconstructed_area` in
+  between, with the item on the stack; cut does not raise it. Tested by hand.
