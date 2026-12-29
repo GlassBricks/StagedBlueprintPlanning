@@ -6,30 +6,73 @@
  * Creates the save used by migration tests. This runs inside _old releases_ of this mod, so:
  *
  * - Prefer Factorio calls with `raise_built`. Only import what exists in every supported version.
- * - Keep everything in this file: `scripts/migration-release.ts` copies and hashes only this one.
+ * - Use the types below for the old API, not the current ones, as TSTL picks the emitted Lua from types.
+ * - Keep all code in this file: `scripts/migration-release.ts` copies and hashes only this one.
  *
  * See `agent-docs/Migrations.md`.
  */
 
-import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, SurfaceCreateEntity } from "factorio:runtime"
-import { Prototypes } from "../../constants"
-import { Events } from "../../lib/Events"
-import { getProjectPlayerData } from "../../project/player-project-data"
-import { createProject } from "../../project/Project"
-import { toggleAllProjects } from "../../ui/AllProjects"
-import { teleportToProject } from "../../ui/player-current-stage"
-
-/** Each part creates one project, with the same name as the part. */
-export type FixturePart = "trains" | "general" | "remnants" | "stagedData" | "filteredMove" | "player"
+import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, PlayerIndex, SurfaceCreateEntity } from "factorio:runtime"
+import * as EventsModule from "../../lib/Events"
+import * as PlayerProjectDataModule from "../../project/player-project-data"
+import * as ProjectModule from "../../project/Project"
+import * as AllProjectsModule from "../../ui/AllProjects"
+import * as PlayerCurrentStageModule from "../../ui/player-current-stage"
+import type { FixturePart } from "./fixture-part"
 
 export interface MigrationFixture {
   parts: FixturePart[]
 }
 
+interface FixtureEntity {
+  isNewRollingStock?: true
+  isSettingsRemnant?: true
+  stageDiffs?: Record<number, unknown>
+}
+
+interface FixtureStage {
+  getSurface(): LuaSurface
+  getSettings(): {
+    blueprintOverrideSettings: { appendStageNumbersToIcons: { set(value: boolean): void } }
+  }
+}
+
+interface FixtureProject {
+  content: { allEntities(): ReadonlyLuaSet<FixtureEntity> }
+  getStage(stage: number): FixtureStage | nil
+  getAllStages(): readonly FixtureStage[]
+}
+
+interface FixturePlayerData {
+  undoEntries: Record<number, { handlerName?: string }>
+}
+
 declare const storage: {
   migrationFixture?: MigrationFixture
+  players: Record<PlayerIndex, FixturePlayerData>
   worldListenerState: { accumulatedUndoActions?: unknown[] }
 }
+
+/** Only tells the compiler the type. */
+function withOldApi<T>(module: unknown): T {
+  return module as T
+}
+
+const { Events } = withOldApi<{
+  Events: { raiseFakeEventNamed(this: void, name: string, data: object): void }
+}>(EventsModule)
+const { createProject } = withOldApi<{
+  createProject(this: void, name: string, numStages: number): FixtureProject
+}>(ProjectModule)
+const { getProjectPlayerData } = withOldApi<{
+  getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
+}>(PlayerProjectDataModule)
+const { toggleAllProjects } = withOldApi<{
+  toggleAllProjects(this: void, player: LuaPlayer): void
+}>(AllProjectsModule)
+const { teleportToProject } = withOldApi<{
+  teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void
+}>(PlayerCurrentStageModule)
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   return (
@@ -48,7 +91,7 @@ function setAssemblerRecipe(player: LuaPlayer, surface: LuaSurface, position: Ma
   })
 }
 
-function useSelectionTool(player: LuaPlayer, tool: Prototypes, entity: LuaEntity): void {
+function useSelectionTool(player: LuaPlayer, tool: string, entity: LuaEntity): void {
   const { position, surface } = entity
   Events.raiseFakeEventNamed("on_player_selected_area", {
     player_index: player.index,
@@ -60,13 +103,19 @@ function useSelectionTool(player: LuaPlayer, tool: Prototypes, entity: LuaEntity
   })
 }
 
+function getEntities(project: FixtureProject): FixtureEntity[] {
+  return Object.keys(project.content.allEntities())
+}
+
 const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
   trains() {
-    const surface = createProject("trains", 3).getStage(1)!.getSurface()
+    const project = createProject("trains", 3)
+    const surface = project.getStage(1)!.getSurface()
     for (const y of $range(-5, 5, 2)) {
       build(surface, { name: "straight-rail", position: { x: 1, y } })
     }
     build(surface, { name: "locomotive", position: { x: 1, y: 0 } })
+    if (!getEntities(project).some((entity) => entity.isNewRollingStock)) error("Expected new rolling stock")
   },
 
   general(player) {
@@ -76,7 +125,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     const assembler = { name: "assembling-machine-1", position: { x: 0.5, y: 0.5 } }
     build(surface1, { ...assembler, recipe: "iron-gear-wheel" })
     setAssemblerRecipe(player, surface2, assembler.position, "copper-cable")
-    useSelectionTool(player, Prototypes.StageDeconstructTool, surface3.find_entity(assembler.name, assembler.position)!)
+    useSelectionTool(player, "bp100_stage-deconstruct-tool", surface3.find_entity(assembler.name, assembler.position)!)
 
     build(surface1, { name: "medium-electric-pole", position: { x: 5.5, y: 0.5 } })
     build(surface1, { name: "medium-electric-pole", position: { x: 5.5, y: 3.5 } })
@@ -87,7 +136,6 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     project.getStage(2)!.getSettings().blueprintOverrideSettings.appendStageNumbersToIcons.set(false)
   },
 
-  // This and "stagedData" are before "player", which needs its undo item to stay the newest.
   remnants(player) {
     const project = createProject("remnants", 3)
     const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
@@ -101,8 +149,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     build(surface2, { name: "medium-electric-pole", position: { x: 5.5, y: 3.5 } })
     player.mine_entity(pole, true)
 
-    const entities = Object.keys(project.content.allEntities()) as { isSettingsRemnant?: true }[]
-    const numRemnants = entities.filter((entity) => entity.isSettingsRemnant).length
+    const numRemnants = getEntities(project).filter((entity) => entity.isSettingsRemnant).length
     if (numRemnants != 2) error(`Expected 2 settings remnants, got ${numRemnants}`)
   },
 
@@ -114,7 +161,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     const chest = { name: "iron-chest", position: { x: 5.5, y: 0.5 } }
     build(surface2, chest)
     const [preview] = surface1.find_entities_filtered({ position: chest.position })
-    useSelectionTool(player, Prototypes.ExcludeFromBlueprintsTool, preview)
+    useSelectionTool(player, "bp100_exclude-from-blueprints-tool", preview)
 
     // The staged copy tool does not make such a blueprint, but pasting never checked it.
     const assembler = { name: "assembling-machine-1", position: { x: 0.5, y: 0.5 } }
@@ -139,8 +186,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     player.build_from_cursor({ position: assembler.position })
     player.cursor_stack!.clear()
 
-    const entities = Object.keys(project.content.allEntities()) as { stageDiffs?: Record<number, unknown> }[]
-    if (!entities.some(({ stageDiffs }) => stageDiffs && table_size(stageDiffs) == 4)) {
+    if (!getEntities(project).some(({ stageDiffs }) => stageDiffs && table_size(stageDiffs) == 4)) {
       error("Expected the pasted entity to have 4 stage diffs")
     }
   },
@@ -150,22 +196,33 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     const project = createProject("filteredMove", 3)
     const chest = build(project.getStage(1)!.getSurface(), { name: "iron-chest", position: { x: 0.5, y: 0.5 } })
     getProjectPlayerData(player.index, project)!.moveTargetStage = 2
-    player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
+    player.cursor_stack!.set_stack("bp100_filtered-stage-move-tool")
     Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity: chest, player_index: player.index })
     player.cursor_stack!.clear()
     if (storage.worldListenerState.accumulatedUndoActions?.length != 1) error("Expected 1 accumulated undo action")
   },
 
   player(player) {
-    const project = createProject("player", 3)
-    const inserter = build(project.getStage(1)!.getSurface(), { name: "inserter", position: { x: 0.5, y: 0.5 } })
-    teleportToProject(player, project)
+    teleportToProject(player, createProject("player", 3))
     toggleAllProjects(player)
-    useSelectionTool(player, Prototypes.ForceDeleteTool, inserter)
+  },
+
+  /** Keep this the last part, as its undo item must stay the newest. */
+  oldUndoItem(player) {
+    const project = createProject("oldUndoItem", 3)
+    const inserter = build(project.getStage(1)!.getSurface(), { name: "inserter", position: { x: 0.5, y: 0.5 } })
+    useSelectionTool(player, "bp100_force-delete-tool", inserter)
+    const { undoEntries } = storage.players[player.index]
+    if (!Object.values(undoEntries).some((entry) => entry.handlerName)) error("Expected an old undo entry")
   },
 }
 
-commands.add_command("create-migration-fixture", "", () => {
+commands.add_command("create-migration-fixture", "", ({ parameter }) => {
+  const requestedParts = (parameter ?? "").split(" ")
+  for (const part of requestedParts) {
+    if (!(part in parts)) error(`Unknown fixture part: ${part}`)
+  }
+
   const player = game.players[1]
   // Saving with the editor controller crashes Factorio, and the character controller can't create undo entries.
   player.character?.destroy()
@@ -173,8 +230,13 @@ commands.add_command("create-migration-fixture", "", () => {
   game.tick_paused = false
   game.forces.player.research_all_technologies()
 
-  for (const [, create] of pairs(parts)) create(player)
+  const createdParts: FixturePart[] = []
+  for (const [part, create] of pairs(parts)) {
+    if (!requestedParts.includes(part)) continue
+    create(player)
+    createdParts.push(part)
+  }
 
-  storage.migrationFixture = { parts: Object.keys(parts) as FixturePart[] }
+  storage.migrationFixture = { parts: createdParts }
   game.server_save("migration-fixture")
 })

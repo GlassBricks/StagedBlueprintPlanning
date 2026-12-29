@@ -62,11 +62,11 @@ async function readModSet(): Promise<ModSet> {
   return { portal, builtin: names.filter((name) => !(name in portal)) }
 }
 
-async function hashInputs(mods: ModSet, factorioVersion: string): Promise<string> {
+async function hashInputs(mods: ModSet, factorioVersion: string, parts: readonly string[]): Promise<string> {
   const fixtureSource = await fsp.readFile(path.join(repoRoot, "src", `${fixtureModule}.ts`), "utf8")
   return crypto
     .createHash("sha256")
-    .update(JSON.stringify([fixtureSource, testInitLua, mods, factorioVersion]))
+    .update(JSON.stringify([fixtureSource, testInitLua, mods, factorioVersion, parts]))
     .digest("hex")
     .slice(0, 12)
 }
@@ -134,7 +134,7 @@ function isErrorLine(line: string): boolean {
   return /^\s*\d+\.\d{3} Error /.test(line) || line.includes("Protected action: unexpected error")
 }
 
-async function runServer(factorioPath: string, serverDir: string): Promise<void> {
+async function runServer(factorioPath: string, serverDir: string, parts: readonly string[]): Promise<void> {
   const inServerDir = (file: string) => path.join(serverDir, file)
   const args = [
     ...["--start-server", inServerDir("start.zip"), "--server-settings", inServerDir("server-settings.json")],
@@ -149,7 +149,7 @@ async function runServer(factorioPath: string, serverDir: string): Promise<void>
   }, serverTimeoutMs)
 
   const steps = [
-    { waitFor: "to(InGame)", send: "/create-migration-fixture" },
+    { waitFor: "to(InGame)", send: `/create-migration-fixture ${parts.join(" ")}` },
     { waitFor: "Saving finished", send: "/quit" },
   ]
   const output: string[] = []
@@ -167,11 +167,11 @@ async function runServer(factorioPath: string, serverDir: string): Promise<void>
   throw new Error(`Creating the migration fixture ${reason}:\n${shownOutput.join("\n")}`)
 }
 
-/** Returns a save made by an old release of this mod, creating it if it is not cached. */
-export async function ensureFixtureSave(version: string): Promise<string> {
+/** Returns a save with these fixture parts, made by an old release of this mod. Creates it if it is not cached. */
+export async function ensureFixtureSave(version: string, parts: readonly string[]): Promise<string> {
   const factorioPath = autoDetectFactorioPath()
   const mods = await readModSet()
-  const hash = await hashInputs(mods, await getFactorioVersion(factorioPath))
+  const hash = await hashInputs(mods, await getFactorioVersion(factorioPath), parts)
   const save = path.join(savesDir, `${version}-${hash}.zip`)
   if (fs.existsSync(save)) return save
 
@@ -181,7 +181,7 @@ export async function ensureFixtureSave(version: string): Promise<string> {
 
   const serverDir = path.join(cacheDir, "servers", version)
   await setUpServer(serverDir, version, mods)
-  await runServer(factorioPath, serverDir)
+  await runServer(factorioPath, serverDir, parts)
 
   await fsp.mkdir(savesDir, { recursive: true })
   await fsp.rename(path.join(serverDir, "saves/migration-fixture.zip"), save)

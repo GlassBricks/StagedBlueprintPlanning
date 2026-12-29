@@ -4,10 +4,34 @@
 
 import * as fsp from "fs/promises"
 import * as path from "path"
+import semver from "semver"
+import type { FixturePart } from "../src/test/migration/fixture-part.js"
 import { ensureFixtureSave, repoRoot, runBin } from "./migration-release.js"
 
-/** Besides the latest release: the last release before each storage change. See agent-docs/Migrations.md. */
-const olderVersions = ["2.15.0", "2.16.1"]
+/** The releases that can create this state. No limit if absent. */
+interface ReleaseRange {
+  first?: string
+  last?: string
+}
+
+/** Each `last` is the last release before a migration. See agent-docs/Migrations.md. */
+const parts: Record<FixturePart, ReleaseRange> = {
+  trains: { last: "2.15.4" },
+  general: {},
+  remnants: { last: "2.16.1" },
+  stagedData: { last: "2.16.1" },
+  filteredMove: { last: "2.16.1" },
+  player: {},
+  oldUndoItem: { last: "2.16.1" },
+}
+
+function getParts(version: string): FixturePart[] {
+  const names = Object.keys(parts) as FixturePart[]
+  return names.filter((name) => {
+    const { first, last } = parts[name]
+    return (!first || semver.gte(version, first)) && (!last || semver.lte(version, last))
+  })
+}
 
 async function getLatestRelease(): Promise<string> {
   const changelog = await fsp.readFile(path.join(repoRoot, "src/changelog.txt"), "utf8")
@@ -17,14 +41,19 @@ async function getLatestRelease(): Promise<string> {
 }
 
 async function testMigrationFrom(version: string): Promise<void> {
-  const save = await ensureFixtureSave(version)
-  console.log(`\nTesting migration from ${version}`)
+  const versionParts = getParts(version)
+  const save = await ensureFixtureSave(version, versionParts)
+  console.log(`\nTesting migration from ${version}: ${versionParts.join(", ")}`)
   runBin("factorio-test", ["run", "--config", "factorio-test.migration.json", "--save", save])
 }
 
+async function getVersionsToTest(): Promise<string[]> {
+  const lastVersions = Object.values(parts).flatMap(({ last }) => last ?? [])
+  return [...new Set([...lastVersions, await getLatestRelease()])].sort(semver.compare)
+}
+
 const requestedVersions = process.argv.slice(2)
-const versions =
-  requestedVersions.length > 0 ? requestedVersions : [...new Set([...olderVersions, await getLatestRelease()])]
+const versions = requestedVersions.length > 0 ? requestedVersions : await getVersionsToTest()
 
 const failedVersions: string[] = []
 for (const version of versions) {
