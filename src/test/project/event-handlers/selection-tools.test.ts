@@ -357,6 +357,7 @@ describe("exclude from blueprints tool", () => {
       force: "player",
     })!
     expect(entity).toBeAny()
+    ctx.stubRecords("onExcludeFromBlueprintsUsed")
   })
   test("select marks entities as excluded", () => {
     const player = ctx.getPlayer()
@@ -370,6 +371,7 @@ describe("exclude from blueprints tool", () => {
       tiles: [],
     })
     expect(ctx.getProject().actions.onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, true)
+    ctx.assertUndoesRecords(1)
   })
   test("alt-select unmarks entities", () => {
     const player = ctx.getPlayer()
@@ -383,6 +385,7 @@ describe("exclude from blueprints tool", () => {
       tiles: [],
     })
     expect(ctx.getProject().actions.onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, false)
+    ctx.assertUndoesRecords(1)
   })
 })
 

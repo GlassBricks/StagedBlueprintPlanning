@@ -35,7 +35,15 @@ import {
 import { getRegisteredProjectEntity } from "./registration"
 import { cleanUpStagedData } from "./staged-data-cleanup"
 import { getUndergroundDirection } from "./underground-belt"
-import { DeleteRecord, FirstStageRecord, foldStillApplies, LastStageRecord, SavedWire, UndoRecord } from "./undo-record"
+import {
+  DeleteRecord,
+  ExcludeRecord,
+  FirstStageRecord,
+  foldStillApplies,
+  LastStageRecord,
+  SavedWire,
+  UndoRecord,
+} from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
 export declare const enum StageMoveResult {
@@ -160,7 +168,8 @@ export interface MutableProjectContent extends ProjectContent {
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean
   clearEntityUnstagedValues(entity: ProjectEntity): void
 
-  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): boolean
+  /** Nil if nothing changed. */
+  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil
 
   addWireConnection(connection: ProjectWireConnection): void
   removeWireConnection(connection: ProjectWireConnection): void
@@ -484,6 +493,8 @@ class ProjectContentImpl implements MutableProjectContent {
         return this.undoLastStageMove(record)
       case "delete":
         return this.undoDelete(record)
+      case "exclude":
+        return this.undoExclude(record)
     }
   }
 
@@ -524,6 +535,13 @@ class ProjectContentImpl implements MutableProjectContent {
       const toEntity = otherEntityId == savedId ? entity : this.byId.get(otherEntityId)
       if (toEntity) this.addWireConnection({ fromEntity: entity, fromId, toEntity, toId })
     }
+    return true
+  }
+
+  private undoExclude({ entity: id, stage, wasExcluded }: ExcludeRecord): boolean {
+    const entity = this.byId.get(id)
+    if (!entity || !entity.isInStage(stage)) return false
+    this.setEntityExcludedFromBlueprints(entity, stage, wasExcluded)
     return true
   }
 
@@ -780,10 +798,11 @@ class ProjectContentImpl implements MutableProjectContent {
     this.notifyEntityChanged(entity, entity.firstStage)
   }
 
-  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): boolean {
+  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
-    if (changed) this.notifyEntityChanged(entity, stage)
-    return changed
+    if (!changed) return nil
+    this.notifyEntityChanged(entity, stage)
+    return { kind: "exclude", epoch: this.epoch, entity: entity.id!, stage, wasExcluded: !excluded }
   }
 
   addWireConnection(connection: ProjectWireConnection): void {

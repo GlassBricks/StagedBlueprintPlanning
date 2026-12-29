@@ -12,7 +12,7 @@ import {
   StageNumber,
   StagePropertiesData,
 } from "../../entity/ProjectEntity"
-import { FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
+import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { visitAll } from "../../lib"
 import { getNilPlaceholder, NilPlaceholder } from "../../utils/diff-value"
 
@@ -481,6 +481,93 @@ describe("undoing a last stage change", () => {
     expectUndone(record, entity, ["last stage was 4"])
     expect(getStagedData(entity)).toBe(before)
     expect(entity.hasStageDiff()).toBe(false)
+  })
+})
+
+describe("undoing an exclusion from blueprints", () => {
+  function setExcluded(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord {
+    return assert(content.setEntityExcludedFromBlueprints(entity, stage, excluded))
+  }
+
+  describe.each<[string, boolean]>([
+    ["excluding", true],
+    ["cancelling", false],
+  ])("after %s", (_, excluded) => {
+    let entity: ProjectEntity<TestEntity>
+    let before: string
+    let record: ExcludeRecord
+    before_each(() => {
+      const excludedStages: Record<StageNumber, true> = excluded ? { 2: true } : { 2: true, 4: true }
+      entity = addEntity(2, {}, { lastStage: 6, stageProperties: { excludedFromBlueprints: excludedStages } })
+      before = getStagedData(entity)
+      record = setExcluded(entity, 4, excluded)
+    })
+
+    test("the record holds whether it was excluded", () => {
+      expect(record).toEqual({
+        kind: "exclude",
+        epoch: record.epoch,
+        entity: entity.id!,
+        stage: 4,
+        wasExcluded: !excluded,
+      })
+    })
+
+    test("restores the exclusions", () => {
+      expect(entity.isExcludedFromBlueprints(4)).toBe(excluded)
+      expectUndone(record, entity, ["changed from 4"])
+      expect(getStagedData(entity)).toBe(before)
+    })
+
+    test("setting it again changes nothing, and makes no record", () => {
+      notifications = []
+      expect(content.setEntityExcludedFromBlueprints(entity, 4, excluded)).toBeNil()
+      expect(notifications).toEqual([])
+    })
+
+    test("already changed back: not refused, and changes nothing", () => {
+      setExcluded(entity, 4, !excluded)
+      expectUndone(record, entity, [])
+      expect(getStagedData(entity)).toBe(before)
+    })
+
+    test("works at the first and last stages", () => {
+      moveFirstStage(entity, 4)
+      moveLastStage(entity, 4)
+      expectUndone(record, entity, ["changed from 4"])
+      expect(entity.isExcludedFromBlueprints(4)).toBe(!excluded)
+    })
+
+    test("refuses if the entity now starts after that stage", () => {
+      moveFirstStage(entity, 5)
+      expectRefused(record, entity)
+    })
+
+    test("refuses if the entity now ends before that stage", () => {
+      moveLastStage(entity, 3)
+      expectRefused(record, entity)
+    })
+
+    test("refuses if the entity is gone", () => {
+      content.deleteEntity(entity)
+      expectRefused(record, entity)
+    })
+
+    test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
+      content[method](8)
+      expectRefused(record, entity)
+    })
+  })
+
+  test("refuses if it was excluded below its first stage, unless it has moved there since", () => {
+    const entity = addEntity(3)
+    const record = setExcluded(entity, 2, true)
+    expectRefused(record, entity)
+    expect(entity.isExcludedFromBlueprints(2)).toBe(true)
+
+    moveFirstStage(entity, 1)
+    expectUndone(record, entity, ["changed from 2"])
+    expect(entity.isExcludedFromBlueprints(2)).toBe(false)
   })
 })
 

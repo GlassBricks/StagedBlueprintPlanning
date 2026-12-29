@@ -208,7 +208,8 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   }
 
   private cancelExcludeFromBlueprints() {
-    this.stage.project.content.setEntityExcludedFromBlueprints(this.entity, this.stage.stageNumber, false)
+    const { project, stageNumber } = this.stage
+    this.pushUndo(project.content.setEntityExcludedFromBlueprints(this.entity, stageNumber, false))
     this.rerender(false)
   }
 

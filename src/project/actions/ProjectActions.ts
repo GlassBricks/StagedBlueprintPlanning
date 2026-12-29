@@ -17,7 +17,7 @@ import {
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { findUndergroundPair } from "../../entity/underground-belt"
-import { DeleteRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
+import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { saveWireConnections } from "../../entity/wires"
 import {
   applyStageInfoExport,
@@ -451,10 +451,9 @@ export class ProjectActions {
     }
   }
 
-  onExcludeFromBlueprintsUsed(entity: LuaEntity, stage: StageNumber, excluded: boolean): void {
+  onExcludeFromBlueprintsUsed(entity: LuaEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity) return
-    this.content.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
+    return projectEntity && this.content.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
   }
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {

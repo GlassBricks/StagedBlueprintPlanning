@@ -4,7 +4,7 @@
 
 import { InserterBlueprintEntity, LuaEntity, LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
-import { CustomInputs, Prototypes } from "../../constants"
+import { CustomInputs, L_Game, Prototypes } from "../../constants"
 import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { deepCopy, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
@@ -14,7 +14,7 @@ import { L_GuiEntityInfo } from "../../locale"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { createProject, getAllProjects } from "../../project/Project"
 import { pushModItem } from "../../project/undo/mod-items"
-import { pressRedo, pressUndo } from "../undo-util"
+import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
 import { applyDiffViaWorld, assertEntityCorrect, setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
@@ -473,6 +473,104 @@ describe("undo-redo", () => {
 
       pressUndo(ctx.player)
       expect(getData()).toEqual(oldData)
+    })
+  })
+
+  describe("exclude from blueprints undo", () => {
+    function useExcludeTool(event: ToolEvent, entities: ProjectEntity[], stage: StageNumber): void {
+      const worldEntities = entities.map((entity) => ctx.wp.getWorldOrPreviewEntity(entity, stage)!)
+      raiseToolEvent(event, Prototypes.ExcludeFromBlueprintsTool, worldEntities)
+    }
+    const exclude = (entities: ProjectEntity[], stage: StageNumber) =>
+      useExcludeTool("on_player_selected_area", entities, stage)
+    const cancelExclude = (entities: ProjectEntity[], stage: StageNumber) =>
+      useExcludeTool("on_player_alt_selected_area", entities, stage)
+    function clickCancel(entity: ProjectEntity, stage: StageNumber): void {
+      openGui(entity, stage)
+        .find("sprite-button", (button) => (button.tooltip as [string])[0] == L_Game.Cancel)
+        .click()
+    }
+
+    function assertExcludedIn(entity: ProjectEntity, stages: StageNumber[]): void {
+      const allStages = ctx.project.getAllStages().map((stage) => stage.stageNumber)
+      expect(allStages.filter((stage) => entity.isExcludedFromBlueprints(stage))).toEqual(stages)
+      const highlight = "excludedFromBlueprintsHighlight"
+      expect(allStages.filter((stage) => ctx.wp.entityStorage.get(entity, highlight, stage))).toEqual(stages)
+      ctx.assertEntityCorrect(entity, false)
+    }
+    function assertNoUndoItem(): void {
+      expect(ctx.player.undo_redo_stack.get_undo_item_count()).toBe(0)
+    }
+
+    before_each(() => clearUndoStacks(ctx.player))
+
+    test("excluding with the tool", () => {
+      const entities = [ctx.buildEntity(2), ctx.buildEntity(2, { position: pos2 })]
+      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 5, true)
+      ctx.project.content.setEntityExcludedFromBlueprints(entities[1], 3, true)
+      exclude(entities, 3)
+      assertExcludedIn(entities[0], [3, 5])
+      assertExcludedIn(entities[1], [3])
+
+      pressUndo(ctx.player)
+      assertExcludedIn(entities[0], [5])
+      assertExcludedIn(entities[1], [3])
+    })
+
+    test("cancelling with the tool", () => {
+      const entities = [ctx.buildEntity(2), ctx.buildEntity(2, { position: pos2 })]
+      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 3, true)
+      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 5, true)
+      cancelExclude(entities, 3)
+      assertExcludedIn(entities[0], [5])
+      assertExcludedIn(entities[1], [])
+
+      pressUndo(ctx.player)
+      assertExcludedIn(entities[0], [3, 5])
+      assertExcludedIn(entities[1], [])
+    })
+
+    test("cancelling in the GUI", () => {
+      const entity = ctx.buildEntity(2)
+      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      clickCancel(entity, 3)
+      assertExcludedIn(entity, [])
+
+      pressUndo(ctx.player)
+      assertExcludedIn(entity, [3])
+    })
+
+    test("adds no undo item if nothing changes", () => {
+      const entity = ctx.buildEntity(2)
+      cancelExclude([entity], 3)
+      assertNoUndoItem()
+
+      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      exclude([entity], 3)
+      assertNoUndoItem()
+    })
+
+    test("keeps the exclusion of a preview below the first stage, and undoes the rest of the selection", () => {
+      const inStage = ctx.buildEntity(2)
+      const preview = ctx.buildEntity(4, { position: pos2 })
+      exclude([inStage, preview], 3)
+      assertExcludedIn(inStage, [3])
+      assertExcludedIn(preview, [3])
+
+      pressUndo(ctx.player)
+      assertExcludedIn(inStage, [])
+      assertExcludedIn(preview, [3])
+      assertNoUndoItem()
+    })
+
+    test("does not exclude a preview below the first stage again after cancelling", () => {
+      const preview = ctx.buildEntity(4)
+      ctx.project.content.setEntityExcludedFromBlueprints(preview, 3, true)
+      cancelExclude([preview], 3)
+
+      pressUndo(ctx.player)
+      assertExcludedIn(preview, [])
+      assertNoUndoItem()
     })
   })
 

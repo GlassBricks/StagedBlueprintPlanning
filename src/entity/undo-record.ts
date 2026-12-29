@@ -9,7 +9,7 @@ import type { EntityId, ProjectEntity, StageNumber, StagePropertiesData } from "
 import type { StageDiff } from "./stage-diff"
 
 /** Plain data, which shares no tables with an entity in the content, except in a `DeleteRecord`. */
-export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord
+export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRecord
 
 interface BaseRecord {
   /** Stamped by the content, and checked by `undo`. */
@@ -50,6 +50,13 @@ export interface DeleteRecord extends BaseRecord {
   readonly kind: "delete"
   readonly entity: ProjectEntity
   readonly wires: readonly SavedWire[]
+}
+
+export interface ExcludeRecord extends BaseRecord {
+  readonly kind: "exclude"
+  readonly entity: EntityId
+  readonly stage: StageNumber
+  readonly wasExcluded: boolean
 }
 
 export type SavedWire = readonly [
