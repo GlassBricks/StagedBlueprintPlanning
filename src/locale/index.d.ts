@@ -128,8 +128,6 @@ export declare const enum L_Interaction {
   BlueprintNotHandled = "bp100.interaction.blueprint-not-handled",
   /** Entity moved from __1__ */
   EntityMovedFromStage = "bp100.interaction.entity-moved-from-stage",
-  /** Entity moved back to __1__ */
-  EntityMovedBackToStage = "bp100.interaction.entity-moved-back-to-stage",
   /** Upgrading this will change the underground pair */
   CannotUpgradeUndergroundChangedPair = "bp100.interaction.cannot-upgrade-underground-changed-pair",
   /** Cannot move entity past last stage */

@@ -1,5 +1,6 @@
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
-import { DeleteRecord } from "../../entity/undo-record"
+import { PlayerIndex } from "factorio:runtime"
+import { UndoRecord } from "../../entity/undo-record"
+import type { Project } from "../Project"
 import type { ProjectActions } from "./ProjectActions"
 import { UndoHandler } from "./undo"
 
@@ -15,64 +16,25 @@ export declare const enum WireUpdateResult {
   NoChange = "no-change",
 }
 
-interface DeleteUndoData {
-  actions: ProjectActions
-  record: DeleteRecord
+interface RecordsUndoData {
+  readonly actions: ProjectActions
+  readonly records: readonly UndoRecord[]
 }
 
-interface ProjectEntityRecord {
-  actions: ProjectActions
-  entity: ProjectEntity
-}
-
-interface StageChangeRecord extends ProjectEntityRecord {
-  oldStage: StageNumber
-}
-
-interface LastStageChangeRecord extends ProjectEntityRecord {
-  oldLastStage: StageNumber | nil
-}
-
-export const undoDeleteEntity = UndoHandler<DeleteUndoData>("delete entity", (_, { actions, record }) => {
-  if (actions.valid) actions.content.undo(record)
+const undoRecords = UndoHandler<RecordsUndoData>("records", (_, { actions, records }) => {
+  actions.onGestureUndone(records)
 })
 
-export const undoManualStageMove = UndoHandler<StageChangeRecord>(
-  "stage move",
-  (player, { actions, entity, oldStage }) => {
-    const actualEntity = actions.findCompatibleEntityForUndo(entity)
-    if (actualEntity) {
-      actions.userTryMoveEntityToStage(actualEntity, oldStage, player.index, true)
-    }
-  },
-)
-
-export const undoSendToStage = UndoHandler<StageChangeRecord>(
-  "send to stage",
-  (player, { actions, entity, oldStage }) => {
-    const actualEntity = actions.findCompatibleEntityForUndo(entity)
-    if (actualEntity) {
-      actions.userBringEntityToStage(actualEntity, oldStage, player.index)
-    }
-  },
-)
-
-export const undoBringToStage = UndoHandler<StageChangeRecord>(
-  "bring to stage",
-  (player, { actions, entity, oldStage }) => {
-    const actualEntity = actions.findCompatibleEntityForUndo(entity)
-    if (actualEntity) {
-      actions.userSendEntityToStage(actualEntity, actualEntity.firstStage, oldStage, player.index)
-    }
-  },
-)
-
-export const lastStageChangeUndo = UndoHandler(
-  "last stage change",
-  (player, { actions, entity, oldLastStage }: LastStageChangeRecord) => {
-    const actualEntity = actions.findCompatibleEntityForUndo(entity)
-    if (actualEntity) {
-      actions.userTrySetLastStage(actualEntity, oldLastStage, player.index)
-    }
-  },
-)
+/** Does nothing if there are no records. */
+export function pushModItem(
+  project: Project,
+  playerIndex: PlayerIndex,
+  records: readonly UndoRecord[],
+  afterEvent?: boolean,
+): void {
+  const player = game.get_player(playerIndex)
+  if (!player || records.length == 0) return
+  const data = { actions: project.actions, records }
+  if (afterEvent) undoRecords.registerLater(player, data)
+  else undoRecords.register(player, data)
+}

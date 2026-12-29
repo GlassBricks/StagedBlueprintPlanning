@@ -4,7 +4,6 @@ import { CustomInputs, Prototypes } from "../../../constants"
 import { Events } from "../../../lib"
 import { BBox, Pos } from "../../../lib/geometry"
 import { getProjectPlayerData } from "../../../project/player-project-data"
-import { pressUndo } from "../../undo-util"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 
 const ctx = setupEventHandlerTests()
@@ -52,9 +51,7 @@ describe("Cleanup tool", () => {
       position: pos,
       force: "player",
     })!
-    ctx
-      .getProject()
-      .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
+    ctx.stubRecords("onEntityForceDeleteUsed")
     Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
       player_index: player.index,
       item: Prototypes.CleanupTool,
@@ -63,20 +60,15 @@ describe("Cleanup tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
+    ctx.assertUndoesRecords(1)
   })
 })
 
 describe("move to this stage", () => {
   before_each(() => {
-    ctx
-      .getProject()
-      .actions.onMoveEntityToStageCustomInput.invokes(() =>
-        ctx.TestUndo.createAction(ctx.getPlayer().index, "move to this stage"),
-      )
+    ctx.stubRecords("onMoveEntityToStageCustomInput")
   })
   function testOnEntity(entity: LuaEntity | nil): void {
     const player = ctx.getPlayer()
@@ -89,8 +81,7 @@ describe("move to this stage", () => {
     })
     expect(ctx.getProject().actions.onMoveEntityToStageCustomInput).toHaveBeenCalledWith(entity!, 1, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("move to this stage")
+    ctx.assertUndoesRecords(1)
   }
   test("on normal entity", () => {
     const entity = ctx.getSurface().create_entity({
@@ -119,35 +110,21 @@ test("force delete custom input", () => {
   })
   expect(entity).toBeAny()
   player.selected = entity
+  ctx.stubRecords("onEntityForceDeleteUsed")
   Events.raiseFakeEvent(CustomInputs.ForceDelete, {
     player_index: player.index,
     cursor_position: player.position,
   })
-  ctx
-    .getProject()
-    .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
-  expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity!, 1, 1)
+  expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity!, 1)
 
-  pressUndo(player)
-  expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
+  ctx.assertUndoesRecords(1)
 })
 
 describe("stage move tool", () => {
   before_each(() => {
-    let i = 1
-    ctx
-      .getProject()
-      .actions.onSendToStageUsed.invokes(() => ctx.TestUndo.createAction(ctx.getPlayer().index, "send to stage " + i++))
-    ctx
-      .getProject()
-      .actions.onBringToStageUsed.invokes(() =>
-        ctx.TestUndo.createAction(ctx.getPlayer().index, "bring to stage " + i++),
-      )
-    ctx
-      .getProject()
-      .actions.onBringDownToStageUsed.invokes(() =>
-        ctx.TestUndo.createAction(ctx.getPlayer().index, "bring down to stage " + i++),
-      )
+    ctx.stubRecords("onSendToStageUsed")
+    ctx.stubRecords("onBringToStageUsed")
+    ctx.stubRecords("onBringDownToStageUsed")
   })
   let entity: LuaEntity
   let entity2: LuaEntity
@@ -175,9 +152,7 @@ describe("stage move tool", () => {
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, true, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
+    ctx.assertUndoesRecords(2)
 
     ctx.setExpectedNumCalls(2)
   })
@@ -199,9 +174,7 @@ describe("stage move tool", () => {
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, false, 1)
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, false, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
+    ctx.assertUndoesRecords(2)
 
     ctx.setExpectedNumCalls(2)
   })
@@ -219,9 +192,7 @@ describe("stage move tool", () => {
     })
     expect(ctx.getProject().actions.onBringToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring to stage 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring to stage 2")
+    ctx.assertUndoesRecords(2)
     ctx.setExpectedNumCalls(2)
   })
 
@@ -240,9 +211,7 @@ describe("stage move tool", () => {
 
     expect(ctx.getProject().actions.onBringDownToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring down to stage 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("bring down to stage 2")
+    ctx.assertUndoesRecords(2)
     ctx.setExpectedNumCalls(2)
   })
 
@@ -263,10 +232,7 @@ describe("stage move tool", () => {
 
     expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
 
-    pressUndo(player)
-
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("send to stage 2")
+    ctx.assertUndoesRecords(2)
 
     ctx.setExpectedNumCalls(2)
   })
@@ -336,6 +302,7 @@ describe("staged copy, delete, cut", () => {
   test("force delete", () => {
     const player = ctx.getPlayer()
     const surface = ctx.getSurface()
+    ctx.stubRecords("onEntityForceDeleteUsed")
     Events.raiseFakeEventNamed("on_player_selected_area", {
       surface,
       area: BBox.around(pos, 10),
@@ -344,18 +311,15 @@ describe("staged copy, delete, cut", () => {
       item: Prototypes.ForceDeleteTool,
       player_index: player.index,
     })
-    ctx
-      .getProject()
-      .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
+    ctx.assertUndoesRecords(1)
   })
 
   test("staged cut", () => {
     const player = ctx.getPlayer()
     const surface = ctx.getSurface()
+    ctx.stubRecords("onEntityForceDeleteUsed")
     Events.raiseFakeEventNamed("on_player_selected_area", {
       surface,
       area: BBox.around(pos, 10),
@@ -371,18 +335,14 @@ describe("staged copy, delete, cut", () => {
       BBox.around(pos, 10),
     )
 
-    ctx
-      .getProject()
-      .actions.onEntityForceDeleteUsed.invokes(() => ctx.TestUndo.createAction(player.index, "force delete"))
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
     expect(player.is_cursor_blueprint()).toBe(true)
     const entities = player.cursor_stack!.get_blueprint_entities()!
     expect(entities).toHaveLength(1)
     expect(entities[0].name).toBe("inserter")
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("force delete")
+    ctx.assertUndoesRecords(1)
 
     ctx.setExpectedNumCalls(2)
   })
@@ -440,15 +400,8 @@ describe("stage delete tool", () => {
     entity2 = surface.create_entity({ name: "inserter", position: pos.plus(Pos(1, 0)), force: "player" })!
     expect(entity2).toBeAny()
 
-    let i = 1
-    ctx
-      .getProject()
-      .actions.onStageDeleteUsed.invokes(() => ctx.TestUndo.createAction(ctx.getPlayer().index, "delete " + i++))
-    ctx
-      .getProject()
-      .actions.onStageDeleteCancelUsed.invokes(() =>
-        ctx.TestUndo.createAction(ctx.getPlayer().index, "delete cancel " + i++),
-      )
+    ctx.stubRecords("onStageDeleteUsed")
+    ctx.stubRecords("onStageDeleteCancelUsed")
   })
   test("delete", () => {
     const player = ctx.getPlayer()
@@ -466,9 +419,7 @@ describe("stage delete tool", () => {
     expect(ctx.getProject().actions.onStageDeleteUsed).toHaveBeenCalledWith(entity2, 1, 1)
     ctx.setExpectedNumCalls(2)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete 2")
+    ctx.assertUndoesRecords(2)
   })
   test("cancel", () => {
     const player = ctx.getPlayer()
@@ -485,8 +436,6 @@ describe("stage delete tool", () => {
     expect(ctx.getProject().actions.onStageDeleteCancelUsed).toHaveBeenCalledWith(entity, 1, 1)
     ctx.setExpectedNumCalls(2)
 
-    pressUndo(player)
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete cancel 1")
-    expect(ctx.getUndoFn()).toHaveBeenCalledWith("delete cancel 2")
+    ctx.assertUndoesRecords(2)
   })
 })

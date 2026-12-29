@@ -17,12 +17,14 @@ import { BuildableEntityType, L_Game, Settings } from "../constants"
 import { Entity } from "../entity/Entity"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { StageDiff } from "../entity/stage-diff"
+import { UndoRecord } from "../entity/undo-record"
 import { bind, getPlayerData, ibind, ProtectedEvents, RegisterClass } from "../lib"
 import { Component, destroy, Element, ElemProps, FactorioJsx, RenderContext, renderNamed } from "../lib/factoriojsx"
 import { DraggableSpace, HorizontalPusher, RefreshButton, TitleBar } from "../lib/factoriojsx/components"
 import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
 import { ProjectActions } from "../project/actions"
+import { pushModItem } from "../project/actions/undo-records"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
 import { Stage } from "../project/Project"
 
@@ -187,12 +189,15 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     if (player) teleportToStage(player, stage)
   }
   private moveToThisStage() {
-    this.actions.userMoveEntityToStageWithUndo(this.entity, this.stage.stageNumber, this.playerIndex)
+    this.pushUndo(this.actions.userMoveEntityToStage(this.entity, this.stage.stageNumber, this.playerIndex))
     this.rerender(true)
   }
   private removeLastStage() {
-    this.actions.userSetLastStageWithUndo(this.entity, nil, this.playerIndex)
+    this.pushUndo(this.actions.userSetLastStage(this.entity, nil, this.playerIndex))
     this.rerender(false)
+  }
+  private pushUndo(record: UndoRecord | nil) {
+    if (record) pushModItem(this.stage.project, this.playerIndex, [record])
   }
   private resetVehicleLocation() {
     this.actions.resetVehicleLocation(this.entity)

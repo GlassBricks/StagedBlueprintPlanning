@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { deepCompare, isEmpty, Mutable, PRecord, shallowCopy } from "../lib"
-import { DiffValue, getNilPlaceholder } from "../utils/diff-value"
+import { isEmpty, Mutable, PRecord, shallowCopy } from "../lib"
+import { isSameAsDiffValue } from "../utils/diff-value"
 import { Entity } from "./Entity"
 import { InternalProjectEntity, StageNumber, StageProperties } from "./ProjectEntity"
 import { applyDiffToEntity, StageDiff } from "./stage-diff"
@@ -62,18 +62,12 @@ function foldDiffsIntoFirstValue(entity: InternalProjectEntity, stageDiffs: Muta
 function removeRedundantProps(valueBelow: Entity, diff: Mutable<StageDiff<Entity>>): boolean {
   let changed = false
   for (const [key, diffValue] of pairs(diff)) {
-    if (isSameValue(valueBelow[key], diffValue)) {
+    if (isSameAsDiffValue(valueBelow[key], diffValue)) {
       delete diff[key]
       changed = true
     }
   }
   return changed
-}
-
-function isSameValue<T>(value: T, diffValue: DiffValue<T>): boolean {
-  // The nil placeholder is an empty table, so deepCompare can't tell it from a real one.
-  if (diffValue == getNilPlaceholder()) return value == nil
-  return deepCompare(value, diffValue)
 }
 
 function cleanUpStageProperties(entity: InternalProjectEntity): boolean {

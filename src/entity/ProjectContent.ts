@@ -10,6 +10,7 @@ import { isEmpty, PRecord, RegisterClass } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { WorldEntityLookup } from "../project/WorldPresentation"
 import { ProjectTile } from "../tiles/ProjectTile"
+import { deepCopyWithDiffValues } from "../utils/diff-value"
 import { Entity, EntityIdentification, UnstagedEntityProps } from "./Entity"
 import { LinkedMap2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import {
@@ -34,7 +35,7 @@ import {
 import { getRegisteredProjectEntity } from "./registration"
 import { cleanUpStagedData } from "./staged-data-cleanup"
 import { getUndergroundDirection } from "./underground-belt"
-import { DeleteRecord, SavedWire } from "./undo-record"
+import { DeleteRecord, FirstStageRecord, foldStillApplies, LastStageRecord, SavedWire, UndoRecord } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
 export declare const enum StageMoveResult {
@@ -75,7 +76,6 @@ export interface ProjectContent {
     previousDirection: defines.direction | nil,
     stage: StageNumber,
   ): ProjectEntity | nil
-  findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil
   findEntityExact(
     entity: LuaEntity,
     position: Position,
@@ -108,7 +108,7 @@ export interface MutableProjectContent extends ProjectContent {
   /** Nil if the entity is not in the content. */
   deleteEntity(entity: ProjectEntity): DeleteRecord | nil
   /** False if refused. */
-  undo(record: DeleteRecord): boolean
+  undo(record: UndoRecord): boolean
 
   setTile(position: Position, tile: ProjectTile): void
   deleteTile(position: Position): boolean
@@ -121,10 +121,16 @@ export interface MutableProjectContent extends ProjectContent {
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void
 
-  /** Only moves the entity if the result is `Updated`. */
-  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult
-  /** Only moves the last stage if the result is `Updated`. */
-  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult
+  /** Only moves the entity, and gives a record, if the result is `Updated`. */
+  setEntityFirstStage(
+    entity: ProjectEntity,
+    stage: StageNumber,
+  ): LuaMultiReturn<[result: StageMoveResult, record?: FirstStageRecord]>
+  /** Only moves the last stage, and gives a record, if the result is `Updated`. */
+  setEntityLastStage(
+    entity: ProjectEntity,
+    stage: StageNumber | nil,
+  ): LuaMultiReturn<[result: StageMoveResult, record?: LastStageRecord]>
 
   adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean
   setEntityProp<T extends Entity, K extends keyof T>(
@@ -359,7 +365,7 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
 
-  findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
+  private findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
     const name = entity.firstValue.name
     return this.findCompatibleWithLuaEntity(
       {
@@ -469,9 +475,47 @@ class ProjectContentImpl implements MutableProjectContent {
     return { kind: "delete", epoch: this.epoch, entity, wires }
   }
 
-  undo(record: DeleteRecord): boolean {
+  undo(record: UndoRecord): boolean {
     if (record.epoch != this.epoch) return false
-    const { entity, wires } = record
+    switch (record.kind) {
+      case "first-stage":
+        return this.undoFirstStageMove(record)
+      case "last-stage":
+        return this.undoLastStageMove(record)
+      case "delete":
+        return this.undoDelete(record)
+    }
+  }
+
+  private undoFirstStageMove({ entity: id, oldStage, newStage, fold }: FirstStageRecord): boolean {
+    const entity = this.byId.get(id)
+    if (!entity || isRefusal(this.checkFirstStageMove(entity, oldStage))) return false
+
+    const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
+    this.batch(() => {
+      this.setEntityFirstStage(entity, oldStage)
+      if (foldToRestore) entity._asMut().restoreFold(deepCopyWithDiffValues(foldToRestore))
+    })
+    return true
+  }
+
+  private undoLastStageMove({ entity: id, oldLastStage, newLastStage, dropped }: LastStageRecord): boolean {
+    const entity = this.byId.get(id)
+    if (!entity || isRefusal(this.checkLastStageMove(entity, oldLastStage))) return false
+
+    const droppedToRestore = entity.lastStage == newLastStage ? dropped : nil
+    this.batch(() => {
+      this.setEntityLastStage(entity, oldLastStage)
+      if (!droppedToRestore) return
+      const internal = entity._asMut()
+      internal.restoreDroppedData(deepCopyWithDiffValues(droppedToRestore))
+      // An edit in a lower stage may have made a dropped diff redundant.
+      cleanUpStagedData(internal)
+    })
+    return true
+  }
+
+  private undoDelete({ entity, wires }: DeleteRecord): boolean {
     if (this.isPositionTaken(entity)) return false
 
     const savedId = entity.id
@@ -584,28 +628,48 @@ class ProjectContentImpl implements MutableProjectContent {
     this.notifyEntityChanged(entity, entity.firstStage)
   }
 
-  setEntityFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
+  setEntityFirstStage(
+    entity: ProjectEntity,
+    stage: StageNumber,
+  ): LuaMultiReturn<[result: StageMoveResult, record?: FirstStageRecord]> {
     const result = this.checkFirstStageMove(entity, stage)
-    if (result != StageMoveResult.Updated) return result
+    if (result != StageMoveResult.Updated) return $multi(result)
 
     const oldFirstStage = entity.firstStage
     const oldLastStage = entity.lastStage
-    entity._asMut().setFirstStage(stage)
+    const fold = entity._asMut().setFirstStage(stage)
     this.notifyEntityChanged(entity, math.min(stage, oldFirstStage))
     if (entity.lastStage != oldLastStage) {
       this.notifyLastStageChanged(entity, oldLastStage)
     }
-    return result
+    return $multi(result, {
+      kind: "first-stage",
+      epoch: this.epoch,
+      entity: entity.id!,
+      oldStage: oldFirstStage,
+      newStage: stage,
+      fold: deepCopyWithDiffValues(fold),
+    })
   }
 
-  setEntityLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
+  setEntityLastStage(
+    entity: ProjectEntity,
+    stage: StageNumber | nil,
+  ): LuaMultiReturn<[result: StageMoveResult, record?: LastStageRecord]> {
     const result = this.checkLastStageMove(entity, stage)
-    if (result != StageMoveResult.Updated) return result
+    if (result != StageMoveResult.Updated) return $multi(result)
 
     const oldLastStage = entity.lastStage
-    entity._asMut().setLastStage(stage)
+    const dropped = entity._asMut().setLastStage(stage)
     this.notifyLastStageChanged(entity, oldLastStage)
-    return result
+    return $multi(result, {
+      kind: "last-stage",
+      epoch: this.epoch,
+      entity: entity.id!,
+      oldLastStage,
+      newLastStage: stage,
+      dropped,
+    })
   }
 
   private checkFirstStageMove(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
@@ -751,6 +815,10 @@ class ProjectContentImpl implements MutableProjectContent {
   __tostring(): string {
     return `ProjectContent(${this.countNumEntities()} entities)`
   }
+}
+
+function isRefusal(result: StageMoveResult): boolean {
+  return result != StageMoveResult.Updated && result != StageMoveResult.NoChange
 }
 
 function getSavedWires(entity: ProjectEntity): SavedWire[] {

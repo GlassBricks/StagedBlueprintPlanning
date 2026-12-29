@@ -30,22 +30,13 @@ onPlayerDataInitSince("0.18.0", (playerData) => {
   playerData.nextUndoEntryIndex = 1
 })
 
-export interface UndoAction {
-  playerIndex: PlayerIndex
-  handlerName: string
-  data: unknown
-}
+type UndoFn<T> = (this: void, player: LuaPlayer, data: T) => void
 
-export type UndoFn<T> = (this: void, player: LuaPlayer, data: T) => void
-
-// export type UndoHandler<T> = (this: void, player: LuaPlayer, data: T) => number
 /** @noSelf */
 export interface UndoHandler<T> {
   register(player: LuaPlayer, data: T): number
 
   registerLater(player: LuaPlayer, data: T): void
-
-  createAction(player: PlayerIndex, data: T): UndoAction
 }
 
 const undoHandlers: Record<string, (this: void, player: LuaPlayer, data: any) => void> = {}
@@ -57,7 +48,6 @@ export function UndoHandler<T>(name: string, fn: UndoFn<T>): UndoHandler<T> {
   return {
     register: (player, data) => registerUndo(name, player, data),
     registerLater: (player, data) => registerUndoLater(name, player, data),
-    createAction: (playerIndex, data) => ({ playerIndex, handlerName: name, data }),
   }
 }
 
@@ -80,33 +70,9 @@ function registerUndo(handlerName: string, player: LuaPlayer, data: unknown) {
   return index
 }
 
-export function registerUndoAction(action: UndoAction): void {
-  const player = game.get_player(action.playerIndex)
-  if (player) registerUndo(action.handlerName, player, action.data)
-}
-
-export function registerUndoActionLater(action: UndoAction): void {
-  const player = game.get_player(action.playerIndex)
-  if (player) registerUndoLater(action.handlerName, player, action.data)
-}
-
-export function registerGroupUndoAction(actions: UndoAction[]): void {
-  if (actions.length == 0) return
-  if (actions.length == 1) return registerUndoAction(actions[0])
-  const playerIndex = actions[0].playerIndex
-  assert(
-    actions.every((a) => a.playerIndex == playerIndex),
-    "All actions must be for the same player",
-  )
-  registerUndoAction({
-    handlerName: "_undoGroup",
-    playerIndex,
-    data: actions,
-  })
-}
-
+// Not named "undo": an older save can have a pending event of that name, with other data. Without a handler, it is ignored.
 const FutureUndoEvent = DelayedEvent<[player: LuaPlayer, name: string, data: unknown]>(
-  "undo",
+  "pushModItem",
   ([player, name, data]) => {
     registerUndo(name, player, data)
   },
@@ -132,14 +98,6 @@ function doUndoEntryAtIndex(playerIndex: PlayerIndex, undoIndex: number): void {
   doUndoEntry(player, entry)
 }
 
-UndoHandler("_undoGroup", (player, actions: UndoAction[]) => {
-  // for (const action of actions) doUndoEntry(player, action)
-  // do actions in reverse
-  for (const i of $range(actions.length, 1, -1)) {
-    doUndoEntry(player, actions[i - 1])
-  }
-})
-
 export function onUndoReferenceBuilt(this: void, playerIndex: PlayerIndex, entity: LuaEntity): void {
   const position = entity.position
   entity.destroy()
@@ -150,10 +108,6 @@ export function onUndoReferenceBuilt(this: void, playerIndex: PlayerIndex, entit
     return
   }
   doUndoEntryAtIndex(playerIndex, index)
-}
-
-export function performUndoAction(action: UndoAction): void {
-  doUndoEntry(game.get_player(action.playerIndex)!, action)
 }
 
 Migrations.to("2.10.6", () => {

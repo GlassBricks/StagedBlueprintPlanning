@@ -24,6 +24,7 @@ import type { FixturePart, MigrationFixture } from "./fixture"
 declare const storage: {
   migrationFixture?: MigrationFixture
   players: GlobalPlayerData
+  worldListenerState: { accumulatedUndoActions?: unknown }
 }
 
 function getFixture(): MigrationFixture {
@@ -144,6 +145,11 @@ describe("migrated save", () => {
     const chest = findEntity(project, "iron-chest", Pos(5.5, 0.5))
     expect(chest.getPropertyAllStages("excludedFromBlueprints")).toBeNil()
     expect(stagesWithHighlight(chest, "excludedFromBlueprintsHighlight")).toEqual([])
+  })
+
+  testPart("filteredMove", "a move that is not in an undo item yet is dropped", (project) => {
+    expect(findEntity(project, "iron-chest", Pos(0.5, 0.5)).firstStage).toBe(2)
+    expect(storage.worldListenerState.accumulatedUndoActions).toBeNil()
   })
 
   testPart("player", "GUI elements are moved out of player data", () => {

@@ -168,10 +168,10 @@ describe("MutableProjectContent mutations", () => {
       expect(observer.onEntityLastStageChanged).not.toHaveBeenCalled()
     }
     function expectFirstStageNotMoved(entity: ProjectEntity, stage: StageNumber, expected: StageMoveResult): void {
-      expectNotMoved(entity, () => content.setEntityFirstStage(entity, stage), expected)
+      expectNotMoved(entity, () => content.setEntityFirstStage(entity, stage)[0], expected)
     }
     function expectLastStageNotMoved(entity: ProjectEntity, stage: StageNumber | nil, expected: StageMoveResult): void {
-      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage), expected)
+      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage)[0], expected)
     }
 
     test("moving to the same stage changes nothing", () => {
@@ -183,14 +183,14 @@ describe("MutableProjectContent mutations", () => {
     test("the first stage can move to the last stage, but not past it", () => {
       const entity = addEntity("inserter", 2, 4)
       expectFirstStageNotMoved(entity, 5, StageMoveResult.CannotMovePastLastStage)
-      expect(content.setEntityFirstStage(entity, 4)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityFirstStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
       expect(entity.firstStage).toBe(4)
     })
 
     test("the last stage can move to the first stage, but not before it", () => {
       const entity = addEntity("inserter", 2, 4)
       expectLastStageNotMoved(entity, 1, StageMoveResult.CannotMoveBeforeFirstStage)
-      expect(content.setEntityLastStage(entity, 2)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(entity, 2)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(2)
     })
 
@@ -199,7 +199,7 @@ describe("MutableProjectContent mutations", () => {
       const entity = addEntity("fast-inserter", 5)
       expectFirstStageNotMoved(entity, 2, StageMoveResult.IntersectsAnotherEntity)
       expectFirstStageNotMoved(entity, 1, StageMoveResult.IntersectsAnotherEntity)
-      expect(content.setEntityFirstStage(entity, 3)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityFirstStage(entity, 3)[0]).toBe(StageMoveResult.Updated)
       expect(entity.firstStage).toBe(3)
     })
 
@@ -208,15 +208,15 @@ describe("MutableProjectContent mutations", () => {
       addEntity("fast-inserter", 5)
       expectLastStageNotMoved(entity, 5, StageMoveResult.IntersectsAnotherEntity)
       expectLastStageNotMoved(entity, nil, StageMoveResult.IntersectsAnotherEntity)
-      expect(content.setEntityLastStage(entity, 4)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(4)
     })
 
     test("a crossing rail is not in the way", () => {
       const rail = addEntity("straight-rail", 1, 2, defines.direction.north)
       const crossing = addEntity("straight-rail", 3, nil, defines.direction.east)
-      expect(content.setEntityFirstStage(crossing, 1)).toBe(StageMoveResult.Updated)
-      expect(content.setEntityLastStage(rail, nil)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityFirstStage(crossing, 1)[0]).toBe(StageMoveResult.Updated)
+      expect(content.setEntityLastStage(rail, nil)[0]).toBe(StageMoveResult.Updated)
     })
 
     test("a persistent entity stays in every stage", () => {
@@ -228,7 +228,7 @@ describe("MutableProjectContent mutations", () => {
     test("a vehicle's last stage only moves with its first stage", () => {
       const car = addEntity("car", 2)
       expectLastStageNotMoved(car, 3, StageMoveResult.NoChange)
-      expect(content.setEntityFirstStage(car, 4)).toBe(StageMoveResult.Updated)
+      expect(content.setEntityFirstStage(car, 4)[0]).toBe(StageMoveResult.Updated)
       expect(car.firstStage).toBe(4)
       expect(car.lastStage).toBe(4)
     })

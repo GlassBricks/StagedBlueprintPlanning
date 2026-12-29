@@ -27,7 +27,7 @@ repos:
 **Part 2: content rules and undo records**
 
 - [x] Phase 6: Content enforces its rules ✅
-- [ ] Phase 7: `content.undo` reverses stage moves
+- [x] Phase 7: `content.undo` reverses stage moves ✅
 - [ ] Phase 8: Tools and GUI use records
 - [ ] Phase 9: GUI delete and exclude from blueprints are undoable
 
@@ -349,14 +349,14 @@ table next to the nil placeholder. `from-blueprint-book.test.ts` stays as it is.
 - [x] `bun run test`
 - [x] `bun run test:migration`
 
-## Phase 7: `content.undo` reverses stage moves
+## Phase 7: `content.undo` reverses stage moves ✅
 
 Tested on a content alone. Callers ignore the new records until phase 8.
 
 ### Commits
 
-- [ ] **7a** `FirstStageRecord` and its fold
-- [ ] **7b** `LastStageRecord` and its dropped diffs
+- [x] **7a** `FirstStageRecord` and its fold
+- [x] **7b** `LastStageRecord` and its dropped diffs
 
 ### Change Outline
 
@@ -384,7 +384,7 @@ redundant, each refusal, old epoch.
 
 #### Automated Verification
 
-- [ ] `bun run test`
+- [x] `bun run test`
 
 ## Phase 8: Tools and GUI use records
 

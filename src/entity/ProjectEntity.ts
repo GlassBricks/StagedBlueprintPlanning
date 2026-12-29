@@ -35,7 +35,8 @@ import {
   PrototypeInfo,
 } from "./prototype-info"
 import { applyDiffToEntity, getDiffDiff, getEntityDiff, StageDiff, StageDiffInternal } from "./stage-diff"
-import { BaseStagedValue, ReadonlyStagedValue, StagedValue } from "./StagedValue"
+import { BaseStagedValue, ReadonlyStagedValue, StagedValue, takeStages } from "./StagedValue"
+import type { DroppedData, Fold } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection, wireConnectionEquals } from "./wire-connection"
 import floor = math.floor
 
@@ -140,8 +141,12 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, StageDiff<T>> | nil): void
 
   // first/last stage
-  setFirstStage(stage: StageNumber): void
-  setLastStage(stage: StageNumber | nil): void
+  setFirstStage(stage: StageNumber): Fold<StageDiff<T>> | nil
+  /** Takes over the fold's tables. The first stage should already be moved back. */
+  restoreFold(fold: Fold<StageDiff<T>>): void
+  setLastStage(stage: StageNumber | nil): DroppedData<StageDiff<T>> | nil
+  /** Takes over the dropped tables. The last stage should already be moved back. Does not clean up the staged data. */
+  restoreDroppedData(dropped: DroppedData<StageDiff<T>>): void
 
   // properties
   setStagePropertiesDirectly(props: StagePropertiesData | nil): void
@@ -165,6 +170,8 @@ export interface StageProperties {
   unstagedValue?: UnstagedEntityProps
   excludedFromBlueprints?: true
 }
+
+type StagePropertyValue = StageProperties[keyof StageProperties]
 
 export type StagePropertiesData = {
   [P in keyof StageProperties]?: PRecord<StageNumber, StageProperties[P]>
@@ -369,36 +376,62 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   declare applyDiff: <T extends Entity>(this: void, value: T, diff: StageDiff<T>) => Mutable<T>
 
-  protected override moveFirstStageUp(newFirstStage: StageNumber): void {
-    this.trimStagePropertiesBefore(newFirstStage)
-    super.moveFirstStageUp(newFirstStage)
+  protected override getFirstValueReverseDiff(stageDiffs: StageDiffs<T>): StageDiff<T> {
+    const { firstValue } = this
+    const result: Partial<Mutable<StageDiff<T>>> = {}
+    for (const [, diff] of pairs(stageDiffs)) {
+      for (const [key] of pairs(diff)) result[key] = toDiffValue(firstValue[key])
+    }
+    return result
   }
 
-  protected override moveLastStageDown(newLastStage: number): void {
-    this.trimStagePropertiesAfter(newLastStage)
-    super.moveLastStageDown(newLastStage)
+  protected override moveFirstStageUp(newFirstStage: StageNumber): Fold<StageDiff<T>> | nil {
+    const stageProperties = this.takeStageProperties(1, newFirstStage - 1)
+    const fold = super.moveFirstStageUp(newFirstStage)
+    if (!stageProperties) return fold
+    return { firstValue: fold?.firstValue ?? {}, stageDiffs: fold?.stageDiffs ?? {}, stageProperties }
   }
 
-  private trimStagePropertiesBefore(stage: StageNumber): void {
-    const { stageProperties } = this
-    if (!stageProperties) return
-    for (const [key, byStage] of pairs(stageProperties)) {
-      for (const [s] of pairs(byStage)) {
-        if (s < stage) delete byStage[s]
-      }
-      if (isEmpty(byStage)) delete stageProperties[key]
+  protected override moveLastStageDown(newLastStage: StageNumber): DroppedData<StageDiff<T>> | nil {
+    const stageProperties = this.takeStageProperties(newLastStage + 1, math.huge)
+    const dropped = super.moveLastStageDown(newLastStage)
+    if (!stageProperties) return dropped
+    return { stageDiffs: dropped?.stageDiffs, stageProperties }
+  }
+
+  restoreFold(fold: Fold<StageDiff<T>>): void {
+    applyDiffToEntity(this.firstValue, fold.firstValue)
+    this.putBackStageDiffs(fold.stageDiffs)
+    if (fold.stageProperties) this.putBackStageProperties(fold.stageProperties)
+  }
+
+  restoreDroppedData({ stageDiffs, stageProperties }: DroppedData<StageDiff<T>>): void {
+    if (stageDiffs) this.putBackStageDiffs(stageDiffs)
+    if (stageProperties) this.putBackStageProperties(stageProperties)
+  }
+
+  private putBackStageDiffs(stageDiffs: StageDiffs<T>): void {
+    for (const [stage, diff] of pairs(stageDiffs)) {
+      this.stageDiffs ??= {}
+      this.stageDiffs[stage] = diff
     }
   }
 
-  private trimStagePropertiesAfter(stage: StageNumber): void {
-    const { stageProperties } = this
-    if (!stageProperties) return
+  private putBackStageProperties(stageProperties: StagePropertiesData): void {
     for (const [key, byStage] of pairs(stageProperties)) {
-      for (const [s] of pairs(byStage)) {
-        if (s > stage) delete byStage[s]
-      }
+      for (const [stage, value] of pairs(byStage)) this.setProperty(key, stage, value)
+    }
+  }
+
+  private takeStageProperties(from: StageNumber, to: StageNumber): StagePropertiesData | nil {
+    const { stageProperties } = this
+    if (!stageProperties) return nil
+    const result: PRecord<keyof StageProperties, PRecord<StageNumber, StagePropertyValue>> = {}
+    for (const [key, byStage] of pairs(stageProperties)) {
+      result[key] = takeStages<StagePropertyValue>(byStage, from, to)
       if (isEmpty(byStage)) delete stageProperties[key]
     }
+    return isEmpty(result) ? nil : (result as StagePropertiesData)
   }
 
   adjustValueAtStage(stage: StageNumber, value: T): boolean {
