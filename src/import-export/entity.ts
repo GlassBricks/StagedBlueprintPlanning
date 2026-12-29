@@ -15,9 +15,9 @@ import {
   StageProperties,
   StagePropertiesData,
 } from "../entity/ProjectEntity"
+import { StageDiff } from "../entity/stage-diff"
 import { getDirectionalInfo } from "../entity/wire-connection"
-import { deepCopy, Events, Mutable, PRRecord } from "../lib"
-import { getNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
+import { deepCopy, Mutable, PRRecord, shallowCopy } from "../lib"
 import { EntitiesExport } from "./project"
 
 export type StagePropertiesExport = {
@@ -42,34 +42,13 @@ export interface EntityExport extends StageInfoExport {
   wires?: BlueprintWire[]
 }
 
-export type ExportNilPlaceholder = {
-  __nil: true
-}
-const blueprintNilPlaceholder: ExportNilPlaceholder = { __nil: true }
-
-export function isExportNilPlaceholder(value: AnyNotNil): value is ExportNilPlaceholder {
-  return typeof value == "object" && "__nil" in value
-}
-
-export type StageDiffExport<E extends Entity = Entity> = {
-  readonly [P in keyof E]?: E[P] | ExportNilPlaceholder
-}
 // type might be a string of a number instead, in case of "sparse" array
-export type StageDiffsExport<E extends Entity = Entity> = PRRecord<StageNumber | `${number}`, StageDiffExport<E>>
-
-let nilPlaceholder: NilPlaceholder | nil
-Events.onInitOrLoad(() => {
-  nilPlaceholder = getNilPlaceholder()
-})
+export type StageDiffsExport<E extends Entity = Entity> = PRRecord<StageNumber | `${number}`, StageDiff<E>>
 
 export function toExportStageDiffs(diffs: StageDiffs): StageDiffsExport {
   const ret: Mutable<StageDiffsExport> = {}
   for (const [stage, diff] of pairs(diffs)) {
-    const bpDiff: any = {}
-    for (const [key, value] of pairs(diff)) {
-      bpDiff[key] = value == nilPlaceholder ? blueprintNilPlaceholder : value
-    }
-    ret[stage] = bpDiff
+    ret[stage] = shallowCopy(diff)
   }
   return ret
 }
@@ -78,12 +57,7 @@ export function fromExportStageDiffs(diffs: StageDiffsExport): StageDiffs {
   const ret: Mutable<StageDiffs> = {}
   for (const [stage, diff] of pairs(diffs)) {
     const key = tonumber(stage)
-    if (key == nil) continue
-    const stageDiff: any = {}
-    for (const [key, value] of pairs(diff)) {
-      stageDiff[key] = isExportNilPlaceholder(value) ? nilPlaceholder : value
-    }
-    ret[key] = stageDiff
+    if (key != nil) ret[key] = shallowCopy(diff)
   }
   return ret
 }

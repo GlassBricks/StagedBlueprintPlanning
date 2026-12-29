@@ -6,11 +6,10 @@
 import { BoundingBox, LuaEntity, MapPosition } from "factorio:runtime"
 import { oppositedirection } from "util"
 import { Prototypes } from "../constants"
-import { isEmpty, PRecord, RegisterClass } from "../lib"
+import { deepCopy, isEmpty, PRecord, RegisterClass } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { WorldEntityLookup } from "../project/WorldPresentation"
 import { ProjectTile } from "../tiles/ProjectTile"
-import { deepCopyWithDiffValues } from "../utils/diff-value"
 import { Entity, EntityIdentification, UnstagedEntityProps } from "./Entity"
 import { LinkedMap2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import {
@@ -409,7 +408,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
     this.setEntityFirstStage(entity, oldStage)
     if (foldToRestore) {
-      entity._asMut().restoreFold(deepCopyWithDiffValues(foldToRestore))
+      entity._asMut().restoreFold(deepCopy(foldToRestore))
       this.observer?.onEntityChanged(entity, oldStage)
     }
     return true
@@ -423,7 +422,7 @@ class ProjectContentImpl implements MutableProjectContent {
     this.setEntityLastStage(entity, oldLastStage)
     if (droppedToRestore) {
       const internal = entity._asMut()
-      internal.restoreDroppedData(deepCopyWithDiffValues(droppedToRestore))
+      internal.restoreDroppedData(deepCopy(droppedToRestore))
       // An edit in a lower stage may have made a dropped diff redundant.
       cleanUpStagedData(internal)
       this.observer?.onEntityChanged(entity, newLastStage! + 1)
@@ -572,7 +571,7 @@ class ProjectContentImpl implements MutableProjectContent {
       entity: entity.id!,
       oldStage: oldFirstStage,
       newStage: stage,
-      fold: deepCopyWithDiffValues(fold),
+      fold: deepCopy(fold),
     })
   }
 

@@ -14,7 +14,7 @@ import {
 } from "../../entity/ProjectEntity"
 import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { visitAll } from "../../lib"
-import { getNilPlaceholder, NilPlaceholder } from "../../utils/diff-value"
+import { isNilPlaceholder, nilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
   recipe?: string
@@ -25,14 +25,10 @@ interface TestEntity extends Entity {
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8]
 
-let nilPlaceholder: NilPlaceholder
 let content: MutableProjectContent
 let notifications: string[]
 let dataWhenNotified: string | nil
 
-before_all(() => {
-  nilPlaceholder = getNilPlaceholder()
-})
 before_each(() => {
   content = newProjectContent()
   notifications = []
@@ -89,7 +85,7 @@ function getStagedData(entity: ProjectEntity<TestEntity>): string {
 function getTables(obj: object): LuaSet<object> {
   const tables = new LuaSet<object>()
   visitAll(obj, (value) => {
-    if (value != nilPlaceholder && typeof value == "object") tables.add(value as object)
+    if (!isNilPlaceholder(value) && typeof value == "object") tables.add(value as object)
   })
   return tables
 }
@@ -178,8 +174,8 @@ describe("undoing a first stage move", () => {
         },
       })
       const fold = record.fold!
-      expect((fold.firstValue as TestEntity).filter).toBe(nilPlaceholder)
-      expect((fold.stageDiffs[5] as TestEntity).filter).toBe(nilPlaceholder)
+      expect((fold.firstValue as TestEntity).filter).toEqual(nilPlaceholder)
+      expect((fold.stageDiffs[5] as TestEntity).filter).toEqual(nilPlaceholder)
     })
 
     test("nothing edited: restores everything", () => {
@@ -376,7 +372,7 @@ describe("undoing a last stage change", () => {
           stageProperties: { unstagedValue: { 5: { _forTest: [5] } }, excludedFromBlueprints: { 6: true } },
         },
       })
-      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toBe(nilPlaceholder)
+      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toEqual(nilPlaceholder)
     })
 
     test("nothing edited: restores everything", () => {

@@ -7,7 +7,7 @@ import { newProjectContent } from "../entity/ProjectContent"
 import { isEmpty } from "../lib"
 import { createProject, Project, Stage, StageSettings } from "../project/Project"
 import { type SurfaceSettings } from "../project/surfaces"
-import { getNilPlaceholder } from "../utils/diff-value"
+import { isNilPlaceholder, nilPlaceholder } from "../utils/diff-value"
 import {
   getCurrentValues,
   getCurrentValuesOf,
@@ -16,9 +16,7 @@ import {
   setCurrentValuesOf,
 } from "../utils/properties-obj"
 import { deserializeAllEntities, EntityExport, serializeAllEntities } from "./entity"
-import { deserializeTiles, serializeTiles, TilesExport } from "./tiles"
-
-const nilOverrideMarker = "__nil"
+import { deserializeTiles, oldNilMarker, serializeTiles, TilesExport } from "./tiles"
 
 export interface ProjectExport {
   name?: string
@@ -55,7 +53,7 @@ export function exportProject(project: Project): ProjectExport {
 export function exportStage(this: unknown, stage: Stage): StageExport {
   const settings = stage.getSettings()
   return {
-    blueprintOverrideSettings: exportOverrideValues(
+    blueprintOverrideSettings: getCurrentValuesOf<OverrideTable<OverrideableBlueprintSettings>>(
       settings.blueprintOverrideSettings,
       keys<OverrideableBlueprintSettings>(),
     ),
@@ -67,23 +65,6 @@ export function exportStage(this: unknown, stage: Stage): StageExport {
   }
 }
 
-function exportOverrideValues<T extends object>(
-  propertiesTable: PropertyOverrideTable<T>,
-  ks: Array<keyof T>,
-): Partial<OverrideTable<T>> {
-  const result: Record<string, unknown> = {}
-  for (const key of ks) {
-    const value = propertiesTable[key].get()
-    if (value == nil) continue
-    if (typeof value == "object" && isEmpty(value)) {
-      result[key as string] = nilOverrideMarker
-    } else {
-      result[key as string] = value
-    }
-  }
-  return result as Partial<OverrideTable<T>>
-}
-
 function importOverrideValues<T extends object>(
   propertiesTable: PropertyOverrideTable<T>,
   values: Partial<OverrideTable<T>>,
@@ -92,12 +73,13 @@ function importOverrideValues<T extends object>(
   for (const key of ks) {
     const value = (values as Record<string, unknown>)[key as string]
     if (value == nil) continue
-    if (value == nilOverrideMarker || (type(value) == "table" && isEmpty(value))) {
-      propertiesTable[key].set(getNilPlaceholder())
-    } else {
-      propertiesTable[key].set(value as never)
-    }
+    propertiesTable[key].set(isExportedNil(value) ? nilPlaceholder : (value as never))
   }
+}
+
+/** Also reads both older forms. */
+function isExportedNil(value: AnyNotNil): boolean {
+  return isNilPlaceholder(value) || value == oldNilMarker || (typeof value == "object" && isEmpty(value))
 }
 
 export function importProjectDataOnly(data: ProjectExport): Project {

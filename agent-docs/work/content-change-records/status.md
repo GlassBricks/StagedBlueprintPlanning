@@ -21,7 +21,6 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 
 - **Factorio ends a loop over a table early if a key that was deleted during the loop is looked up.** So
   `content.hasEntity` looks up by id, not in the `entities` set.
-- Copies of stage diffs must keep the nil placeholder itself (`deepCopyWithDiffValues`), as it is compared by identity.
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
   remnants, whose deletion notifies it, and remnants before staged data cleanup, which would build them again.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.

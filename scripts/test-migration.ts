@@ -21,6 +21,7 @@ const parts: Record<FixturePart, ReleaseRange> = {
   remnants: { last: "2.16.1" },
   stagedData: { last: "2.16.1" },
   filteredMove: { last: "2.16.1" },
+  nilValues: { last: "2.16.1" },
   player: {},
   oldUndoItem: { last: "2.16.1" },
 }

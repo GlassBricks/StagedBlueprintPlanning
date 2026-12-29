@@ -11,7 +11,7 @@ import { getRegisteredProjectEntity, registerEntity } from "../../entity/registr
 import { getEntityDiff } from "../../entity/stage-diff"
 import { deepCompare, deepCopy, Events, shallowCopy } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { getNilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 import { createRollingStock } from "./createRollingStock"
 
@@ -59,7 +59,7 @@ before_each(() => {
   projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
   projectEntity._applyDiffAtStage(3, { override_stack_size: 2, filter_mode: "blacklist" })
   projectEntity._applyDiffAtStage(5, { override_stack_size: 3 })
-  projectEntity._applyDiffAtStage(7, { filter_mode: getNilPlaceholder() })
+  projectEntity._applyDiffAtStage(7, { filter_mode: nilPlaceholder })
   projectEntity.setUnstagedValue(3, { _forTest: 3 })
   projectEntity.setUnstagedValue(5, { _forTest: 5 })
   projectEntity.setUnstagedValue(7, { _forTest: 7 })

@@ -13,7 +13,7 @@ import {
   StageNumber,
 } from "../../entity/ProjectEntity"
 import { cleanUpStagedData } from "../../entity/staged-data-cleanup"
-import { getNilPlaceholder, NilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
   a?: unknown
@@ -21,11 +21,6 @@ interface TestEntity extends Entity {
 }
 
 const stages = [1, 2, 3, 4, 5, 6]
-
-let nilPlaceholder: NilPlaceholder
-before_all(() => {
-  nilPlaceholder = getNilPlaceholder()
-})
 
 function makeEntity(
   firstStage: StageNumber,
@@ -100,11 +95,11 @@ describe("stage diffs", () => {
   test("a real empty table is not the nil placeholder", () => {
     const emptyToNil = makeEntity(1, nil, { a: {} }, { 2: { a: nilPlaceholder } })
     expect(cleanUpAndCheckValues(emptyToNil)).toBe(false)
-    expect(emptyToNil.stageDiffs![2]!.a).toBe(nilPlaceholder)
+    expect(emptyToNil.stageDiffs![2]!.a).toEqual(nilPlaceholder)
 
     const nilToEmpty = makeEntity(1, nil, {}, { 2: { a: {} } })
     expect(cleanUpAndCheckValues(nilToEmpty)).toBe(false)
-    expect(nilToEmpty.stageDiffs![2]!.a).not.toBe(nilPlaceholder)
+    expect(nilToEmpty.stageDiffs![2]!.a).not.toEqual(nilPlaceholder)
 
     const emptyToEmpty = makeEntity(1, nil, { a: {} }, { 2: { a: {} } })
     expect(cleanUpAndCheckValues(emptyToEmpty)).toBe(true)

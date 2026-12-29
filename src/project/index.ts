@@ -20,7 +20,7 @@ import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription 
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
 import { createProjectTile } from "../tiles/ProjectTile"
-import { getNilPlaceholder } from "../utils/diff-value"
+import { nilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
@@ -235,7 +235,7 @@ Migrations.to("2.8.0", () => {
       }
 
       if (old.lastStage != nil) {
-        newTile.values[old.lastStage + 1] = getNilPlaceholder()
+        newTile.values[old.lastStage + 1] = nilPlaceholder
       }
 
       project.content.setTile(position, newTile)
