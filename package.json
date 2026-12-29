@@ -31,7 +31,7 @@
     "prettier-plugin-organize-imports": "^4.3.0",
     "semver": "^7.8.6",
     "tstl-expect": "^0.4.6",
-    "typed-factorio": "^4.9.0",
+    "typed-factorio": "^4.10.0",
     "typescript": "6.0.2",
     "typescript-eslint": "^8.77.0",
     "typescript-to-lua": "^1.37.6",
