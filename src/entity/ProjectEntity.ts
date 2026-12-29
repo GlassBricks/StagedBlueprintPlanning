@@ -157,8 +157,8 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   // wires
   addOneWayWireConnection(connection: ProjectWireConnection): boolean
   removeOneWayWireConnection(connection: ProjectWireConnection): void
-  syncIngoingConnections(existingEntities: ReadonlyLuaSet<ProjectEntity>): void
-  removeIngoingConnections(): void
+  /** Removes all wires, from both ends. */
+  removeAllWireConnections(): void
 }
 
 export type StageDiffs<E extends Entity = Entity> = PRRecord<StageNumber, StageDiff<E>>
@@ -283,29 +283,15 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
   }
 
-  syncIngoingConnections(existing: ReadonlyLuaSet<ProjectEntity>): void {
-    const wireConnections = this.wireConnections
-    if (wireConnections) {
-      for (const [otherEntity, connections] of wireConnections) {
-        if (!existing.has(otherEntity)) {
-          wireConnections.delete(otherEntity)
-        } else {
-          for (const connection of connections) {
-            otherEntity._asMut().addOneWayWireConnection(connection)
-          }
-        }
+  removeAllWireConnections(): void {
+    const { wireConnections } = this
+    if (!wireConnections) return
+    delete this.wireConnections
+    for (const [otherEntity, connections] of wireConnections) {
+      for (const connection of connections) {
+        otherEntity._asMut().removeOneWayWireConnection(connection)
       }
-      if (wireConnections.isEmpty()) delete this.wireConnections
     }
-  }
-  removeIngoingConnections(): void {
-    const wireConnections = this.wireConnections
-    if (wireConnections)
-      for (const [otherEntity, connections] of wireConnections) {
-        for (const connection of connections) {
-          otherEntity._asMut().removeOneWayWireConnection(connection)
-        }
-      }
   }
 
   setTypeProperty(this: ProjectEntityImpl<UndergroundBeltEntity>, direction: "input" | "output"): void {

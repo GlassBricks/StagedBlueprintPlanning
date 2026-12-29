@@ -1,4 +1,5 @@
 import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import { DeleteRecord } from "../../entity/undo-record"
 import type { ProjectActions } from "./ProjectActions"
 import { UndoHandler } from "./undo"
 
@@ -23,6 +24,11 @@ export declare const enum StageMoveResult {
   EntityIsPersistent = "entity-is-persistent",
 }
 
+interface DeleteUndoData {
+  actions: ProjectActions
+  record: DeleteRecord
+}
+
 interface ProjectEntityRecord {
   actions: ProjectActions
   entity: ProjectEntity
@@ -36,8 +42,8 @@ interface LastStageChangeRecord extends ProjectEntityRecord {
   oldLastStage: StageNumber | nil
 }
 
-export const undoDeleteEntity = UndoHandler<ProjectEntityRecord>("delete entity", (_, { actions, entity }) => {
-  actions.readdDeletedEntity(entity)
+export const undoDeleteEntity = UndoHandler<DeleteUndoData>("delete entity", (_, { actions, record }) => {
+  if (actions.valid) actions.content.undo(record)
 })
 
 export const undoManualStageMove = UndoHandler<StageChangeRecord>(

@@ -6,9 +6,10 @@
 import expect, { mock } from "tstl-expect"
 import { LuaEntityInfo } from "../../entity/Entity"
 import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
-import { InternalProjectEntity, newProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
+import { InternalProjectEntity, newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { getPrototypeRotationType, RotationType } from "../../entity/prototype-info"
 import { registerEntity } from "../../entity/registration"
+import { DeleteRecord } from "../../entity/undo-record"
 import { WorldEntityLookup } from "../../project/WorldPresentation"
 import { createProjectTile } from "../../tiles/ProjectTile"
 import { setupTestSurfaces } from "../project/Project-mock"
@@ -69,6 +70,109 @@ describe("entity ids", () => {
     expect(existing.id).toBe(id)
     expect(entity.id).toBeAny()
     expect(entity.id).not.toBe(id)
+  })
+})
+
+describe("undoing a delete", () => {
+  function addAndDelete(entity: ProjectEntity): DeleteRecord {
+    content.addEntity(entity)
+    return content.deleteEntity(entity)!
+  }
+  function makeInserter(direction: defines.direction, firstStage: StageNumber = 1): InternalProjectEntity {
+    return newProjectEntity({ name: "inserter" }, { x: 0.5, y: 0.5 }, direction, firstStage)
+  }
+  function makeRail(direction: defines.direction): InternalProjectEntity {
+    return newProjectEntity({ name: "straight-rail" }, { x: 1, y: 1 }, direction, 1)
+  }
+
+  function assertRefused(record: DeleteRecord): void {
+    const numEntities = content.countNumEntities()
+    expect(content.undo(record)).toBe(false)
+    expect(content.hasEntity(record.entity)).toBe(false)
+    expect(content.countNumEntities()).toBe(numEntities)
+  }
+
+  test("deleting an entity that is not in the content gives no record", () => {
+    expect(content.deleteEntity(makeInserter(0))).toBeNil()
+  })
+
+  test("restores the entity, with its data and id", () => {
+    const entity = makeInserter(0, 2)
+    entity._applyDiffAtStage(3, { name: "fast-inserter" })
+    const record = addAndDelete(entity)
+    const { id } = entity
+
+    expect(content.undo(record)).toBe(true)
+    expect(content.hasEntity(entity)).toBe(true)
+    expect(content.findCompatibleEntity("inserter", entity.position, 0, 2)).toBe(entity)
+    expect(entity.id).toBe(id)
+    expect(entity.stageDiffs).toEqual({ 3: { name: "fast-inserter" } })
+  })
+
+  test.each([
+    ["the same direction", defines.direction.north],
+    ["another direction", defines.direction.east],
+  ])("refuses if the position is taken, in %s", (_, direction) => {
+    const record = addAndDelete(makeInserter(defines.direction.north))
+    content.addEntity(makeInserter(direction))
+    assertRefused(record)
+  })
+
+  test("refuses if the position is taken by a later stage of the entity's range", () => {
+    const record = addAndDelete(makeInserter(0, 1))
+    content.addEntity(makeInserter(0, 3))
+    assertRefused(record)
+  })
+
+  test("refuses if the entity is already in the content", () => {
+    const entity = makeInserter(0)
+    const record = addAndDelete(entity)
+    expect(content.undo(record)).toBe(true)
+    expect(content.undo(record)).toBe(false)
+    expect(content.countNumEntities()).toBe(1)
+  })
+
+  test("restores between entities in other stages of the same position", () => {
+    const before = makeInserter(0, 1)
+    before.setLastStage(1)
+    const entity = makeInserter(0, 2)
+    entity.setLastStage(3)
+    const after = makeInserter(0, 4)
+
+    const record = addAndDelete(entity)
+    content.addEntity(before)
+    content.addEntity(after)
+    expect(content.undo(record)).toBe(true)
+    expect(content.countNumEntities()).toBe(3)
+  })
+
+  test("restores over a different kind of entity", () => {
+    const record = addAndDelete(makeInserter(0))
+    content.addEntity(newProjectEntity({ name: "iron-chest" }, { x: 0.5, y: 0.5 }, 0, 1))
+    expect(content.undo(record)).toBe(true)
+  })
+
+  test("a crossing rail does not take the position, but the same rail does", () => {
+    const record = addAndDelete(makeRail(defines.direction.north))
+    content.addEntity(makeRail(defines.direction.east))
+    expect(content.undo(record)).toBe(true)
+
+    content.deleteEntity(record.entity)
+    content.addEntity(makeRail(defines.direction.north))
+    assertRefused(record)
+  })
+
+  test("a vehicle does not take the position, as it may have moved away", () => {
+    const makeCar = () => newProjectEntity({ name: "car" }, { x: 0, y: 0 }, 0, 1)
+    const record = addAndDelete(makeCar())
+    content.addEntity(makeCar())
+    expect(content.undo(record)).toBe(true)
+  })
+
+  test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
+    const record = addAndDelete(makeInserter(0))
+    content[method](2)
+    assertRefused(record)
   })
 })
 

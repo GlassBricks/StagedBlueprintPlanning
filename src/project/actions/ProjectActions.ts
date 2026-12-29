@@ -17,6 +17,7 @@ import {
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { findUndergroundPair } from "../../entity/underground-belt"
+import { DeleteRecord } from "../../entity/undo-record"
 import { saveWireConnections } from "../../entity/wires"
 import {
   applyStageInfoExport,
@@ -200,12 +201,8 @@ export class ProjectActions {
     return false
   }
 
-  forceDeleteEntity(entity: ProjectEntity): void {
-    this.content.deleteEntity(entity)
-  }
-
-  readdDeletedEntity(entity: ProjectEntity): void {
-    this.content.addEntity(entity)
+  forceDeleteEntity(entity: ProjectEntity): DeleteRecord | nil {
+    return this.content.deleteEntity(entity)
   }
 
   // === Entity updates ===
@@ -500,11 +497,8 @@ export class ProjectActions {
 
   onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (projectEntity) {
-      this.forceDeleteEntity(projectEntity)
-      return undoDeleteEntity.createAction(byPlayer, { actions: this, entity: projectEntity })
-    }
-    return nil
+    const record = projectEntity && this.forceDeleteEntity(projectEntity)
+    return record && undoDeleteEntity.createAction(byPlayer, { actions: this, record })
   }
 
   onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {

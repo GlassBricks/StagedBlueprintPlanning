@@ -159,3 +159,10 @@ export function performUndoAction(action: UndoAction): void {
 Migrations.to("2.10.6", () => {
   delete storage.futureUndoData
 })
+
+// Keeps nextUndoEntryIndex: if it restarted, an undo item from before the update could run a new entry.
+Migrations.to($CURRENT_VERSION, () => {
+  for (const [, player] of game.players) {
+    getPlayerData(player.index).undoEntries = {}
+  }
+})
