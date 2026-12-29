@@ -196,6 +196,33 @@ describe("adopting a world entity", () => {
   })
 })
 
+describe("marks", () => {
+  test("outside a transaction: flush at once", () => {
+    const entity = addEntity()
+    transactions.markDirty(entity, 3)
+    expect(flushes).toEqual([[[entity, { marks: marksOf([3, "dirty"]) }]]])
+  })
+
+  test("each stage has its own mark", () => {
+    const entity = addEntity()
+    transactions.transaction(() => {
+      transactions.markDirty(entity, 3)
+      transactions.markDirty(entity, 2)
+      transactions.markDirty(entity, 3)
+    })
+    expect(flushes).toEqual([[[entity, { marks: marksOf([3, "dirty"], [2, "dirty"]) }]]])
+  })
+
+  test("dirty without a stage: every stage", () => {
+    const entity = addEntity()
+    transactions.transaction(() => {
+      setStackSize(entity, 3, 3)
+      transactions.markDirty(entity)
+    })
+    expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
+  })
+})
+
 describe("transaction", () => {
   test("returns the result of the function", () => {
     expect(transactions.transaction(() => transactions.transaction(() => "result"))).toBe("result")

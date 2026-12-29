@@ -20,6 +20,7 @@ Date: ????
     - Fixed that pasting a blueprint over existing entities did not add its wires, if it also changed the settings of those entities.
     - Fixed that a new power pole's wires to poles in later stages were not saved, if it also connected to a pole in its own stage.
     - Fixed that pasting an entity with stage info in a stage after its last stage also added a second entity.
+    - Fixed that a paste with stage info left the pasted settings in the current stage, if the entity could not be moved to the pasted stages.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28

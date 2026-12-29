@@ -8,7 +8,6 @@ import {
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../entity/ProjectEntity"
-import { forceFlipUnderground } from "../../entity/save-load"
 import { findUndergroundPair, undergroundCanReach } from "../../entity/underground-belt"
 import { ProjectTransactions } from "../ProjectTransactions"
 import { WorldPresenter } from "../WorldPresentation"
@@ -50,16 +49,18 @@ function handleUndergroundFlippedBack(
   pair: UndergroundBeltProjectEntity | nil,
 ): EntityUpdateResult {
   if (!pair) {
-    refreshAfterChanges(ctx, entity, stage)
+    ctx.transactions.markDirty(entity, stage)
     return EntityUpdateResult.NoChange
   }
   if (pair.direction == targetDirection) {
-    updatePair(ctx, entity, entity.firstStage, pair, pair.firstStage)
+    ctx.transactions.markDirty(entity, entity.firstStage)
+    ctx.transactions.markDirty(pair, pair.firstStage)
     return EntityUpdateResult.NoChange
   }
   const rotateAllowed = stage == entity.firstStage || pair.firstStage == stage
   if (!rotateAllowed) {
-    forceFlipUnderground(worldEntity)
+    // This entity now matches the content, so its pair does not, and resetting that flips both back.
+    ctx.transactions.markDirty(pair, stage)
     return EntityUpdateResult.CannotRotate
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
@@ -95,7 +96,7 @@ function doUndergroundBeltUpdate(
   if (rotated) {
     const rotateAllowed = isSelfOrPairFirstStage
     if (!rotateAllowed) {
-      ctx.worldPresenter.resetUnderground(thisUg, stage)
+      ctx.transactions.markDirty(thisUg, stage)
       return EntityUpdateResult.CannotRotate
     }
 
@@ -138,8 +139,8 @@ function doUndergroundBeltUpdate(
   }
 
   if (cannotUpgradeChangedPair && !rotated) {
-    refreshAfterChanges(ctx, thisUg, stage)
-    if (pair) refreshAfterChanges(ctx, pair, stage)
+    ctx.transactions.markDirty(thisUg, stage)
+    if (pair) ctx.transactions.markDirty(pair, stage)
   } else if (!pair) {
     refreshAfterChanges(ctx, thisUg, applyStage)
   } else {

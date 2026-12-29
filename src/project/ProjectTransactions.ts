@@ -64,7 +64,13 @@ export class ProjectTransactions implements ContentObserver {
    * the settings of `luaEntity`, do that in the same transaction, before they are overwritten.
    */
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
-    if (this.world.adopt(entity, stage, luaEntity)) this.mark(entity, stage, "dirty")
+    if (this.world.adopt(entity, stage, luaEntity)) this.markDirty(entity, stage)
+  }
+
+  /** For when the world may not match the content. Without a stage: every stage. */
+  markDirty(entity: ProjectEntity, stage?: StageNumber): void {
+    if (stage != nil) this.mark(entity, stage, "dirty")
+    else this.onEntityChanged(entity, 1)
   }
 
   private mark(entity: ProjectEntity, stage: StageNumber, mark: StageMark): void {

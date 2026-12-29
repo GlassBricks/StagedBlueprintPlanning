@@ -47,7 +47,6 @@ export interface WorldPresenter extends WorldEntityLookup {
   refreshEntity(entity: ProjectEntity, stage: StageNumber): void
   refreshAllEntities(entity: ProjectEntity): void
   deleteEntityAtStage(entity: ProjectEntity, stage: StageNumber): void
-  resetUnderground(entity: ProjectEntity, stage: StageNumber): void
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil
 
@@ -311,16 +310,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.highlights.updateAllHighlights(entity)
   }
 
-  resetUnderground(entity: ProjectEntity, stage: StageNumber): void {
-    const ubEntity = entity as UndergroundBeltProjectEntity
-    const worldEntity = this.getWorldOrPreviewEntity(ubEntity, stage)
-    if (worldEntity && worldEntity.belt_to_ground_type != ubEntity.firstValue.type) {
-      forceFlipUnderground(worldEntity)
-    }
-    this.updateWorldEntitiesInRange(ubEntity, stage, stage)
-    this.highlights.updateAllHighlights(ubEntity)
-  }
-
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil {
     return this.updateTilesInRange(position, fromStage, nil)
   }
@@ -418,8 +407,20 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     if (!update.marks) return
     for (const [stage] of update.marks) {
       const isUpdated = startStage != nil && startStage <= stage && stage <= lastStage
-      if (!isUpdated) this.updateStage(entity, stage)
+      if (isUpdated) continue
+      if (entity.isUndergroundBelt()) this.forceUndergroundType(entity, stage)
+      this.updateStage(entity, stage)
     }
+  }
+
+  /** An ordinary update leaves a belt of the wrong type if its neighbour in the world is right. */
+  private forceUndergroundType(entity: UndergroundBeltProjectEntity, stage: StageNumber): void {
+    const worldEntity = this.getWorldEntity(entity, stage)
+    if (!worldEntity || worldEntity.belt_to_ground_type == entity.firstValue.type) return
+    const worldNeighbor = worldEntity.underground_belt_neighbour
+    forceFlipUnderground(worldEntity)
+    const neighbor = worldNeighbor && this.content.findCompatibleWithLuaEntity(worldNeighbor, nil, stage)
+    if (neighbor) this.highlights.updateAllHighlights(neighbor)
   }
 
   /** Keeps the wires that Factorio connected by itself to an added entity, as the action saves them afterwards. */

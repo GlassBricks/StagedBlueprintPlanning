@@ -84,7 +84,7 @@ export class ProjectActions {
     return this.transactions.transaction(() => {
       this.transactions.adopt(projectEntity, stage, luaEntity)
       if (stage < projectEntity.firstStage) return this.onPreviewReplaced(projectEntity, stage, byPlayer)
-      this.worldPresenter.refreshEntity(projectEntity, stage)
+      this.transactions.markDirty(projectEntity, stage)
     })
   }
 
@@ -235,6 +235,8 @@ export class ProjectActions {
     this.transactions.transaction(() => {
       this.transactions.adopt(compatible, stage, entity)
       const result = this.setValueFromStagedInfo(compatible, stagedInfo, items, entity)
+      // The world has what was pasted, but the content does not.
+      if (result != StageMoveResult.Updated) this.transactions.markDirty(compatible, stage)
       notifyIfMoveError(result, compatible, byPlayer)
     })
     return compatible
@@ -331,7 +333,7 @@ export class ProjectActions {
             this.content.setInserterPositions(entity, pickup, drop)
           }
         } else {
-          this.worldPresenter.refreshEntity(entity, stage)
+          this.transactions.markDirty(entity, stage)
           result = EntityUpdateResult.CannotRotate
           return
         }
@@ -351,7 +353,7 @@ export class ProjectActions {
       }
 
       if (entity.getUnstagedValue(stage)?.items) {
-        this.worldPresenter.refreshEntity(entity, stage)
+        this.transactions.markDirty(entity, stage)
       }
     })
     return result
@@ -458,7 +460,7 @@ export class ProjectActions {
   onCleanupToolUsed(entity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
     if (existing && this.worldPresenter.hasErrorAt(existing, stage)) {
-      this.worldPresenter.refreshAllEntities(existing)
+      this.transactions.markDirty(existing)
     }
   }
 
@@ -469,8 +471,7 @@ export class ProjectActions {
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
-    if (!existing) return
-    this.worldPresenter.refreshEntity(existing, stage)
+    if (existing) this.transactions.markDirty(existing, stage)
   }
 
   onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber): DeleteRecord | nil {
@@ -551,7 +552,7 @@ export class ProjectActions {
     const stage = entity.firstStage
     const luaEntity = this.worldPresenter.getWorldEntity(entity, stage)
     if (!luaEntity) {
-      this.worldPresenter.refreshEntity(entity, stage)
+      this.transactions.markDirty(entity, stage)
       return
     }
 

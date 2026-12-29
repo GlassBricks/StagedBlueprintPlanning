@@ -491,6 +491,17 @@ describe("onFlush()", () => {
     expect(stagesWithUpdatedWires(entity)).toEqual([1, 2, 3, 4])
   })
 
+  test("dirty: updates only that stage, with wires and highlights", () => {
+    content.addEntity(entity)
+    setWorldStackSizes(9)
+    wp().getWorldEntity(entity, 2)!.destroy()
+    project.transactions.markDirty(entity, 2)
+    project.transactions.markDirty(entity, 3)
+    expect(getWorldStackSizes()).toEqual([9, 1, 1, 9])
+    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3])
+    expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
+  })
+
   describe("adopted", () => {
     function createAt(stage: StageNumber, stackSize: number): LuaEntity {
       const value: TestEntity = { name: "inserter", override_stack_size: stackSize }
@@ -767,6 +778,20 @@ describe("underground pair", () => {
     expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
     expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
   })
+  test("a dirty belt of the wrong type is flipped, and its neighbour then shows an error", () => {
+    const mut = rightUg._asMut()
+    mut.setTypeProperty("input")
+    mut.direction = defines.direction.west
+    wp().updateAllHighlights(rightUg)
+    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeAny()
+
+    project.transactions.markDirty(rightUg, 1)
+    expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
+    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
+    expect(wp().hasErrorAt(middleUg, 1)).toBe(true)
+    expect(wp().entityStorage.get(middleUg, "errorOutline", 1)).toBeAny()
+  })
+
   test("refreshEntity with force=true still rotates underground even if errored", () => {
     const rightMut = rightUg._asMut()
     rightMut.setTypeProperty("input")

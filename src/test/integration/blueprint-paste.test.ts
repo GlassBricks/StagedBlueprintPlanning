@@ -448,6 +448,35 @@ describe("pasting staged data that needs to be cleaned up", () => {
   })
 })
 
+test("a paste whose stage move is refused is reverted in the world", () => {
+  const name = "assembling-machine-1"
+  const below = ctx.buildEntity(1, { name, position: pos, recipe: "pipe" })
+  ctx.project.content.setEntityLastStage(below, 2)
+  const entity = ctx.buildEntity(3, { name, position: pos, recipe: "iron-stick" })
+
+  const recipe = "copper-cable"
+  const stageInfo: StageInfoExport<AssemblingMachineEntity> = {
+    firstStage: 2,
+    lastStage: nil,
+    firstValue: { name, recipe },
+  }
+  const stack = ctx.player.cursor_stack!
+  stack.set_stack("blueprint")
+  stack.set_blueprint_entities([
+    { entity_number: 1, name, recipe, position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
+  ])
+  ctx.player.teleport(pos, ctx.surfaces[3])
+  ctx.player.build_from_cursor({ position: pos })
+
+  expect(entity.firstStage).toBe(3)
+  expect([1, 2].map((stage) => ctx.wp.getWorldEntity(below, stage)!.get_recipe()[0]!.name)).toEqual(["pipe", "pipe"])
+  expect([3, 4, 5].map((stage) => ctx.wp.getWorldEntity(entity, stage)!.get_recipe()[0]!.name)).toEqual([
+    "iron-stick",
+    "iron-stick",
+    "iron-stick",
+  ])
+})
+
 test("pasting staged data in a stage after its last stage adds only that entity", () => {
   const stageInfo: StageInfoExport = { firstStage: 1, lastStage: 2, firstValue: { name: "iron-chest" } }
   const stack = ctx.player.cursor_stack!
