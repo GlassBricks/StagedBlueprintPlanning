@@ -11,7 +11,7 @@ import {
 import { forceFlipUnderground } from "../../entity/save-load"
 import { findUndergroundPair, undergroundCanReach } from "../../entity/underground-belt"
 import { WorldPresenter } from "../WorldPresentation"
-import { EntityUpdateResult } from "./undo-records"
+import { EntityUpdateResult } from "./ProjectActions"
 
 interface UndergroundBeltContext {
   readonly content: MutableProjectContent

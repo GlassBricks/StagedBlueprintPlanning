@@ -1,18 +1,15 @@
 import { LuaPlayer, SurfaceIndex } from "factorio:runtime"
-import expect, { mock } from "tstl-expect"
+import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Events, getPlayerData, Mutable } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
-import { UndoHandler } from "../../project/actions"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { pushModItem } from "../../project/undo/mod-items"
 import { exitProject, playerCurrentStage, teleportToStage } from "../../ui/player-current-stage"
 import { pressUndo } from "../undo-util"
 
 declare const storage: StorageWithPlayer
-
-const undoFn = mock.fnNoSelf<(player: LuaPlayer, data: string) => void>()
-const TestUndo = UndoHandler("<missing player data test>", undoFn)
 
 const pos = Pos(0.5, 0.5)
 
@@ -61,10 +58,14 @@ test("can delete project", () => {
   expect(project.valid).toBe(false)
 })
 
-test("can register and perform undo", () => {
-  TestUndo.register(player, "data")
+test("can push and undo a mod item", () => {
+  const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
+  const entity = project.actions.addNewEntity(chest, 1)!
+  const [, record] = project.content.setEntityFirstStage(entity, 2)
+  pushModItem(project, player.index, [record!])
+
   pressUndo(player)
-  expect(undoFn).toHaveBeenCalledWith(player, "data")
+  expect(entity.firstStage).toBe(1)
 })
 
 test("gui and editor events do not error", () => {

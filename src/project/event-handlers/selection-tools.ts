@@ -12,10 +12,10 @@ import { getPlayerData, ProtectedEvents } from "../../lib"
 import { addSelectionToolHandlers } from "../../lib/selection-tool"
 import { L_Interaction } from "../../locale"
 import { createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
-import { pushModItem } from "../actions/undo-records"
 import { getProjectPlayerData } from "../player-project-data"
 import { Project } from "../Project"
 import { getStageAtSurface } from "../project-refs"
+import { pushModItem } from "../undo/mod-items"
 import { getStageAtEntityOrPreview, getState } from "./shared-state"
 
 const Events = ProtectedEvents

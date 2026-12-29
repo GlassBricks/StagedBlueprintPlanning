@@ -4,15 +4,17 @@
 
 import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
 import { Prototypes } from "../../constants"
-import { onUndoReferenceBuilt } from "../actions/undo"
+import { getProjectById } from "../project-refs"
 import { readDeletionTag } from "../undo/deletion-tags"
+import { takeModItem } from "../undo/mod-items"
 import { clearToBeFastReplaced } from "./blueprint-paste"
 import { getInnerName, getStageAtEntity } from "./shared-state"
 
 /** Handles a build that an undo made, if it carries mod data. Returns false if it is an ordinary build. */
 export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: PlayerIndex | nil): boolean {
   if (player && getInnerName(entity) == Prototypes.UndoReference) {
-    onUndoReferenceBuilt(player, entity)
+    const item = takeModItem(player, entity)
+    if (item) getProjectById(item.project)?.actions.onGestureUndone(item.records)
     return true
   }
 
