@@ -24,9 +24,9 @@ import { DraggableSpace, HorizontalPusher, RefreshButton, TitleBar } from "../li
 import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
 import { ProjectActions } from "../project/actions"
-import { pushModItem } from "../project/actions/undo-records"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
 import { Stage } from "../project/Project"
+import { pushModItem } from "../project/undo/mod-items"
 
 import { getProjectEntityOfEntity } from "./entity-util"
 import { PlayerChangedStageEvent, teleportToStage } from "./player-current-stage"

@@ -37,7 +37,18 @@ import { _setWorldUpdatesBlocked, WorldPresenter } from "../WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
 import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"
-import { EntityUpdateResult, WireUpdateResult } from "./undo-records"
+
+export declare const enum EntityUpdateResult {
+  Updated = "updated",
+  NoChange = "no-change",
+  CannotRotate = "cannot-rotate",
+  CannotUpgradeChangedPair = "cannot-upgrade-changed-pair",
+}
+
+export declare const enum WireUpdateResult {
+  Updated = "updated",
+  NoChange = "no-change",
+}
 
 @RegisterClass("ProjectActions")
 export class ProjectActions {

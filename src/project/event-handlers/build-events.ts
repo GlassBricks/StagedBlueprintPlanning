@@ -6,9 +6,9 @@ import { StageInfoExport } from "../../import-export/entity"
 import { ProtectedEvents } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { Stage } from "../Project"
-import { pushModItem } from "../actions/undo-records"
 import { getStageAtSurface } from "../project-refs"
 import { tagDeletion } from "../undo/deletion-tags"
+import { pushModItem } from "../undo/mod-items"
 import {
   clearToBeFastReplaced,
   getPasteItemRequests,

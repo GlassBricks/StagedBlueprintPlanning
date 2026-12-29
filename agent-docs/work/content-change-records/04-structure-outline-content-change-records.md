@@ -28,7 +28,7 @@ repos:
 
 - [x] Phase 6: Content enforces its rules ✅
 - [x] Phase 7: `content.undo` reverses stage moves ✅
-- [ ] Phase 8: Tools and GUI use records
+- [x] Phase 8: Tools and GUI use records ✅
 - [ ] Phase 9: GUI delete and exclude from blueprints are undoable
 
 **Part 3: one world flush**
@@ -386,14 +386,14 @@ redundant, each refusal, old epoch.
 
 - [x] `bun run test`
 
-## Phase 8: Tools and GUI use records
+## Phase 8: Tools and GUI use records ✅
 
 The hand-written undo handlers go away, and undoing a stage move restores its diffs in the game.
 
 ### Commits
 
-- [ ] **8a** Actions return records; one handler replaces the five **[migration]**
-- [ ] **8b** `undo.ts` becomes `undo/mod-items.ts`; `UndoHandler` is removed
+- [x] **8a** Actions return records; one handler replaces the five **[migration]**
+- [x] **8b** `undo.ts` becomes `undo/mod-items.ts`; `UndoHandler` is removed
 
 ### Change Outline
 
@@ -405,7 +405,7 @@ TDD: [actions](03-tdd-content-patches.md#actions-pass-the-record-up),
  actions.onX(...): UndoAction | nil                    -> UndoRecord | nil
 -undoDeleteEntity, undoManualStageMove, undoSendToStage, undoBringToStage, lastStageChangeUndo
 -findCompatibleEntityForUndo, the userX / userXWithUndo pairs
-+UndoHandler("records")  { actions, records } -> actions.onGestureUndone(records, player)
++UndoHandler("records")  { actions, records } -> actions.onGestureUndone(records)
 +collectRecords          replaces four loops in selection-tools.ts
 
  8b
@@ -429,8 +429,8 @@ TDD: [actions](03-tdd-content-patches.md#actions-pass-the-record-up),
 
 #### Automated Verification
 
-- [ ] `bun run test`
-- [ ] `bun run test:migration`
+- [x] `bun run test`
+- [x] `bun run test:migration`
 
 ## Phase 9: GUI delete and exclude from blueprints are undoable
 
