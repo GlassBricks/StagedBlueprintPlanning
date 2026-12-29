@@ -24,6 +24,7 @@ const parts: Record<FixturePart, ReleaseRange> = {
   nilValues: { last: "2.16.1" },
   player: {},
   oldUndoItem: { last: "2.16.1" },
+  resyncing: { last: "2.16.1" },
 }
 
 function getParts(version: string): FixturePart[] {

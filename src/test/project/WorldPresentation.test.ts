@@ -15,7 +15,7 @@ import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { HighlightTypes } from "../../project/EntityHighlights"
 import { _deleteAllProjects, createProject } from "../../project/Project"
-import { _setWorldUpdatesBlocked, WorldPresentation } from "../../project/WorldPresentation"
+import { WorldPresentation } from "../../project/WorldPresentation"
 import { createProjectTile } from "../../tiles/ProjectTile"
 import { createRollingStock } from "../entity/createRollingStock"
 import { moduleInsertPlan, simpleInsertPlan } from "../entity/entity-util"
@@ -732,61 +732,6 @@ describe("onFlush()", () => {
     for (const stage of $range(1, 4)) expect(wp().hasErrorAt(replacement1, stage)).toBe(false)
     for (const stage of $range(3, 4)) expect(wp().hasErrorAt(replacement2, stage)).toBe(false)
     expect(stagesWithHighlight(replacement1, "errorOutline")).toEqual([])
-  })
-
-  describe("while world updates are blocked", () => {
-    let addedEntity: ProjectEntity
-    before_each(() => {
-      addedEntity = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
-      content.addEntity(entity)
-      _setWorldUpdatesBlocked(true)
-    })
-    after_each(() => {
-      _setWorldUpdatesBlocked(false)
-    })
-
-    test("does not build, update, or destroy past the last stage", () => {
-      content.addEntity(addedEntity)
-      setStackSize(2, 2)
-      expect(getWorldStackSizes()).toEqual([1, 1, 1, 1])
-      expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([])
-      content.setEntityLastStage(entity, 2)
-      expect(wp().getWorldEntity(entity, 4)).toBeAny()
-      expect(wp().getWorldOrPreviewEntity(addedEntity, 1)).toBeNil()
-    })
-
-    test("does not update wires", () => {
-      const { circuit_red } = defines.wire_connector_id
-      content.addEntity(addedEntity)
-      content.addWireConnection({ fromEntity: entity, toEntity: addedEntity, fromId: circuit_red, toId: circuit_red })
-      expect(wireUpdater.updateWireConnectionsAtStage).not.toHaveBeenCalled()
-    })
-
-    test("ignores marks", () => {
-      const oldEntity = wp().getWorldEntity(entity, 2)!
-      setWorldStackSizes(9)
-      transaction(() => {
-        project.transactions.markForRebuild(entity, 2)
-        project.transactions.markMissing(entity, 3)
-        project.transactions.markDirty(entity, 4)
-      })
-      expect(oldEntity.valid).toBe(true)
-      expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
-    })
-
-    test("adopts an entity, but does not update it", () => {
-      wp().getWorldEntity(entity, 2)!.destroy()
-      const value: TestEntity = { name: "inserter", override_stack_size: 5 }
-      const luaEntity = createEntity(surfaces[1], entity.position, entity.direction, value, nil)!
-      project.transactions.adopt(entity, 2, luaEntity)
-      expect(wp().getWorldEntity(entity, 2)).toBe(luaEntity)
-      expect(getWorldStackSizes()).toEqual([1, 5, 1, 1])
-    })
-
-    test("still destroys a deleted entity", () => {
-      content.deleteEntity(entity)
-      for (const stage of $range(1, 4)) assertNothingPresent(stage)
-    })
   })
 
   describe("a write raised while it builds", () => {

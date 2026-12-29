@@ -135,6 +135,9 @@ export function cancelCurrentTask(): void {
     destroyTaskGui()
   }
 }
+export function getCurrentTask(): Task | nil {
+  return storage.currentTask
+}
 export function isTaskRunning(): boolean {
   return storage.currentTask != nil
 }

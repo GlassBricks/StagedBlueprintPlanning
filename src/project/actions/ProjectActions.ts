@@ -33,7 +33,7 @@ import { ProjectId } from "../Project"
 import { ProjectSettings } from "../ProjectSettings"
 import { ProjectTransactions } from "../ProjectTransactions"
 import { prepareArea } from "../surfaces"
-import { _setWorldUpdatesBlocked, WorldPresenter } from "../WorldPresentation"
+import { WorldPresenter } from "../WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
 import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"
@@ -110,20 +110,34 @@ export class ProjectActions {
     stagedInfo?: StageInfoExport,
     items?: BlueprintInsertPlan[],
   ): void {
-    if (!allowOverlapDifferentDirection.has(entity.type) && entity.supports_direction) {
-      const existingDifferentDirection = this.content.findCompatibleEntity(entity.name, entity.position, nil, stage)
-      if (existingDifferentDirection) {
-        entity.destroy()
-        createNotification(existingDifferentDirection, byPlayer, [L_Interaction.CannotBuildDifferentDirection], false)
-        return
-      }
-    }
+    if (this.destroyIfDifferentDirection(entity, stage, byPlayer)) return
     this.addNewEntity(entity, stage, stagedInfo, items)
   }
 
-  // After content.addEntity(), treat as ProjectEntity (read-only); all further
-  // mutations go through MutableProjectContent to trigger observer notifications.
+  private destroyIfDifferentDirection(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): boolean {
+    if (allowOverlapDifferentDirection.has(entity.type) || !entity.supports_direction) return false
+    const existing = this.content.findCompatibleEntity(entity.name, entity.position, nil, stage)
+    if (!existing) return false
+    entity.destroy()
+    createNotification(existing, byPlayer, [L_Interaction.CannotBuildDifferentDirection], false)
+    return true
+  }
+
   addNewEntity(
+    entity: LuaEntity,
+    stage: StageNumber,
+    stagedInfo?: StageInfoExport,
+    items?: BlueprintInsertPlan[],
+  ): ProjectEntity | nil {
+    return this.transactions.transaction(() => {
+      const projectEntity = this.addAndAdopt(entity, stage, stagedInfo, items)
+      if (projectEntity) this.flushAndSaveWires(projectEntity, stage)
+      return projectEntity
+    })
+  }
+
+  /** Must be in a transaction. */
+  private addAndAdopt(
     entity: LuaEntity,
     stage: StageNumber,
     stagedInfo?: StageInfoExport,
@@ -134,12 +148,11 @@ export class ProjectActions {
 
     UgActions.fixNewUndergroundBelt(this.content, internalEntity, entity, stage)
 
+    // After content.addEntity(), treat as ProjectEntity (read-only); all further
+    // mutations go through MutableProjectContent to trigger observer notifications.
     const projectEntity: ProjectEntity = internalEntity
-    this.transactions.transaction(() => {
-      this.content.addEntity(projectEntity)
-      this.adoptAddedEntity(projectEntity, stage, entity)
-    })
-
+    this.content.addEntity(projectEntity)
+    this.transactions.adopt(projectEntity, stage, entity)
     return projectEntity
   }
 
@@ -152,15 +165,19 @@ export class ProjectActions {
 
     return this.transactions.transaction(() => {
       if (!this.content.undo(record)) return false
-      this.adoptAddedEntity(entity, stage, luaEntity)
+      this.transactions.adopt(entity, stage, luaEntity)
+      this.flushAndSaveWires(entity, stage)
       return true
     })
   }
 
-  /** Also saves the wires that Factorio connected by itself, for which the world entities of later stages must exist. */
-  private adoptAddedEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
-    this.transactions.adopt(entity, stage, luaEntity)
+  /** Saves the wires that Factorio connected by itself, for which the world entities of later stages must exist. */
+  private flushAndSaveWires(addedEntity: ProjectEntity, stage: StageNumber): void {
     this.transactions.flush()
+    this.saveWiresOfAdded(addedEntity, stage)
+  }
+
+  private saveWiresOfAdded(entity: ProjectEntity, stage: StageNumber): void {
     saveWireConnections(this.content, entity, stage, entity.lastStageWith(this.settings), this.worldPresenter)
   }
 
@@ -676,6 +693,36 @@ export class ProjectActions {
     submitTask(new ResyncWithWorldTask(this))
   }
 
+  /**
+   * Reads all stages and the wires of new entities before updating the world, as an update in one stage would also
+   * overwrite later stages and wires that are not read yet.
+   */
+  readWorld(): void {
+    this.transactions.transaction(() => {
+      const addedAtStage = new LuaMap<ProjectEntity, StageNumber>()
+      for (const stage of $range(1, this.settings.stageCount())) {
+        for (const entity of this.surfaces.getSurface(stage)?.find_entities() ?? []) {
+          if (!isWorldEntityProjectEntity(entity)) continue
+          const added = this.readWorldEntity(entity, stage)
+          if (added) addedAtStage.set(added, stage)
+        }
+      }
+      for (const [entity, stage] of addedAtStage) {
+        if (this.content.hasEntity(entity)) this.saveWiresOfAdded(entity, stage)
+      }
+    })
+  }
+
+  /** Must be in a transaction, and does not flush. Returns the entity if it was added. */
+  private readWorldEntity(entity: LuaEntity, stage: StageNumber): ProjectEntity | nil {
+    if (this.content.findCompatibleWithLuaEntity(entity, nil, stage)) {
+      this.onEntityPossiblyUpdated(entity, stage, nil, nil)
+      return nil
+    }
+    if (this.destroyIfDifferentDirection(entity, stage, nil)) return nil
+    return this.addAndAdopt(entity, stage)
+  }
+
   // === Surface ===
 
   onSurfaceCleared(stage: StageNumber): void {
@@ -755,10 +802,11 @@ export class ProjectActions {
   }
 }
 
+/** Step 0 reads the world, and step i rebuilds stage i. */
 @RegisterClass("ResyncWithWorldTask")
-class ResyncWithWorldTask extends LoopTask {
-  constructor(private actions: ProjectActions) {
-    super(actions.settings.stageCount() * 2)
+export class ResyncWithWorldTask extends LoopTask {
+  constructor(readonly actions: ProjectActions) {
+    super(1 + actions.settings.stageCount())
   }
 
   override getTitle(): LocalisedString {
@@ -766,37 +814,13 @@ class ResyncWithWorldTask extends LoopTask {
   }
 
   protected override doStep(i: number): void {
-    const numStages = this.actions.settings.stageCount()
-    if (i < numStages) {
-      this.doReadStep(i + 1)
-    } else {
-      const rebuildStage = i - numStages + 1
-      if (rebuildStage == 1) _setWorldUpdatesBlocked(false)
-      this.actions.worldPresenter.rebuildStage(rebuildStage)
-    }
-  }
-
-  private doReadStep(stage: StageNumber): void {
-    if (stage == 1) _setWorldUpdatesBlocked(true)
-    const surface = this.actions.surfaces.getSurface(stage)
-    if (!surface) return
-    for (const entity of surface.find_entities()) {
-      if (isWorldEntityProjectEntity(entity)) {
-        this.actions.onEntityPossiblyUpdated(entity, stage, nil, nil)
-      }
-    }
+    if (i == 0) this.actions.readWorld()
+    else this.actions.worldPresenter.rebuildStage(i)
   }
 
   protected getTitleForStep(step: number): LocalisedString {
-    const numStages = this.actions.settings.stageCount()
-    if (step < numStages) {
-      return [L_GuiTasks.ReadingStage, this.actions.settings.getStageName(step + 1)]
-    }
-    return [L_GuiTasks.RebuildingStage, this.actions.settings.getStageName(step - numStages + 1)]
-  }
-
-  override cancel(): void {
-    _setWorldUpdatesBlocked(false)
+    if (step == 0) return [L_GuiTasks.ReadingWorld]
+    return [L_GuiTasks.RebuildingStage, this.actions.settings.getStageName(step)]
   }
 }
 

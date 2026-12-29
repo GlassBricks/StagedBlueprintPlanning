@@ -10,8 +10,9 @@ import { StageMoveResult } from "../../entity/ProjectContent"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { runEntireCurrentTask } from "../../lib/task"
+import { getCurrentTask, runEntireCurrentTask } from "../../lib/task"
 import { checkForEntityUpdates } from "../../project/event-handlers"
+import { createProject } from "../../project/Project"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -359,5 +360,60 @@ describe("resyncWithWorld", () => {
 
     ctx.assertEntityCorrect(entity1, false)
     ctx.assertEntityCorrect(entity2!, false)
+  })
+
+  test("adding an entity does not overwrite a different value in a later stage before it is read", () => {
+    const position = Pos(5.5, 5.5)
+    const stackSizes = [1, 2, 3]
+    for (const [i, stackSize] of ipairs(stackSizes)) {
+      const luaEntity = ctx.surfaces[i - 1].create_entity({ name: "inserter", position, force: "player" })!
+      luaEntity.inserter_stack_size_override = stackSize
+    }
+
+    ctx.project.actions.resyncWithWorld()
+    runEntireCurrentTask()
+
+    const entity = ctx.project.content.findCompatibleEntity("inserter", position, nil, 1)!
+    expect(entity.stageDiffs).toEqual({ 2: { override_stack_size: 2 }, 3: { override_stack_size: 3 } })
+    for (const stage of $range(1, 6)) {
+      expect(ctx.wp.getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(math.min(stage, 3))
+    }
+    ctx.assertEntityCorrect(entity, false)
+  })
+
+  test("a new pole keeps its wire to an existing entity that also changed", () => {
+    const { circuit_red } = defines.wire_connector_id
+    const chest = ctx.buildEntity(1, { name: "iron-chest", position: Pos(5.5, 5.5) })
+    const worldChest = ctx.wp.getWorldEntity(chest, 1)!
+    worldChest.get_inventory(defines.inventory.chest)!.set_bar(5)
+    const position = Pos(7.5, 5.5)
+    const worldPole = ctx.surfaces[0].create_entity({ name: "small-electric-pole", position, force: "player" })!
+    worldPole.get_wire_connector(circuit_red, true).connect_to(worldChest.get_wire_connector(circuit_red, true), false)
+
+    ctx.project.actions.resyncWithWorld()
+    runEntireCurrentTask()
+
+    const pole = ctx.project.content.findCompatibleEntity("small-electric-pole", position, nil, 1)!
+    expect(chest.firstValue).toMatchTable({ bar: 4 })
+    expect(chest.wireConnections?.get(pole)).toBeAny()
+    for (const stage of $range(1, 6)) {
+      const [connection] = ctx.wp.getWorldEntity(pole, stage)!.get_wire_connector(circuit_red, true).connections
+      expect(connection?.target.owner).toEqual(ctx.wp.getWorldEntity(chest, stage))
+    }
+    ctx.assertEntityCorrect(pole, false)
+  })
+
+  test("another project updates normally while it runs", () => {
+    const other = createProject("other", 2)
+    const position = Pos(5.5, 5.5)
+    ctx.project.actions.resyncWithWorld()
+    getCurrentTask()!.step()
+
+    other.getStage(1)!.getSurface().create_entity({ name: "inserter", position, force: "player", raise_built: true })
+    const entity = other.content.findCompatibleEntity("inserter", position, nil, 1)!
+    expect(other.worldPresentation.getWorldEntity(entity, 2)).toBeAny()
+
+    runEntireCurrentTask()
+    other.delete()
   })
 })

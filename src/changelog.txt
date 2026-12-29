@@ -18,6 +18,11 @@ Date: ????
     - Fixed that pasting an entity with stage info in a stage after its last stage also added a second entity.
     - Fixed that clearing a stage's surface left previews of entities that end before that stage.
     - Fixed an error when force deleting an area with entities of different stages at the same position.
+    - Fixed that some changes in later stages were kept, and shown as changes, after an edit in an earlier stage made them have no effect.
+    - Fixed that an edit could remove a change in a later stage that clears a setting.
+    - Fixed that discarding the first stage could leave a space platform hub with old settings.
+    - Fixed problems when saving or joining a game while "Resync with world" was running.
+    - Fixed that other projects did not update while "Resync with world" was running.
   Optimizations:
     - Improved performance of large blueprint paste operations.
 ---------------------------------------------------------------------------------------------------

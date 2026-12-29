@@ -51,6 +51,7 @@ interface FixtureProject {
   }
   getStage(stage: number): FixtureStage | nil
   getAllStages(): readonly FixtureStage[]
+  actions: { resyncWithWorld(): void }
 }
 
 interface FixturePlayerData {
@@ -61,6 +62,7 @@ declare const storage: {
   migrationFixture?: MigrationFixture
   players: Record<PlayerIndex, FixturePlayerData>
   nilPlaceholder?: object
+  currentTask?: { nextStep: number; steps: number; step(): void }
   worldListenerState: { accumulatedUndoActions?: unknown[] }
 }
 
@@ -164,7 +166,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     if (numRemnants != 2) error(`Expected 2 settings remnants, got ${numRemnants}`)
   },
 
-  /** Staged data that newer versions clean up. */
+  /** Staged data that newer versions normalize. */
   stagedData(player) {
     const project = createProject("stagedData", 6)
     const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
@@ -243,13 +245,36 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     toggleAllProjects(player)
   },
 
-  /** Keep this the last part, as its undo item must stay the newest. */
+  /** No later part can add an undo item, as this one must stay the newest. */
   oldUndoItem(player) {
     const project = createProject("oldUndoItem", 3)
     const inserter = build(project.getStage(1)!.getSurface(), { name: "inserter", position: { x: 0.5, y: 0.5 } })
     useSelectionTool(player, "bp100_force-delete-tool", inserter)
     const { undoEntries } = storage.players[player.index]
     if (!Object.values(undoEntries).some((entry) => entry.handlerName)) error("Expected an old undo entry")
+  },
+
+  /**
+   * A resync that has not read all stages, with a change to read in the last one.
+   *
+   * Keep this the last part, as old releases stop updating the world of every project until all stages are read.
+   */
+  resyncing() {
+    const numStages = 6
+    const project = createProject("resyncing", numStages)
+    const surfaces = project.getAllStages().map((stage) => stage.getSurface())
+
+    const position = { x: 0.5, y: 0.5 }
+    build(surfaces[0], { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
+    surfaces[numStages - 1].find_entity("assembling-machine-1", position)!.set_recipe("copper-cable")
+
+    project.actions.resyncWithWorld()
+    const { currentTask } = storage
+    currentTask?.step()
+    // Old releases read each stage in its own step, and then rebuild each.
+    if (!currentTask || currentTask.steps != numStages * 2 || currentTask.nextStep != 1) {
+      error("Expected a resync task after its first step")
+    }
   },
 }
 

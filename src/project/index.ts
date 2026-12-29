@@ -19,10 +19,11 @@ import { normalizeStagedData } from "../entity/staged-data-normalize"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
+import { getCurrentTask } from "../lib/task"
 import { createProjectTile } from "../tiles/ProjectTile"
 import { nilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
-import { ProjectActions } from "./actions"
+import { ProjectActions, ResyncWithWorldTask } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
 import "./event-handlers"
 import "./Project"
@@ -421,4 +422,10 @@ Migrations.to($CURRENT_VERSION, () => {
       if (normalizeStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
     }
   }
+})
+
+// Restarts a running task, as its step numbers have a new meaning. After the migrations above, as it can run at once.
+Migrations.to($CURRENT_VERSION, () => {
+  const task = getCurrentTask()
+  if (task && task instanceof ResyncWithWorldTask) task.actions.resyncWithWorld()
 })
