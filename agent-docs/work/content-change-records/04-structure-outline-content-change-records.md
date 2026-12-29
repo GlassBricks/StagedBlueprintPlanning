@@ -29,7 +29,7 @@ repos:
 - [x] Phase 6: Content enforces its rules ✅
 - [x] Phase 7: `content.undo` reverses stage moves ✅
 - [x] Phase 8: Tools and GUI use records ✅
-- [ ] Phase 9: GUI delete and exclude from blueprints are undoable
+- [x] Phase 9: GUI delete and exclude from blueprints are undoable ✅
 
 **Part 3: one world flush**
 
@@ -432,14 +432,14 @@ TDD: [actions](03-tdd-content-patches.md#actions-pass-the-record-up),
 - [x] `bun run test`
 - [x] `bun run test:migration`
 
-## Phase 9: GUI delete and exclude from blueprints are undoable
+## Phase 9: GUI delete and exclude from blueprints are undoable ✅
 
 Small additions on top of phase 8. This ends part 2.
 
 ### Commits
 
-- [ ] **9a** Delete button in the entity GUI
-- [ ] **9b** `ExcludeRecord`: the tool and the GUI
+- [x] **9a** Delete button in the entity GUI
+- [x] **9b** `ExcludeRecord`: the tool and the GUI
 
 ### Change Outline
 
@@ -463,7 +463,7 @@ tool modes through `pressUndo`.
 
 #### Automated Verification
 
-- [ ] `bun run check`
+- [x] `bun run check`
 
 ---
 

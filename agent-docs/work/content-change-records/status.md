@@ -65,10 +65,18 @@
 - Undoing an alt-select send now returns the entity to its old first stage. It went to the stage where the tool was used.
 - Development saves made between 2c and 8b can hold undo entries of an old shape. No migration clears them.
 
+## Phase 9
+
+- The delete button only shows on a preview in error. In the editor, a preview only opens with the "show additional
+  entity info" setting on, so the test turns it on.
+- An open entity GUI is probably not refreshed by an undo, as before for stage moves. Not tested.
+
 ## Follow-ups
 
-- **To decide, for 9b:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an
-  exclusion on migration, import, paste, and undo of a delete or last-stage change. `setEntityExcludedFromBlueprints` could refuse it.
+- **To decide:** the exclude tool can exclude a preview below the entity's first stage. Cleanup drops such an exclusion
+  on migration, import, paste, and undo of a delete or last-stage change. Undoing it does nothing but uses up the undo
+  item, because undo refuses a stage the entity is not in. `setEntityExcludedFromBlueprints` could refuse it instead.
+  The changelog entry for undoing exclusions then changes too.
 - Discarding a stage can leave a diff at the first stage, so that the world shows the old value: seen with a space
   platform hub with a diff at stage 2, after discarding stage 1. This was so before this work.
 - Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0. This was so before this work.
