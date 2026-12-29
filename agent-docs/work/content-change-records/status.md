@@ -11,9 +11,9 @@
 - Undoing a delete never refuses because of a vehicle at the same position, since it may have driven away. The TDD's
   refusal rule read literally would refuse it. For types in `allowOverlapDifferentDirection`, `isPositionTaken` uses
   the content's normal matching, which finds vehicles only by unit number.
-- Undo in a deleted project does nothing and shows no message. It raised an error before.
-- Only force-delete undo returns "refused". The stage-move handlers keep their own messages until phase 8, to avoid
-  showing two.
+- Undo in a deleted project does nothing. It raised an error before.
+- A refused undo is silent, at the user's request. 2d added a message and 2e removed it. The old stage-move undo
+  handlers still show their move errors until phase 8 replaces them.
 - Until phase 5, a settings remnant counts as taking the position.
 
 ## Follow-ups

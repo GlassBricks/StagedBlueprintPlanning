@@ -148,8 +148,7 @@ undo delete:
 - A gesture over many entities is undone in reverse order. One refusal does not stop the rest.
 - The **epoch** is a number on the content that stage insert, merge and discard advance. The content refuses a
   record from an older epoch.
-- **Messages:** if anything was refused, or the epoch is old, the player gets one message per undo: "Could not
-  fully undo: the project has changed". Otherwise undo is silent, including when a fold is lost.
+- **Messages:** undo is always silent, including when something was refused, the epoch is old, or a fold is lost.
 
 ### The handler decides who owns the undo item
 
@@ -219,7 +218,7 @@ in a later event:
 - Undoing an upgrade by building over writes no tag, because it deletes nothing: see
   [the held delete](#a-script-destroy-waits-for-a-matching-build-as-a-mine-does).
 - `onEntityRestored` returns false when the tag's epoch is old, the position is taken, or the stage is not the
-  entity's first. The build is then an ordinary build, with no message.
+  entity's first. The build is then an ordinary build.
 - Outside the editor, undoing a delete leaves a tagged ghost, ignored until something revives it.
   `on_robot_built_entity`, `on_space_platform_built_entity` and `script_raised_revive` carry `tags` too, so
   they call `tryHandleEcho` as well.
@@ -280,8 +279,8 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 | ---- | ----- | --- |
 | Mine an entity, then build it again by hand | staged data comes back | **it does not; only undo restores it** |
 | Undo a stage move that folded or dropped diffs | diffs lost | diffs restored |
-| Undo a force delete when the position is taken | two entities in one place | refused, with a message |
-| Undo a mod gesture after a stage was inserted or deleted | runs with old stage numbers | refused, with a message |
+| Undo a force delete when the position is taken | two entities in one place | refused, silently |
+| Undo a mod gesture after a stage was inserted or deleted | runs with old stage numbers | refused, silently |
 | Undo a stage move of an entity mined and built again by hand | finds a similar entity | refused (new id). After undoing the mine, it works |
 | Undo an upgrade by building over, on an entity with stage diffs | nothing seems to happen | the upgrade is undone, stage diffs kept |
 | Undo a stage move | "moved back to stage N", `>>` or `<<` | silent |
@@ -455,8 +454,7 @@ onEntityRestored(luaEntity: LuaEntity, stage: StageNumber, record: DeleteRecord)
 onGestureUndone(records, player):
   if not valid: return
   transaction:
-    for record in records, last to first: refused ||= not content.undo(record)
-  if refused: notify once
+    for record in records, last to first: content.undo(record)
 
 onEntityRestored(luaEntity, stage, record):
   entity = record.entity                       -- decoded from the tag, not yet in the content
@@ -677,7 +675,7 @@ PA is `src/project/actions/ProjectActions.ts`, and UG is `src/project/actions/un
 | Restoring from a tag | mine, `undo()`; check staged data, id and wires. For each ordinary-build case, overwrite the tag with `set_undo_tag` before `undo()` |
 | Held deletes | upgrade, rotated belt and underground pair: undo, redo, undo keeps the entity and its stage diffs; undo of a plain build deletes; a script destroy with no build deletes by the next tick; a script destroy and upgrade in one tick updates. Two existing tests that expect a script destroy to act at once must wait |
 | Full cycle | mine, undo, redo, undo; and build, undo, redo. Staged data and id survive each time |
-| Mod undo end to end | today's `undo-redo.test.ts` cases through `undo()`, plus an old epoch and the single message |
+| Mod undo end to end | today's `undo-redo.test.ts` cases through `undo()`, plus an old epoch |
 | `ProjectTransactions` | with a recording `WorldUpdater`: nesting, a write outside a transaction, `flush` inside one, a write raised during a flush |
 | `onFlush` | each row of the reaction table; an adopted `LuaEntity` is updated in place; a missing one is not rebuilt |
 | Planner drags, vanilla cut | by hand before release; no script stand-in (finding 9) |

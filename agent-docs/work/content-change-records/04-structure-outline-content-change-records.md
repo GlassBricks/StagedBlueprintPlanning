@@ -102,6 +102,7 @@ The smallest use of a record from start to finish. Deletion tags need the same i
 - [x] **2b** Epoch **[migration]**
 - [x] **2c** `deleteEntity` returns a `DeleteRecord`, and force-delete undo passes it to `content.undo` **[migration]**
 - [x] **2d** One message when an undo is refused
+- [x] **2e** A refused undo is silent after all: remove what 2d added
 
 ### Change Outline
 
@@ -128,8 +129,7 @@ exists for now.
 
 2c removes `syncIngoingConnections`: undo adds each wire with `addWireConnection`, which also updates the world.
 
-**Temporary, until phase 8:** an `UndoFn` may return false for "refused". `doUndoEntryAtIndex` shows the message
-once for the whole entry, so a group shows one message.
+A refused undo is silent. `content.undo` still returns false for it, because `onEntityRestored` (phase 4) needs to know.
 
 | Commit | Migration                                                                                                                                      |
 | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -142,8 +142,8 @@ once for the whole entry, so a group shows one message.
 - `src/test/entity/ProjectContent.test.ts`: ids; undo restores the entity and its wires; a wire whose other end is
   gone; position taken in the same or another direction; old epoch.
 - `connections.test.ts:83-107`: "adding back a deleted entity" goes through `content.undo`.
-- `undo-redo.test.ts`: force-delete two wired entities, undo, check the world wires; a refused group shows one
-  message.
+- `undo-redo.test.ts`: force-delete two wired entities, undo, check the world wires; a group restores what it
+  can.
 - `migration.test.ts:115` now checks the opposite: undoing an item from before the update does nothing and raises
   no error. The rest of that test needs an entity from another source.
 
@@ -411,14 +411,14 @@ TDD: [actions](03-tdd-content-patches.md#actions-pass-the-record-up),
  echo.ts                                               calls takeModItem, then onGestureUndone
 ```
 
-- `onGestureUndone` shows the refusal message, which replaces the temporary return value from phase 2.
+- `onGestureUndone` ignores what `content.undo` returns: a refused undo is silent.
 - The messages for undoing a stage move go away, with the locale key `entity-moved-back-to-stage`.
 - 8a's migration clears `undoEntries`, keeping `nextUndoEntryIndex`. 8b changes the entry shape again and shares
   that migration, so **don't release between 8a and 8b**.
 - `TestUndo` in `_test-setup.ts` becomes stub actions that return records. The `/test-undo` command in `test-init.ts`
   goes away.
 
-**Tests:** `undo-redo.test.ts` cases also check restored stage diffs, plus an old epoch and the single message.
+**Tests:** `undo-redo.test.ts` cases also check restored stage diffs, plus an old epoch.
 `src/test/project/undo/mod-items.test.ts` replaces `src/test/project/undo.test.ts`.
 
 ### Validation
