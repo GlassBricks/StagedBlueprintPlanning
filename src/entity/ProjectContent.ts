@@ -462,9 +462,10 @@ class ProjectContentImpl implements MutableProjectContent {
     const { entity, wires } = record
     if (this.isPositionTaken(entity)) return false
 
+    const savedId = entity.id
     this.addEntity(entity)
     for (const [fromId, otherEntityId, toId] of wires) {
-      const toEntity = this.byId.get(otherEntityId)
+      const toEntity = otherEntityId == savedId ? entity : this.byId.get(otherEntityId)
       if (toEntity) this.addWireConnection({ fromEntity: entity, fromId, toEntity, toId })
     }
     return true

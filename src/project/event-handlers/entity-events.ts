@@ -1,8 +1,9 @@
-import { UnitNumber } from "factorio:runtime"
+import { LuaEntity, Tags, UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
 import { handleTileMined } from "../../tiles/tile-events"
 import { attachDeletionTags } from "../undo/deletion-tags"
 import { clearToBeFastReplaced } from "./blueprint-paste"
+import { tryHandleEcho } from "./echo"
 import {
   getStageAtEntity,
   luaEntityCreated,
@@ -28,9 +29,13 @@ Events.script_raised_built((e) => {
     trackIfPendingAutomatic(e.entity)
   }
 })
-Events.on_robot_built_entity((e) => luaEntityCreated(e.entity, nil))
-Events.on_space_platform_built_entity((e) => luaEntityCreated(e.entity, nil))
-Events.script_raised_revive((e) => luaEntityCreated(e.entity, nil))
+
+function ghostRevived({ entity, tags }: { entity: LuaEntity; tags?: Tags }): void {
+  if (!tryHandleEcho(entity, tags, nil)) luaEntityCreated(entity, nil)
+}
+Events.on_robot_built_entity(ghostRevived)
+Events.on_space_platform_built_entity(ghostRevived)
+Events.script_raised_revive(ghostRevived)
 
 Events.script_raised_destroy((e) => {
   if (e.mod_name != modName) {

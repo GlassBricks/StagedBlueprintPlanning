@@ -38,6 +38,8 @@ export interface WorldEntityLookup {
 
 export interface WorldPresenter extends WorldEntityLookup {
   replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void
+  /** Does not destroy the world entity. */
+  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void
 
   rebuildStage(stage: StageNumber): void
   rebuildAllStages(): void
@@ -198,6 +200,10 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     if (luaEntity && movableTypes.has(luaEntity.type)) {
       registerEntity(luaEntity, entity)
     }
+  }
+
+  forgetWorldEntity(entity: ProjectEntity, stage: StageNumber): void {
+    this.entityStorage.forget(entity, "worldOrPreviewEntity", stage)
   }
 
   private destroyWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): void {

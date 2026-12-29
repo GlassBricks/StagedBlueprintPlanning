@@ -150,16 +150,31 @@ export class ProjectActions {
     const projectEntity: ProjectEntity = internalEntity
     this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, entity)
     this.content.addEntity(projectEntity)
-
-    saveWireConnections(
-      this.content,
-      projectEntity,
-      stage,
-      projectEntity.lastStageWith(this.settings),
-      this.worldPresenter,
-    )
+    this.saveWiresOfAddedEntity(projectEntity, stage)
 
     return projectEntity
+  }
+
+  /** False if the build should be handled as an ordinary one. */
+  onEntityRestored(luaEntity: LuaEntity, stage: StageNumber, record: DeleteRecord): boolean {
+    const { entity } = record
+    if (entity.firstStage != stage) return false
+
+    UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
+
+    // Before it is in the content, which would otherwise build another world entity.
+    this.worldPresenter.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
+    if (!this.content.undo(record)) {
+      this.worldPresenter.forgetWorldEntity(entity, stage)
+      return false
+    }
+    this.saveWiresOfAddedEntity(entity, stage)
+    return true
+  }
+
+  /** Saves the wires that Factorio connected by itself. */
+  private saveWiresOfAddedEntity(entity: ProjectEntity, stage: StageNumber): void {
+    saveWireConnections(this.content, entity, stage, entity.lastStageWith(this.settings), this.worldPresenter)
   }
 
   // === Entity deletion ===

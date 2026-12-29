@@ -4,7 +4,6 @@
 
 import { EntityType } from "factorio:prototype"
 import {
-  AnyBasic,
   LuaEntity,
   LuaPlayer,
   MapPosition,
@@ -105,9 +104,8 @@ function attachToItems(player: LuaPlayer, stackName: "undo" | "redo", maxItems: 
       const deletion = key && deletions.get(key)
       if (!deletion || (deletion.player != nil && deletion.player != player.index)) continue
 
-      const tag = deletion.tag as unknown as AnyBasic
-      if (isUndo) stack.set_undo_tag(itemIndex, actionIndex, DeletionTagName, tag)
-      else stack.set_redo_tag(itemIndex, actionIndex, DeletionTagName, tag)
+      if (isUndo) stack.set_undo_tag(itemIndex, actionIndex, DeletionTagName, deletion.tag)
+      else stack.set_redo_tag(itemIndex, actionIndex, DeletionTagName, deletion.tag)
       deletions.delete(key)
     }
   }
