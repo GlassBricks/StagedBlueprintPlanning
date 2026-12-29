@@ -54,11 +54,6 @@ All move actions support undo.
 - **Editing wires**: circuit and copper cable connections are tracked, but must be the same across all stages.
 - **Flipping Underground belts**: paired undergrounds rotate and upgrade together; upgrades that would break pairing are prevented. An error is shown if an underground is forced into the wrong input/output direction
 
-### Settings remnants
-
-If you delete an entity with special settings, this will create a "settings remnant" (white boxes). This allows restoring the data on undo.
-If you want to remove these, either force delete the entity or use the **Cleanup tool**.
-
 ### Item Requests
 
 If you add bot item requests to an entity, these will be included in exported entities (unlike vanilla behavior where non-ghost requests are lost).

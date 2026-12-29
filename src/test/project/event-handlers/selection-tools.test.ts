@@ -27,7 +27,7 @@ describe("Cleanup tool", () => {
     })
     expect(ctx.getProject().actions.onCleanupToolUsed).toHaveBeenCalledWith(entity, 1)
   })
-  test("delete settings remnant", () => {
+  test("revive error entity with alt select", () => {
     const surface = ctx.getSurface()
     const entity = surface.create_entity({
       name: Prototypes.PreviewEntityPrefix + "iron-chest",

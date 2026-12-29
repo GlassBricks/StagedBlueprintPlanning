@@ -89,10 +89,7 @@ export class ProjectActions {
     byPlayer: PlayerIndex | nil,
   ): UndoAction | nil {
     this.worldPresenter.replaceWorldOrPreviewEntity(projectEntity, stage, luaEntity)
-    if (projectEntity.isSettingsRemnant) {
-      this.userRevivedSettingsRemnant(projectEntity, stage, byPlayer)
-      return nil
-    } else if (stage >= projectEntity.firstStage) {
+    if (stage >= projectEntity.firstStage) {
       this.worldPresenter.refreshEntity(projectEntity, stage)
       return nil
     } else {
@@ -238,11 +235,6 @@ export class ProjectActions {
   ): ProjectEntity | nil {
     const compatible = this.content.findCompatibleWithLuaEntity(entity, previousDirection, stage)
     if (!compatible) {
-      this.tryAddNewEntity(entity, stage, byPlayer, stagedInfo, items)
-      return nil
-    }
-    if (compatible.isSettingsRemnant) {
-      this.forceDeleteEntity(compatible)
       this.tryAddNewEntity(entity, stage, byPlayer, stagedInfo, items)
       return nil
     }
@@ -462,7 +454,10 @@ export class ProjectActions {
   // === Tools ===
 
   onCleanupToolUsed(entity: LuaEntity, stage: StageNumber): void {
-    this.onTryFixEntity(entity, stage, true)
+    const existing = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
+    if (existing && this.worldPresenter.hasErrorAt(existing, stage)) {
+      this.worldPresenter.refreshAllEntities(existing)
+    }
   }
 
   onExcludeFromBlueprintsUsed(entity: LuaEntity, stage: StageNumber, excluded: boolean): void {
@@ -471,21 +466,9 @@ export class ProjectActions {
     this.content.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
   }
 
-  onTryFixEntity(previewEntity: LuaEntity, stage: StageNumber, deleteSettingsRemnants?: boolean): void {
-    const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
-    if (!existing) return
-    if (existing.isSettingsRemnant) {
-      if (deleteSettingsRemnants) {
-        this.forceDeleteEntity(existing)
-      }
-    } else if (this.worldPresenter.hasErrorAt(existing, stage)) {
-      this.worldPresenter.refreshAllEntities(existing)
-    }
-  }
-
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
-    if (!existing || existing.isSettingsRemnant) return
+    if (!existing) return
     this.worldPresenter.refreshEntity(existing, stage)
   }
 
@@ -502,17 +485,7 @@ export class ProjectActions {
     }
   }
 
-  // === Stage move / settings remnant ===
-
-  tryReviveSettingsRemnant(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
-    if (!entity.isSettingsRemnant) return StageMoveResult.NoChange
-    if (entity.isPersistent()) return StageMoveResult.EntityIsPersistent
-    const result = this.checkCanSetFirstStage(entity, stage)
-    if (result == StageMoveResult.Updated || result == StageMoveResult.NoChange) {
-      this.content.reviveEntity(entity, stage)
-    }
-    return result
-  }
+  // === Stage move ===
 
   trySetFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
     const result = this.checkCanSetFirstStage(entity, stage)
@@ -532,7 +505,7 @@ export class ProjectActions {
 
   private checkCanSetFirstStage(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
     if (entity.isPersistent() && stage != 1) return StageMoveResult.EntityIsPersistent
-    if (entity.isSettingsRemnant || entity.firstStage == stage) return StageMoveResult.NoChange
+    if (entity.firstStage == stage) return StageMoveResult.NoChange
     if (entity.isMovable()) return StageMoveResult.Updated
     if (entity.lastStage && stage > entity.lastStage) return StageMoveResult.CannotMovePastLastStage
 
@@ -544,7 +517,7 @@ export class ProjectActions {
 
   private checkCanSetLastStage(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
     if (entity.isPersistent()) return StageMoveResult.EntityIsPersistent
-    if (entity.isSettingsRemnant || entity.isMovable()) return StageMoveResult.NoChange
+    if (entity.isMovable()) return StageMoveResult.NoChange
     const oldLastStage = entity.lastStage
     if (oldLastStage == stage) return StageMoveResult.NoChange
     if (stage != nil && stage < entity.firstStage) return StageMoveResult.CannotMoveBeforeFirstStage
@@ -724,7 +697,7 @@ export class ProjectActions {
     isReverse: boolean,
   ): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.isSettingsRemnant) return
+    if (!projectEntity) return
     const player = game.get_player(byPlayer)
     const useNextStage = !!player?.mod_settings[Settings.DeleteAtNextStage]?.value != isReverse
     const newLastStage = useNextStage ? stage : stage - 1
@@ -736,13 +709,13 @@ export class ProjectActions {
 
   onStageDeleteCancelUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.isSettingsRemnant || projectEntity.lastStage != stage) return
+    if (!projectEntity || projectEntity.lastStage != stage) return
     return this.userTrySetLastStageWithUndo(projectEntity, nil, byPlayer)
   }
 
   onBringToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.isSettingsRemnant) return
+    if (!projectEntity) return
     const oldStage = projectEntity.firstStage
     if (this.userBringEntityToStage(projectEntity, stage, byPlayer)) {
       return undoBringToStage.createAction(byPlayer, { actions: this, entity: projectEntity, oldStage })
@@ -751,7 +724,7 @@ export class ProjectActions {
 
   onBringDownToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.isSettingsRemnant) return
+    if (!projectEntity) return
     if (projectEntity.firstStage <= stage) return
     const oldStage = projectEntity.firstStage
     if (this.userBringEntityToStage(projectEntity, stage, byPlayer)) {
@@ -768,12 +741,7 @@ export class ProjectActions {
   ): UndoAction | nil {
     if (fromStage == toStage) return
     const projectEntity = this.content.findEntityExact(entity, entity.position, fromStage, this.worldPresenter)
-    if (
-      !projectEntity ||
-      projectEntity.isSettingsRemnant ||
-      (onlyIfMatchesFirstStage && projectEntity.firstStage != fromStage)
-    )
-      return
+    if (!projectEntity || (onlyIfMatchesFirstStage && projectEntity.firstStage != fromStage)) return
 
     if (this.userSendEntityToStage(projectEntity, fromStage, toStage, byPlayer)) {
       return undoSendToStage.createAction(byPlayer, {
@@ -786,7 +754,7 @@ export class ProjectActions {
 
   onMoveEntityToStageCustomInput(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): UndoAction | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.isSettingsRemnant) return
+    if (!projectEntity) return
     return this.userTryMoveEntityToStageWithUndo(projectEntity, stage, byPlayer)
   }
 
@@ -823,14 +791,6 @@ export class ProjectActions {
       return matching
     }
     return entity
-  }
-
-  userRevivedSettingsRemnant(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
-    const result = this.tryReviveSettingsRemnant(entity, stage)
-    if (result != "updated" && result != "no-change") {
-      notifyIfMoveError(result, entity, byPlayer)
-      this.worldPresenter.refreshEntity(entity, stage)
-    }
   }
 
   userMoveEntityToStageWithUndo(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): void {

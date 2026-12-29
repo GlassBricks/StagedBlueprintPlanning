@@ -5,6 +5,7 @@
 import { AssemblingMachineBlueprintEntity, InserterBlueprintEntity } from "factorio:runtime"
 import * as mod_gui from "mod-gui"
 import expect from "tstl-expect"
+import { Prototypes } from "../../constants"
 import { _assertCorrect } from "../../entity/ProjectContent"
 import { ProjectEntity } from "../../entity/ProjectEntity"
 import { getPlayerData } from "../../lib"
@@ -48,6 +49,12 @@ function getAssembler(project: Project): ProjectEntity<AssemblingMachineBlueprin
   return findEntity(project, "assembling-machine-1", Pos(0.5, 0.5))
 }
 
+function assertNoOrphanedWorldObjects(project: Project): void {
+  const { entityStorage } = project.worldPresentation
+  const { data } = entityStorage as unknown as { data: ReadonlyLuaMap<ProjectEntity, unknown> }
+  for (const [entity] of data) expect(project.content.hasEntity(entity)).toBe(true)
+}
+
 function assertProjectCorrect(project: Project): void {
   for (const stage of project.getAllStages()) {
     const surface = stage.getSurface()
@@ -55,6 +62,7 @@ function assertProjectCorrect(project: Project): void {
     expect(getStageAtSurface(surface.index)).toBe(stage)
   }
   _assertCorrect(project.content)
+  assertNoOrphanedWorldObjects(project)
   for (const entity of project.content.allEntities()) {
     assertEntityCorrect(project, entity, false, project.worldPresentation)
   }
@@ -92,6 +100,21 @@ describe("migrated save", () => {
       .getAllStages()
       .map((stage) => stage.getBlueprintSettingsView().appendStageNumbersToIcons.get())
     expect(appendsNumbers).toEqual([true, false, true])
+  })
+
+  testPart("remnants", "settings remnants are deleted, with their wires and world objects", (project) => {
+    const pole = findEntity(project, "medium-electric-pole", Pos(5.5, 3.5))
+    expect(Object.keys(project.content.allEntities())).toEqual([pole])
+    expect(pole.wireConnections).toBeNil()
+
+    const entityNames = project.getAllStages().map((stage) =>
+      stage
+        .getSurface()
+        .find_entities()
+        .map((entity) => entity.name),
+    )
+    const { name } = pole.firstValue
+    expect(entityNames).toEqual([[Prototypes.PreviewEntityPrefix + name], [name], [name]])
   })
 
   testPart("player", "GUI elements are moved out of player data", () => {

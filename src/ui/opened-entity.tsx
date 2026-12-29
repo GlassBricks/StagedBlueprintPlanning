@@ -187,13 +187,8 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     if (player) teleportToStage(player, stage)
   }
   private moveToThisStage() {
-    const wasSettingsRemnant = this.entity.isSettingsRemnant
-    if (wasSettingsRemnant) {
-      this.actions.userRevivedSettingsRemnant(this.entity, this.stage.stageNumber, this.playerIndex)
-    } else {
-      this.actions.userMoveEntityToStageWithUndo(this.entity, this.stage.stageNumber, this.playerIndex)
-    }
-    this.rerender(wasSettingsRemnant ?? true)
+    this.actions.userMoveEntityToStageWithUndo(this.entity, this.stage.stageNumber, this.playerIndex)
+    this.rerender(true)
   }
   private removeLastStage() {
     this.actions.userSetLastStageWithUndo(this.entity, nil, this.playerIndex)

@@ -36,7 +36,6 @@ export interface HasErrorAt {
 export interface HighlightTypes {
   errorOutline: HighlightBoxEntity
   errorElsewhereIndicator: LuaRenderObject
-  settingsRemnantHighlight: HighlightBoxEntity
   configChangedHighlight: HighlightBoxEntity
   configChangedLaterHighlight: LuaRenderObject
   stageDeleteHighlight: LuaRenderObject
@@ -64,7 +63,6 @@ interface SpriteConfig {
 
 export const enum HighlightConstants {
   Error = "not-allowed",
-  SettingsRemnant = "train-visualization",
   ConfigChanged = "logistics",
   Upgraded = "copy",
   ErrorInOtherStage = "utility/danger_icon",
@@ -87,10 +85,6 @@ const highlightConfigs: {
     offset: { x: 0.2, y: 0.1 },
     scale: 0.3,
     renderLayer: "entity-info-icon-above",
-  },
-  settingsRemnantHighlight: {
-    type: "highlight",
-    renderType: HighlightConstants.SettingsRemnant,
   },
   configChangedHighlight: {
     type: "highlight",
@@ -346,20 +340,6 @@ export class EntityHighlights {
 
   deleteAllHighlights(entity: ProjectEntity): void {
     for (const type of keys<HighlightTypes>()) this.entityStorage.deleteAllOfType(entity, type)
-  }
-
-  makeSettingsRemnantHighlights(entity: ProjectEntity): void {
-    if (!entity.isSettingsRemnant) return
-    for (const type of keys<HighlightTypes>()) this.entityStorage.deleteAllOfType(entity, type)
-    for (const stage of $range(1, this.lastStageFor(entity))) {
-      this.updateHighlight(entity, stage, "settingsRemnantHighlight", true)
-    }
-  }
-
-  updateHighlightsOnReviveSettingsRemnant(entity: ProjectEntity): void {
-    if (entity.isSettingsRemnant) return
-    this.entityStorage.deleteAllOfType(entity, "settingsRemnantHighlight")
-    this.updateAllHighlights(entity)
   }
 }
 

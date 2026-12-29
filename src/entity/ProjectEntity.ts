@@ -78,7 +78,6 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
   readonly id: EntityId | nil
   readonly position: Position
   readonly direction: defines.direction
-  readonly isSettingsRemnant?: true
   readonly wireConnections?: WireConnections
 
   isUndergroundBelt(): this is UndergroundBeltProjectEntity
@@ -120,8 +119,6 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   id: EntityId | nil
   position: Position
   direction: defines.direction
-
-  isSettingsRemnant: true | nil
 
   // values and diffs
   adjustValueAtStage(stage: StageNumber, value: T): boolean
@@ -196,8 +193,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
   id: EntityId | nil
   position: Position
   direction: defines.direction
-
-  isSettingsRemnant: true | nil
 
   wireConnections?: LuaMap<ProjectEntity, LuaSet<ProjectWireConnection>>
 

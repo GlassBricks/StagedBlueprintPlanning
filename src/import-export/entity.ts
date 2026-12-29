@@ -158,7 +158,7 @@ export function serializeAllEntities(entities: ReadonlyLuaSet<ProjectEntity>): E
   const entityMap = new LuaMap<ProjectEntity, number>()
   const result: EntityExport[] = []
 
-  const entitysArr = Object.keys(entities).filter((entity) => !entity.isSettingsRemnant)
+  const entitysArr = Object.keys(entities)
 
   let thisEntityNumber = 0
   for (const entity of entitysArr) {

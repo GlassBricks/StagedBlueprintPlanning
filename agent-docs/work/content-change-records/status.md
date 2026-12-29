@@ -14,7 +14,6 @@
 - Undo in a deleted project does nothing. It raised an error before.
 - A refused undo is silent, at the user's request. 2d added a message and 2e removed it. The old stage-move undo
   handlers still show their move errors until phase 8 replaces them.
-- Until phase 5, a settings remnant counts as taking the position.
 
 ## Phase 3
 
@@ -37,6 +36,13 @@
 - Robots mining a planner selection: staged data comes back only if that undo item is still among the player's newest
   5 when the entity is mined.
 - Tests have one player, so tags with several connected players are not tested.
+
+## Phase 5
+
+- 5a's migration also calls `entityStorage.deleteAllForEntity`. `deleteEntity` only destroys highlight types the code
+  still knows, so the remnant highlights would otherwise stay in storage.
+- `onTryFixEntity` is merged into `onCleanupToolUsed`, its only caller.
+- Not tested: remnants in saves from before 2.15.0, which the migration test does not cover.
 
 ## Follow-ups
 

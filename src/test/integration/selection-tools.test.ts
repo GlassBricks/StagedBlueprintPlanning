@@ -33,22 +33,6 @@ describe("selection-tools", () => {
       })
       ctx.assertEntityCorrect(entity, false)
     })
-
-    test("deletes settings remnant", () => {
-      const entity = ctx.buildEntity(3)
-      ctx.project.content.makeEntitySettingsRemnant(entity)
-      ctx.assertIsSettingsRemnant(entity)
-
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.CleanupTool,
-        entities: [ctx.wp.getWorldOrPreviewEntity(entity, 3)!],
-        tiles: [],
-        surface: ctx.surfaces[2],
-        area: { left_top: pos, right_bottom: pos },
-      })
-      ctx.assertEntityNotPresent(entity)
-    })
   })
 
   describe("force delete tool", () => {

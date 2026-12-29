@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, InserterBlueprintEntity, LuaEntity } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { StageNumber } from "../../entity/ProjectEntity"
@@ -81,7 +81,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, 4)
   })
 
-  test("can fix missing entity via onTryFixEntity", () => {
+  test("can fix missing entity with the cleanup tool", () => {
     const blocker = createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     blocker.destroy()
@@ -131,51 +131,6 @@ describe.each([
     expect(worldEntity.valid).toBe(false)
     ctx.assertEntityNotPresent(entity)
   })
-
-  if (name.includes("inserter")) {
-    describe("reviving settings remnants", () => {
-      test.each([1, 2, 3, 4, 5, 6])("settings remnant 1->3->5, revive at stage %d", (reviveStage) => {
-        const entity = buildEntity<InserterBlueprintEntity>(1)
-        entity._asMut()._applyDiffAtStage(3, { override_stack_size: 2 })
-        entity._asMut()._applyDiffAtStage(5, { override_stack_size: 3 })
-        ctx.project.content.makeEntitySettingsRemnant(entity)
-        ctx.assertIsSettingsRemnant(entity)
-
-        assert(ctx.project.actions.tryReviveSettingsRemnant(entity, reviveStage))
-        expect(entity.isSettingsRemnant).toBeFalsy()
-        expect(reviveStage).toBe(entity.firstStage)
-
-        if (reviveStage >= 5) {
-          expect(entity.firstValue.override_stack_size).toBe(3)
-          expect(entity.hasStageDiff()).toBe(false)
-        } else if (reviveStage >= 3) {
-          expect(entity.firstValue.override_stack_size).toBe(2)
-          expect(entity.stageDiffs).toEqual({ 5: { override_stack_size: 3 } })
-        } else {
-          expect(entity.firstValue.override_stack_size).toBe(1)
-          expect(entity.stageDiffs).toEqual({ 3: { override_stack_size: 2 }, 5: { override_stack_size: 3 } })
-        }
-
-        ctx.assertEntityCorrect(entity, false)
-      })
-
-      test("settings remnant 2->3, revive at stage 1", () => {
-        const entity = buildEntity<InserterBlueprintEntity>(2)
-        entity._asMut()._applyDiffAtStage(3, { override_stack_size: 3 })
-        ctx.project.content.makeEntitySettingsRemnant(entity)
-        ctx.assertIsSettingsRemnant(entity)
-
-        ctx.project.actions.tryReviveSettingsRemnant(entity, 1)
-        expect(entity.isSettingsRemnant).toBeFalsy()
-        expect(1).toBe(entity.firstStage)
-
-        expect(entity.firstValue.override_stack_size).toBe(1)
-        expect(entity.stageDiffs).toEqual({ 3: { override_stack_size: 3 } })
-
-        ctx.assertEntityCorrect(entity, false)
-      })
-    })
-  }
 
   test("can force delete an entity at any stage", () => {
     const entity = buildEntity(3)

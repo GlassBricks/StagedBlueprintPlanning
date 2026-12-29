@@ -11,7 +11,7 @@
  * See `agent-docs/Migrations.md`.
  */
 
-import { LuaEntity, LuaPlayer, LuaSurface, SurfaceCreateEntity } from "factorio:runtime"
+import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, SurfaceCreateEntity } from "factorio:runtime"
 import { Prototypes } from "../../constants"
 import { Events } from "../../lib/Events"
 import { createProject } from "../../project/Project"
@@ -19,7 +19,7 @@ import { toggleAllProjects } from "../../ui/AllProjects"
 import { teleportToProject } from "../../ui/player-current-stage"
 
 /** Each part creates one project, with the same name as the part. */
-export type FixturePart = "trains" | "general" | "player"
+export type FixturePart = "trains" | "general" | "remnants" | "player"
 
 export interface MigrationFixture {
   parts: FixturePart[]
@@ -34,6 +34,16 @@ function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
     surface.create_entity({ force: "player", raise_built: true, ...args }) ??
     error(`Could not create ${serpent.line(args)}`)
   )
+}
+
+function setAssemblerRecipe(player: LuaPlayer, surface: LuaSurface, position: MapPosition, recipe: string): void {
+  const entity = surface.find_entity("assembling-machine-1", position)!
+  entity.set_recipe(recipe)
+  Events.raiseFakeEventNamed("on_gui_closed", {
+    player_index: player.index,
+    entity,
+    gui_type: defines.gui_type.entity,
+  })
 }
 
 function useSelectionTool(player: LuaPlayer, tool: Prototypes, entity: LuaEntity): void {
@@ -63,13 +73,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
 
     const assembler = { name: "assembling-machine-1", position: { x: 0.5, y: 0.5 } }
     build(surface1, { ...assembler, recipe: "iron-gear-wheel" })
-    const assembler2 = surface2.find_entity(assembler.name, assembler.position)!
-    assembler2.set_recipe("copper-cable")
-    Events.raiseFakeEventNamed("on_gui_closed", {
-      player_index: player.index,
-      entity: assembler2,
-      gui_type: defines.gui_type.entity,
-    })
+    setAssemblerRecipe(player, surface2, assembler.position, "copper-cable")
     useSelectionTool(player, Prototypes.StageDeconstructTool, surface3.find_entity(assembler.name, assembler.position)!)
 
     build(surface1, { name: "medium-electric-pole", position: { x: 5.5, y: 0.5 } })
@@ -79,6 +83,25 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     surface2.set_tiles([{ name: "stone-path", position: { x: 10, y: 0 } }], nil, nil, nil, true)
 
     project.getStage(2)!.getSettings().blueprintOverrideSettings.appendStageNumbersToIcons.set(false)
+  },
+
+  // Before "player", which needs its undo item to stay the newest.
+  remnants(player) {
+    const project = createProject("remnants", 3)
+    const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
+
+    const position = { x: 0.5, y: 0.5 }
+    const assembler = build(surface1, { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
+    setAssemblerRecipe(player, surface2, position, "copper-cable")
+    player.mine_entity(assembler, true)
+
+    const pole = build(surface1, { name: "medium-electric-pole", position: { x: 5.5, y: 0.5 } })
+    build(surface2, { name: "medium-electric-pole", position: { x: 5.5, y: 3.5 } })
+    player.mine_entity(pole, true)
+
+    const entities = Object.keys(project.content.allEntities()) as { isSettingsRemnant?: true }[]
+    const numRemnants = entities.filter((entity) => entity.isSettingsRemnant).length
+    if (numRemnants != 2) error(`Expected 2 settings remnants, got ${numRemnants}`)
   },
 
   player(player) {

@@ -379,3 +379,18 @@ Migrations.to($CURRENT_VERSION, () => {
     content.epoch = 1
   }
 })
+
+// After the migration above: deleting an entity needs its id.
+Migrations.to($CURRENT_VERSION, () => {
+  interface OldProjectEntity {
+    isSettingsRemnant?: true
+  }
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) {
+      if (!(entity as OldProjectEntity).isSettingsRemnant) continue
+      project.content.deleteEntity(entity)
+      // deleteEntity only destroys highlights of the current types, which may not include the remnant one.
+      project.worldPresentation.entityStorage.deleteAllForEntity(entity)
+    }
+  }
+})

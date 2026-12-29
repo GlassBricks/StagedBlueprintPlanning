@@ -10,8 +10,6 @@ function createMockObserver(): mock.MockedObject<ContentObserver> {
       onEntityDeleted() {},
       onEntityChanged() {},
       onEntityLastStageChanged() {},
-      onEntityBecameSettingsRemnant() {},
-      onEntityRevived() {},
       onWiresChanged() {},
       onStageDiscarded() {},
     },
@@ -321,26 +319,6 @@ describe("MutableProjectContent mutations", () => {
       observer.onEntityChanged.clear()
       content.clearEntityUnstagedValues(entity)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
-    })
-  })
-
-  describe("makeEntitySettingsRemnant()", () => {
-    test("fires onEntityBecameSettingsRemnant", () => {
-      const entity = makeEntity()
-      content.addEntity(entity)
-      content.makeEntitySettingsRemnant(entity)
-      expect(observer.onEntityBecameSettingsRemnant).toHaveBeenCalledWith(entity)
-    })
-  })
-
-  describe("reviveEntity()", () => {
-    test("fires onEntityRevived", () => {
-      const entity = makeEntity()
-      content.addEntity(entity)
-      content.makeEntitySettingsRemnant(entity)
-      observer.onEntityRevived.clear()
-      content.reviveEntity(entity, 2)
-      expect(observer.onEntityRevived).toHaveBeenCalledWith(entity)
     })
   })
 

@@ -41,8 +41,6 @@ export interface ContentObserver {
   onEntityDeleted(entity: ProjectEntity): void
   onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void
   onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void
-  onEntityBecameSettingsRemnant(entity: ProjectEntity): void
-  onEntityRevived(entity: ProjectEntity): void
   onWiresChanged(entity: ProjectEntity): void
 
   onStageDiscarded(
@@ -141,9 +139,6 @@ export interface MutableProjectContent extends ProjectContent {
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): boolean
 
   replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void
-
-  makeEntitySettingsRemnant(entity: ProjectEntity): void
-  reviveEntity(entity: ProjectEntity, stage: StageNumber): void
 
   addWireConnection(connection: ProjectWireConnection): void
   removeWireConnection(connection: ProjectWireConnection): void
@@ -666,18 +661,6 @@ class ProjectContentImpl implements MutableProjectContent {
   replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void {
     entity._asMut().setStagePropertiesDirectly(props)
     this.notifyEntityChanged(entity, entity.firstStage)
-  }
-
-  makeEntitySettingsRemnant(entity: ProjectEntity): void {
-    entity._asMut().isSettingsRemnant = true
-    this.observer?.onEntityBecameSettingsRemnant(entity)
-  }
-
-  reviveEntity(entity: ProjectEntity, stage: StageNumber): void {
-    const internal = entity._asMut()
-    internal.isSettingsRemnant = nil
-    internal.setFirstStage(stage)
-    this.observer?.onEntityRevived(entity)
   }
 
   addWireConnection(connection: ProjectWireConnection): void {
