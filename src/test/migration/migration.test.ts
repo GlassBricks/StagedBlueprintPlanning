@@ -20,7 +20,8 @@ import { AllProjectsName } from "../../ui/AllProjectsDec"
 import { ModButtonName } from "../../ui/mod-button"
 import { applyDiffViaWorld, assertEntityCorrect } from "../integration/integration-test-util"
 import { pressUndo } from "../undo-util"
-import type { FixturePart, MigrationFixture } from "./fixture"
+import type { MigrationFixture } from "./fixture"
+import type { FixturePart } from "./fixture-part"
 
 declare const storage: {
   migrationFixture?: MigrationFixture
@@ -195,7 +196,7 @@ describe("migrated save", () => {
   })
 
   testPart(
-    "player",
+    "oldUndoItem",
     "an undo item from before migrating does nothing, and new entries do not reuse its index",
     (project) => {
       const player = getPlayer()
