@@ -516,18 +516,13 @@ export class ProjectActions {
       const oldStageDiffs = entity.stageDiffs
 
       const stageDiffs = info.stageDiffs ? fromExportStageDiffs(info.stageDiffs) : nil
-      this.content.setEntityValue(entity, firstValue, stageDiffs)
-      this.replaceStagePropertiesViaContent(entity, info)
+      this.content.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
 
       if (entity.isUndergroundBelt()) {
-        UgActions.handleUndergroundBeltValueSet(this, entity, oldStageDiffs, stageDiffs)
+        UgActions.handleUndergroundBeltValueSet(this, entity, oldStageDiffs, entity.stageDiffs)
       }
     })
     return moveResult
-  }
-
-  private replaceStagePropertiesViaContent(entity: ProjectEntity<Entity>, info: StageInfoExport<Entity>): void {
-    this.content.replaceEntityStageProperties(entity, parseStageProperties(info))
   }
 
   // === Props ===

@@ -143,14 +143,18 @@ export interface MutableProjectContent extends ProjectContent {
     prop: K,
   ): StageNumber | nil
 
-  setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void
+  /** Replaces all staged data except the first and last stage, and cleans it up. The arguments may be modified. */
+  setStagedData(
+    entity: ProjectEntity,
+    firstValue: Entity,
+    stageDiffs: StageDiffs | nil,
+    stageProperties: StagePropertiesData | nil,
+  ): void
 
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean
   clearEntityUnstagedValues(entity: ProjectEntity): void
 
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): boolean
-
-  replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void
 
   addWireConnection(connection: ProjectWireConnection): void
   removeWireConnection(connection: ProjectWireConnection): void
@@ -687,10 +691,17 @@ class ProjectContentImpl implements MutableProjectContent {
     return result
   }
 
-  setEntityValue(entity: ProjectEntity, firstValue: Entity, stageDiffs: StageDiffs | nil): void {
+  setStagedData(
+    entity: ProjectEntity,
+    firstValue: Entity,
+    stageDiffs: StageDiffs | nil,
+    stageProperties: StagePropertiesData | nil,
+  ): void {
     const internal = entity._asMut()
     internal.setFirstValueDirectly(firstValue)
     internal.setStageDiffsDirectly(stageDiffs)
+    internal.setStagePropertiesDirectly(stageProperties)
+    cleanUpStagedData(internal)
     this.notifyEntityChanged(entity, entity.firstStage)
   }
 
@@ -709,11 +720,6 @@ class ProjectContentImpl implements MutableProjectContent {
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (changed) this.notifyEntityChanged(entity, stage)
     return changed
-  }
-
-  replaceEntityStageProperties(entity: ProjectEntity, props: StagePropertiesData | nil): void {
-    entity._asMut().setStagePropertiesDirectly(props)
-    this.notifyEntityChanged(entity, entity.firstStage)
   }
 
   addWireConnection(connection: ProjectWireConnection): void {

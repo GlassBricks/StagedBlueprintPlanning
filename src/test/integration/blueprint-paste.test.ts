@@ -439,6 +439,13 @@ describe("pasting staged data that needs to be cleaned up", () => {
     pasteAtStage2()
     assertPastedAndCleanedUp()
   })
+
+  test("over an existing entity in another stage", () => {
+    const entity = ctx.buildEntity(1, { name: "assembling-machine-1", position: pos, recipe: "pipe" })
+    pasteAtStage2()
+    expect(entity.firstStage).toBe(2)
+    assertPastedAndCleanedUp()
+  })
 })
 
 test("mirroring an entity", () => {
