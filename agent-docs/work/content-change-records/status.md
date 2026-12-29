@@ -25,6 +25,9 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - Older migrations use `allEntities()`, so `byId` is made in a `Migrations.early`.
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
   remnants, whose deletion notifies it, and remnants before normalizing staged data, which would build them again.
+  Restarting a resync is last, as it can run at once.
+- `ProjectActions.readWorld` must not flush before all stages, and the wires of new entities, are read. Updating the world
+  would overwrite what is not read yet.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.
 
 ## Limits
@@ -68,6 +71,9 @@ Seen in the game. The code from before this work does the same, unless noted:
 
 Found by reading the code, not tested:
 
+- "Resync with world" does not read changed wires between entities that are already in the project.
+- Deleting a stage while a resync or a rebuild of all stages runs probably causes an error, as the task's title then
+  names a stage that does not exist.
 - Undoing a force delete of a train together with its rails may try to build the train before the rails.
 - Outside the editor, upgrading a tagged ghost before it is revived is probably reverted to the tag's entity.
 - An open entity GUI is probably not refreshed by an undo.

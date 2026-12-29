@@ -10,8 +10,8 @@ import { createProjectTile, ProjectTile } from "../tiles/ProjectTile"
 import { isNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
 
 /** Stood for the nil placeholder in tiles and blueprint settings, in exports from before 2.16.2. */
-export const oldNilMarker = "__nil"
 
+export const oldNilMarker = "__nil"
 // JSON turns the keys of sparse tables into strings
 type NumberKey = number | `${number}`
 

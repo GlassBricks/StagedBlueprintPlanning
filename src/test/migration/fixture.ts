@@ -69,21 +69,21 @@ function withOldApi<T>(module: unknown): T {
   return module as T
 }
 
-const { Events } = withOldApi<{
-  Events: { raiseFakeEventNamed(this: void, name: string, data: object): void }
-}>(EventsModule)
-const { createProject } = withOldApi<{
-  createProject(this: void, name: string, numStages: number): FixtureProject
-}>(ProjectModule)
-const { getProjectPlayerData } = withOldApi<{
-  getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
-}>(PlayerProjectDataModule)
-const { toggleAllProjects } = withOldApi<{
-  toggleAllProjects(this: void, player: LuaPlayer): void
-}>(AllProjectsModule)
-const { teleportToProject } = withOldApi<{
-  teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void
-}>(PlayerCurrentStageModule)
+const {
+  EventsModule: { Events },
+  ProjectModule: { createProject },
+  PlayerProjectDataModule: { getProjectPlayerData },
+  AllProjectsModule: { toggleAllProjects },
+  PlayerCurrentStageModule: { teleportToProject },
+} = withOldApi<{
+  EventsModule: { Events: { raiseFakeEventNamed(this: void, name: string, data: object): void } }
+  ProjectModule: { createProject(this: void, name: string, numStages: number): FixtureProject }
+  PlayerProjectDataModule: {
+    getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
+  }
+  AllProjectsModule: { toggleAllProjects(this: void, player: LuaPlayer): void }
+  PlayerCurrentStageModule: { teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void }
+}>({ EventsModule, ProjectModule, PlayerProjectDataModule, AllProjectsModule, PlayerCurrentStageModule })
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   return (
@@ -164,7 +164,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     if (numRemnants != 2) error(`Expected 2 settings remnants, got ${numRemnants}`)
   },
 
-  /** Staged data that newer versions clean up. */
+  /** Staged data that newer versions normalize. */
   stagedData(player) {
     const project = createProject("stagedData", 6)
     const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
@@ -243,7 +243,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     toggleAllProjects(player)
   },
 
-  /** Keep this the last part, as its undo item must stay the newest. */
+  /** No later part can add an undo item, as this one must stay the newest. */
   oldUndoItem(player) {
     const project = createProject("oldUndoItem", 3)
     const inserter = build(project.getStage(1)!.getSurface(), { name: "inserter", position: { x: 0.5, y: 0.5 } })

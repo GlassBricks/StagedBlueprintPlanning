@@ -64,17 +64,6 @@ OnPrototypeInfoLoaded.addListener((info) => {
   nameToType = info.nameToType
 })
 
-// todo: remove hack
-let worldUpdatesBlocked = false
-
-export function _isWorldUpdatesBlocked(): boolean {
-  return worldUpdatesBlocked
-}
-
-export function _setWorldUpdatesBlocked(value: boolean): void {
-  worldUpdatesBlocked = value
-}
-
 @RegisterClass("RebuildAllStagesTask")
 class RebuildAllStagesTask extends LoopTask {
   constructor(
@@ -137,29 +126,25 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       if (!content.hasEntity(entity)) {
         this.addPairsOfDeleted(undergrounds, entity)
         this.deleteWorldEntities(entity)
-      } else if (!worldUpdatesBlocked) {
+      } else {
         this.addPairsBeforeUpdate(undergrounds, entity, update)
         this.destroyOutdatedStages(entity, update)
       }
     }
 
+    for (const [entity, update] of updates) {
+      if (content.hasEntity(entity)) this.updateChangedStages(entity, update)
+    }
+    for (const [entity, update] of updates) {
+      if (content.hasEntity(entity)) this.addWithPairsAfterUpdate(undergrounds, entity, update)
+    }
     const outdatedHighlights = new LuaSet<ProjectEntity>()
-    if (!worldUpdatesBlocked) {
-      for (const [entity, update] of updates) {
-        if (content.hasEntity(entity)) this.updateChangedStages(entity, update)
-      }
-      for (const [entity, update] of updates) {
-        if (content.hasEntity(entity)) this.addWithPairsAfterUpdate(undergrounds, entity, update)
-      }
-      this.flipWrongUndergrounds(undergrounds, outdatedHighlights)
-      for (const [entity, update] of updates) {
-        if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
-      }
+    this.flipWrongUndergrounds(undergrounds, outdatedHighlights)
+    for (const [entity, update] of updates) {
+      if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }
 
-    for (const [entity, { added, wiresChanged }] of updates) {
-      if (!worldUpdatesBlocked || added || wiresChanged) outdatedHighlights.add(entity)
-    }
+    for (const [entity] of updates) outdatedHighlights.add(entity)
     for (const [underground] of undergrounds) outdatedHighlights.add(underground)
     for (const entity of outdatedHighlights) this.updateHighlightsIfInContent(entity)
   }
@@ -327,7 +312,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   updateWorldEntities(entity: ProjectEntity, startStage: StageNumber, updateHighlights: boolean = true): void {
-    if (worldUpdatesBlocked) return
     const lastStage = entity.lastStageWith(this.settings)
     if (lastStage < startStage) return
     this.updateWorldEntitiesInRange(entity, startStage, lastStage)
@@ -336,7 +320,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   updateAllHighlights(entity: ProjectEntity): void {
-    if (worldUpdatesBlocked) return
     this.highlights.updateAllHighlights(entity)
   }
 

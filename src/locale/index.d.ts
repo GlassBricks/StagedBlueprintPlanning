@@ -434,8 +434,8 @@ export declare const enum L_GuiTasks {
   RebuildingStage = "bp100.gui.tasks.rebuilding-stage",
   /** Resync with world */
   ResyncWithWorld = "bp100.gui.tasks.resync-with-world",
-  /** Reading __1__ */
-  ReadingStage = "bp100.gui.tasks.reading-stage",
+  /** Reading world */
+  ReadingWorld = "bp100.gui.tasks.reading-world",
 }
 export declare const enum L_GuiBlueprintBookTask {
   /** Assembling blueprint book */
