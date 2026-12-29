@@ -14,6 +14,7 @@ import {
   shiftNumberKeysUp,
 } from "../lib"
 import { StageNumber } from "./ProjectEntity"
+import type { Fold } from "./undo-record"
 
 export interface ReadonlyStagedValue<T, D> {
   readonly firstValue: T
@@ -39,7 +40,8 @@ export interface ReadonlyStagedValue<T, D> {
 
 export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
   setFirstValueDirectly(value: T): void
-  setFirstStage(stage: StageNumber): void
+  /** Returns what was folded into the first value, or removed. */
+  setFirstStage(stage: StageNumber): Fold<D> | nil
   setLastStage(stage: StageNumber | nil): void
   setStageDiffsDirectly(stageDiffs: PRRecord<StageNumber, D> | nil): void
 
@@ -48,6 +50,21 @@ export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
   resetValue(stage: StageNumber): boolean
   mergeStage(stageNumber: StageNumber): void
   discardStage(stageNumber: StageNumber): boolean
+}
+
+/** Moves the entries in stages `from` to `to` out of the table. Nil if there are none. */
+export function takeStages<V>(
+  byStage: PRecord<StageNumber, V>,
+  from: StageNumber,
+  to: StageNumber,
+): PRecord<StageNumber, V> | nil {
+  const taken: PRecord<StageNumber, V> = {}
+  for (const [stage, value] of pairs(byStage)) {
+    if (stage < from || stage > to) continue
+    taken[stage] = value
+    delete byStage[stage]
+  }
+  return isEmpty(taken) ? nil : taken
 }
 
 export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
@@ -71,29 +88,37 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
 
   protected abstract applyDiff(this: void, value: Mutable<T>, diff: D): Mutable<T>
 
-  setFirstStage(stage: StageNumber): void {
+  /** The current first-value properties that the diffs change. */
+  protected abstract getFirstValueReverseDiff(stageDiffs: PRRecord<StageNumber, D>): D
+
+  setFirstStage(stage: StageNumber): Fold<D> | nil {
     const { firstStage, lastStage } = this
     if (this.oneStageOnly()) {
       this.lastStage = stage
       this.firstStage = stage
-      return
+      return nil
     }
     if (lastStage) assert(stage <= lastStage, "stage must be <= last stage")
-    if (stage > firstStage) this.moveFirstStageUp(stage)
+    const fold = stage > firstStage ? this.moveFirstStageUp(stage) : nil
     this.firstStage = stage
+    return fold
   }
-  protected moveFirstStageUp(newFirstStage: StageNumber): void {
-    const { stageDiffs } = this
-    if (stageDiffs) {
-      let { firstValue } = this
-      for (const [stage, diff] of pairs(stageDiffs)) {
-        if (stage > newFirstStage) break
-        firstValue = this.applyDiff(firstValue, diff)
-        delete stageDiffs[stage]
-      }
-      if (isEmpty(stageDiffs)) delete this.stageDiffs
-      this.firstValue = firstValue
+  protected moveFirstStageUp(newFirstStage: StageNumber): Fold<D> | nil {
+    const stageDiffs = this.takeStageDiffs(1, newFirstStage)
+    if (!stageDiffs) return nil
+    const firstValue = this.getFirstValueReverseDiff(stageDiffs)
+    for (const [, diff] of pairs(stageDiffs)) {
+      this.firstValue = this.applyDiff(this.firstValue, diff)
     }
+    return { firstValue, stageDiffs }
+  }
+
+  private takeStageDiffs(from: StageNumber, to: StageNumber): PRRecord<StageNumber, D> | nil {
+    const { stageDiffs } = this
+    if (!stageDiffs) return nil
+    const taken = takeStages(stageDiffs, from, to)
+    if (isEmpty(stageDiffs)) delete this.stageDiffs
+    return taken
   }
 
   setLastStage(stage: StageNumber | nil): void {

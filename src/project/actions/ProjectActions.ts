@@ -97,7 +97,8 @@ export class ProjectActions {
 
   private onPreviewReplaced(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): UndoAction | nil {
     const oldStage = entity.firstStage
-    if (this.content.setEntityFirstStage(entity, stage) != StageMoveResult.Updated) {
+    const [result] = this.content.setEntityFirstStage(entity, stage)
+    if (result != StageMoveResult.Updated) {
       this.worldPresenter.rebuildEntity(entity, stage)
       return
     }
@@ -497,7 +498,7 @@ export class ProjectActions {
     this.content.batch(() => {
       const targetStage = info.firstStage
       if (targetStage != entity.firstStage) {
-        const result = this.content.setEntityFirstStage(entity, targetStage)
+        const [result] = this.content.setEntityFirstStage(entity, targetStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
@@ -740,7 +741,7 @@ export class ProjectActions {
   userBringEntityToStage(projectEntity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): boolean {
     const oldStage = projectEntity.firstStage
     if (oldStage == stage) return false
-    const result = this.content.setEntityFirstStage(projectEntity, stage)
+    const [result] = this.content.setEntityFirstStage(projectEntity, stage)
     if (result != "updated") {
       notifyIfMoveError(result, projectEntity, byPlayer)
       return false
@@ -755,7 +756,7 @@ export class ProjectActions {
     toStage: StageNumber,
     byPlayer: PlayerIndex,
   ): boolean {
-    const result = this.content.setEntityFirstStage(projectEntity, toStage)
+    const [result] = this.content.setEntityFirstStage(projectEntity, toStage)
     if (result != "updated") {
       notifyIfMoveError(result, projectEntity, byPlayer)
       return false
@@ -771,7 +772,7 @@ export class ProjectActions {
     returned?: boolean,
   ): boolean {
     const oldStage = entity.firstStage
-    const result = this.content.setEntityFirstStage(entity, stage)
+    const [result] = this.content.setEntityFirstStage(entity, stage)
     if (result == "updated") {
       if (returned) {
         createNotification(
