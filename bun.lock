@@ -31,7 +31,7 @@
         "prettier-plugin-organize-imports": "^4.3.0",
         "semver": "^7.8.6",
         "tstl-expect": "^0.4.6",
-        "typed-factorio": "^4.9.0",
+        "typed-factorio": "^4.10.0",
         "typescript": "6.0.2",
         "typescript-eslint": "^8.77.0",
         "typescript-to-lua": "^1.37.6",
@@ -737,7 +737,7 @@
 
     "typed-array-length": ["typed-array-length@1.0.8", "", { "dependencies": { "call-bind": "1.0.9", "for-each": "0.3.5", "gopd": "1.2.0", "is-typed-array": "1.1.15", "possible-typed-array-names": "1.1.0", "reflect.getprototypeof": "1.0.10" } }, "sha512-phPGCwqr2+Qo0fwniCE8e4pKnGu/yFb5nD5Y8bf0EEeiI5GklnACYA9GFy/DrAeRrKHXvHn+1SUsOWgJp6RO+g=="],
 
-    "typed-factorio": ["typed-factorio@4.9.0", "", { "peerDependencies": { "lua-types": "^2.13.1", "typescript-to-lua": "^1.10.0" } }, "sha512-1CBBfR/inZiBQ4OTUhqtueJIgFK088cs0+2DUFwNik71DthewbaYgMde1qc8OItXVjeQxUN2pue70UDTuhrmRw=="],
+    "typed-factorio": ["typed-factorio@4.10.0", "", { "peerDependencies": { "lua-types": "^2.13.1", "typescript-to-lua": "^1.10.0" } }, "sha512-gI68auhh0x/0FmQT6JmbyvmHJ8vjE8OQyK93iIvDJILNzC6BtG/4VYlcFUHjyRFn+wpyzx85/83hMNnCFt5dDg=="],
 
     "typescript": ["typescript@6.0.2", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-bGdAIrZ0wiGDo5l8c++HWtbaNCWTS4UTv7RaTH/ThVIgjkveJt83m74bBHMJkuCbslY8ixgLBVZJIOiQlQTjfQ=="],
 
