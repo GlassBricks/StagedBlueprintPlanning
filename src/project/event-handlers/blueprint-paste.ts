@@ -9,11 +9,12 @@ import {
   Tags,
 } from "factorio:runtime"
 import { LuaEntityInfo } from "../../entity/Entity"
+import { areUpgradeableTypes } from "../../entity/prototype-info"
 import { isEmpty, Mutable, ProtectedEvents } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
+import { Pos } from "../../lib/geometry"
 import { Migrations } from "../../lib/migration"
 import { Stage } from "../Project"
-import { getState } from "./shared-state"
 
 const Events = ProtectedEvents
 
@@ -44,21 +45,23 @@ Events.on_load(() => {
   pasteState = storage.blueprintPasteState
 })
 
-export function clearToBeFastReplaced(): void {
-  const { toBeFastReplaced } = pasteState
-  if (toBeFastReplaced) {
-    const { stage } = toBeFastReplaced
-    if (stage.valid) {
-      const { stageNumber } = stage
-      stage.actions.onEntityDeleted(toBeFastReplaced, stageNumber)
-    }
-    pasteState.toBeFastReplaced = nil
-  }
+function replaceHeldDelete(newValue: ToBeFastReplacedEntity | nil): void {
+  const held = pasteState.toBeFastReplaced
+  // Before the delete, which can raise events that hold another one.
+  pasteState.toBeFastReplaced = newValue
+  if (held?.stage.valid) held.stage.actions.onEntityDeleted(held, held.stage.stageNumber)
 }
 
+export function clearToBeFastReplaced(): void {
+  replaceHeldDelete(nil)
+}
+
+const ClearToBeFastReplacedEvent = DelayedEvent<nil>("clearToBeFastReplaced", clearToBeFastReplaced)
+
+/** Holds the delete of `entity` until a matching build turns it into an update, or until the end of the tick. */
 export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
   const isUnderground = entity.type == "underground-belt"
-  const newValue: ToBeFastReplacedEntity = {
+  replaceHeldDelete({
     name: entity.name,
     type: entity.type,
     position: entity.position,
@@ -66,18 +69,26 @@ export function setToBeFastReplaced(entity: LuaEntity, stage: Stage): void {
     surface: entity.surface,
     belt_to_ground_type: isUnderground ? entity.belt_to_ground_type : nil,
     stage,
+  })
+  ClearToBeFastReplacedEvent(nil)
+}
+
+/** Returns true if `entity` replaced the held entity. If it does not match, the held delete goes through. */
+export function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): boolean {
+  const held = pasteState.toBeFastReplaced
+  if (!held) return false
+
+  if (held.stage != stage || !isFastReplaceable(held, entity)) {
+    clearToBeFastReplaced()
+    return false
   }
-
-  clearToBeFastReplaced()
-  pasteState.toBeFastReplaced = newValue
-}
-
-export function getToBeFastReplaced(): ToBeFastReplacedEntity | nil {
-  return pasteState.toBeFastReplaced
-}
-
-export function clearToBeFastReplacedField(): void {
   pasteState.toBeFastReplaced = nil
+  stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, held.direction, player)
+  return true
+}
+
+function isFastReplaceable(old: LuaEntityInfo, next: LuaEntityInfo): boolean {
+  return Pos.equals(old.position, next.position) && areUpgradeableTypes(old.name, next.name)
 }
 
 export function getInnerBlueprint(stack: BaseItemStack | nil): LuaItemStack | nil {
@@ -156,14 +167,6 @@ function blueprintHasEntities(stack: LuaItemStack): boolean {
     stack.valid_for_read && stack.is_blueprint && stack.is_blueprint_setup() && stack.get_blueprint_entity_count() > 0
   )
 }
-
-Events.on_player_cursor_stack_changed(() => {
-  getState().lastPreBuild = nil
-})
-
-Events.on_player_changed_surface(() => {
-  getState().lastPreBuild = nil
-})
 
 export function _resetBlueprintPasteState(): void {
   for (const [k] of pairs(pasteState)) {

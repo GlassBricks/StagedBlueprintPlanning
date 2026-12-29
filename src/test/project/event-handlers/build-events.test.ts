@@ -1,8 +1,8 @@
-import { LuaEntity, PlayerIndex } from "factorio:runtime"
+import { LuaEntity, LuaSurface, PlayerIndex } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { oppositedirection } from "util"
 import { Events } from "../../../lib"
-import { Pos } from "../../../lib/geometry"
+import { Pos, Position } from "../../../lib/geometry"
 import { pressUndo } from "../../undo-util"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 import direction = defines.direction
@@ -143,26 +143,69 @@ describe("upgrade", () => {
     mock.clear(ctx.getProject().actions)
   })
 
-  test("instant upgrade planner", () => {
+  function fakeMine(): void {
     Events.raiseFakeEventNamed("on_player_mined_entity", {
       player_index: 1 as PlayerIndex,
       entity,
       buffer: nil!,
     })
-    const { position, direction: oldDirection } = entity
     entity.destroy()
-    const newEntity = ctx.getSurface().create_entity({
-      name: "fast-inserter",
-      position,
-      force: "player",
-    })!
+  }
+  function fakeBuild(surface: LuaSurface, position: Position): LuaEntity {
+    const newEntity = surface.create_entity({ name: "fast-inserter", position, force: "player" })!
     Events.raiseFakeEventNamed("on_built_entity", {
       player_index: 1 as PlayerIndex,
       entity: newEntity,
       consumed_items: nil!,
     })
+    return newEntity
+  }
+
+  test("instant upgrade planner", () => {
+    const { position, direction: oldDirection } = entity
+    fakeMine()
+    const newEntity = fakeBuild(ctx.getSurface(), position)
     expect(ctx.getProject().actions.onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
     expect(ctx.getProject().actions.onEntityDeleted).not.toHaveBeenCalled()
+  })
+
+  test("a build in another stage does not match a held delete", () => {
+    const { position } = entity
+    const stage2 = ctx.getProject().getStage(2)!.getSurface()
+    after_test(() => stage2.find_entities().forEach((e) => e.destroy()))
+
+    fakeMine()
+    const newEntity = fakeBuild(stage2, position)
+    expect(ctx.getProject().actions.onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().actions.onEntityCreated).toHaveBeenCalledWith(newEntity, 2, 1)
+    ctx.setExpectedNumCalls(2)
+  })
+
+  test("a held delete goes through by the next tick if nothing is built", () => {
+    fakeMine()
+    expect(ctx.getProject().actions.onEntityDeleted).not.toHaveBeenCalled()
+    after_ticks(1, () => {
+      expect(ctx.getProject().actions.onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    })
+  })
+
+  test("a held delete goes through before a blueprint paste", () => {
+    const { position } = entity
+    fakeMine()
+    const player = ctx.getPlayer()
+    player.cursor_stack!.set_stack("blueprint")
+    player.cursor_stack!.set_blueprint_entities([{ entity_number: 1, name: "iron-chest", position: pos }])
+    Events.raiseFakeEventNamed("on_pre_build", {
+      player_index: player.index,
+      position,
+      created_by_moving: false,
+      direction: direction.north,
+      build_mode: defines.build_mode.normal,
+      flip_vertical: false,
+      flip_horizontal: false,
+      mirror: false,
+    })
+    expect(ctx.getProject().actions.onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 })
 

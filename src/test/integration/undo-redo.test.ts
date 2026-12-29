@@ -5,11 +5,11 @@
 import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
-import { ProjectEntity } from "../../entity/ProjectEntity"
+import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { Events } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { Pos, Position } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
-import { pressUndo } from "../undo-util"
+import { pressRedo, pressUndo } from "../undo-util"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
@@ -281,6 +281,143 @@ describe("undo-redo", () => {
       ctx.assertEntityCorrect(entity1, false)
       ctx.assertEntityCorrect(entity2, false)
       ctx.assertEntityCorrect(entity3, false)
+    })
+  })
+
+  function buildByHand(stage: StageNumber, item: string, position: Position, direction?: defines.direction): void {
+    ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
+    ctx.player.cursor_stack!.set_stack(item)
+    ctx.player.build_from_cursor({ position, direction })
+    ctx.player.cursor_stack!.clear()
+  }
+
+  describe("building over an entity, then undo, redo, undo", () => {
+    const { east, south } = defines.direction
+
+    function assertEachStep(entities: ProjectEntity[], assertOld: () => void, assertNew: () => void): void {
+      const stageDiffs = entities.map((entity) => entity.stageDiffs)
+      function assertKept(): void {
+        expect(ctx.project.content.countNumEntities()).toBe(entities.length)
+        entities.forEach((entity, i) => {
+          expect(entity.stageDiffs).toBeAny().and.toEqual(stageDiffs[i])
+          ctx.assertEntityCorrect(entity, false)
+        })
+      }
+      assertNew()
+      assertKept()
+      for (const [press, assertStep] of [
+        [pressUndo, assertOld],
+        [pressRedo, assertNew],
+        [pressUndo, assertOld],
+      ] as const) {
+        press(ctx.player)
+        assertStep()
+        assertKept()
+      }
+    }
+
+    test("upgrade", () => {
+      const entity = ctx.buildEntity(2)
+      applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
+        e.inserter_stack_size_override = 2
+      })
+      buildByHand(2, "fast-inserter", pos, east)
+      assertEachStep(
+        [entity],
+        () => expect(entity.firstValue.name).toBe("inserter"),
+        () => expect(entity.firstValue.name).toBe("fast-inserter"),
+      )
+    })
+
+    test("rotated belt", () => {
+      const entity = ctx.buildEntity(2, { name: "transport-belt" })
+      ctx.project.content.applyEntityUpgrade(entity, 4, { name: "fast-transport-belt" })
+      buildByHand(2, "transport-belt", pos, south)
+      assertEachStep(
+        [entity],
+        () => expect(entity.direction).toBe(east),
+        () => expect(entity.direction).toBe(south),
+      )
+    })
+
+    test("upgraded underground pair", () => {
+      const pair = [
+        ctx.buildEntity(2, { name: "underground-belt", type: "input" }),
+        ctx.buildEntity(2, { name: "underground-belt", type: "output", position: pos2 }),
+      ]
+      for (const entity of pair) {
+        ctx.project.content.applyEntityUpgrade(entity, 4, { name: "express-underground-belt" })
+      }
+      const names = () => pair.map((entity) => entity.firstValue.name)
+      buildByHand(2, "fast-underground-belt", pos, east)
+      assertEachStep(
+        pair,
+        () => expect(names()).toEqual(["underground-belt", "underground-belt"]),
+        () => expect(names()).toEqual(["fast-underground-belt", "fast-underground-belt"]),
+      )
+    })
+  })
+
+  describe("build and mine by hand", () => {
+    test("undoing a build deletes the entity, and redo adds it again", () => {
+      buildByHand(2, "iron-chest", pos)
+      expect(ctx.project.content.countNumEntities()).toBe(1)
+      pressUndo(ctx.player)
+      expect(ctx.project.content.countNumEntities()).toBe(0)
+      pressRedo(ctx.player)
+      expect(ctx.project.content.countNumEntities()).toBe(1)
+    })
+
+    test("undoing the build of a car deletes it by the next tick", () => {
+      buildByHand(2, "car", pos)
+      expect(ctx.project.content.countNumEntities()).toBe(1)
+      pressUndo(ctx.player)
+      after_ticks(1, () => expect(ctx.project.content.countNumEntities()).toBe(0))
+    })
+
+    test("redoing a mine deletes the entity", () => {
+      const entity = ctx.buildEntity(2)
+      ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, 2)!, true)
+      pressUndo(ctx.player)
+      expect(ctx.project.content.countNumEntities()).toBe(1)
+      pressRedo(ctx.player)
+      expect(ctx.project.content.countNumEntities()).toBe(0)
+    })
+  })
+
+  describe("destroyed by another mod's script", () => {
+    let entity: ProjectEntity
+    before_each(() => {
+      entity = ctx.buildEntity(2)
+      applyDiffViaWorld(ctx.wp, entity, 4, (e) => {
+        e.inserter_stack_size_override = 2
+      })
+    })
+
+    test("is deleted by the next tick if nothing is built", () => {
+      const other = ctx.buildEntity(2, { position: pos2 })
+      ctx.wp.getWorldEntity(other, 2)!.destroy({ raise_destroy: true })
+      after_ticks(1, () => {
+        ctx.assertEntityNotPresent(other)
+        ctx.assertEntityCorrect(entity, false)
+      })
+    })
+
+    test("is updated if an upgrade is built in the same tick", () => {
+      ctx.wp.getWorldEntity(entity, 2)!.destroy({ raise_destroy: true })
+      ctx.surfaces[1].create_entity({
+        name: "fast-inserter",
+        position: pos,
+        direction: defines.direction.east,
+        force: "player",
+        raise_built: true,
+      })
+      after_ticks(1, () => {
+        expect(ctx.project.content.countNumEntities()).toBe(1)
+        expect(entity.firstValue.name).toBe("fast-inserter")
+        expect(entity.stageDiffs).toEqual({ 4: { override_stack_size: 2 } })
+        ctx.assertEntityCorrect(entity, false)
+      })
     })
   })
 })

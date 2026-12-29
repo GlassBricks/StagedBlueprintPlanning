@@ -43,7 +43,26 @@ describe("delete", () => {
   })
   test("script raised destroy", () => {
     Events.raiseFakeEventNamed("script_raised_destroy", { entity })
+    expect(ctx.getProject().actions.onEntityDeleted).not.toHaveBeenCalled()
+    after_ticks(1, () => {
+      expect(ctx.getProject().actions.onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    })
+  })
+  test.each(["on_undo_applied", "on_redo_applied"] as const)("script raised destroy goes through on %s", (event) => {
+    Events.raiseFakeEventNamed("script_raised_destroy", { entity })
+    Events.raiseFakeEventNamed(event, { player_index: 1 as PlayerIndex, actions: [] })
     expect(ctx.getProject().actions.onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+  })
+  test("script destroy, then script upgrade", () => {
+    const oldDirection = entity.direction
+    entity.destroy({ raise_destroy: true })
+    const newEntity = ctx.getSurface().create_entity({
+      name: "steel-chest",
+      position: pos,
+      raise_built: true,
+      force: "player",
+    })!
+    expect(ctx.getProject().actions.onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, nil)
   })
   test("does not run delete if raised by this mod", () => {
     script.raise_script_destroy({ entity })
