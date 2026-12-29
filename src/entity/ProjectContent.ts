@@ -6,11 +6,10 @@
 import { BoundingBox, LuaEntity, MapPosition } from "factorio:runtime"
 import { oppositedirection } from "util"
 import { Prototypes } from "../constants"
-import { isEmpty, PRecord, RegisterClass } from "../lib"
+import { deepCopy, isEmpty, PRecord, RegisterClass } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { WorldEntityLookup } from "../project/WorldPresentation"
 import { ProjectTile } from "../tiles/ProjectTile"
-import { deepCopyWithDiffValues } from "../utils/diff-value"
 import { Entity, EntityIdentification, UnstagedEntityProps } from "./Entity"
 import { LinkedMap2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import {
@@ -33,7 +32,7 @@ import {
   RotationType,
 } from "./prototype-info"
 import { getRegisteredProjectEntity } from "./registration"
-import { cleanUpStagedData } from "./staged-data-cleanup"
+import { normalizeStagedData } from "./staged-data-normalize"
 import { getUndergroundDirection } from "./underground-belt"
 import {
   DeleteRecord,
@@ -153,7 +152,7 @@ export interface MutableProjectContent extends ProjectContent {
     prop: K,
   ): StageNumber | nil
 
-  /** Replaces all staged data except the first and last stage, and cleans it up. The arguments may be modified. */
+  /** Replaces all staged data except the first and last stage. Takes over the given tables. */
   setStagedData(
     entity: ProjectEntity,
     firstValue: Entity,
@@ -354,7 +353,7 @@ class ProjectContentImpl implements MutableProjectContent {
   addEntity(entity: ProjectEntity): void {
     const { entities } = this
     if (entities.has(entity)) return
-    cleanUpStagedData(entity._asMut())
+    normalizeStagedData(entity._asMut())
     entities.add(entity)
     this.registerId(entity)
     const { x, y } = entity.position
@@ -409,7 +408,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
     this.setEntityFirstStage(entity, oldStage)
     if (foldToRestore) {
-      entity._asMut().restoreFold(deepCopyWithDiffValues(foldToRestore))
+      entity._asMut().restoreFold(deepCopy(foldToRestore))
       this.observer?.onEntityChanged(entity, oldStage)
     }
     return true
@@ -422,10 +421,7 @@ class ProjectContentImpl implements MutableProjectContent {
     const droppedToRestore = entity.lastStage == newLastStage ? dropped : nil
     this.setEntityLastStage(entity, oldLastStage)
     if (droppedToRestore) {
-      const internal = entity._asMut()
-      internal.restoreDroppedData(deepCopyWithDiffValues(droppedToRestore))
-      // An edit in a lower stage may have made a dropped diff redundant.
-      cleanUpStagedData(internal)
+      entity._asMut().restoreDroppedData(deepCopy(droppedToRestore))
       this.observer?.onEntityChanged(entity, newLastStage! + 1)
     }
     return true
@@ -572,7 +568,7 @@ class ProjectContentImpl implements MutableProjectContent {
       entity: entity.id!,
       oldStage: oldFirstStage,
       newStage: stage,
-      fold: deepCopyWithDiffValues(fold),
+      fold,
     })
   }
 
@@ -685,11 +681,7 @@ class ProjectContentImpl implements MutableProjectContent {
     stageDiffs: StageDiffs | nil,
     stageProperties: StagePropertiesData | nil,
   ): void {
-    const internal = entity._asMut()
-    internal.setFirstValueDirectly(firstValue)
-    internal.setStageDiffsDirectly(stageDiffs)
-    internal.setStagePropertiesDirectly(stageProperties)
-    cleanUpStagedData(internal)
+    entity._asMut().setStagedData(firstValue, stageDiffs, stageProperties)
     this.observer?.onEntityChanged(entity, entity.firstStage)
   }
 
@@ -766,6 +758,7 @@ export function _assertCorrect(content: ProjectContent): void {
   assert(table_size(byId) == table_size(entities))
   for (const entity of entities) {
     assert(entity.id != nil && byId.get(entity.id) == entity)
+    assert(!normalizeStagedData(entity._asMut()), "The staged data was not normalized")
     const points = entity.wireConnections
     if (points) {
       for (const [otherEntity, connections] of points) {

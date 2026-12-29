@@ -15,12 +15,12 @@ import {
 } from "../blueprints/blueprint-settings"
 import { newMap2d } from "../entity/map2d"
 import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
-import { cleanUpStagedData } from "../entity/staged-data-cleanup"
+import { normalizeStagedData } from "../entity/staged-data-normalize"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
 import { createProjectTile } from "../tiles/ProjectTile"
-import { getNilPlaceholder } from "../utils/diff-value"
+import { nilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
@@ -235,7 +235,7 @@ Migrations.to("2.8.0", () => {
       }
 
       if (old.lastStage != nil) {
-        newTile.values[old.lastStage + 1] = getNilPlaceholder()
+        newTile.values[old.lastStage + 1] = nilPlaceholder
       }
 
       project.content.setTile(position, newTile)
@@ -411,7 +411,7 @@ Migrations.to($CURRENT_VERSION, () => {
 Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
-      if (cleanUpStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
+      if (normalizeStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
     }
   }
 })

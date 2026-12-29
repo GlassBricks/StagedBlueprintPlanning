@@ -11,7 +11,7 @@ import { getRegisteredProjectEntity, registerEntity } from "../../entity/registr
 import { getEntityDiff } from "../../entity/stage-diff"
 import { deepCompare, deepCopy, Events, shallowCopy } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { getNilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 import { createRollingStock } from "./createRollingStock"
 
@@ -59,7 +59,7 @@ before_each(() => {
   projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
   projectEntity._applyDiffAtStage(3, { override_stack_size: 2, filter_mode: "blacklist" })
   projectEntity._applyDiffAtStage(5, { override_stack_size: 3 })
-  projectEntity._applyDiffAtStage(7, { filter_mode: getNilPlaceholder() })
+  projectEntity._applyDiffAtStage(7, { filter_mode: nilPlaceholder })
   projectEntity.setUnstagedValue(3, { _forTest: 3 })
   projectEntity.setUnstagedValue(5, { _forTest: 5 })
   projectEntity.setUnstagedValue(7, { _forTest: 7 })
@@ -272,6 +272,29 @@ describe("adjustValueAtStage", () => {
     expect(projectEntity.hasStageDiff()).toBe(false)
   })
 
+  test("removes a later diff that is no longer effectual, past a stage with an unrelated diff", () => {
+    const projectEntity = newProjectEntity<InserterEntity>({ ...entity, override_stack_size: 1 }, Pos(0, 0), 0, 1)
+    projectEntity._applyDiffAtStage(2, { filter_mode: "blacklist" })
+    projectEntity._applyDiffAtStage(3, { override_stack_size: 2 })
+    projectEntity.adjustValueAtStage(1, { ...entity, override_stack_size: 2 })
+    expect(projectEntity.stageDiffs).toEqual({ 2: { filter_mode: "blacklist" } })
+  })
+
+  test("setting to an empty table keeps a later diff to nil, and the other way around", () => {
+    interface TestEntity extends Entity {
+      a?: object
+    }
+    const setToNilLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
+    setToNilLater._applyDiffAtStage(3, { a: nilPlaceholder })
+    setToNilLater.adjustValueAtStage(1, { name: "test", a: {} })
+    expect(setToNilLater.getValueAtStage(3)).toEqual({ name: "test" })
+
+    const setToEmptyLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
+    setToEmptyLater._applyDiffAtStage(3, { a: {} })
+    setToEmptyLater.adjustValueAtStage(1, { name: "test" })
+    expect(setToEmptyLater.getValueAtStage(3)).toEqual({ name: "test", a: {} })
+  })
+
   test("creates diff if set at higher stage", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
     projectEntity.adjustValueAtStage(2, { ...entity, override_stack_size: 3 })
@@ -325,6 +348,29 @@ describe("setPropAtStage", () => {
     expect(projectEntity.setPropAtStage(1, "override_stack_size", 3)).toBe(true)
     expect(projectEntity.firstValue).toEqual({ ...entity, override_stack_size: 3 })
     expect(projectEntity.hasStageDiff(3)).toBe(false)
+  })
+
+  test("removes a later diff that is no longer effectual, past a stage with an unrelated diff", () => {
+    const projectEntity = newProjectEntity<InserterEntity>({ ...entity, override_stack_size: 1 }, Pos(0, 0), 0, 1)
+    projectEntity._applyDiffAtStage(2, { filter_mode: "blacklist" })
+    projectEntity._applyDiffAtStage(3, { override_stack_size: 2 })
+    projectEntity.adjustValueAtStage(1, { ...entity, override_stack_size: 2 })
+    expect(projectEntity.stageDiffs).toEqual({ 2: { filter_mode: "blacklist" } })
+  })
+
+  test("setting to an empty table keeps a later diff to nil, and the other way around", () => {
+    interface TestEntity extends Entity {
+      a?: object
+    }
+    const setToNilLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
+    setToNilLater._applyDiffAtStage(3, { a: nilPlaceholder })
+    setToNilLater.adjustValueAtStage(1, { name: "test", a: {} })
+    expect(setToNilLater.getValueAtStage(3)).toEqual({ name: "test" })
+
+    const setToEmptyLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
+    setToEmptyLater._applyDiffAtStage(3, { a: {} })
+    setToEmptyLater.adjustValueAtStage(1, { name: "test" })
+    expect(setToEmptyLater.getValueAtStage(3)).toEqual({ name: "test", a: {} })
   })
 
   test("creates diff if set at higher stage", () => {
@@ -797,6 +843,19 @@ describe("discarding stages", () => {
     const entity = newProjectEntity({ name: "space-platform-hub" }, Pos(0, 0), 0, 1)
     entity.discardStage(1)
     expect(entity.firstStage).toBe(1)
+  })
+
+  test("discarding stage 1 folds a persistent entity's diff at stage 2 into the first value", () => {
+    interface TestEntity extends Entity {
+      a?: number
+    }
+    const entity = newProjectEntity<TestEntity>({ name: "space-platform-hub", a: 1 }, Pos(0, 0), 0, 1)
+    entity._applyDiffAtStage(2, { a: 2 })
+    entity._applyDiffAtStage(3, { a: 3 })
+
+    expect(entity.discardStage(1)).toBe(true)
+    expect(entity.firstValue).toEqual({ name: "space-platform-hub", a: 2 })
+    expect(entity.stageDiffs).toEqual({ 2: { a: 3 } })
   })
 
   test("updates lastStage when discarding at lastStage", () => {

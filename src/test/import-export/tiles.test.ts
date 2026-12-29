@@ -48,7 +48,12 @@ test("exports tiles by position and stage", () => {
   project.actions.setTileAtStage({ x: -3, y: 7 }, 1, "landfill")
   project.actions.setTileAtStage({ x: -3, y: 7 }, 3, nil)
 
-  expect(exportProject(project).tiles).toEqual({ [-3]: { 7: { 1: "landfill", 3: "__nil" } } })
+  expect(exportProject(project).tiles).toEqual({ [-3]: { 7: { 1: "landfill", 3: { __nil: true } } } })
+})
+
+test("imports the older form of the nil placeholder", () => {
+  const values = deserializeTileValues({ 0: { 0: { 1: "landfill", 3: "__nil" } } }, { x: 0, y: 0 })
+  expect(values).toEqual({ 1: "landfill", 3: { __nil: true } })
 })
 
 test("round trips tiles through JSON", () => {

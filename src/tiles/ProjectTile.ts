@@ -5,7 +5,7 @@
 
 import { StageNumber } from "../entity/ProjectEntity"
 import { PRecord, RegisterClass, shiftNumberKeysDown, shiftNumberKeysUp } from "../lib"
-import { getNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
+import { fromDiffValue, isNilPlaceholder, NilPlaceholder, toDiffValue } from "../utils/diff-value"
 
 export interface ProjectTile {
   readonly values: PRecord<StageNumber, string | NilPlaceholder>
@@ -32,18 +32,13 @@ class ProjectTileImpl implements ProjectTile {
       result = value
     }
 
-    return result == getNilPlaceholder() ? nil : result
+    return fromDiffValue<string | nil>(result)
   }
 
   setTileAtStage(stage: StageNumber, value: string | nil): StageNumber | nil {
-    const newValue = value == nil ? getNilPlaceholder() : value
-
-    const prevValueRaw = this.getTileAtStage(stage - 1)
-    const prevValue = prevValueRaw == nil ? getNilPlaceholder() : prevValueRaw
-
-    if (newValue != prevValue) {
-      this.values[stage] = newValue
-      this.trimDuplicatesAfter(stage, newValue)
+    if (value != this.getTileAtStage(stage - 1)) {
+      this.values[stage] = toDiffValue(value)
+      this.trimDuplicatesAfter(stage, value)
     } else {
       delete this.values[stage]
     }
@@ -54,10 +49,10 @@ class ProjectTileImpl implements ProjectTile {
     return nil
   }
 
-  private trimDuplicatesAfter(stage: StageNumber, value: string | NilPlaceholder): void {
+  private trimDuplicatesAfter(stage: StageNumber, value: string | nil): void {
     for (const [s, v] of pairs(this.values)) {
       if (s <= stage) continue
-      if (v == value) {
+      if (fromDiffValue(v) == value) {
         delete this.values[s]
       } else {
         break
@@ -83,7 +78,7 @@ class ProjectTileImpl implements ProjectTile {
         highest = stage
       }
     }
-    if (highest != nil && this.values[highest] == getNilPlaceholder()) {
+    if (highest != nil && isNilPlaceholder(this.values[highest])) {
       return highest
     }
     return nil

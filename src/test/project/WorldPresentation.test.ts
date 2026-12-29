@@ -273,10 +273,14 @@ describe("updateWorldEntities()", () => {
   })
 
   test("can insert modules", () => {
-    entity._asMut().setFirstValueDirectly({
-      name: "assembling-machine-3",
-      items: [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module-3")],
-    })
+    entity._asMut().setStagedData(
+      {
+        name: "assembling-machine-3",
+        items: [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module-3")],
+      },
+      nil,
+      nil,
+    )
 
     wp().updateWorldEntities(entity, 2)
     const luaEntity = expect(findMainEntity(2)).toBeAny().getValue()
@@ -286,11 +290,15 @@ describe("updateWorldEntities()", () => {
 
   test("can insert modules and item requests", () => {
     const mut = entity._asMut()
-    mut.setFirstValueDirectly({
-      name: "assembling-machine-3",
-      recipe: "iron-gear-wheel",
-      items: [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module-3")],
-    })
+    mut.setStagedData(
+      {
+        name: "assembling-machine-3",
+        recipe: "iron-gear-wheel",
+        items: [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module-3")],
+      },
+      nil,
+      nil,
+    )
     const plateInsertPlan = simpleInsertPlan(defines.inventory.crafter_input, "iron-plate", 0)
     mut.setUnstagedValue(2, {
       items: [plateInsertPlan],

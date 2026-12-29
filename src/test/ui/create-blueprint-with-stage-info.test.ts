@@ -13,7 +13,7 @@ import { Pos } from "../../lib/geometry"
 import { getPlayer } from "../../lib/test/misc"
 import { createProject, Project } from "../../project/Project"
 import { BpStagedInfoTags, createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
-import { getNilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 let player: LuaPlayer
 let project: Project
@@ -64,7 +64,7 @@ test("create blueprint of entity with stage diff and unstaged value", () => {
   })
   entity._asMut()._applyDiffAtStage(3, {
     name: "assembling-machine-2",
-    recipe: getNilPlaceholder(),
+    recipe: nilPlaceholder,
   })
   entity._asMut().setUnstagedValue(2, {
     _forTest: "foo",

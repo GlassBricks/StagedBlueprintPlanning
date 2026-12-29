@@ -10,7 +10,7 @@ import { DeleteRecord } from "../../../entity/undo-record"
 import { Pos } from "../../../lib/geometry"
 import { ProjectId } from "../../../project/Project"
 import { DeletionTagName, encodeDeletionTag, readDeletionTag } from "../../../project/undo/deletion-tags"
-import { getNilPlaceholder } from "../../../utils/diff-value"
+import { nilPlaceholder } from "../../../utils/diff-value"
 import { simpleInsertPlan } from "../../entity/entity-util"
 import { setupTestSurfaces } from "../Project-mock"
 
@@ -47,7 +47,7 @@ describe("encoding a deletion", () => {
     )
     entity.id = 7 as EntityId
     entity.setLastStage(5)
-    entity._applyDiffAtStage(3, { override_stack_size: getNilPlaceholder() })
+    entity._applyDiffAtStage(3, { override_stack_size: nilPlaceholder })
     entity._applyDiffAtStage(5, { name: "fast-inserter" })
     entity.setUnstagedValue(4, { items: [simpleInsertPlan(defines.inventory.chest, "coal", 1)] })
     entity.setExcludedFromBlueprints(2, true)
@@ -70,7 +70,7 @@ describe("encoding a deletion", () => {
     expect(result.record.entity).not.toBe(entity)
     expect(result.record.entity).toEqual(entity)
     const { stageDiffs } = result.record.entity as ProjectEntity<InserterEntity>
-    expect(stageDiffs?.[3]?.override_stack_size).toBe(getNilPlaceholder())
+    expect(stageDiffs?.[3]?.override_stack_size).toEqual(nilPlaceholder)
   })
 
   test("the entity gets the direction of the LuaEntity", () => {

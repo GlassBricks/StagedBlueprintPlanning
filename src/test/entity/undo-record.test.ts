@@ -14,7 +14,7 @@ import {
 } from "../../entity/ProjectEntity"
 import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { visitAll } from "../../lib"
-import { getNilPlaceholder, NilPlaceholder } from "../../utils/diff-value"
+import { isNilPlaceholder, nilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
   recipe?: string
@@ -25,14 +25,10 @@ interface TestEntity extends Entity {
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8]
 
-let nilPlaceholder: NilPlaceholder
 let content: MutableProjectContent
 let notifications: string[]
 let dataWhenNotified: string | nil
 
-before_all(() => {
-  nilPlaceholder = getNilPlaceholder()
-})
 before_each(() => {
   content = newProjectContent()
   notifications = []
@@ -67,8 +63,7 @@ function addEntity(
 ): ProjectEntity<TestEntity> {
   const entity = newProjectEntity<TestEntity>({ name, ...firstValue }, { x: 0, y: 0 }, 0, firstStage)
   entity.setLastStage(lastStage)
-  entity.setStageDiffsDirectly(stageDiffs)
-  entity.setStagePropertiesDirectly(stageProperties)
+  entity.setStagedData(entity.firstValue, stageDiffs, stageProperties)
   content.addEntity(entity)
   return entity
 }
@@ -89,7 +84,7 @@ function getStagedData(entity: ProjectEntity<TestEntity>): string {
 function getTables(obj: object): LuaSet<object> {
   const tables = new LuaSet<object>()
   visitAll(obj, (value) => {
-    if (value != nilPlaceholder && typeof value == "object") tables.add(value as object)
+    if (!isNilPlaceholder(value) && typeof value == "object") tables.add(value as object)
   })
   return tables
 }
@@ -178,8 +173,8 @@ describe("undoing a first stage move", () => {
         },
       })
       const fold = record.fold!
-      expect((fold.firstValue as TestEntity).filter).toBe(nilPlaceholder)
-      expect((fold.stageDiffs[5] as TestEntity).filter).toBe(nilPlaceholder)
+      expect((fold.firstValue as TestEntity).filter).toEqual(nilPlaceholder)
+      expect((fold.stageDiffs[5] as TestEntity).filter).toEqual(nilPlaceholder)
     })
 
     test("nothing edited: restores everything", () => {
@@ -327,7 +322,7 @@ describe("undoing a first stage move", () => {
     const before = getStagedData(car)
     const record = moveFirstStage(car, 5)
     expect(car.isExcludedFromBlueprints(5)).toBe(false)
-    expectUndone(record, car, ["changed from 2", "last stage was 5"])
+    expectUndone(record, car, ["changed from 2", "last stage was 5", "changed from 2"])
     expect(car.firstStage).toBe(2)
     expect(car.lastStage).toBe(2)
     expect(getStagedData(car)).toBe(before)
@@ -376,7 +371,7 @@ describe("undoing a last stage change", () => {
           stageProperties: { unstagedValue: { 5: { _forTest: [5] } }, excludedFromBlueprints: { 6: true } },
         },
       })
-      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toBe(nilPlaceholder)
+      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toEqual(nilPlaceholder)
     })
 
     test("nothing edited: restores everything", () => {

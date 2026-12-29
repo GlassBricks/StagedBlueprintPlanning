@@ -26,6 +26,7 @@ import type { FixturePart } from "./fixture-part"
 declare const storage: {
   migrationFixture?: MigrationFixture
   players: GlobalPlayerData
+  nilPlaceholder?: unknown
   worldListenerState: { accumulatedUndoActions?: unknown }
 }
 
@@ -132,7 +133,7 @@ describe("migrated save", () => {
     expect(entityNames).toEqual([[Prototypes.PreviewEntityPrefix + name], [name], [name]])
   })
 
-  testPart("stagedData", "redundant and out of range staged data is cleaned up", (project) => {
+  testPart("stagedData", "redundant and out of range staged data is removed", (project) => {
     const wp = project.worldPresentation
     const stages = [1, 2, 3, 4, 5, 6]
     const stagesWithHighlight = (entity: ProjectEntity, type: keyof HighlightTypes) =>
@@ -163,6 +164,24 @@ describe("migrated save", () => {
   testPart("filteredMove", "a move that is not in an undo item yet is dropped", (project) => {
     expect(findEntity(project, "iron-chest", Pos(0.5, 0.5)).firstStage).toBe(2)
     expect(storage.worldListenerState.accumulatedUndoActions).toBeNil()
+  })
+
+  testPart("nilValues", "nil in a stage diff, a tile and a blueprint setting is kept", (project) => {
+    const nilValue = { __nil: true }
+    const assembler = getAssembler(project)
+    expect(assembler.getValueAtStage(1)?.recipe).toBe("iron-gear-wheel")
+    expect(assembler.getValueAtStage(2)?.recipe).toBeNil()
+    expect((assembler.stageDiffs?.[2] as { recipe?: unknown }).recipe).toEqual(nilValue)
+
+    const tile = project.content.tiles.get(10, 0)!
+    expect(tile.getTileAtStage(1)).toBe("concrete")
+    expect(tile.getTileAtStage(2)).toBeNil()
+    expect(tile.values).toEqual({ 1: "concrete", 2: nilValue })
+
+    const icons = project.getAllStages().map((stage) => stage.getBlueprintSettingsView().icon1.get()?.name ?? "none")
+    expect(icons).toEqual(["iron-plate", "none", "iron-plate"])
+
+    expect(storage.nilPlaceholder).toBeNil()
   })
 
   testPart("player", "GUI elements are moved out of player data", () => {

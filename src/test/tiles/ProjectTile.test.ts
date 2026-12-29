@@ -5,7 +5,7 @@
 
 import expect from "tstl-expect"
 import { createProjectTile } from "../../tiles/ProjectTile"
-import { getNilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 describe("ProjectTile", () => {
   describe("getTileAtStage()", () => {
@@ -31,7 +31,7 @@ describe("ProjectTile", () => {
     test("returns nil when value is nilPlaceholder", () => {
       const tile = createProjectTile()
       tile.values[2] = "concrete"
-      tile.values[4] = getNilPlaceholder()
+      tile.values[4] = nilPlaceholder
       expect(tile.getTileAtStage(4)).toBeNil()
       expect(tile.getTileAtStage(5)).toBeNil()
     })
@@ -106,14 +106,14 @@ describe("ProjectTile", () => {
 
       tile.setTileAtStage(3, nil)
 
-      expect(tile.values[3]).toBe(getNilPlaceholder())
+      expect(tile.values[3]).toEqual(nilPlaceholder)
       expect(tile.getTileAtStage(3)).toBeNil()
     })
 
     test("removes nil entry when previous stage was already nil", () => {
       const tile = createProjectTile()
       tile.values[1] = "concrete"
-      tile.values[3] = getNilPlaceholder()
+      tile.values[3] = nilPlaceholder
 
       tile.setTileAtStage(5, nil)
 
@@ -154,7 +154,7 @@ describe("ProjectTile", () => {
     test("returns stage with nilPlaceholder", () => {
       const tile = createProjectTile()
       tile.values[2] = "concrete"
-      tile.values[5] = getNilPlaceholder()
+      tile.values[5] = nilPlaceholder
       expect(tile.getLastStage()).toBe(5)
     })
   })

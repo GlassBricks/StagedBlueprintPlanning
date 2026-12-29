@@ -2,28 +2,22 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { deepCompare, Events, Mutable, registerFunctions } from "../lib"
+import { deepCompare, registerFunctions } from "../lib"
+import { Migrations } from "../lib/migration"
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-declare const NilPlaceholder: unique symbol
+/** Stands for nil in a diff, where nil itself means no change. Checked by content, so it can be copied and exported. */
+export interface NilPlaceholder {
+  readonly __nil: true
+}
+export const nilPlaceholder: NilPlaceholder = { __nil: true }
 
-export type NilPlaceholder = typeof NilPlaceholder
-declare const storage: {
-  nilPlaceholder: NilPlaceholder
+export function isNilPlaceholder(value: unknown): value is NilPlaceholder {
+  return typeof value == "object" && (value as Partial<NilPlaceholder>).__nil == true
 }
-let nilPlaceholder: NilPlaceholder
-export function getNilPlaceholder(): NilPlaceholder {
-  return assert(nilPlaceholder)
-}
-Events.on_init(() => {
-  nilPlaceholder = storage.nilPlaceholder = {} as any
-})
-Events.on_load(() => {
-  nilPlaceholder = storage.nilPlaceholder
-})
+
 export type DiffValue<T> = T | NilPlaceholder
 export function fromDiffValue<T>(value: DiffValue<T>): T {
-  if (value == nilPlaceholder) return nil!
+  if (isNilPlaceholder(value)) return nil!
   return value
 }
 export function toDiffValue<T>(value: T): DiffValue<T> {
@@ -31,27 +25,25 @@ export function toDiffValue<T>(value: T): DiffValue<T> {
 }
 export function getResultValue<T>(defaultValue: T, overrideValue: DiffValue<T> | nil): T {
   if (overrideValue == nil) return defaultValue
-  if (overrideValue == nilPlaceholder) return nil!
+  if (isNilPlaceholder(overrideValue)) return nil!
   return overrideValue
 }
 registerFunctions("diff-value", {
   getActualValue: getResultValue,
 })
-/** `deepCompare` alone can't tell the nil placeholder from a real empty table. */
 export function isSameAsDiffValue<T>(value: T, diffValue: DiffValue<T>): boolean {
-  if (diffValue == nilPlaceholder) return value == nil
-  return deepCompare(value, diffValue)
-}
-/** Keeps the nil placeholder itself, as it is compared by identity. */
-export function deepCopyWithDiffValues<T>(value: T): T {
-  if (value == nilPlaceholder || typeof value != "object") return value
-  const result: Partial<Mutable<T>> = {}
-  for (const [k, v] of pairs(value)) {
-    result[k] = deepCopyWithDiffValues(v)
-  }
-  return result as T
+  return deepCompare(toDiffValue(value), diffValue)
 }
 export function getDiff<E>(before: E, after: E): DiffValue<E> | nil {
   if (deepCompare(before, after)) return nil
   return after == nil ? nilPlaceholder : after
 }
+
+declare const storage: {
+  nilPlaceholder?: { __nil?: true }
+}
+// All older references share this table. Early, as other migrations read diffs.
+Migrations.early($CURRENT_VERSION, () => {
+  if (storage.nilPlaceholder) storage.nilPlaceholder.__nil = true
+  delete storage.nilPlaceholder
+})

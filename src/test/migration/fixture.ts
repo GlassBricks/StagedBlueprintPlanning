@@ -27,18 +27,28 @@ export interface MigrationFixture {
 interface FixtureEntity {
   isNewRollingStock?: true
   isSettingsRemnant?: true
-  stageDiffs?: Record<number, unknown>
+  stageDiffs?: Record<number, { recipe?: unknown }>
+}
+
+interface FixtureProperty {
+  get(): unknown
+  set(value: unknown): void
 }
 
 interface FixtureStage {
   getSurface(): LuaSurface
   getSettings(): {
-    blueprintOverrideSettings: { appendStageNumbersToIcons: { set(value: boolean): void } }
+    blueprintOverrideSettings: { appendStageNumbersToIcons: FixtureProperty; icon1: FixtureProperty }
   }
+  getBlueprintSettingsView(): { icon1: FixtureProperty }
 }
 
 interface FixtureProject {
-  content: { allEntities(): ReadonlyLuaSet<FixtureEntity> }
+  settings: { defaultBlueprintSettings: { icon1: FixtureProperty } }
+  content: {
+    allEntities(): ReadonlyLuaSet<FixtureEntity>
+    tiles: { get(x: number, y: number): { values: Record<number, unknown> } | nil }
+  }
   getStage(stage: number): FixtureStage | nil
   getAllStages(): readonly FixtureStage[]
 }
@@ -50,6 +60,7 @@ interface FixturePlayerData {
 declare const storage: {
   migrationFixture?: MigrationFixture
   players: Record<PlayerIndex, FixturePlayerData>
+  nilPlaceholder?: object
   worldListenerState: { accumulatedUndoActions?: unknown[] }
 }
 
@@ -81,7 +92,7 @@ function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   )
 }
 
-function setAssemblerRecipe(player: LuaPlayer, surface: LuaSurface, position: MapPosition, recipe: string): void {
+function setAssemblerRecipe(player: LuaPlayer, surface: LuaSurface, position: MapPosition, recipe: string | nil): void {
   const entity = surface.find_entity("assembling-machine-1", position)!
   entity.set_recipe(recipe)
   Events.raiseFakeEventNamed("on_gui_closed", {
@@ -200,6 +211,31 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity: chest, player_index: player.index })
     player.cursor_stack!.clear()
     if (storage.worldListenerState.accumulatedUndoActions?.length != 1) error("Expected 1 accumulated undo action")
+  },
+
+  /** In a stage diff, a tile, and a blueprint setting. */
+  nilValues(player) {
+    const project = createProject("nilValues", 3)
+    const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
+
+    const position = { x: 0.5, y: 0.5 }
+    build(surface1, { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
+    setAssemblerRecipe(player, surface2, position, nil)
+
+    surface1.set_tiles([{ name: "concrete", position: { x: 10, y: 0 } }], nil, nil, nil, true)
+    surface2.set_tiles([{ name: "lab-dark-1", position: { x: 10, y: 0 } }], nil, nil, nil, true)
+
+    const stage2 = project.getStage(2)!
+    project.settings.defaultBlueprintSettings.icon1.set({ type: "item", name: "iron-plate" })
+    stage2.getBlueprintSettingsView().icon1.set(nil)
+
+    const { nilPlaceholder } = storage
+    function checkIsNilPlaceholder(where: string, value: unknown) {
+      if (!nilPlaceholder || value != nilPlaceholder) error(`Expected the nil placeholder in the ${where}`)
+    }
+    checkIsNilPlaceholder("stage diff", getEntities(project)[0].stageDiffs?.[2]?.recipe)
+    checkIsNilPlaceholder("tile", project.content.tiles.get(10, 0)?.values[2])
+    checkIsNilPlaceholder("blueprint setting", stage2.getSettings().blueprintOverrideSettings.icon1.get())
   },
 
   player(player) {

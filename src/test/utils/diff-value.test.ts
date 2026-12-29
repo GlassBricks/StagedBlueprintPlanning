@@ -4,23 +4,25 @@
 
 import expect from "tstl-expect"
 import {
-  deepCopyWithDiffValues,
   fromDiffValue,
   getDiff,
-  getNilPlaceholder,
   getResultValue,
+  isNilPlaceholder,
   isSameAsDiffValue,
-  NilPlaceholder,
+  nilPlaceholder,
   toDiffValue,
 } from "../../utils/diff-value"
 
-let nilPlaceholder: NilPlaceholder
-before_all(() => {
-  nilPlaceholder = getNilPlaceholder()
+test("isNilPlaceholder", () => {
+  expect(isNilPlaceholder(nilPlaceholder)).toBe(true)
+  expect(isNilPlaceholder({ __nil: true })).toBe(true)
+  for (const value of [{}, { a: 1 }, "__nil", 1, true]) expect(isNilPlaceholder(value)).toBe(false)
+  expect(isNilPlaceholder(nil)).toBe(false)
 })
+
 test("toDiffValue", () => {
   expect(toDiffValue(1)).toBe(1)
-  expect(toDiffValue(nil)).toBe(nilPlaceholder)
+  expect(toDiffValue(nil)).toEqual(nilPlaceholder)
 })
 
 test("fromDiffValue", () => {
@@ -37,7 +39,7 @@ test("getResultValue", () => {
 test("getDiff", () => {
   expect(getDiff(1, 2)).toBe(2)
   expect(getDiff(1, 1)).toBe(nil)
-  expect(getDiff(1, nil)).toBe(nilPlaceholder)
+  expect(getDiff(1, nil)).toEqual(nilPlaceholder)
 })
 
 test("isSameAsDiffValue", () => {
@@ -47,14 +49,4 @@ test("isSameAsDiffValue", () => {
   expect(isSameAsDiffValue<object>({}, nilPlaceholder)).toBe(false)
   expect(isSameAsDiffValue<object>({}, {})).toBe(true)
   expect(isSameAsDiffValue<object | nil>(nil, {})).toBe(false)
-})
-
-test("deepCopyWithDiffValues", () => {
-  const original = { a: { b: [1, 2] }, removed: nilPlaceholder }
-  const copy = deepCopyWithDiffValues(original)
-  expect(copy).toEqual(original)
-  expect(copy).not.toBe(original)
-  expect(copy.a.b).not.toBe(original.a.b)
-  expect(copy.removed).toBe(nilPlaceholder)
-  expect(deepCopyWithDiffValues(nil)).toBeNil()
 })

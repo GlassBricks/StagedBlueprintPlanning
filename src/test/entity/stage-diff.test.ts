@@ -5,7 +5,7 @@
 
 import expect from "tstl-expect"
 import { applyDiffToEntity, getEntityDiff } from "../../entity/stage-diff"
-import { getNilPlaceholder } from "../../utils/diff-value"
+import { nilPlaceholder } from "../../utils/diff-value"
 
 const entity1 = {
   name: "1",
@@ -25,7 +25,7 @@ test("returns diff with only changed and removed properties", () => {
   expect(diff).toEqual({
     name: "2",
     changedProp: { x: 2, y: 2 },
-    setToNil: getNilPlaceholder(),
+    setToNil: nilPlaceholder,
   })
 })
 test("applies diff to entity correctly", () => {

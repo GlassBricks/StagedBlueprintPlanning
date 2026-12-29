@@ -5,17 +5,18 @@
 import { ReadonlyMap2D } from "../entity/map2d"
 import { MutableProjectContent } from "../entity/ProjectContent"
 import { StageNumber } from "../entity/ProjectEntity"
-import { PRecord, PRRecord } from "../lib"
+import { PRecord, PRRecord, shallowCopy } from "../lib"
 import { createProjectTile, ProjectTile } from "../tiles/ProjectTile"
-import { getNilPlaceholder } from "../utils/diff-value"
+import { isNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
 
-const noTileMarker = "__nil"
+/** Stood for the nil placeholder in tiles and blueprint settings, in exports from before 2.16.2. */
+export const oldNilMarker = "__nil"
 
 // JSON turns the keys of sparse tables into strings
 type NumberKey = number | `${number}`
 
-/** Tile name by stage, or "__nil" where the tile is removed. */
-export type TileExport = PRRecord<NumberKey, string>
+/** Tile name by stage. */
+export type TileExport = PRRecord<NumberKey, string | NilPlaceholder>
 /** Indexed by x, then y. */
 export type TilesExport = PRRecord<NumberKey, PRRecord<NumberKey, TileExport>>
 
@@ -24,17 +25,9 @@ export function serializeTiles(tiles: ReadonlyMap2D<ProjectTile>): TilesExport {
   for (const [x, row] of pairs(tiles.asRecord())) {
     const rowExport: PRecord<number, TileExport> = {}
     for (const [y, tile] of pairs(row)) {
-      rowExport[y] = serializeTile(tile)
+      rowExport[y] = shallowCopy(tile.values)
     }
     result[x] = rowExport
-  }
-  return result
-}
-
-function serializeTile(tile: ProjectTile): TileExport {
-  const result: PRecord<StageNumber, string> = {}
-  for (const [stage, value] of pairs(tile.values)) {
-    result[stage] = value == getNilPlaceholder() ? noTileMarker : value
   }
   return result
 }
@@ -58,7 +51,7 @@ export function deserializeTiles(content: MutableProjectContent, tiles: TilesExp
 
 function deserializeTile(tileExport: TileExport, unknownNames: LuaSet<string>): ProjectTile {
   // number keys iterate in ascending order, string keys might not
-  const nameByStage: PRecord<StageNumber, string> = {}
+  const nameByStage: PRecord<StageNumber, string | NilPlaceholder> = {}
   for (const [stageKey, name] of pairs(tileExport)) {
     const stage = tonumber(stageKey)
     if (stage != nil) nameByStage[stage] = name
@@ -66,7 +59,7 @@ function deserializeTile(tileExport: TileExport, unknownNames: LuaSet<string>): 
 
   const tile = createProjectTile()
   for (const [stage, name] of pairs(nameByStage)) {
-    if (name == noTileMarker) {
+    if (isNilPlaceholder(name) || name == oldNilMarker) {
       tile.setTileAtStage(stage, nil)
     } else if (name in prototypes.tile) {
       tile.setTileAtStage(stage, name)
