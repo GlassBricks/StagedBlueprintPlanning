@@ -15,16 +15,18 @@ This replaces the patch-based design. What was dropped, and when to look at it a
 Facts come from `02-research-content-and-undo.md`, cited as "finding N". Terms are in
 `agent-docs/glossary.md` and `glossary.md` beside this file.
 
-Three parts, built in this order. Each can ship alone, and part 3 can be postponed.
+The design in three points:
 
-1. **Entity ids and deletion tags replace settings remnants.** A settings remnant is what the mod keeps today
-   when an entity with stage diffs is deleted. In its place, a delete stores the entity's staged data in a tag
-   on Factorio's own undo action. This part also adds what tags need: delete records, `content.undo` for them,
-   and the epoch.
-2. **Content methods enforce the content rules, and the undoable ones return an undo record.** The
-   hand-written undo handlers go away.
-3. **The world is updated once per transaction.** Content changes and marks gather, and one flush applies
-   them.
+- **Entity ids and deletion tags replace settings remnants.** A settings remnant is what the mod keeps today
+  when an entity with stage diffs is deleted. In its place, a delete stores the entity's staged data in a tag
+  on Factorio's own undo action.
+- **Content methods enforce the content rules, and the undoable ones return an undo record.** The
+  hand-written undo handlers go away.
+- **The world is updated once per transaction.** Content changes and marks gather, and one flush applies
+  them.
+
+This file describes the finished design. The build order, migrations and temporary code are in
+[`04-structure-outline-content-change-records.md`](04-structure-outline-content-change-records.md).
 
 ## System Design
 
@@ -285,6 +287,7 @@ Tiles and whole-stage operations (rebuild, disable, enable) keep their direct ca
 | Undo a stage move | "moved back to stage N", `>>` or `<<` | silent |
 | Delete button in the entity GUI; exclude from blueprints | no undo | undoable |
 | Settings remnants in existing saves | kept | deleted by the migration |
+| Mod undo items from before the update | still work | do nothing |
 
 ## Program Design
 
@@ -299,7 +302,7 @@ ProjectActions
   content.setEntityFirstStage, setEntityLastStage,
           setEntityExcludedFromBlueprints, deleteEntity         return a record
   content.undo(record)                                          false if refused
-  transactions.adopt, markDirty, markForRebuild, markMissing    (part 3)
+  transactions.adopt, markDirty, markForRebuild, markMissing
 ProjectContent ──observer──► ProjectTransactions ──onFlush──► WorldPresentation
 ```
 
@@ -313,8 +316,8 @@ ProjectContent ──observer──► ProjectTransactions ──onFlush──�
  ├── ProjectEntity.ts            + id; stage moves hand back what they fold or drop
  └── StagedValue.ts              same
  src/project/
-+├── ProjectTransactions.ts      ContentObserver; gathers, flushes          (part 3)
- ├── WorldPresentation.ts        implements WorldUpdater                     (part 3)
++├── ProjectTransactions.ts      ContentObserver; gathers, flushes
+ ├── WorldPresentation.ts        implements WorldUpdater
 +├── undo/
 +│   ├── mod-items.ts            pushModItem, takeModItem: the ghost and ring from actions/undo.ts
 +│   └── deletion-tags.ts        tagDeletion, attachDeletionTags, readDeletionTag
@@ -465,9 +468,6 @@ onEntityRestored(luaEntity, stage, record):
   return true
 ```
 
-Before part 3 there is no transaction, and adding an entity builds its world entities at once. Until then
-`onEntityRestored` adopts the `LuaEntity` first, and forgets the association if `undo` refuses.
-
 ### Handlers collect records and hand them on
 
 ```ts
@@ -508,8 +508,7 @@ export function readDeletionTag(
 ```
 
 - `collectRecords` replaces the same loop in four handlers of `selection-tools.ts`, and the exclude tool uses it
-  too. From part 3 the handler
-  also opens a transaction around it.
+  too. The handler opens a transaction around it.
 - The filtered stage-move tool spans events. It keeps collecting in `EventHandlerState`, as
   `accumulatedUndoActions` does today.
 - The three callers of `onEntityDeleted` (`build-events.ts:163`, `blueprint-paste.ts:53`, `shared-state.ts:90`)
@@ -660,21 +659,11 @@ PA is `src/project/actions/ProjectActions.ts`, and UG is `src/project/actions/un
 | `deleteEntityAtStage` | PA:513, 822 | `markMissing` |
 | `updateTiles`, `rebuildStage` | `tile-actions.ts`, PA:974 | unchanged |
 
-- PA:844 goes away with settings remnants in part 1.
+- PA:844 goes away with settings remnants.
 - A paste whose stage move is refused adopts at PA:259 and never refreshes today. `adopt` fixes that when the
   association changed. When it did not, the action calls `markDirty`.
 - The reads after a write at PA:153 and PA:421 need the `flush()` described in System Design. Those at UG:150
   and 153 move into `onFlush`.
-
-### Migrations
-
-See `agent-docs/Migrations.md`.
-
-| Part | Change |
-| ---- | ------ |
-| 1 | Delete settings remnants and their world objects. Give every entity an id; set `byId`, `nextEntityId` and `epoch`. Clear `undoEntries`, which may hold remnants |
-| 2 | Clean up every entity's staged data. Clear `undoEntries`, whose shape changes. Old ghosts find no entry and are ignored, as today |
-| 3 | Create each project's `ProjectTransactions`, make it the content's observer, give it to `ProjectActions`. Remove `batchDepth` |
 
 ### Tests
 
@@ -697,10 +686,7 @@ Tests press undo for real with `player.undo_redo_stack.undo()` and `redo()`, new
 
 - A test helper declares both methods until typed-factorio has them, and asserts what they return. A false
   return means nothing was applied, which a test would otherwise miss.
-- `_simulateUndo` goes away. It skips the ghost, the ring lookup from `on_built_entity` and the player's stack. Its
-  callers in `src/test/` move to the helper as the first step of part 1, before any behaviour changes, so they
-  check the old undo path too. `migration.test.ts` and `undo.test.ts` pass an explicit ring index, so they need
-  the right item on top of the stack instead.
+- `_simulateUndo` goes away. It skips the ghost, the ring lookup from `on_built_entity` and the player's stack.
 - Only the tests need 2.1.28. The mod never calls `undo()`, so `base >= 2.1.0` stays.
 
 ## Patterns to Follow
