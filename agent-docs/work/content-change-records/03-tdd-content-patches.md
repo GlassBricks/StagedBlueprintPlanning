@@ -166,7 +166,8 @@ Every build handler first checks for an echo that carries mod data:
 ```text
 tryHandleEcho(luaEntity, tags, player):
   a mod item's ghost   -> actions.onGestureUndone(records, player)
-  a bp100Deleted tag   -> actions.onEntityRestored(luaEntity, stage, record)
+  a bp100Deleted tag   -> let a held delete through, as it can be in the way
+                          actions.onEntityRestored(luaEntity, stage, record)
   otherwise            -> false: an ordinary build
 ```
 
@@ -213,8 +214,9 @@ in a later event:
 | Redo of a mine: `script_raised_destroy`, no player | `on_redo_applied` | that event | undo stack, top item |
 | Robot, space platform, another mod | whichever connected player has a matching action | end of tick | usually no action matches, and staged data is lost |
 
-- Matching uses action type, surface, position, direction and entity name, not action indexes (finding 6). Two
-  crossing rails differ only in direction (finding 15).
+- Matching uses action type, surface, position and entity name, not action indexes (finding 6). It also uses the
+  direction for types in `allowOverlapDifferentDirection`: two crossing rails differ only in direction (finding 15).
+  For other types it can't, because a turret's action has no direction whichever way it faces.
 - Undoing an upgrade by building over writes no tag, because it deletes nothing: see
   [the held delete](#a-script-destroy-waits-for-a-matching-build-as-a-mine-does).
 - `onEntityRestored` returns false when the tag's epoch is old, the position is taken, or the stage is not the
@@ -533,29 +535,22 @@ interface DeletedEntityTag {
   readonly wires: readonly SavedWire[]
 }
 // in storage
-untaggedDeletions?: {
-  surface: SurfaceIndex
-  position: Position
-  direction: defines.direction
-  name: string
-  player: PlayerIndex | nil
-  tag: DeletedEntityTag
-}[]
+/** By "surface:x:y:name:direction". The direction is empty unless allowOverlapDifferentDirection has the type. */
+untaggedDeletions?: LuaMap<string, { player: PlayerIndex | nil; tag: DeletedEntityTag }>
 ```
 
 ```text
 tagDeletion(project, player, record):
   if record == nil or record.entity is movable: return
   tag = { version, project, epoch, id, info: the entity in export form, wires: record.wires }
-  append { surface of its first stage, position, direction, firstValue.name, player, tag } to untaggedDeletions
+  untaggedDeletions[key of surface of its first stage, position, firstValue.name, direction] = { player, tag }
   if it was empty: schedule endOfTick
 
-attach(player, stack, deletions, depth):
-  wanted = deletions keyed by "surface:x:y:direction:name"
+attach(player, stack, wanted, depth):            -- wanted: untaggedDeletions
   -- an action has no direction when it is north
   for each of the top `depth` items, newest first:
     for each removed-entity action that is valid and has no bp100Deleted tag:
-      if its key is in wanted: set the tag; remove the key
+      if its key is in wanted: set the tag; remove the key, so no older action gets it
     stop when wanted is empty
 
 on_undo_applied:  attach(player, redo, all, depth 1)

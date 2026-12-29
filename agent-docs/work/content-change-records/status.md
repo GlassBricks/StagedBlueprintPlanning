@@ -25,14 +25,25 @@
 - A held delete has no `LuaEntity`, and the content finds vehicles only by unit number. So it does nothing for a
   vehicle, which is deleted through `on_object_destroyed` by the next tick, as the outline's phase 4 expects.
 
+## Phase 4
+
+Automated checks pass; the manual checks are pending.
+
+- Tags match on direction only for types that can overlap in different directions. A turret's undo action has no
+  direction, so matching on it would lose the staged data of a turret that does not face north.
+- `untaggedDeletions` is a map by match key. An entry is removed once attached, so an older action can't get its tag.
+- No migration: `untaggedDeletions` and the held delete's `player` are optional and last about a tick.
+- If a restored entity gets a new id, a wire between two of its own connectors now stays on it.
+- Robots mining a planner selection: staged data comes back only if that undo item is still among the player's newest
+  5 when the entity is mined.
+- Tests have one player, so tags with several connected players are not tested.
+
 ## Follow-ups
 
-- Until 4d: if another mod destroys an entity by script, and a wired neighbour is mined later in the same tick, the
-  neighbour could become a settings remnant, because the first entity is still in the content. Found by reading the
-  code; not tested.
-
-- For phase 4: if a restored entity gets a new id because its old one is in use, a wire between two of its own
-  connectors would look up the old id and attach to the other entity.
+- **Not decided:** outside the editor, undoing a mine leaves a tagged ghost. A blueprint copied from that ghost probably
+  keeps the tag, so pasting it at the entity's first stage would restore the staged data at another position. Saving
+  the position in the tag and checking it would prevent this. Not tested. Upgrading the ghost before it is revived
+  would probably be reverted in the same way.
 - `src/test/project/event-handlers/selection-tools.test.ts`: "force delete custom input", "force delete" and
   "staged cut" set their `onEntityForceDeleteUsed` stub after raising the event, so they rely on a stub from an earlier
   test. The first two fail when run alone; "staged cut" was not tried alone. Moving the stub above the event should

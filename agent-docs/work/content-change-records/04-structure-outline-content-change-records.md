@@ -193,10 +193,10 @@ The largest phase. Settings remnants protect entities with stage diffs until **4
 
 ### Commits
 
-- [ ] **4a** Encode and decode `DeletedEntityTag` (unused)
-- [ ] **4b** Tag deletions, by every route (written, not read)
-- [ ] **4c** Read the tag: id and wires come back
-- [ ] **4d** Stop making settings remnants: staged data comes back too
+- [x] **4a** Encode and decode `DeletedEntityTag` (unused)
+- [x] **4b** Tag deletions, by every route (written, not read)
+- [x] **4c** Read the tag: id and wires come back
+- [x] **4d** Stop making settings remnants: staged data comes back too
 
 ### Change Outline
 
@@ -247,7 +247,7 @@ one set it up with `content.makeEntitySettingsRemnant` until 5b.
 
 #### Automated Verification
 
-- [ ] `bun run test`
+- [x] `bun run test`
 
 #### Manual Verification
 
@@ -531,7 +531,7 @@ TDD: [every call site and what it becomes](03-tdd-content-patches.md#each-direct
 +    saveWireConnections(...)
 ```
 
-- 11a removes the temporary order in `onEntityRestored` from phase 4.
+- 11a removes the temporary order in `onEntityRestored` from phase 4, with `WorldPresenter.forgetWorldEntity`.
 - 11b: a dirty underground belt whose world type is wrong is flipped first, as `resetUnderground` does today. The
   pair and neighbour refreshes stay direct until phase 12.
 - 11c: a stage has one mark, and rebuild > missing > dirty.
