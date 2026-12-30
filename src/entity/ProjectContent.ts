@@ -763,6 +763,7 @@ export function _assertCorrect(content: ProjectContent): void {
   assume<ProjectContentImpl>(content)
   for (const [id, entity] of content.byId) {
     assert(entity.id == id)
+    assert(!entity.lastStage || entity.firstStage <= entity.lastStage, "The last stage is before the first stage")
     assert(!normalizeStagedData(entity._asMut()), "The staged data was not normalized")
     const points = entity.wireConnections
     if (points) {

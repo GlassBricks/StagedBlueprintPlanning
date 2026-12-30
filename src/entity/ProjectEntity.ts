@@ -586,8 +586,8 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
   }
 
-  protected override updateStageRanges(stageNumber: StageNumber, stageToMerge: StageNumber): void {
-    super.updateStageRanges(stageNumber, stageToMerge)
+  protected override updateStageRanges(stageToRemove: StageNumber): void {
+    super.updateStageRanges(stageToRemove)
     if (this.isPersistent()) {
       this.firstStage = 1
     }

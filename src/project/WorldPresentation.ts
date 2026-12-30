@@ -435,11 +435,10 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     marks?: ReadonlyLuaMap<StageNumber, StageMark>,
   ): boolean {
     assert(startStage >= 1)
-    const { firstStage, lastStage, direction } = entity
+    const { firstStage, direction } = entity
     const previewDirection = entity.getPreviewDirection()
 
     if (startStage == firstStage) startStage = 1
-    if (lastStage && lastStage > endStage) endStage = lastStage
 
     let lastEntityName: string | nil = nil
     let lastPreviewName: string

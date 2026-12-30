@@ -240,17 +240,17 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
   /**
    * Updates firstStage and lastStage after stage deletion.
    */
-  protected updateStageRanges(stageNumber: StageNumber, stageToMerge: StageNumber): void {
-    if (this.firstStage >= stageToMerge) this.firstStage--
+  protected updateStageRanges(stageToRemove: StageNumber): void {
+    if (this.firstStage >= stageToRemove) this.firstStage--
     if (this.oneStageOnly()) {
       this.lastStage = this.firstStage
-    } else if (this.lastStage && this.lastStage >= stageNumber) this.lastStage--
+    } else if (this.lastStage && this.lastStage >= stageToRemove) this.lastStage--
   }
 
   mergeStage(stageNumber: StageNumber): void {
     const stageToMerge = stageNumber == 1 ? 2 : stageNumber
     this.mergeStageDiffWithBelow(stageToMerge)
-    this.updateStageRanges(stageNumber, stageToMerge)
+    this.updateStageRanges(stageToMerge)
     this.shiftKeysDown(stageNumber)
     this.normalize()
   }
@@ -258,7 +258,7 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
   /** Discards a stage without merging its contents. Returns true if anything in the other stages changed. */
   discardStage(stageNumber: StageNumber): boolean {
     const hadStageDiff = this.hasStageDiff(stageNumber)
-    this.updateStageRanges(stageNumber, stageNumber)
+    this.updateStageRanges(stageNumber)
     this.shiftKeysDown(stageNumber)
     const normalized = this.normalize()
     return hadStageDiff || normalized

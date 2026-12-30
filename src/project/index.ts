@@ -418,6 +418,18 @@ Migrations.to($CURRENT_VERSION, () => {
 
 // After the migration above: refreshing a settings remnant would build it again.
 Migrations.to($CURRENT_VERSION, () => {
+  // Merging stage 1 left entities that were only in stage 1 like this.
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) {
+      const { firstStage, lastStage } = entity
+      if (!lastStage || lastStage >= firstStage) continue
+      entity._asMut().setLastStage(firstStage)
+      project.worldPresentation.refreshAllEntities(entity)
+    }
+  }
+})
+
+Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
       if (!project.content.hasEntity(entity)) continue

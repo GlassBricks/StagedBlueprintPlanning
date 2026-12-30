@@ -25,6 +25,9 @@ export interface MigrationFixture {
 }
 
 interface FixtureEntity {
+  firstStage: number
+  lastStage?: number
+  firstValue: { stock_connections?: unknown }
   isNewRollingStock?: true
   isSettingsRemnant?: true
   stageDiffs?: Record<number, { recipe?: unknown }>
@@ -50,6 +53,7 @@ interface FixtureProject {
     tiles: { get(x: number, y: number): { values: Record<number, unknown> } | nil }
   }
   getStage(stage: number): FixtureStage | nil
+  mergeStage(stage: number): void
   getAllStages(): readonly FixtureStage[]
 }
 
@@ -200,6 +204,46 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     if (!getEntities(project).some(({ stageDiffs }) => stageDiffs && table_size(stageDiffs) == 4)) {
       error("Expected the pasted entity to have 4 stage diffs")
     }
+  },
+
+  trainCouplings() {
+    const project = createProject("trainCouplings", 2)
+    const surface = project.getStage(1)!.getSurface()
+    for (const y of $range(-13, 13, 2)) {
+      build(surface, { name: "straight-rail", position: { x: 1, y } })
+    }
+    const y = [-7, 0, 7]
+    y.forEach((y) => build(surface, { name: "cargo-wagon", position: { x: 1, y } }))
+    // Saves the couplings, which do not exist yet when each wagon is built.
+    for (const entity of surface.find_entities_filtered({ name: "cargo-wagon" })) {
+      Events.raiseFakeEventNamed("on_gui_closed", { player_index: 1, entity, gui_type: defines.gui_type.entity })
+    }
+    const numCoupled = getEntities(project).filter((entity) => entity.firstValue.stock_connections).length
+    if (numCoupled != y.length) error(`Expected ${y.length} saved train couplings, got ${numCoupled}`)
+  },
+
+  mergedStage(player) {
+    const project = createProject("mergedStage", 3)
+    const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
+    const chest = { name: "iron-chest", position: { x: 0.5, y: 0.5 } }
+    build(surface1, chest)
+    useSelectionTool(player, "bp100_stage-deconstruct-tool", surface2.find_entity(chest.name, chest.position)!)
+    project.mergeStage(1)
+    const [{ firstStage, lastStage }] = getEntities(project)
+    if (lastStage != firstStage - 1) error(`Expected the last stage to be before the first, got ${lastStage}`)
+  },
+
+  /** In the stages after the last one. */
+  leftoverHighlights(player) {
+    const project = createProject("leftoverHighlights", 4)
+    const surfaces = project.getAllStages().map((stage) => stage.getSurface())
+    const position = { x: 0.5, y: 0.5 }
+    build(surfaces[0], { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
+    setAssemblerRecipe(player, surfaces[1], position, "copper-cable")
+    setAssemblerRecipe(player, surfaces[3], position, "iron-stick")
+    const lastEntity = surfaces[3].find_entity("assembling-machine-1", position)!
+    useSelectionTool(player, "bp100_stage-deconstruct-tool", lastEntity)
+    if (surfaces[3].find_entities_filtered({ type: "highlight-box" }).length != 1) error("Expected a leftover highlight")
   },
 
   /** A move that is not in an undo item yet, as the event for the selected area is missing. */

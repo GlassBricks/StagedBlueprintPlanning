@@ -785,6 +785,21 @@ describe("insert/deleting stages", () => {
     expect(entity.getValueAtStage(1)).toEqual(value)
   })
 
+  test.each([
+    [1, 1, 1],
+    [1, 2, 1],
+    [1, 3, 2],
+    [2, 2, 1],
+    [2, 1, 1],
+    [3, 2, 2],
+  ])("merging stage %d of an entity with last stage %d makes its last stage %d", (stage, lastStage, expected) => {
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter" }, Pos(0, 0), 0, 1)
+    entity.setLastStage(lastStage)
+    entity.mergeStage(stage)
+    expect(entity.firstStage).toBe(1)
+    expect(entity.lastStage).toBe(expected)
+  })
+
   test("delete stage 1 sets stage 1 properties to stage 2 properties", () => {
     const entity = newProjectEntity<InserterEntity>(
       {

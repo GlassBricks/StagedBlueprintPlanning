@@ -58,6 +58,23 @@ test("rebuildStage", () => {
   }
 })
 
+test("merging stage 1 keeps an entity that is only in stage 1", () => {
+  const entity = ctx.buildEntity(1)
+  ctx.project.content.setEntityLastStage(entity, 1)
+  ctx.project.mergeStage(1)
+  expect(entity.lastStage).toBe(1)
+  ctx.assertEntityCorrect(entity, false)
+})
+
+test("refreshing one stage does not change later stages", () => {
+  const entity = ctx.buildEntity(1)
+  ctx.project.content.setEntityLastStage(entity, 4)
+  const laterEntity = ctx.wp.getWorldEntity(entity, 3)!
+  laterEntity.inserter_stack_size_override = 3
+  ctx.wp.refreshEntity(entity, 2)
+  expect(laterEntity.inserter_stack_size_override).toBe(3)
+})
+
 test("can update an infinity accumulator", () => {
   const entity = ctx.buildEntity(1, { name: "ee-infinity-accumulator-primary-input", position: pos })
   expect(ctx.wp.getWorldOrPreviewEntity(entity, 2)?.name).toEqual("ee-infinity-accumulator-primary-input")
