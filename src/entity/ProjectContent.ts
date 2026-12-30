@@ -453,16 +453,23 @@ class ProjectContentImpl implements MutableProjectContent {
     return true
   }
 
-  /** Matches as when building: a different direction only fits in the same position for some entity types. */
   private isPositionTaken(entity: ProjectEntity): boolean {
     const { firstStage, lastStage } = entity
+    const existing = this.findFirstAtSamePosition(entity, firstStage)
+    return existing != nil && (lastStage == nil || existing.firstStage <= lastStage)
+  }
+
+  /**
+   * Of the entities that are at `stage` or later, finds the one that starts earliest. Can be the entity itself.
+   *
+   * Matches as when building: a different direction only fits in the same position for some entity types.
+   */
+  private findFirstAtSamePosition(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
     const type = entity.getType()
     const allowsDifferentDirection = type != nil && allowOverlapDifferentDirection.has(type)
-    // Of the entities still present at firstStage, this finds the one that starts earliest.
-    const existing = allowsDifferentDirection
-      ? this.findCompatibleWithExistingEntity(entity, firstStage)
-      : this.findCompatibleEntity(entity.firstValue.name, entity.position, nil, firstStage)
-    return existing != nil && (lastStage == nil || existing.firstStage <= lastStage)
+    return allowsDifferentDirection
+      ? this.findCompatibleWithExistingEntity(entity, stage)
+      : this.findCompatibleEntity(entity.firstValue.name, entity.position, nil, stage)
   }
 
   setTile(position: Position, tile: ProjectTile): void {
@@ -619,7 +626,7 @@ class ProjectContentImpl implements MutableProjectContent {
   /** Whether another entity is in the stages from `newFirstStage` up to this entity. */
   private hasEntityBelow(entity: ProjectEntity, newFirstStage: StageNumber): boolean {
     if (newFirstStage >= entity.firstStage) return false
-    const found = this.findCompatibleWithExistingEntity(entity, newFirstStage)
+    const found = this.findFirstAtSamePosition(entity, newFirstStage)
     return found != nil && found != entity
   }
 
@@ -627,7 +634,7 @@ class ProjectContentImpl implements MutableProjectContent {
   private hasEntityAbove(entity: ProjectEntity, newLastStage: StageNumber | nil): boolean {
     const { lastStage } = entity
     if (lastStage == nil || (newLastStage != nil && newLastStage < lastStage)) return false
-    const found = this.findCompatibleWithExistingEntity(entity, lastStage + 1)
+    const found = this.findFirstAtSamePosition(entity, lastStage + 1)
     return found != nil && (newLastStage == nil || found.firstStage <= newLastStage)
   }
 

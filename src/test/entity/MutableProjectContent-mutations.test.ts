@@ -212,6 +212,13 @@ describe("MutableProjectContent mutations", () => {
       expect(entity.lastStage).toBe(4)
     })
 
+    test("an entity that faces another way is in the way", () => {
+      const entity = addEntity("inserter", 1, 2, defines.direction.north)
+      const later = addEntity("inserter", 4, nil, defines.direction.east)
+      expectFirstStageNotMoved(later, 2, StageMoveResult.IntersectsAnotherEntity)
+      expectLastStageNotMoved(entity, nil, StageMoveResult.IntersectsAnotherEntity)
+    })
+
     test("a crossing rail is not in the way", () => {
       const rail = addEntity("straight-rail", 1, 2, defines.direction.north)
       const crossing = addEntity("straight-rail", 3, nil, defines.direction.east)
