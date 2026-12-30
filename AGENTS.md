@@ -20,23 +20,22 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 
 ## Code Style
 
-- No property accessors (`get foo()`; use methods instead).
-- Never cast to `any`, `Record<..., unknown>`, or similar in new code. Prefer meaningful types.
+- No property accessors (`get foo()`), use methods instead.
+- Prefer meaningful types, avoid casting to `any`, `Record<..., unknown>`, or similar in new code.
 
 ### Lua differences
 
 - Use `==` instead of `===`, `!=` instead of `!==`. These are the same in lua.
-- Use `nil` instead of `undefined`. Avoid `null`. `nil` is a global; do not import it.
-- Prefer: `LuaMap`, `LuaSet`, `LuaTable` (compiles a lua table), over `Map`, `Set`, `Iterable` (uses expensive TSTL adapters). Factorio lua preserves table key iteration order matching insertion order, unlike normal lua.
-- Avoid `export let`: exported variables are captured _by value_.
+- Use `nil` instead of `undefined`. Avoid `null`. TS treats `nil` as a global.
+- Prefer: `LuaMap`, `LuaSet`, `LuaTable` (compiles to a lua table), over `Map`, `Set`, `Iterable` (uses expensive TSTL adapters). Factorio lua preserves table iteration order matching insertion order, unlike normal lua.
 - Circular imports cause a Lua stack overflow. Type-only imports are exempt.
 
 ## Storage
 
-- The `storage` table is persistent and serialized. _ALL_ information that survives across ticks MUST be in or recoverable from `storage`. The mod must behave exactly the same when reloaded at any point.
+- The `storage` table is persistent and serialized. ALL information that survives across ticks MUST be in `storage`. The mod must behave exactly the same when reloaded at any point.
 - Functions cannot be serialized. Instead, use classes with `@RegisterClass`, or the `funcRef` system (`src/lib/references.ts`).
 - Never store a module-level table in `storage`: after a reload, the stored one is a different table.
-- Important: when changing the shape of anything in `storage` (project data, player data, etc.), add a migration: read `agent-docs/Migrations.md`.
+- When changing the shape of anything in `storage` (project data, player data, etc.), add a migration: read `agent-docs/Migrations.md`.
 
 ## Testing
 
@@ -54,12 +53,11 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 ```
 src/
 ├── project/            # Main backend: project state & logic
-│   ├── event-handlers/ # Parses Factorio events → ProjectActions → ProjectContent → WorldPresentation
-│   └── actions/        # Player action handling
-├── entity/             # ProjectEntity (data) + ProjectContent (observable collection)
+│   ├── event-handlers/ # "Parses" and handles Factorio events
+│   └── actions/        # ProjectActions
+├── entity/             # ProjectEntity (data), ProjectContent (observable collection), per-entity handlers
 ├── blueprints/         # Blueprint-specific logic
-├── ui/                 # Frontend UI (factoriojsx framework)
+├── ui/                 # Frontend UI
 ├── lib/                # event/, factoriojsx/, geometry/, references.ts, migration.ts
-├── test/               # Mirrors src/ structure
 └── control.ts          # Mod entry point
 ```
