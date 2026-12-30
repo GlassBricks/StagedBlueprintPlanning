@@ -26,6 +26,7 @@ import { L_GuiEntityInfo } from "../locale"
 import { ProjectActions } from "../project/actions"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
 import { Stage } from "../project/Project"
+import { WorldUpdatedEvent } from "../project/ProjectTransactions"
 import { pushModItem } from "../project/undo/mod-items"
 
 import { getProjectEntityOfEntity } from "./entity-util"
@@ -194,7 +195,6 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   }
   private removeLastStage() {
     this.pushUndo(this.actions.userSetLastStage(this.entity, nil, this.playerIndex))
-    this.rerender(false)
   }
   private pushUndo(record: UndoRecord | nil) {
     if (record) pushModItem(this.stage.project, this.playerIndex, [record])
@@ -210,7 +210,6 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   private cancelExcludeFromBlueprints() {
     const { project, stageNumber } = this.stage
     this.pushUndo(project.content.setEntityExcludedFromBlueprints(this.entity, stageNumber, false))
-    this.rerender(false)
   }
 
   private deleteEntity() {
@@ -267,7 +266,6 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     } else {
       this.actions.movePropDown(this.entity, this.stage.stageNumber, prop as keyof Entity)
     }
-    this.rerender(false)
   }
 
   private rerender(reopen: boolean) {
@@ -395,6 +393,15 @@ Events.on_string_translated((event) => {
 
 Events.on_gui_opened((e) => {
   if (e.entity) tryRenderExtraStageInfo(game.get_player(e.player_index)!, e.entity)
+})
+
+WorldUpdatedEvent.addListener((updates) => {
+  for (const player of game.connected_players) {
+    const { opened } = player
+    if (!opened || opened.object_name != "LuaEntity") continue
+    const [, projectEntity] = getProjectEntityOfEntity(opened)
+    if (projectEntity && updates.has(projectEntity)) tryRenderExtraStageInfo(player, opened)
+  }
 })
 
 Events.on_gui_closed((e) => {

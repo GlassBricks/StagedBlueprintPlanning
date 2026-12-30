@@ -5,7 +5,7 @@
 import { LuaEntity, MapPosition } from "factorio:runtime"
 import { ContentObserver } from "../entity/ProjectContent"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
-import { RegisterClass } from "../lib"
+import { globalEvent, RegisterClass } from "../lib"
 
 /** What changed about one entity. A deleted entity also has one, and is then not in the content. */
 export interface PendingUpdate {
@@ -29,6 +29,9 @@ export interface WorldUpdater {
   onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void
   onStageDiscarded: ContentObserver["onStageDiscarded"]
 }
+
+/** Raised after the world was brought up to date. */
+export const WorldUpdatedEvent = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>]>()
 
 /** Gathers content changes, and brings the world up to date once per transaction. */
 @RegisterClass("ProjectTransactions")
@@ -59,6 +62,7 @@ export class ProjectTransactions implements ContentObserver {
     // Replaced first, as updating the world can raise events that lead to more changes.
     this.pending = new LuaMap()
     this.world.onFlush(pending)
+    WorldUpdatedEvent.raise(pending)
   }
 
   /**

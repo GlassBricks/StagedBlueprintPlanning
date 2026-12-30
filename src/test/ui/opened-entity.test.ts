@@ -1,0 +1,95 @@
+// SPDX-FileCopyrightText: 2026 GlassBricks
+//
+// SPDX-License-Identifier: LGPL-3.0-or-later
+
+import { ButtonGuiElement, FrameGuiElement, LuaEntity } from "factorio:runtime"
+import expect from "tstl-expect"
+import { Prototypes } from "../../constants"
+import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import { Events } from "../../lib"
+import { Pos } from "../../lib/geometry"
+import { ElementWrapper } from "../../lib/test/gui"
+import { L_GuiEntityInfo } from "../../locale"
+import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
+import { pressUndo } from "../undo-util"
+
+const ctx = setupEntityIntegrationTest()
+const pos = Pos(10.5, 10.5)
+
+let entity: ProjectEntity
+before_each(() => {
+  entity = ctx.buildEntity(1, { position: pos })
+})
+after_each(() => {
+  ctx.player.opened = nil
+  ctx.player.teleport([0, 0], game.surfaces[1])
+})
+
+function open(stage: StageNumber): LuaEntity {
+  const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+  ctx.player.teleport(worldEntity.position, worldEntity.surface)
+  ctx.player.opened = worldEntity
+  return worldEntity
+}
+function getPanel(): ElementWrapper<"frame"> | nil {
+  const frame = ctx.player.gui.relative["bp100:EntityProjectInfo"] as FrameGuiElement | nil
+  return frame && new ElementWrapper(frame)
+}
+function findButton(caption: L_GuiEntityInfo): ButtonGuiElement | nil {
+  return getPanel()!.findAll("button", (button) => (button.caption as [string])[0] == caption)[0]?.element
+}
+function useDeconstructTool(stage: StageNumber): void {
+  Events.raiseFakeEventNamed("on_player_selected_area", {
+    player_index: ctx.player.index,
+    item: Prototypes.StageDeconstructTool,
+    entities: [ctx.wp.getWorldEntity(entity, stage)!],
+    tiles: [],
+    surface: ctx.surfaces[stage - 1],
+    area: { left_top: pos, right_bottom: pos },
+  })
+}
+
+test("is updated when a tool changes the opened entity", () => {
+  open(2)
+  expect(findButton(L_GuiEntityInfo.RemoveLastStage)).toBeNil()
+  useDeconstructTool(5)
+  expect(entity.lastStage).toBe(4)
+  expect(findButton(L_GuiEntityInfo.RemoveLastStage)).toBeAny()
+
+  new ElementWrapper(findButton(L_GuiEntityInfo.RemoveLastStage)!).click()
+  expect(entity.lastStage).toBeNil()
+  expect(findButton(L_GuiEntityInfo.RemoveLastStage)).toBeNil()
+})
+
+test("is updated when moving to this stage is undone", () => {
+  open(3)
+  new ElementWrapper(findButton(L_GuiEntityInfo.MoveToThisStage)!).click()
+  // The window is opened again once the player's translation arrives.
+  after_ticks(5, () => {
+    const worldEntity = open(3)
+    expect(entity.firstStage).toBe(3)
+    expect(findButton(L_GuiEntityInfo.MoveToThisStage)!.enabled).toBe(false)
+
+    pressUndo(ctx.player)
+    expect(entity.firstStage).toBe(1)
+    expect(ctx.player.opened).toEqual(worldEntity)
+    expect(findButton(L_GuiEntityInfo.MoveToThisStage)!.enabled).toBe(true)
+  })
+})
+
+test("is not updated when another entity changes", () => {
+  const other = ctx.buildEntity(1, { position: pos.add(2, 0) })
+  open(2)
+  const { element } = getPanel()!
+  applyDiffViaWorld(ctx.wp, other, 2, (worldEntity) => {
+    worldEntity.inserter_stack_size_override = 2
+  })
+  expect(element.valid).toBe(true)
+})
+
+test("is gone after closing the window, also if that saves changes", () => {
+  open(2).inserter_stack_size_override = 3
+  ctx.player.opened = nil
+  expect(entity.hasStageDiff(2)).toBe(true)
+  expect(getPanel()).toBeNil()
+})
