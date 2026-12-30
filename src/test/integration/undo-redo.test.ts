@@ -2,7 +2,13 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { InserterBlueprintEntity, LuaEntity, LuaPlayer, LuaSurface } from "factorio:runtime"
+import {
+  AssemblingMachineBlueprintEntity,
+  InserterBlueprintEntity,
+  LuaEntity,
+  LuaPlayer,
+  LuaSurface,
+} from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { CustomInputs, L_Game, Prototypes } from "../../constants"
 import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
@@ -770,6 +776,101 @@ describe("undo-redo", () => {
       expect(ctx.project.content.countNumEntities()).toBe(1)
       pressRedo(ctx.player)
       expect(ctx.project.content.countNumEntities()).toBe(0)
+    })
+  })
+
+  describe("changes that Factorio undoes without an event", () => {
+    const red = defines.wire_connector_id.circuit_red
+    const poles = { name: "medium-electric-pole" }
+
+    function dragWire(from: ProjectEntity, to: ProjectEntity, stage: StageNumber): void {
+      const { player } = ctx
+      player.teleport(pos2, ctx.surfaces[stage - 1])
+      player.cursor_stack!.set_stack("red-wire")
+      for (const entity of [from, to]) {
+        player.selected = ctx.wp.getWorldEntity(entity, stage)
+        expect(player.drag_wire({ position: entity.position })).toBe(true)
+        Events.raiseFakeEventNamed(CustomInputs.Build as never, { player_index: player.index } as never)
+      }
+      player.cursor_stack!.clear()
+      player.selected = nil
+    }
+    function hasRedWire(from: ProjectEntity, to: ProjectEntity): boolean {
+      const connections = from.wireConnections?.get(to)
+      if (!connections) return false
+      for (const connection of connections) {
+        if (connection.fromId == red) return true
+      }
+      return false
+    }
+
+    test.each([1, 2])("a wire, added and then removed in stage %s", (stage) => {
+      const from = ctx.buildEntity(1, { ...poles })
+      const to = ctx.buildEntity(1, { ...poles, position: pos3 })
+      const assertWired = (isWired: boolean) => {
+        expect(hasRedWire(from, to)).toBe(isWired)
+        ctx.assertEntityCorrect(from, false)
+        ctx.assertEntityCorrect(to, false)
+      }
+      clearUndoStacks(ctx.player)
+      dragWire(from, to, stage)
+      assertWired(true)
+      dragWire(from, to, stage)
+      assertWired(false)
+      for (const [press, isWired] of [
+        [pressUndo, true],
+        [pressUndo, false],
+        [pressRedo, true],
+        [pressRedo, false],
+      ] as const) {
+        press(ctx.player)
+        assertWired(isWired)
+      }
+    })
+
+    const gears = "iron-gear-wheel"
+    function assertRecipe(entity: ProjectEntity, stage: StageNumber, recipe: string | nil): void {
+      expect((entity.getValueAtStage(stage) as { recipe?: string }).recipe).toBe(recipe)
+      if (stage > 1) expect(entity.hasStageDiff(stage)).toBe(recipe != nil)
+      ctx.assertEntityCorrect(entity, false)
+    }
+    function assertUndoAndRedo(entity: ProjectEntity, stage: StageNumber): void {
+      assertRecipe(entity, stage, gears)
+      pressUndo(ctx.player)
+      assertRecipe(entity, stage, nil)
+      pressRedo(ctx.player)
+      assertRecipe(entity, stage, gears)
+    }
+
+    test.each([1, 2])("copied settings, in stage %s", (stage) => {
+      const target = ctx.buildEntity(1, { name: "assembling-machine-2" })
+      const source = ctx.buildEntity(1, { name: "assembling-machine-2", position: pos.plus(Pos(4, 0)) })
+      applyDiffViaWorld(ctx.wp, source, stage, (e) => e.set_recipe(gears))
+      clearUndoStacks(ctx.player)
+      ctx.player.teleport(pos, ctx.surfaces[stage - 1])
+      ctx.wp.getWorldEntity(target, stage)!.copy_settings(ctx.wp.getWorldEntity(source, stage)!, ctx.player)
+      assertUndoAndRedo(target, stage)
+    })
+
+    test.each([1, 2])("a blueprint pasted over an entity, in stage %s", (stage) => {
+      const target = ctx.buildEntity(1, { name: "assembling-machine-2" })
+      clearUndoStacks(ctx.player)
+      ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
+      const stack = ctx.player.cursor_stack!
+      stack.set_stack("blueprint")
+      stack.set_blueprint_entities([
+        {
+          entity_number: 1,
+          name: "assembling-machine-2",
+          position: Pos(0.5, 0.5),
+          recipe: gears,
+        } as AssemblingMachineBlueprintEntity,
+      ])
+      stack.blueprint_snap_to_grid = [1, 1]
+      stack.blueprint_absolute_snapping = true
+      ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.forced })
+      stack.clear()
+      assertUndoAndRedo(target, stage)
     })
   })
 

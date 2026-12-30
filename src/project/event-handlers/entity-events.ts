@@ -2,6 +2,7 @@ import { LuaEntity, Tags, UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
 import { handleTileMined } from "../../tiles/tile-events"
 import { attachDeletionTags } from "../undo/deletion-tags"
+import { rereadUndone } from "../undo/reread-undone"
 import { clearToBeFastReplaced } from "./blueprint-paste"
 import { tryHandleEcho } from "./echo"
 import {
@@ -57,10 +58,12 @@ Events.script_raised_destroy((e) => {
 Events.on_undo_applied((e) => {
   clearToBeFastReplaced()
   attachDeletionTags(e.player_index, "redo")
+  rereadUndone(e.actions, e.player_index)
 })
 Events.on_redo_applied((e) => {
   clearToBeFastReplaced()
   attachDeletionTags(e.player_index, "undo")
+  rereadUndone(e.actions, e.player_index)
 })
 Events.registerEarly(defines.events.on_object_destroyed, (e) => {
   if (e.type != defines.target_type.entity) return
