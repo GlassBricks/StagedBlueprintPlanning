@@ -566,6 +566,59 @@ describe("undoing an exclusion from blueprints", () => {
   })
 })
 
+describe("after adding a stage at the end", () => {
+  const numStages = 7
+  function addStageAtEnd(): void {
+    content.insertStage(numStages + 1, true)
+  }
+
+  test("undoes a first stage move", () => {
+    const entity = addEntity(2, { recipe: "gear" }, { stageDiffs: { 3: { recipe: "pipe" } } })
+    const before = getStagedData(entity)
+    const record = moveFirstStage(entity, 5)
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test.each([
+    ["no last stage", {}],
+    ["the project's last stage", { lastStage: numStages }],
+  ])("undoes a last stage change from %s", (_, options) => {
+    const entity = addEntity(2, { recipe: "gear" }, { ...options, stageDiffs: { 6: { recipe: "pipe" } } })
+    const before = getStagedData(entity)
+    const record = moveLastStage(entity, 4)
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test("undoes a last stage change to what was the last stage", () => {
+    const entity = addEntity(2)
+    const record = moveLastStage(entity, numStages)
+    addStageAtEnd()
+    expect(entity.lastStage).toBe(numStages + 1)
+    expect(content.undo(record)).toBe(true)
+    expect(entity.lastStage).toBeNil()
+  })
+
+  test("undoes a delete", () => {
+    const entity = addEntity(2)
+    const record = content.deleteEntity(entity)!
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(content.hasEntity(entity)).toBe(true)
+  })
+
+  test("undoes an exclusion", () => {
+    const entity = addEntity(2)
+    const record = content.setEntityExcludedFromBlueprints(entity, 3, true)!
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(entity.isExcludedFromBlueprints(3)).toBe(false)
+  })
+})
+
 test("undoing a first and a last stage change of the same entity, in reverse order, restores everything", () => {
   const entity = addEntity(
     2,

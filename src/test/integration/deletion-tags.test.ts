@@ -237,6 +237,18 @@ describe("deletion tags", () => {
       })
     })
 
+    test("restores after a stage was added at the end", () => {
+      const entity = ctx.buildEntity(2)
+      mine(entity)
+      after_ticks(1, () => {
+        ctx.project.insertStage(ctx.project.settings.stageCount() + 1)
+        pressUndo(ctx.player)
+        const restored = findEntity("inserter")
+        expect(restored.id).toBe(entity.id)
+        ctx.assertEntityCorrect(restored, false)
+      })
+    })
+
     test("restores wires to an entity that was not deleted", () => {
       const [pole1, pole2] = buildPoles()
       mine(pole1)
@@ -394,6 +406,12 @@ describe("deletion tags", () => {
       test("if the tag has an old epoch", () => {
         after_ticks(1, () => {
           changeTag({ epoch: 0 })
+          undoAndAssertOrdinary()
+        })
+      })
+      test("if the tag has an id that was never taken in this save", () => {
+        after_ticks(1, () => {
+          changeTag({ id: (entity.id + 1000) as EntityId })
           undoAndAssertOrdinary()
         })
       })

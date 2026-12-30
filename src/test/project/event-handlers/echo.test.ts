@@ -19,8 +19,7 @@ const ctx = setupEventHandlerTests()
 function createEntity(name = "iron-chest", innerName?: string): LuaEntity {
   return ctx.getSurface().create_entity({ name, inner_name: innerName, position: pos, force: "player" })!
 }
-function makeTags(project: ProjectId): Tags {
-  const entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1, nil, 7 as EntityId)
+function makeTags(project: ProjectId, entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1)): Tags {
   return { [DeletionTagName]: encodeDeletionTag(project, { kind: "delete", epoch: 1, entity, wires: [] }) }
 }
 function raiseBuilt(entity: LuaEntity, tags: Tags): void {
@@ -57,10 +56,16 @@ describe("a tagged build", () => {
     ["script_raised_revive", nil],
   ] as const)("restores the entity on %s", (event, player) => {
     const entity = createEntity()
-    Events.raiseFakeEventNamed(event, { entity, tags: makeTags(ctx.getProject().id), player_index: player } as never)
+    const deleted = newProjectEntity({ name: "iron-chest" }, pos, 0, 1)
+    const tags = makeTags(ctx.getProject().id, deleted)
+    Events.raiseFakeEventNamed(event, { entity, tags, player_index: player } as never)
 
     expect(actions().onEntityRestored).toHaveBeenCalledWith(entity, 1, expect._)
-    expect(actions().onEntityRestored.calls[0][2]).toMatchTable({ kind: "delete", epoch: 1, entity: { id: 7 } })
+    expect(actions().onEntityRestored.calls[0][2]).toMatchTable({
+      kind: "delete",
+      epoch: 1,
+      entity: { id: deleted.id },
+    })
   })
 
   test("deletes a held entity first", () => {

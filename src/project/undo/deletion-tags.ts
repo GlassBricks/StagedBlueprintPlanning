@@ -13,7 +13,7 @@ import {
   Tags,
   UndoRedoAction,
 } from "factorio:runtime"
-import { EntityId } from "../../entity/ProjectEntity"
+import { EntityId, isEntityIdTaken } from "../../entity/ProjectEntity"
 import { allowOverlapDifferentDirection } from "../../entity/prototype-info"
 import { DeleteRecord, SavedWire } from "../../entity/undo-record"
 import { deserializeEntity, EntityExport, serializeEntity } from "../../import-export/entity"
@@ -57,6 +57,8 @@ export function readDeletionTag(
 
   // A blueprint copied from a tagged ghost keeps the tag.
   if (!Pos.equals(luaEntity.position, tag.info.position)) return nil
+  // Such a blueprint can also come from another save.
+  if (!isEntityIdTaken(tag.id)) return nil
 
   const entity = deserializeEntity({ ...tag.info, direction: luaEntity.direction }, tag.id)
   return { project: tag.project, record: { kind: "delete", epoch: tag.epoch, entity, wires: tag.wires } }

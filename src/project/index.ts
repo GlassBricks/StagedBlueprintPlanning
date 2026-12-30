@@ -14,6 +14,7 @@ import {
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
 import { newMap2d } from "../entity/map2d"
+import { newEpoch } from "../entity/ProjectContent"
 import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { normalizeStagedData } from "../entity/staged-data-normalize"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
@@ -158,7 +159,7 @@ Migrations.early($CURRENT_VERSION, () => {
     }
     delete content.entities
     content.byId = byId
-    content.epoch = 1
+    content.epoch = newEpoch()
   }
   storage.nextEntityId = nextEntityId as EntityId
 })
