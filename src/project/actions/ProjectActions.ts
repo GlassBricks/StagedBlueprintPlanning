@@ -303,9 +303,7 @@ export class ProjectActions {
     const entitySource = this.worldPresenter.getWorldEntity(entity, stage)
     if (!entitySource) return EntityUpdateResult.NoChange
 
-    const [upgradeName, upgradeQuality] = entitySource.get_upgrade_target()
-    const targetUpgrade = upgradeName && getNameAndQuality(upgradeName.name, upgradeQuality?.name)
-    return this.handleUpdate(entity, entitySource, stage, nil, targetUpgrade, false, nil)
+    return this.handleUpdate(entity, entitySource, stage, nil, getUpgradeTarget(entitySource), false, nil)
   }
 
   private handleUpdate(
@@ -501,7 +499,7 @@ export class ProjectActions {
     items: BlueprintInsertPlan[] | nil,
     luaEntity: LuaEntity,
   ): StageMoveResult {
-    const firstValue = info.firstValue ?? saveEntity(luaEntity, items ?? [])[0]
+    const firstValue = info.firstValue ?? savePastedValue(luaEntity, items ?? [])
     if (!firstValue) return StageMoveResult.NoChange
     let moveResult: StageMoveResult = StageMoveResult.Updated
     this.transactions.transaction(() => {
@@ -822,6 +820,18 @@ export class ResyncWithWorldTask extends LoopTask {
     if (step == 0) return [L_GuiTasks.ReadingWorld]
     return [L_GuiTasks.RebuildingStage, this.actions.settings.getStageName(step)]
   }
+}
+
+/** Includes the upgrade that the entity is marked for. */
+function savePastedValue(entity: LuaEntity, items: BlueprintInsertPlan[]): Entity | nil {
+  const [value] = saveEntity(entity, items)
+  const upgrade = getUpgradeTarget(entity)
+  return value && upgrade ? { ...value, ...upgrade } : value
+}
+
+function getUpgradeTarget(entity: LuaEntity): NameAndQuality | nil {
+  const [name, quality] = entity.get_upgrade_target()
+  return name && getNameAndQuality(name.name, quality?.name)
 }
 
 function createNewProjectEntity(

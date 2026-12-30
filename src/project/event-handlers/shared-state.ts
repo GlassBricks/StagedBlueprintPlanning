@@ -8,7 +8,7 @@ import { Migrations } from "../../lib/migration"
 import { Project, Stage } from "../Project"
 import { getStageAtSurface } from "../project-refs"
 import { tagDeletion } from "../undo/deletion-tags"
-import { setToBeFastReplaced, tryFastReplace } from "./blueprint-paste"
+import { setToBeFastReplaced, tryFastReplace, tryHoldUpgrade } from "./blueprint-paste"
 
 const Events = ProtectedEvents
 
@@ -115,7 +115,8 @@ export function luaEntityPossiblyUpdated(entity: LuaEntity, player: PlayerIndex 
 
 export function luaEntityMarkedForUpgrade(entity: LuaEntity, player: PlayerIndex | nil): void {
   const stage = getStageAtEntity(entity)
-  if (stage) stage.actions.onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+  if (!stage || tryHoldUpgrade(entity, stage, player)) return
+  stage.actions.onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
 }
 
 export function luaEntityDied(entity: LuaEntity): void {

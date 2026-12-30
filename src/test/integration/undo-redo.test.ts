@@ -858,14 +858,13 @@ describe("undo-redo", () => {
       ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
       const stack = ctx.player.cursor_stack!
       stack.set_stack("blueprint")
-      stack.set_blueprint_entities([
-        {
-          entity_number: 1,
-          name: "assembling-machine-2",
-          position: Pos(0.5, 0.5),
-          recipe: gears,
-        } as AssemblingMachineBlueprintEntity,
-      ])
+      const bpEntity: AssemblingMachineBlueprintEntity = {
+        entity_number: 1,
+        name: "assembling-machine-2",
+        position: Pos(0.5, 0.5),
+        recipe: gears,
+      }
+      stack.set_blueprint_entities([bpEntity])
       stack.blueprint_snap_to_grid = [1, 1]
       stack.blueprint_absolute_snapping = true
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.forced })

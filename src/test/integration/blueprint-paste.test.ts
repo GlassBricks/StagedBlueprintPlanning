@@ -151,6 +151,87 @@ describe("blueprinting", () => {
     expect(entity.wireConnections).not.toBeNil()
   })
 
+  describe.each(["editor", "god"] as const)("pasting upgraded, wired entities, as %s", (controller) => {
+    const red = defines.wire_connector_id.circuit_red
+    const pos2 = pos.plus(Pos(2, 0))
+    before_each(() => {
+      if (controller == "editor") return
+      ctx.player.set_controller({ type: defines.controllers.god })
+      after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+    })
+
+    function paste(stage: number, names: string[], stageInfo?: StageInfoExport): void {
+      const stack = ctx.player.cursor_stack!
+      stack.set_stack("blueprint")
+      stack.set_blueprint_entities(
+        names.map((name, i): BlueprintEntity => ({
+          entity_number: i + 1,
+          name,
+          position: Pos(0.5 + 2 * i, 0.5),
+          direction: direction.east,
+          wires: [[1, red, 2, red]],
+          tags: stageInfo && { bp100: stageInfo },
+        })),
+      )
+      stack.blueprint_snap_to_grid = [1, 1]
+      stack.blueprint_absolute_snapping = true
+      ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
+      ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
+      stack.clear()
+    }
+
+    /** Not `assertEntityCorrect`, as wiring an entity adds default circuit settings in the world. */
+    function assertWiredInAllStages([entity, other]: ProjectEntity[]): void {
+      expect(entity.wireConnections?.get(other)).toBeAny()
+      for (const stage of $range(entity.firstStage, entity.lastStage ?? 6)) {
+        const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+        expect(worldEntity.name).toBe(entity.getValueAtStage(stage)!.name)
+        const connections = worldEntity.get_wire_connector(red, true).connections
+        expect(connections.map((connection) => connection.target.owner)).toEqual([ctx.wp.getWorldEntity(other, stage)])
+      }
+    }
+
+    test.each<[stage: number, names: [string, string]]>([
+      [1, ["fast-inserter", "fast-inserter"]],
+      [2, ["fast-inserter", "fast-inserter"]],
+      [2, ["fast-inserter", "inserter"]],
+      [2, ["inserter", "fast-inserter"]],
+    ])("in stage %s, %s", (stage, names) => {
+      const entities = [pos, pos2].map((position) => ctx.buildEntity(1, { position }))
+      paste(stage, names)
+      assertWiredInAllStages(entities)
+      for (const [i, entity] of ipairs(entities)) {
+        expect(entity.getValueAtStage(stage)!.name).toBe(names[i - 1])
+        if (stage == 2) expect(entity.firstValue.name).toBe("inserter")
+      }
+    })
+
+    test("with stage info that has no first value", () => {
+      const entities = [pos, pos2].map((position) => ctx.buildEntity(1, { name: "iron-chest", position }))
+      paste(2, ["steel-chest", "steel-chest"], { firstStage: 2, lastStage: 4 })
+      assertWiredInAllStages(entities)
+      for (const entity of entities) {
+        expect(entity).toMatchTable({ firstStage: 2, lastStage: 4, firstValue: { name: "steel-chest" } })
+        expect(entity.hasStageDiff()).toBe(false)
+      }
+    })
+
+    test("with stage info where a later stage has the upgrade", () => {
+      const entities = [pos, pos2].map((position) => ctx.buildEntity(2, { name: "iron-chest", position }))
+      paste(3, ["steel-chest", "steel-chest"], {
+        firstStage: 1,
+        lastStage: nil,
+        firstValue: { name: "iron-chest" },
+        stageDiffs: { 3: { name: "steel-chest" } },
+      })
+      assertWiredInAllStages(entities)
+      for (const entity of entities) {
+        expect(entity).toMatchTable({ firstStage: 1, firstValue: { name: "iron-chest" } })
+        expect(entity.stageDiffs).toEqual({ 3: { name: "steel-chest" } })
+      }
+    })
+  })
+
   describe.each([defines.direction.north, defines.direction.northeast])("with rail direction %d", (diag) => {
     test.each([defines.direction.east, defines.direction.south])(
       "can paste a straight rail in blueprint direction %s",

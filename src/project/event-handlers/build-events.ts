@@ -11,9 +11,11 @@ import { tagDeletion } from "../undo/deletion-tags"
 import { pushModItem } from "../undo/mod-items"
 import {
   clearToBeFastReplaced,
+  endPaste,
   getPasteItemRequests,
   onPreBlueprintPasteNative,
   setToBeFastReplaced,
+  startPaste,
   tryFastReplace,
 } from "./blueprint-paste"
 import { tryHandleEcho } from "./echo"
@@ -21,7 +23,7 @@ import { getState, trackIfPendingAutomatic } from "./shared-state"
 
 const Events = ProtectedEvents
 
-// Applies a blueprint-pasted entity to the project: updates/adds it, then saves any wire
+// Applies a blueprint-pasted entity to the project: updates/adds it, applies its held upgrade, then saves any wire
 // connections the paste made.
 function applyPastedEntity(
   stage: Stage,
@@ -42,6 +44,11 @@ function applyPastedEntity(
       stagedInfo,
       items,
     )
+    if (entity.valid && entity.to_be_upgraded()) {
+      // Staged info already includes the upgrade.
+      if (stagedInfo) entity.cancel_upgrade(entity.force)
+      else actions.onEntityMarkedForUpgrade(entity, stageNumber, player)
+    }
     let worldEntity: LuaEntity | nil = entity
     if (!entity.valid && projectEntity) {
       worldEntity = stage.project.worldPresentation.getWorldEntity(projectEntity, stageNumber)
@@ -64,11 +71,13 @@ Events.on_blueprint_settings_pasted((event) => {
 
 Events.on_pre_build((e) => {
   clearToBeFastReplaced()
+  endPaste()
   const player = game.get_player(e.player_index)!
 
   const surface = player.surface
   if (player.is_cursor_blueprint()) {
     const stage = getStageAtSurface(surface.index)
+    if (stage) startPaste(stage)
     onPreBlueprintPasteNative(player, stage)
     return
   }

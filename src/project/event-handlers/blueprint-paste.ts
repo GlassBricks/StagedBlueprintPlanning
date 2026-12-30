@@ -24,8 +24,20 @@ export interface ToBeFastReplacedEntity extends LuaEntityInfo {
   readonly player: PlayerIndex | nil
 }
 
+interface HeldUpgrade {
+  readonly entity: LuaEntity
+  readonly player: PlayerIndex | nil
+}
+
+/** Lasts from on_pre_build until the end of the tick. */
+interface OngoingPaste {
+  readonly stage: Stage
+  readonly heldUpgrades: HeldUpgrade[]
+}
+
 interface BlueprintPasteState {
   toBeFastReplaced?: ToBeFastReplacedEntity
+  ongoingPaste?: OngoingPaste
 }
 
 let pasteState: BlueprintPasteState
@@ -107,6 +119,41 @@ export function getInnerBlueprint(stack: BaseItemStack | nil): LuaItemStack | ni
   return nil
 }
 
+/** Ends the last paste. */
+export function startPaste(stage: Stage): void {
+  endPaste()
+  pasteState.ongoingPaste = { stage, heldUpgrades: [] }
+  EndPasteEvent(nil)
+}
+
+/**
+ * Factorio marks all upgrades, then connects wires, then raises on_blueprint_settings_pasted. Replacing an entity before
+ * that would lose its wires and settings, so its upgrade is held until then, or until the paste ends.
+ *
+ * Returns false if `entity` is not being pasted over.
+ */
+export function tryHoldUpgrade(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): boolean {
+  const { ongoingPaste } = pasteState
+  if (ongoingPaste?.stage != stage) return false
+  ongoingPaste.heldUpgrades.push({ entity, player })
+  return true
+}
+
+export function endPaste(): void {
+  const { ongoingPaste } = pasteState
+  if (!ongoingPaste) return
+  pasteState.ongoingPaste = nil
+  const { stage, heldUpgrades } = ongoingPaste
+  if (!stage.valid) return
+  for (const { entity, player } of heldUpgrades) {
+    if (entity.valid && entity.to_be_upgraded()) {
+      stage.actions.onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+    }
+  }
+}
+
+const EndPasteEvent = DelayedEvent<nil>("endBlueprintPaste", endPaste)
+
 // The native on_blueprint_settings_pasted / on_built_entity events deliver a blueprint entity's
 // `tags` but not its `items` (item requests). To recover item requests during a paste, stamp them
 // into a tag in on_pre_build (so the engine carries them through to the events), then strip the tag
@@ -177,6 +224,7 @@ export function _resetBlueprintPasteState(): void {
 }
 
 export function _assertBlueprintPasteInValidState(): void {
+  endPaste()
   for (const [k, v] of pairs(pasteState)) {
     pasteState[k] = nil!
     assert(!v, `${k} was not cleaned up`)
