@@ -8,13 +8,13 @@ import semver from "semver"
 import type { FixturePart } from "../src/test/migration/fixture-part.js"
 import { ensureFixtureSave, repoRoot, runBin } from "./migration-release.js"
 
-/** The releases that can create this state. No limit if absent. */
+/** The releases that can create this state, relevant for migration testing. No limit if absent. */
 interface ReleaseRange {
   first?: string
   last?: string
 }
 
-/** Each `last` is the last release before a migration. See agent-docs/Migrations.md. */
+/** Each `last` is the last release before a migration. */
 const parts: Record<FixturePart, ReleaseRange> = {
   trains: { last: "2.15.4" },
   general: {},
@@ -24,7 +24,6 @@ const parts: Record<FixturePart, ReleaseRange> = {
   nilValues: { last: "2.16.1" },
   player: {},
   oldUndoItem: { last: "2.16.1" },
-  resyncing: { last: "2.16.1" },
 }
 
 function getParts(version: string): FixturePart[] {

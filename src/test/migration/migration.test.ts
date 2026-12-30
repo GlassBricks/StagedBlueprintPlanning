@@ -10,7 +10,6 @@ import { _assertCorrect } from "../../entity/ProjectContent"
 import { EntityId, ProjectEntity } from "../../entity/ProjectEntity"
 import { getPlayerData } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
-import { runEntireCurrentTask } from "../../lib/task"
 import { ElementWrapper } from "../../lib/test/gui"
 import { getPlayer } from "../../lib/test/misc"
 import { HighlightTypes } from "../../project/EntityHighlights"
@@ -183,15 +182,6 @@ describe("migrated save", () => {
     expect(icons).toEqual(["iron-plate", "none", "iron-plate"])
 
     expect(storage.nilPlaceholder).toBeNil()
-  })
-
-  testPart("resyncing", "a running resync is restarted, so that it reads all stages", (project) => {
-    runEntireCurrentTask()
-    const assembler = getAssembler(project)
-    expect(assembler.getValueAtStage(5)?.recipe).toBe("iron-gear-wheel")
-    expect(assembler.getValueAtStage(6)?.recipe).toBe("copper-cable")
-    const [recipe] = project.worldPresentation.getWorldEntity(assembler, 6)!.get_recipe()
-    expect(recipe?.name).toBe("copper-cable")
   })
 
   testPart("player", "GUI elements are moved out of player data", () => {

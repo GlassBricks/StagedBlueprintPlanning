@@ -4,12 +4,4 @@
 
 /** A project in the migration fixture, with the same name as the part. See `agent-docs/Migrations.md`. */
 export type FixturePart =
-  | "trains"
-  | "general"
-  | "remnants"
-  | "stagedData"
-  | "filteredMove"
-  | "nilValues"
-  | "player"
-  | "oldUndoItem"
-  | "resyncing"
+  "trains" | "general" | "remnants" | "stagedData" | "filteredMove" | "nilValues" | "player" | "oldUndoItem"

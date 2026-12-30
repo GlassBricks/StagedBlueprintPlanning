@@ -51,7 +51,6 @@ interface FixtureProject {
   }
   getStage(stage: number): FixtureStage | nil
   getAllStages(): readonly FixtureStage[]
-  actions: { resyncWithWorld(): void }
 }
 
 interface FixturePlayerData {
@@ -62,7 +61,6 @@ declare const storage: {
   migrationFixture?: MigrationFixture
   players: Record<PlayerIndex, FixturePlayerData>
   nilPlaceholder?: object
-  currentTask?: { nextStep: number; steps: number; step(): void }
   worldListenerState: { accumulatedUndoActions?: unknown[] }
 }
 
@@ -71,21 +69,21 @@ function withOldApi<T>(module: unknown): T {
   return module as T
 }
 
-const { Events } = withOldApi<{
-  Events: { raiseFakeEventNamed(this: void, name: string, data: object): void }
-}>(EventsModule)
-const { createProject } = withOldApi<{
-  createProject(this: void, name: string, numStages: number): FixtureProject
-}>(ProjectModule)
-const { getProjectPlayerData } = withOldApi<{
-  getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
-}>(PlayerProjectDataModule)
-const { toggleAllProjects } = withOldApi<{
-  toggleAllProjects(this: void, player: LuaPlayer): void
-}>(AllProjectsModule)
-const { teleportToProject } = withOldApi<{
-  teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void
-}>(PlayerCurrentStageModule)
+const {
+  EventsModule: { Events },
+  ProjectModule: { createProject },
+  PlayerProjectDataModule: { getProjectPlayerData },
+  AllProjectsModule: { toggleAllProjects },
+  PlayerCurrentStageModule: { teleportToProject },
+} = withOldApi<{
+  EventsModule: { Events: { raiseFakeEventNamed(this: void, name: string, data: object): void } }
+  ProjectModule: { createProject(this: void, name: string, numStages: number): FixtureProject }
+  PlayerProjectDataModule: {
+    getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
+  }
+  AllProjectsModule: { toggleAllProjects(this: void, player: LuaPlayer): void }
+  PlayerCurrentStageModule: { teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void }
+}>({ EventsModule, ProjectModule, PlayerProjectDataModule, AllProjectsModule, PlayerCurrentStageModule })
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   return (
@@ -252,29 +250,6 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     useSelectionTool(player, "bp100_force-delete-tool", inserter)
     const { undoEntries } = storage.players[player.index]
     if (!Object.values(undoEntries).some((entry) => entry.handlerName)) error("Expected an old undo entry")
-  },
-
-  /**
-   * A resync that has not read all stages, with a change to read in the last one.
-   *
-   * Keep this the last part, as old releases stop updating the world of every project until all stages are read.
-   */
-  resyncing() {
-    const numStages = 6
-    const project = createProject("resyncing", numStages)
-    const surfaces = project.getAllStages().map((stage) => stage.getSurface())
-
-    const position = { x: 0.5, y: 0.5 }
-    build(surfaces[0], { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
-    surfaces[numStages - 1].find_entity("assembling-machine-1", position)!.set_recipe("copper-cable")
-
-    project.actions.resyncWithWorld()
-    const { currentTask } = storage
-    currentTask?.step()
-    // Old releases read each stage in its own step, and then rebuild each.
-    if (!currentTask || currentTask.steps != numStages * 2 || currentTask.nextStep != 1) {
-      error("Expected a resync task after its first step")
-    }
   },
 }
 

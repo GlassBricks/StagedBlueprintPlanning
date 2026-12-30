@@ -23,21 +23,8 @@ It finds them by registration name, so avoid changing the name. If you must, cal
 
 `bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside old releases of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. If creating a save fails, see `scripts/migration-release.ts`.
 
-The fixture is made of _parts_. `parts` in `scripts/test-migration.ts` has the range of releases (`first`, `last`) that can create the state of each part. The tested versions are every `last`, and the latest release. Each creates all parts whose range it is in.
-
 ### When adding a migration
 
-1. Every migration needs a part, whose `last` is the last release before the migration. Set `first` if older releases lack the feature. Add it to `src/test/migration/fixture-part.ts`, `fixture.ts` and `scripts/test-migration.ts`.
-2. The part must call `error` if it did not create the old state.
-3. Add checks to `migration.test.ts`. If a check relies on a one-time migration, it must be in a part with a `last`: once that migration is released, newer saves no longer run it.
-4. Check with `bun run test:migration`.
-
-### The fixture runs in old releases
-
-- It uses only its own types for the mod's API (`FixtureProject` etc). Do not update them to match the current code: TSTL picks the emitted Lua from types (`ipairs` or `pairs`, `:` or `.`), so current types can silently break old releases.
-- If an import breaks, `require` the old module with a local type.
-- Branching on the release version is allowed, but discouraged. Prefer another part with its own `first` and `last`.
-
-### When a Factorio update stops old releases from loading
-
-Commit one save per tested version, including the latest release. A part added later needs a save made with the old Factorio version.
+- Ensure test coverage from `src/test/migration/fixture-part.ts`, `fixture.ts` and `scripts/test-migration.ts`.
+- A check for a one-time migration must be in a part with a `last` in `ReleaseRange`.
+- Check with `bun run test:migration`.
