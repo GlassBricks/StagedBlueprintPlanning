@@ -1,6 +1,7 @@
 import { LocalisedString, LuaEntity, MapPosition, TileWrite } from "factorio:runtime"
 import { Prototypes } from "../constants"
 import { UnstagedEntityProps } from "../entity/Entity"
+import { destroyRailIfOccupied } from "../entity/occupied-rails"
 import { MutableProjectContent } from "../entity/ProjectContent"
 import {
   isWorldEntityProjectEntity,
@@ -15,6 +16,7 @@ import {
   OnPrototypeInfoLoaded,
   PrototypeInfo,
   tranSignalTypes as trainSignalTypes,
+  trainTypes,
 } from "../entity/prototype-info"
 import { registerEntity } from "../entity/registration"
 import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../entity/save-load"
@@ -126,8 +128,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       else this.deleteWorldEntities(entity)
     }
 
-    for (const [entity, update] of updates) {
-      if (content.hasEntity(entity)) this.updateChangedStages(entity, update)
+    const inContent: ProjectEntity[] = []
+    for (const [entity] of updates) {
+      if (content.hasEntity(entity)) inContent.push(entity)
+    }
+    for (const entity of inBuildOrder(inContent)) {
+      if (content.hasEntity(entity)) this.updateChangedStages(entity, updates.get(entity)!)
     }
     const undergrounds: UndergroundStages = new LuaMap()
     for (const [entity, update] of updates) {
@@ -187,6 +193,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   // === World entities ===
 
   replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void {
+    if (this.getWorldOrPreviewEntity(entity, stage) != luaEntity) this.destroyIfOccupiedRail(entity, stage)
     this.entityStorage.set(entity, "worldOrPreviewEntity", stage, luaEntity)
     if (luaEntity && movableTypes.has(luaEntity.type)) {
       registerEntity(luaEntity, entity)
@@ -194,11 +201,26 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   private destroyWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): void {
+    this.destroyIfOccupiedRail(entity, stage)
     this.entityStorage.delete(entity, "worldOrPreviewEntity", stage)
   }
 
   private destroyAllWorldOrPreviewEntities(entity: ProjectEntity): void {
+    for (const [stage] of this.entityStorage.iterateType(entity, "worldOrPreviewEntity")) {
+      this.destroyIfOccupiedRail(entity, stage)
+    }
     this.entityStorage.deleteAllOfType(entity, "worldOrPreviewEntity")
+  }
+
+  /** The carriages in the way become missing, if they are still in the content. */
+  private destroyIfOccupiedRail(entity: ProjectEntity, stage: StageNumber): void {
+    const worldEntity = this.getWorldEntity(entity, stage)
+    if (!worldEntity) return
+    for (const carriage of destroyRailIfOccupied(worldEntity)) {
+      if (!this.content.hasEntity(carriage) || !carriage.isInStage(stage)) continue
+      this.updatePreviewEntity(carriage, stage)
+      this.highlights.updateAllHighlights(carriage)
+    }
   }
 
   onStageInserted(stageNumber: StageNumber): void {
@@ -218,8 +240,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   rebuildStage(stage: StageNumber): void {
     const surface = this.surfaces.getSurface(stage)
     if (!surface) return
-    for (const entity of surface.find_entities()) {
-      if (isWorldEntityProjectEntity(entity)) {
+    // Trains first: a ground rail under a train can't be destroyed, and an elevated rail takes the train with it.
+    for (const entity of [
+      ...surface.find_entities_filtered({ type: Object.keys(trainTypes) }),
+      ...surface.find_entities(),
+    ]) {
+      if (entity.valid && isWorldEntityProjectEntity(entity)) {
         script.raise_script_destroy({ entity })
         entity.destroy()
       }
@@ -243,24 +269,9 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     })) {
       if (entity.name.startsWith(Prototypes.PreviewEntityPrefix)) entity.destroy()
     }
-    const firstEntities: ProjectEntity[] = []
-    const elevatedRails: ProjectEntity[] = []
-    const finalEntities: ProjectEntity[] = []
-    for (const entity of this.content.allEntities()) {
-      const type = nameToType.get(entity.firstValue.name) ?? ""
-      if (type in elevatedRailTypes) {
-        elevatedRails.push(entity)
-      } else if (type in movableTypes || type in trainSignalTypes) {
-        finalEntities.push(entity)
-      } else {
-        firstEntities.push(entity)
-      }
-    }
-    for (const entities of [firstEntities, elevatedRails, finalEntities]) {
-      for (const entity of entities) {
-        // Building an entity can raise events that delete others.
-        if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
-      }
+    for (const entity of inBuildOrder(this.content.allEntities())) {
+      // Building an entity can raise events that delete others.
+      if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
     }
   }
 
@@ -536,13 +547,17 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     } else if (entity.isInStage(stage) && marks?.get(stage) != "missing") {
       this.updateWorldEntitiesInRange(entity, stage, stage, marks)
     } else {
-      this.makePreviewEntity(
-        stage,
-        entity,
-        entity.getPreviewDirection(),
-        Prototypes.PreviewEntityPrefix + entity.getPropAtStage(stage, "name")[0],
-      )
+      this.updatePreviewEntity(entity, stage)
     }
+  }
+
+  private updatePreviewEntity(entity: ProjectEntity, stage: StageNumber): void {
+    this.makePreviewEntity(
+      stage,
+      entity,
+      entity.getPreviewDirection(),
+      Prototypes.PreviewEntityPrefix + entity.getPropAtStage(stage, "name")[0],
+    )
   }
 
   private deleteWorldEntities(entity: ProjectEntity): void {
@@ -618,6 +633,21 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     const entity = this.content.findCompatibleWithLuaEntity(worldEntity, nil, stage)
     if (entity?.isUndergroundBelt()) return entity
   }
+}
+
+/** Elevated rails need their supports, and trains and train signals need their rails. */
+function inBuildOrder(entities: ProjectEntity[]): ProjectEntity[] {
+  const first: ProjectEntity[] = []
+  const elevatedRails: ProjectEntity[] = []
+  const last: ProjectEntity[] = []
+  for (const entity of entities) {
+    const type = nameToType.get(entity.firstValue.name)
+    if (type == nil) first.push(entity)
+    else if (elevatedRailTypes.has(type)) elevatedRails.push(entity)
+    else if (movableTypes.has(type) || trainSignalTypes.has(type)) last.push(entity)
+    else first.push(entity)
+  }
+  return [...first, ...elevatedRails, ...last]
 }
 
 function addStage(undergrounds: UndergroundStages, entity: UndergroundBeltProjectEntity, stage: StageNumber): void {

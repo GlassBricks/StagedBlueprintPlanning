@@ -29,6 +29,11 @@ export function registerEntity(luaEntity: LuaEntity, projectEntity: ProjectEntit
   return true
 }
 
+export function unregisterEntity(unitNumber: UnitNumber): void {
+  storage.entityByUnitNumber.delete(unitNumber)
+  storage.surfaceByUnitNumber.delete(unitNumber)
+}
+
 export function getRegisteredProjectEntity(entity: LuaEntity): ProjectEntity | nil {
   if (!entity.valid) return nil
   const unitNumber = entity.unit_number
@@ -45,18 +50,12 @@ export function getStageFromUnitNumber(unitNumber?: UnitNumber): SurfaceIndex | 
 Events.script_raised_destroy((e) => {
   if (e.mod_name != script.mod_name) return
   const eNumber = e.entity.unit_number
-  if (eNumber) {
-    storage.entityByUnitNumber.delete(eNumber)
-    storage.surfaceByUnitNumber.delete(eNumber)
-  }
+  if (eNumber) unregisterEntity(eNumber)
 })
 Events.on_object_destroyed((e) => {
   if (e.type != defines.target_type.entity) return
   const eNumber = e.useful_id as UnitNumber | nil
-  if (eNumber) {
-    storage.entityByUnitNumber.delete(eNumber)
-    storage.surfaceByUnitNumber.delete(eNumber)
-  }
+  if (eNumber) unregisterEntity(eNumber)
 })
 Events.on_init(() => {
   storage.surfaceByUnitNumber = new LuaMap()

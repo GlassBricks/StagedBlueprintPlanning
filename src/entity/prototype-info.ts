@@ -218,6 +218,19 @@ export const elevatedRailTypes: ReadonlyLuaSet<EntityType> = newLuaSet<EntityTyp
   "elevated-curved-rail-b",
 )
 
+export const railTypes: ReadonlyLuaSet<EntityType> = merge([
+  newLuaSet<EntityType>(
+    "straight-rail",
+    "half-diagonal-rail",
+    "curved-rail-a",
+    "curved-rail-b",
+    "legacy-straight-rail",
+    "legacy-curved-rail",
+    "rail-ramp",
+  ),
+  elevatedRailTypes,
+])
+
 export const tranSignalTypes: ReadonlyLuaSet<EntityType> = newLuaSet<EntityType>("rail-signal", "rail-chain-signal")
 
 export const allowOverlapDifferentDirection: ReadonlyLuaSet<EntityType> = merge([

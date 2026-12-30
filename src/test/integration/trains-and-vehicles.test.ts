@@ -5,12 +5,14 @@
 
 import { BlueprintEntity, CarBlueprintEntity, LuaEntity, LuaTrain } from "factorio:runtime"
 import expect from "tstl-expect"
+import { Prototypes } from "../../constants"
 import { MovableProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
-import { assert } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { assert, Events } from "../../lib"
+import { BBox, Pos } from "../../lib/geometry"
 import { checkForEntityUpdates } from "../../project/event-handlers"
-import { createRollingStock, createRollingStocks } from "../entity/createRollingStock"
+import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
+import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -261,6 +263,134 @@ test("rebuilding stage does not delete train", () => {
   expect(ctx.project.content.hasEntity(train)).toBe(true)
   const newTrain = ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]
   expect(newTrain).not.toBeNil()
+})
+
+describe("deleting rails under a train", () => {
+  const surface = () => ctx.surfaces[0]
+
+  function buildTrain(length: number): ProjectEntity[] {
+    const types = ["locomotive", "cargo-wagon", "cargo-wagon"].slice(0, length)
+    doCreateRollingStocks(surface(), true, ...types)
+    return ctx.project.content.allEntities().filter((entity) => entity.isMovable())
+  }
+  function getRails(): ProjectEntity[] {
+    return ctx.project.content.allEntities().filter((entity) => !entity.isMovable())
+  }
+  function forceDelete(entities: ProjectEntity[]): void {
+    Events.raiseFakeEventNamed("on_player_selected_area", {
+      player_index: ctx.player.index,
+      item: Prototypes.ForceDeleteTool,
+      surface: surface(),
+      area: BBox.around(pos, 50),
+      entities: entities.map((entity) => ctx.wp.getWorldEntity(entity, 1)!),
+      tiles: [],
+    })
+  }
+  function useCleanupTool(entity: ProjectEntity): void {
+    Events.raiseFakeEventNamed("on_player_selected_area", {
+      player_index: ctx.player.index,
+      item: Prototypes.CleanupTool,
+      surface: surface(),
+      area: BBox.around(pos, 50),
+      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 1)!],
+      tiles: [],
+    })
+  }
+
+  test.each([true, false])("together with the train, rails first: %s", (railsFirst) => {
+    const train = buildTrain(3)
+    const rails = getRails()
+    forceDelete(railsFirst ? [...rails, ...train] : [...train, ...rails])
+    expect(ctx.project.content.countNumEntities()).toBe(0)
+    expect(surface().find_entities()).toEqual([])
+
+    pressUndo(ctx.player)
+    for (const entity of [...rails, ...train]) {
+      expect(ctx.project.content.hasEntity(entity)).toBe(true)
+      ctx.assertEntityCorrect(entity, false)
+    }
+  })
+
+  test("only the rails under one carriage: it goes missing, and stays in the project", () => {
+    const [locomotive, wagon1, wagon2] = buildTrain(3)
+    const deletedRails = getRails().filter((rail) => math.abs(rail.position.x - wagon1.position.x) <= 1)
+    expect(deletedRails.length).toBeGreaterThan(0)
+    forceDelete(deletedRails)
+
+    for (const rail of deletedRails) ctx.assertEntityNotPresent(rail)
+    after_ticks(2, () => {
+      ctx.assertEntityCorrect(locomotive, false)
+      ctx.assertEntityCorrect(wagon1, 1)
+      ctx.assertEntityCorrect(wagon2, false)
+
+      pressUndo(ctx.player)
+      for (const rail of deletedRails) ctx.assertEntityCorrect(rail, false)
+      ctx.assertEntityCorrect(wagon1, 1)
+
+      useCleanupTool(wagon1)
+      for (const entity of [locomotive, wagon1, wagon2]) ctx.assertEntityCorrect(entity, false)
+    })
+  })
+
+  test("all rails: all carriages go missing", () => {
+    const train = buildTrain(3)
+    forceDelete(getRails())
+    expect(getRails()).toEqual([])
+    for (const entity of train) ctx.assertEntityCorrect(entity, 1)
+    expect(surface().find_entities_filtered({ type: "straight-rail" })).toEqual([])
+  })
+
+  test("a rebuilt stage has no rails that are not in the project", () => {
+    buildTrain(1)
+    const rails = surface().find_entities_filtered({ type: "straight-rail" })
+    ctx.wp.rebuildStage(1)
+    expect(rails.filter((rail) => rail.valid)).toEqual([])
+  })
+
+  const wagonOnElevatedCurve =
+    "0eNqVk+FugyAUhd+F39oIilZfZVkM6p0jQzCAdk3ju++iXdt0Ltl+kQsn3zlcLhfSqAlGK7Un1YU4LcbYm7i3sgv1J6loFpEzqbIlIqJxRk0e4iAbpe5J5e0EERmNk14aHVtQwssZnhjHFcEQIVujHale0Er2Wqgg0GIAUhErpCJBojsIvkv0iyh20zga6x/EbHmNCGiPKWDDr8W51tPQgEVa9E1ohe1NfBK90eSe/Bq0ONCSp5TxNTA90IIXRyyXQBeNglqZXjovW1ef3iXWg5nXRrwJ5bATxkp0FhsyObAsSZIckVlRHHmZlUVSJBtf6hmVxqKPnpQKt33KzG6ZQcEsPHRxO9kZl7UL4mf8fIuNaTtpod1OKNthp/9m02QPnu+ws2j3tX4Q09tUPADTHSD/I5DuEnmYDedN+1Hj8Olt+zqDYTfcCRXSw4AO9+8QkRms2xA5w7crOWc8Txldli/P6xAi"
+  function pasteWagonOnElevatedCurve(): ProjectEntity {
+    const stack = ctx.player.cursor_stack!
+    stack.set_stack("blueprint")
+    stack.import_stack(wagonOnElevatedCurve)
+    ctx.player.teleport([0, 0], surface())
+    ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
+    return ctx.project.content.allEntities().find((entity) => entity.isMovable())!
+  }
+
+  test("an elevated rail: the wagon goes missing, and stays in the project", () => {
+    const wagon = pasteWagonOnElevatedCurve()
+    const [luaRail] = ctx.wp.getWorldEntity(wagon, 1)!.train!.get_rails()
+    const rail = ctx.project.content.findCompatibleWithLuaEntity(luaRail, nil, 1)!
+
+    forceDelete([rail])
+    after_ticks(2, () => {
+      ctx.assertEntityNotPresent(rail)
+      expect(ctx.project.content.hasEntity(wagon)).toBe(true)
+      ctx.assertEntityCorrect(wagon, 1)
+    })
+  })
+
+  test("a wagon on elevated rails stays in the project when its stage is rebuilt", () => {
+    const wagon = pasteWagonOnElevatedCurve()
+    ctx.wp.rebuildStage(1)
+    after_ticks(2, () => {
+      expect(ctx.project.content.hasEntity(wagon)).toBe(true)
+      ctx.assertEntityCorrect(wagon, false)
+    })
+  })
+
+  test("a train on ground rails stays when elevated rails over it are deleted", () => {
+    const [locomotive] = buildTrain(1)
+    const elevatedRail = ctx.buildEntity(1, {
+      name: "elevated-straight-rail",
+      position: Pos(3, 3),
+      direction: defines.direction.east,
+    })
+    forceDelete([elevatedRail])
+    ctx.assertEntityNotPresent(elevatedRail)
+    ctx.assertEntityCorrect(locomotive, false)
+  })
 })
 
 test("rebuilding stage places wagon and elevated rails correctly", () => {
