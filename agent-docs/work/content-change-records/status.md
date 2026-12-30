@@ -71,14 +71,24 @@ Seen in the game. The code from before this work does the same, unless noted:
 - Refreshing one stage can also update later stages, without their wires.
 - Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0.
 
-Found by reading the code, not tested:
+Confirmed with temporary tests, since removed. "Old" means that `main` has the same code; it was not run there:
 
-- "Resync with world" does not read changed wires between entities that are already in the project.
-- Deleting a stage while a resync or a rebuild of all stages runs probably causes an error, as the task's title then
-  names a stage that does not exist.
-- Undoing a force delete of a train together with its rails may try to build the train before the rails.
-- Outside the editor, upgrading a tagged ghost before it is revived is probably reverted to the tag's entity.
-- An open entity GUI is probably not refreshed by an undo.
+- **New in this work:** outside the editor, upgrading a tagged ghost, or changing its settings, is reverted to the tag's
+  entity when it is revived. `readDeletionTag` takes only the direction from the ghost.
+- Deleting a stage while a resync or a rebuild of all stages runs crashes the game, unless the task is at its last step.
+  `updateTaskGui` gets the title of a stage that does not exist, outside `protectedAction`. Old.
+- Undoing a wire that the player placed removes it from the world in that stage only. The project and the other stages
+  keep it, as nothing handles wire actions in `on_undo_applied`. Undoing a wire removal was not tested. Old.
+- "Resync with world" does not read changed wires between entities that are already in the project, so it reverts them,
+  also after the undo above. Old.
+- Force deleting a train together with its rails can leave rails in the world that are not in the project. Factorio does
+  not destroy a rail under a train, and `EntityStorage.destroyIfValid` ignores that. It depends on the order of the
+  entities: it happens in the order of `find_entities_filtered` with an area, but not without one. The order that the
+  selection tool gives was not checked. Undoing then shows errors on those rails, which rebuilding the stage fixes, but
+  the cleanup tool does not. Undo does not build a train before its rails, as was suspected here. Old.
+- The stage info panel of an open entity GUI is not refreshed by an undo: after undoing "Move to this stage", it shows
+  the wrong first stage, and the button stays disabled. Not compared with the old code. Not checked whether the undo key
+  works while the GUI is open.
 
 ## Friction
 
