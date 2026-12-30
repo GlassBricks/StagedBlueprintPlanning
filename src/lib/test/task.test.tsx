@@ -6,7 +6,7 @@
 import { LocalisedString } from "factorio:runtime"
 import expect from "tstl-expect"
 import { RegisterClass } from "../references"
-import { cancelCurrentTask, EnumeratedItemsTask, isTaskRunning, LoopTask, submitTask } from "../task"
+import { cancelCurrentTask, EnumeratedItemsTask, isTaskRunning, submitTask } from "../task"
 import { ElementWrapper, wrap } from "./gui"
 import { getPlayer } from "./misc"
 
@@ -16,46 +16,24 @@ before_each(() => {
 })
 
 @RegisterClass("TestTask")
-class TestTask extends LoopTask {
+class TestTask extends EnumeratedItemsTask<number> {
   constructor() {
-    super(5)
+    super([0, 1, 2, 3, 4])
   }
   override getTitle(): LocalisedString {
     return "Test task"
   }
-  protected doStep(i: number): void {
+  protected doTask(i: number): void {
     actions.push(i)
   }
-  protected override getTitleForStep(step: number): LocalisedString {
-    return `step ${step}`
+  protected override getTitleForTask(i: number): LocalisedString {
+    return `step ${i}`
   }
   protected override done(): void {
     actions.push("done")
   }
   override cancel(): void {
     actions.push("cancelled")
-  }
-}
-
-@RegisterClass("TestEnumeratedTask")
-class TestEnumeratedTask extends EnumeratedItemsTask<string> {
-  constructor() {
-    super(["a", "b", "c"])
-  }
-  override getTitle(): LocalisedString {
-    return "Test task"
-  }
-  protected doTask(i: string): void {
-    actions.push(i)
-  }
-  protected override getTitleForTask(task: string): LocalisedString {
-    return "step " + task
-  }
-  override cancel(): void {
-    actions.push("cancelled")
-  }
-  protected override done(): void {
-    actions.push("done")
   }
 }
 
@@ -73,26 +51,12 @@ describe("running tasks", () => {
       if (i == 8) done()
     })
   })
-  test("can run enumerated task", () => {
-    submitTask(new TestEnumeratedTask())
-
-    const expected: unknown[] = []
-    on_tick((i) => {
-      if (i <= 3) expected.push("abc"[i - 1])
-      if (i == 3) expected.push("done")
-      expect(actions).toEqual(expected)
-      expect(isTaskRunning()).toBe(i < 3)
-
-      if (i == 5) done()
-    })
-  })
-
   test("recovers from error", () => {
     submitTask(
       new (class extends TestTask {
-        protected override doStep(i: number): void {
+        protected override doTask(i: number): void {
           if (i == 2) error("test")
-          super.doStep(i)
+          super.doTask(i)
         }
       })(),
     )
@@ -105,6 +69,21 @@ describe("running tasks", () => {
       expect(isTaskRunning()).toBe(i < 3)
 
       if (i == 4) done()
+    })
+  })
+
+  test("recovers from error in the title of a step", () => {
+    submitTask(
+      new (class extends TestTask {
+        protected override getTitleForTask(i: number): LocalisedString {
+          if (i == 2) error("test")
+          return super.getTitleForTask(i)
+        }
+      })(),
+    )
+    after_ticks(4, () => {
+      expect(actions).toEqual([0, 1, "cancelled"])
+      expect(isTaskRunning()).toBe(false)
     })
   })
 

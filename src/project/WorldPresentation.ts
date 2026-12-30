@@ -1,4 +1,4 @@
-import { LocalisedString, LuaEntity, MapPosition, TileWrite } from "factorio:runtime"
+import { LuaEntity, MapPosition, TileWrite } from "factorio:runtime"
 import { Prototypes } from "../constants"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { destroyRailIfOccupied } from "../entity/occupied-rails"
@@ -23,14 +23,14 @@ import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity }
 import { updateWireConnectionsAtStage } from "../entity/wires"
 import { deepCompare, Mutable, PRecord, RegisterClass } from "../lib"
 import { Position } from "../lib/geometry"
-import { LoopTask, submitTask } from "../lib/task"
-import { L_GuiTasks } from "../locale"
+import { submitTask } from "../lib/task"
 import { ProjectTile } from "../tiles/ProjectTile"
 import { withTileEventsDisabled } from "../tiles/tile-events"
 import { EntityHighlights, HasErrorAt, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { ProjectSettings } from "./ProjectSettings"
 import type { PendingUpdate, StageMark, WorldUpdater } from "./ProjectTransactions"
+import { RebuildAllStagesTask } from "./stage-tasks"
 
 export interface WorldEntityLookup {
   getWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): LuaEntity | nil
@@ -65,25 +65,6 @@ let maxUndergroundDistance: number
 OnPrototypeInfoLoaded.addListener((info) => {
   ;({ nameToType, maxUndergroundDistance } = info)
 })
-
-@RegisterClass("RebuildAllStagesTask")
-class RebuildAllStagesTask extends LoopTask {
-  constructor(
-    private settings: ProjectSettings,
-    private worldPresentation: WorldPresentation,
-  ) {
-    super(settings.stageCount())
-  }
-  override getTitle(): LocalisedString {
-    return [L_GuiTasks.RebuildAllStages]
-  }
-  protected override doStep(i: number): void {
-    this.worldPresentation.rebuildStage(i + 1)
-  }
-  protected getTitleForStep(step: number): LocalisedString {
-    return [L_GuiTasks.RebuildingStage, this.settings.getStageName(step + 1)]
-  }
-}
 
 const deconstructibleTiles = Object.keys(
   prototypes.get_tile_filtered([
@@ -276,7 +257,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   }
 
   rebuildAllStages(): void {
-    submitTask(new RebuildAllStagesTask(this.settings, this))
+    submitTask(new RebuildAllStagesTask(this.settings, this.surfaces))
   }
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil {

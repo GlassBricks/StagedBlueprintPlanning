@@ -24,7 +24,7 @@ import { getCurrentTask } from "../lib/task"
 import { createProjectTile } from "../tiles/ProjectTile"
 import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
-import { ProjectActions, ResyncWithWorldTask } from "./actions"
+import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
 import "./event-handlers"
 import "./Project"
@@ -33,6 +33,7 @@ import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
 import { ProjectTransactions } from "./ProjectTransactions"
+import { RebuildAllStagesTask, ResyncWithWorldTask } from "./stage-tasks"
 import { getDefaultSurfaceSettings, readSurfaceSettings, SurfaceSettings, updateStageSurfaceName } from "./surfaces"
 import { WorldPresentation } from "./WorldPresentation"
 
@@ -425,8 +426,16 @@ Migrations.to($CURRENT_VERSION, () => {
   }
 })
 
-// Restarts a running task, as its step numbers have a new meaning. After the migrations above, as it can run at once.
+// Restarts a running task, as it had stage numbers instead of stages. After the migrations above, as it can run at once.
 Migrations.to($CURRENT_VERSION, () => {
+  interface OldRebuildAllStagesTask {
+    worldPresentation: WorldPresentation
+  }
   const task = getCurrentTask()
-  if (task && task instanceof ResyncWithWorldTask) task.actions.resyncWithWorld()
+  if (!task) return
+  if (task instanceof ResyncWithWorldTask) {
+    task.actions.resyncWithWorld()
+  } else if (task instanceof RebuildAllStagesTask) {
+    ;(task as unknown as OldRebuildAllStagesTask).worldPresentation.rebuildAllStages()
+  }
 })

@@ -36,36 +36,6 @@ export interface Task {
   /** Get the current progress as a number between 0 and 1, if known. If included, a progress bar will be shown */
   getProgress(): number | nil
 }
-export abstract class LoopTask implements Task {
-  private nextStep: number = 0
-
-  protected constructor(readonly steps: number) {}
-
-  abstract getTitle(): LocalisedString
-  protected abstract doStep(i: number): void
-  protected done?(): void
-  step(): void {
-    if (this.isDone()) return
-    this.doStep(this.nextStep++)
-    if (this.isDone()) this.done?.()
-  }
-  isDone(): boolean {
-    return this.nextStep >= this.steps
-  }
-  cancel(): void {
-    // default no-op
-  }
-  getNextStepTitle(): LocalisedString | nil {
-    if (this.isDone()) return nil
-    return this.getTitleForStep(this.nextStep)
-  }
-  protected abstract getTitleForStep(step: number): LocalisedString
-  getProgress(): number {
-    if (this.steps == 0) return 1
-    return this.nextStep / this.steps
-  }
-}
-
 export abstract class EnumeratedItemsTask<T> implements Task {
   private nextIndex: number = 0
   protected constructor(protected tasks: readonly T[]) {}
@@ -118,6 +88,12 @@ function stepTask(task: Task) {
   return true
 }
 
+function stepTaskWithGui(task: Task) {
+  task.step()
+  if (!task.isDone()) updateTaskGui(task)
+  return true
+}
+
 export function runEntireTask(task: Task): void {
   while (!task.isDone()) {
     const success = protectedAction(stepTask, task)
@@ -153,11 +129,9 @@ registerFunctions("task", { cancelCurrentTask })
 Events.on_tick(() => {
   const task = storage.currentTask
   if (!task) return
-  const stepped = protectedAction(stepTask, task)
-  if (!stepped) task.cancel()
-  if (stepped && !task.isDone()) {
-    updateTaskGui(task)
-  } else {
+  const succeeded = protectedAction(stepTaskWithGui, task)
+  if (!succeeded) task.cancel()
+  if (!succeeded || task.isDone()) {
     delete storage.currentTask
     destroyTaskGui()
   }

@@ -61,7 +61,9 @@ interface ProjectBlueprintPlan {
 }
 
 interface StageBlueprintPlan {
+  /** Can be deleted while the task runs. */
   stage: Stage
+  stageName?: string // Absent in tasks saved by versions before 2.16.2
 
   projectPlan: ProjectBlueprintPlan
 
@@ -149,6 +151,7 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
   ) {}
 
   run(): void {
+    if (!this.stagePlan.stage.valid) return
     const stageNumber = this.stagePlan.stage.stageNumber
     const stageLimit = this.stageLimit ?? Infinity
     const minStage = max(1, stageNumber - stageLimit + 1)
@@ -182,7 +185,7 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stage.getSettings().name.get()]
+    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stageName]
   }
 }
 
@@ -196,6 +199,7 @@ class TakeStageBlueprintStep implements BlueprintStep {
 
   run(): void {
     const { stage, bbox } = this.stagePlan
+    if (!stage.valid) return
     const stageName = stage.getSettings().name.get()
     const result = takeSingleBlueprint({
       stack: this.actualStack,
@@ -234,7 +238,7 @@ class TakeStageBlueprintStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.TakeStageBlueprint, this.stagePlan.stage.getSettings().name.get()]
+    return [L_GuiBlueprintBookTask.TakeStageBlueprint, this.stagePlan.stageName]
   }
 }
 
@@ -276,6 +280,7 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
 
   run(): void {
     const stage = this.stagePlan.stage
+    if (!stage.valid) return
     const stageNumber = stage.stageNumber
     const project = stage.project
     const content = project.content
@@ -298,7 +303,7 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stage.getSettings().name.get()]
+    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stageName]
   }
 }
 
@@ -381,6 +386,7 @@ class BlueprintingTaskBuilder {
     const plan: StageBlueprintPlan = {
       stack,
       stage,
+      stageName: stage.getSettings().name.get(),
       bbox: stage.getBlueprintBBox(),
       projectPlan,
       overridableSettings,

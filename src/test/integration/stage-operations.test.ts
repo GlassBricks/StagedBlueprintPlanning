@@ -4,13 +4,14 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { InserterBlueprintEntity } from "factorio:runtime"
-import expect from "tstl-expect"
+import expect, { mock } from "tstl-expect"
+import { submitProjectBlueprintBookTask } from "../../blueprints/blueprint-creation"
 import { Prototypes } from "../../constants"
 import { StageMoveResult } from "../../entity/ProjectContent"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { getCurrentTask, runEntireCurrentTask } from "../../lib/task"
+import { getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/surfaces"
@@ -415,5 +416,42 @@ describe("resyncWithWorld", () => {
 
     runEntireCurrentTask()
     other.delete()
+  })
+})
+
+describe("deleting a stage while a task runs", () => {
+  const tasks: Record<string, () => void> = {
+    "resync with world": () => ctx.project.actions.resyncWithWorld(),
+    "rebuild all stages": () => ctx.wp.rebuildAllStages(),
+    "blueprint book": () => submitProjectBlueprintBookTask(ctx.project, ctx.player),
+  }
+  const cases = Object.keys(tasks).flatMap((name) => [1, 3, 6].map((stage) => [name, stage] as const))
+
+  test.each(cases)("%s, stage %d", (name, deletedStage) => {
+    const entity = ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
+    // It writes the book to the cursor.
+    ctx.player.cursor_stack!.set_stack("blueprint-book")
+    const stageNames = ctx.project.getAllStages().map((stage) => stage.getSettings().name.get())
+    // Errors in a task are caught and logged.
+    const log = mock.on(globalThis, "log", true)
+
+    tasks[name]()
+    after_ticks(1, () => ctx.project.getStage(deletedStage)!.deleteByMerging())
+    after_ticks(30, () => {
+      expect(isTaskRunning()).toBe(false)
+      expect(log).not.toHaveBeenCalled()
+      ctx.assertEntityCorrect(entity, false)
+      if (name != "blueprint book") return
+
+      const inventory = ctx.player.cursor_stack!.get_inventory(defines.inventory.item_main)!
+      const labels = new LuaSet<string>()
+      for (const i of $range(1, inventory.length)) {
+        const stack = inventory[i - 1]
+        if (stack.valid_for_read && stack.is_blueprint_setup()) labels.add(stack.label!)
+      }
+      for (const [i, stageName] of ipairs(stageNames)) {
+        if (i != deletedStage) expect(labels.has(stageName)).toBe(true)
+      }
+    })
   })
 })

@@ -1,4 +1,4 @@
-import { BlueprintInsertPlan, LocalisedString, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
+import { BlueprintInsertPlan, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
 import { Colors, Settings } from "../../constants"
 import { Entity, LuaEntityInfo, TrainEntity } from "../../entity/Entity"
 import { MutableProjectContent, StageMoveResult } from "../../entity/ProjectContent"
@@ -26,12 +26,13 @@ import {
 } from "../../import-export/entity"
 import { assertNever, RegisterClass } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
-import { LoopTask, submitTask } from "../../lib/task"
-import { L_GuiTasks, L_Interaction } from "../../locale"
+import { submitTask } from "../../lib/task"
+import { L_Interaction } from "../../locale"
 import { SurfaceProvider } from "../EntityHighlights"
 import { ProjectId } from "../Project"
 import { ProjectSettings } from "../ProjectSettings"
 import { ProjectTransactions } from "../ProjectTransactions"
+import { ResyncWithWorldTask } from "../stage-tasks"
 import { prepareArea } from "../surfaces"
 import { WorldPresenter } from "../WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
@@ -690,7 +691,7 @@ export class ProjectActions {
   }
 
   resyncWithWorld(): void {
-    submitTask(new ResyncWithWorldTask(this))
+    submitTask(new ResyncWithWorldTask(this, this.surfaces))
   }
 
   /**
@@ -799,28 +800,6 @@ export class ProjectActions {
     this.transactions.transaction(() => {
       for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
     })
-  }
-}
-
-/** Step 0 reads the world, and step i rebuilds stage i. */
-@RegisterClass("ResyncWithWorldTask")
-export class ResyncWithWorldTask extends LoopTask {
-  constructor(readonly actions: ProjectActions) {
-    super(1 + actions.settings.stageCount())
-  }
-
-  override getTitle(): LocalisedString {
-    return [L_GuiTasks.ResyncWithWorld]
-  }
-
-  protected override doStep(i: number): void {
-    if (i == 0) this.actions.readWorld()
-    else this.actions.worldPresenter.rebuildStage(i)
-  }
-
-  protected getTitleForStep(step: number): LocalisedString {
-    if (step == 0) return [L_GuiTasks.ReadingWorld]
-    return [L_GuiTasks.RebuildingStage, this.actions.settings.getStageName(step)]
   }
 }
 
