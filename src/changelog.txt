@@ -2,43 +2,27 @@
 Version: 2.16.2
 Date: ????
   Changes:
-    - Settings remnants are removed! Instead, full undo of deletion operations are supported.
-    - Improved undo handling of many operations.
-    - Imported and pasted entities no longer keep "hidden" stage in stages they are not present in.
+    - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
+    - Improved undo for many other operations. 
   Minor features:
-    - Deleting an entity with the button in the entity info GUI can now be undone.
-    - Excluding entities from blueprints, can now be undone.
+    - Excluding entities from blueprints, and deleting from the entity info GUI, can now also be undone.
   Bugfixes:
-    - The blueprint exclusion tool no longer selects previews.
-    - Fixed many errors, inconsistencies, and edge case handling when undoing.
-    - Fixed a possible error on edge case when discarding a stage involving underground belts.
-    - Fixed that an underground belt could stay flipped the wrong way, or not show that it is, after the belt it was connected to changed or was removed.
-    - Fixed that pasting a blueprint over existing entities did not add its wires, if it also changed the settings of those entities.
-    - Fixed that a new power pole's wires to poles in later stages were not saved, if it also connected to a pole in its own stage.
-    - Fixed that pasting an entity with stage info in a stage after its last stage also added a second entity.
-    - Fixed that clearing a stage's surface left previews of entities that end before that stage.
-    - Fixed an error when force deleting an area with entities of different stages at the same position.
-    - Fixed that some changes in later stages were kept, and shown as changes, after an edit in an earlier stage made them have no effect.
-    - Fixed that an edit could remove a change in a later stage that clears a setting.
-    - Fixed that discarding the first stage could leave a space platform hub with old settings.
-    - Fixed problems when saving or joining a game while "Resync with world" was running.
-    - Fixed that other projects did not update while "Resync with world" was running.
-    - Fixed a crash when deleting a stage while "Resync with world", "Rebuild all stages" or blueprint creation was running.
-    - Fixed that "Resync with world" reverted wires that were added or removed between entities already in the project.
-    - Fixed that undoing or redoing a wire, or pasted entity settings, only changed one stage.
-    - Fixed that a refused underground belt upgrade could still upgrade it in earlier stages, and a possible error when upgrading a pair.
-    - Fixed that upgrading entities by pasting a blueprint over them lost the blueprint's wires.
-    - Fixed that trains of 3 or more carriages were not fully coupled after resetting them or rebuilding a stage.
+    - Imported and pasted entities no longer keep hidden changes in stages they are not present in.
+    - Fixed many errors and inconsistencies when undoing, such as wires or pasted settings only being undone in one stage.
+    - Fixed that pasting a blueprint over existing entities could lose the blueprint's wires.
+    - Fixed that pasting an entity with stage info, in a stage after its last stage, created a duplicate entity.
+    - Fixed several cases where power pole wires created by Factorio were not saved after adding, moving, or deleting a pole.
     - Fixed that trains on elevated rails were not added to the project.
-    - Fixed that deleting rails under a train could leave the rails behind, or delete the train from the project.
-    - Fixed that undoing the deletion of a train with its rails could leave the train missing.
-    - Fixed that merging the first stage broke entities that were only in that stage.
-    - Fixed that an entity could be moved or extended into stages where another entity, facing another way, was at the same place.
-    - Fixed that error and change highlights could stay behind, or go missing, after moving an entity's first or last stage or rebuilding a stage.
-    - Fixed that previews could show the entity from before an upgrade, after moving its first stage.
-    - Fixed that wires to a new power pole were not saved, if the other pole was only in some stages in between.
-    - Fixed that when a power pole is deleted, moved to a later stage, or removed from later stages, the wires that the game adds between its neighbours were not saved.
-    - Fixed that the entity info GUI did not update after an undo, or a change by a tool.
+    - Fixed that trains with 3 or more carriages were not fully coupled after being reset or rebuilt.
+    - Fixed that deleting rails under a train, or undoing that, could leave rails behind or lose the train.
+    - Fixed several underground belt consistency issues: belts stuck facing the wrong way, refused upgrades still applying to earlier stages, and possible errors when upgrading or discarding a stage.
+    - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
+    - Fixed that an entity could be moved into stages where another entity was already in the same place.
+    - Fixed several "Resync with world" issues: may revert some wire changes, broke updates in other projects, and could break or desync when reloading the game.
+    - Fixed a crash when deleting a stage during a long-running action (resync, rebuild all stages, blueprint creation).
+    - Fixed previews, highlights, and the entity info GUI being outdated or missing in some cases.
+    - Fixed an error when force deleting overlapping entities from different stages.
+    - The blueprint exclusion tool no longer selects previews.
   Optimizations:
     - Improved performance of large blueprint paste operations.
 ---------------------------------------------------------------------------------------------------
