@@ -233,17 +233,16 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     if (lastStage != firstStage - 1) error(`Expected the last stage to be before the first, got ${lastStage}`)
   },
 
-  /** In the stages after the last one. */
-  leftoverHighlights(player) {
-    const project = createProject("leftoverHighlights", 4)
-    const surfaces = project.getAllStages().map((stage) => stage.getSurface())
+  /** As when rebuilding a stage, or migrating a save from before 2.14, did not draw them. */
+  missingHighlights(player) {
+    const project = createProject("missingHighlights", 2)
+    const [surface1, surface2] = project.getAllStages().map((stage) => stage.getSurface())
     const position = { x: 0.5, y: 0.5 }
-    build(surfaces[0], { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
-    setAssemblerRecipe(player, surfaces[1], position, "copper-cable")
-    setAssemblerRecipe(player, surfaces[3], position, "iron-stick")
-    const lastEntity = surfaces[3].find_entity("assembling-machine-1", position)!
-    useSelectionTool(player, "bp100_stage-deconstruct-tool", lastEntity)
-    if (surfaces[3].find_entities_filtered({ type: "highlight-box" }).length != 1) error("Expected a leftover highlight")
+    build(surface1, { name: "assembling-machine-1", position, recipe: "iron-gear-wheel" })
+    setAssemblerRecipe(player, surface2, position, "copper-cable")
+    const highlights = surface2.find_entities_filtered({ type: "highlight-box" })
+    if (highlights.length != 1) error(`Expected 1 highlight, got ${highlights.length}`)
+    highlights[0].destroy()
   },
 
   /** A move that is not in an undo item yet, as the event for the selected area is missing. */

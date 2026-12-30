@@ -14,6 +14,7 @@ import {
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
 import { newMap2d } from "../entity/map2d"
+import { removeOldHighlights } from "../entity/old-stage-properties"
 import { newEpoch } from "../entity/ProjectContent"
 import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { normalizeStagedData } from "../entity/staged-data-normalize"
@@ -401,7 +402,13 @@ Migrations.to($CURRENT_VERSION, () => {
   }
 })
 
-// After the migration above: deleting an entity notifies the ProjectTransactions.
+Migrations.to($CURRENT_VERSION, () => {
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) removeOldHighlights(entity._asMut())
+  }
+})
+
+// After the migrations above: deleting an entity notifies the ProjectTransactions, and can leave old highlights.
 Migrations.to($CURRENT_VERSION, () => {
   interface OldProjectEntity {
     isSettingsRemnant?: true
@@ -435,6 +442,13 @@ Migrations.to($CURRENT_VERSION, () => {
       if (!project.content.hasEntity(entity)) continue
       if (normalizeStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
     }
+  }
+})
+
+// After the migrations above, which change where highlights should be. Some were also never removed, or never drawn.
+Migrations.to($CURRENT_VERSION, () => {
+  for (const project of getAllProjects()) {
+    for (const entity of project.content.allEntities()) project.worldPresentation.redrawAllHighlights(entity)
   }
 })
 

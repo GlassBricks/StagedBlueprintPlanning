@@ -22,7 +22,7 @@ const parts: Record<FixturePart, ReleaseRange> = {
   stagedData: { last: "2.16.1" },
   trainCouplings: { last: "2.16.1" },
   mergedStage: { last: "2.16.1" },
-  leftoverHighlights: { last: "2.16.1" },
+  missingHighlights: { last: "2.16.1" },
   filteredMove: { last: "2.16.1" },
   nilValues: { last: "2.16.1" },
   player: {},

@@ -10,7 +10,7 @@ export type FixturePart =
   | "stagedData"
   | "trainCouplings"
   | "mergedStage"
-  | "leftoverHighlights"
+  | "missingHighlights"
   | "filteredMove"
   | "nilValues"
   | "player"

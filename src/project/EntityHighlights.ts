@@ -223,7 +223,7 @@ export class EntityHighlights {
 
   private updateErrorOutlines(entity: ProjectEntity): void {
     let hasErrorAnywhere = false
-    for (const stage of $range(entity.firstStage, this.lastStageFor(entity))) {
+    for (const stage of $range(1, this.lastStageFor(entity))) {
       const hasError = this.errorChecker.hasErrorAt(entity, stage)
       this.updateHighlight(entity, stage, "errorOutline", hasError)
       hasErrorAnywhere ||= hasError
@@ -336,6 +336,12 @@ export class EntityHighlights {
     this.updateStageDeleteIndicator(entity)
     this.updateStageRequestIndicator(entity)
     this.updateExcludedFromBlueprintsHighlight(entity)
+  }
+
+  /** Also removes highlights in stages that the entity is no longer in, which an update does not. */
+  redrawAllHighlights(entity: ProjectEntity): void {
+    this.deleteAllHighlights(entity)
+    this.updateAllHighlights(entity)
   }
 
   deleteAllHighlights(entity: ProjectEntity): void {

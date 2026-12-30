@@ -18,6 +18,10 @@ export function assertConfigChangedHighlightsCorrect(
   maxStage: StageNumber,
   wp: WorldPresentation,
 ): void {
+  for (const stage of $range(1, entity.firstStage - 1)) {
+    expect(wp.entityStorage.get(entity, "configChangedHighlight", stage)).toBeNil()
+    expect(wp.entityStorage.get(entity, "configChangedLaterHighlight", stage)).toBeNil()
+  }
   let i = entity.firstStage
   for (const [stageNumber, changes] of pairs(entity.stageDiffs ?? {})) {
     const isUpgrade = changes.name != nil
@@ -53,7 +57,7 @@ export function assertErrorHighlightsCorrect(
   wp: WorldPresentation,
 ): void {
   let anyHasError = false
-  for (const stage of $range(entity.firstStage, maxStage)) {
+  for (const stage of $range(1, maxStage)) {
     if (wp.hasErrorAt(entity, stage)) {
       anyHasError = true
       const highlight = expect(wp.entityStorage.get(entity, "errorOutline", stage))
@@ -98,12 +102,10 @@ export function assertNoHighlightsAfterLastStage(
   wp: WorldPresentation,
 ): void {
   if (!entity.lastStage) return
-  for (const stage of $range(entity.lastStage + 1, maxStage)) {
-    expect(wp.entityStorage.get(entity, "configChangedHighlight", stage)).toBeNil()
-    expect(wp.entityStorage.get(entity, "configChangedLaterHighlight", stage)).toBeNil()
-    expect(wp.entityStorage.get(entity, "errorOutline", stage)).toBeNil()
-    expect(wp.entityStorage.get(entity, "errorElsewhereIndicator", stage)).toBeNil()
-    expect(wp.entityStorage.get(entity, "stageDeleteHighlight", stage)).toBeNil()
+  for (const type of keys<HighlightTypes>()) {
+    for (const stage of $range(entity.lastStage + 1, maxStage)) {
+      if (wp.entityStorage.get(entity, type, stage)) error(`${type} after the last stage, in stage ${stage}`)
+    }
   }
 }
 

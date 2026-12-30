@@ -6,7 +6,7 @@
 import { BlueprintEntity, LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
-import { StageNumber } from "../../entity/ProjectEntity"
+import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { Events } from "../../lib"
@@ -130,6 +130,44 @@ describe.each([
     ctx.player.mine_entity(worldEntity, true)
     expect(worldEntity.valid).toBe(false)
     ctx.assertEntityNotPresent(entity)
+  })
+
+  describe("moving a stage limit past an error or a change", () => {
+    function buildWithErrorAt(stage: StageNumber): ProjectEntity {
+      const blocker = createEntity(stage, { name: "stone-wall" })
+      const entity = buildEntity(2)
+      expect(ctx.wp.hasErrorAt(entity, stage)).toBe(true)
+      blocker.destroy()
+      return entity
+    }
+    test("last stage, with an error", () => {
+      const entity = buildWithErrorAt(4)
+      ctx.project.content.setEntityLastStage(entity, 3)
+      ctx.assertEntityCorrect(entity, false)
+    })
+    test("first stage, with an error", () => {
+      const entity = buildEntity(2)
+      const worldEntity = ctx.wp.getWorldEntity(entity, 2)!
+      worldEntity.destructible = true
+      worldEntity.die()
+      expect(ctx.wp.hasErrorAt(entity, 2)).toBe(true)
+      ctx.project.content.setEntityFirstStage(entity, 3)
+      ctx.assertEntityCorrect(entity, false)
+    })
+    test("last stage, with changes", () => {
+      const entity = buildEntity(2)
+      ctx.project.content.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      ctx.project.content.applyEntityUpgrade(entity, 5, { name })
+      ctx.project.content.setEntityLastStage(entity, 4)
+      ctx.assertEntityCorrect(entity, false)
+    })
+    test("first stage, with changes", () => {
+      const entity = buildEntity(2)
+      ctx.project.content.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      ctx.project.content.applyEntityUpgrade(entity, 5, { name })
+      ctx.project.content.setEntityFirstStage(entity, 4)
+      ctx.assertEntityCorrect(entity, false)
+    })
   })
 
   test("can force delete an entity at any stage", () => {

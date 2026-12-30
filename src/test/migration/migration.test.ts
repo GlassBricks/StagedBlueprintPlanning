@@ -177,6 +177,11 @@ describe("migrated save", () => {
     expect(chest.lastStage).toBe(1)
   })
 
+  testPart("missingHighlights", "highlights are drawn again", (project) => {
+    const { entityStorage } = project.worldPresentation
+    expect(entityStorage.get(getAssembler(project), "configChangedHighlight", 2)).toBeAny()
+  })
+
   testPart("filteredMove", "a move that is not in an undo item yet is dropped", (project) => {
     expect(findEntity(project, "iron-chest", Pos(0.5, 0.5)).firstStage).toBe(2)
     expect(storage.worldListenerState.accumulatedUndoActions).toBeNil()

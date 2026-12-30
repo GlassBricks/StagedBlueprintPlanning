@@ -125,7 +125,11 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }
 
-    for (const [entity] of updates) this.updateHighlightsIfInContent(entity)
+    for (const [entity, { lastStageChanged }] of updates) {
+      if (!content.hasEntity(entity)) continue
+      if (lastStageChanged) this.redrawAllHighlights(entity)
+      else this.updateAllHighlights(entity)
+    }
     this.updateOutdatedErrorHighlights(undergrounds)
   }
 
@@ -306,6 +310,10 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.highlights.updateAllHighlights(entity)
   }
 
+  redrawAllHighlights(entity: ProjectEntity): void {
+    this.highlights.redrawAllHighlights(entity)
+  }
+
   updateTilesInRange(position: Position, fromStage: StageNumber, endStage: StageNumber | nil): TileCollision | nil {
     const resolvedEndStage = endStage ?? this.settings.stageCount()
     const tile = this.content.tiles.get(position.x, position.y)
@@ -438,7 +446,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     const { firstStage, direction } = entity
     const previewDirection = entity.getPreviewDirection()
 
-    if (startStage == firstStage) startStage = 1
+    // The previews before the first stage use the first value.
+    if (startStage <= firstStage) startStage = 1
 
     let lastEntityName: string | nil = nil
     let lastPreviewName: string
@@ -545,10 +554,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.highlights.deleteAllHighlights(entity)
   }
 
-  private updateHighlightsIfInContent(entity: ProjectEntity): void {
-    if (this.content.hasEntity(entity)) this.highlights.updateAllHighlights(entity)
-  }
-
   // === Underground belts ===
 
   /**
@@ -603,7 +608,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       for (const stage of stages) {
         const isErrorShown = this.entityStorage.get(entity, "errorOutline", stage) != nil
         if (isErrorShown == this.hasErrorAt(entity, stage)) continue
-        this.updateHighlightsIfInContent(entity)
+        if (this.content.hasEntity(entity)) this.updateAllHighlights(entity)
         break
       }
     }
