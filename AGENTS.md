@@ -35,6 +35,7 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 
 - The `storage` table is persistent and serialized. _ALL_ information that survives across ticks MUST be in or recoverable from `storage`. The mod must behave exactly the same when reloaded at any point.
 - Functions cannot be serialized. Instead, use classes with `@RegisterClass`, or the `funcRef` system (`src/lib/references.ts`).
+- Never store a module-level table in `storage`: after a reload, the stored one is a different table.
 - Important: when changing the shape of anything in `storage` (project data, player data, etc.), add a migration: read `agent-docs/Migrations.md`.
 
 ## Testing

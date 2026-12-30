@@ -4,7 +4,7 @@
 
 import expect from "tstl-expect"
 import { MutableProperty, property } from "../../lib"
-import { DiffValue, nilPlaceholder } from "../../utils/diff-value"
+import { DiffValue, newNilPlaceholder } from "../../utils/diff-value"
 import { DiffedProperty } from "../../utils/DiffedProperty"
 
 let override: MutableProperty<DiffValue<boolean | nil>>
@@ -49,8 +49,8 @@ test("preserves override if default value set later", () => {
   expect(override.get()).toBe(true)
 })
 
-test("can override with nil using nilPlaceholder", () => {
-  override.set(nilPlaceholder)
+test("can override with nil using a nil placeholder", () => {
+  override.set(newNilPlaceholder())
   expect(prop.get()).toBe(nil)
 
   override.set(true)

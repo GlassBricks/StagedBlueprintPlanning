@@ -21,7 +21,7 @@ import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
 import { getCurrentTask } from "../lib/task"
 import { createProjectTile } from "../tiles/ProjectTile"
-import { nilPlaceholder } from "../utils/diff-value"
+import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { ProjectActions, ResyncWithWorldTask } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
@@ -263,7 +263,7 @@ Migrations.to("2.8.0", () => {
       }
 
       if (old.lastStage != nil) {
-        newTile.values[old.lastStage + 1] = nilPlaceholder
+        newTile.values[old.lastStage + 1] = newNilPlaceholder()
       }
 
       project.content.setTile(position, newTile)

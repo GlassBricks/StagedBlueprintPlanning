@@ -9,7 +9,10 @@ import { Migrations } from "../lib/migration"
 export interface NilPlaceholder {
   readonly __nil: true
 }
-export const nilPlaceholder: NilPlaceholder = { __nil: true }
+/** A new table each time: a shared one would become a different table than the ones in `storage` after a reload. */
+export function newNilPlaceholder(): NilPlaceholder {
+  return { __nil: true }
+}
 
 export function isNilPlaceholder(value: unknown): value is NilPlaceholder {
   return typeof value == "object" && (value as Partial<NilPlaceholder>).__nil == true
@@ -21,7 +24,7 @@ export function fromDiffValue<T>(value: DiffValue<T>): T {
   return value
 }
 export function toDiffValue<T>(value: T): DiffValue<T> {
-  return value == nil ? nilPlaceholder : value
+  return value == nil ? newNilPlaceholder() : value
 }
 export function getResultValue<T>(defaultValue: T, overrideValue: DiffValue<T> | nil): T {
   if (overrideValue == nil) return defaultValue
@@ -36,7 +39,7 @@ export function isSameAsDiffValue<T>(value: T, diffValue: DiffValue<T>): boolean
 }
 export function getDiff<E>(before: E, after: E): DiffValue<E> | nil {
   if (deepCompare(before, after)) return nil
-  return after == nil ? nilPlaceholder : after
+  return after == nil ? newNilPlaceholder() : after
 }
 
 declare const storage: {

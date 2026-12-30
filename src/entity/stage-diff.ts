@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { deepCompare, Mutable } from "../lib"
-import { DiffValue, isNilPlaceholder, NilPlaceholder, nilPlaceholder } from "../utils/diff-value"
+import { DiffValue, isNilPlaceholder, newNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
 import { Entity } from "./Entity"
 
 export type StageDiff<E extends Entity> = {
@@ -26,7 +26,7 @@ export function getEntityDiff<E extends Entity>(below: E, above: E): Mutable<Sta
   for (const [key] of pairs(below)) {
     if (!ignoredProps.has(key) && above[key] == nil) {
       changes ??= {}
-      changes[key] = nilPlaceholder
+      changes[key] = newNilPlaceholder()
     }
   }
   return changes

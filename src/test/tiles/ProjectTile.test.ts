@@ -5,7 +5,7 @@
 
 import expect from "tstl-expect"
 import { createProjectTile } from "../../tiles/ProjectTile"
-import { nilPlaceholder } from "../../utils/diff-value"
+import { newNilPlaceholder } from "../../utils/diff-value"
 
 describe("ProjectTile", () => {
   describe("getTileAtStage()", () => {
@@ -28,10 +28,10 @@ describe("ProjectTile", () => {
       expect(tile.getTileAtStage(1)).toBeNil()
     })
 
-    test("returns nil when value is nilPlaceholder", () => {
+    test("returns nil when value is a nil placeholder", () => {
       const tile = createProjectTile()
       tile.values[2] = "concrete"
-      tile.values[4] = nilPlaceholder
+      tile.values[4] = newNilPlaceholder()
       expect(tile.getTileAtStage(4)).toBeNil()
       expect(tile.getTileAtStage(5)).toBeNil()
     })
@@ -100,20 +100,20 @@ describe("ProjectTile", () => {
       expect(tile.values).toMatchTable({ [1]: "stone-path", [5]: "landfill" })
     })
 
-    test("sets nil value using nilPlaceholder", () => {
+    test("sets nil value using a nil placeholder", () => {
       const tile = createProjectTile()
       tile.values[1] = "concrete"
 
       tile.setTileAtStage(3, nil)
 
-      expect(tile.values[3]).toEqual(nilPlaceholder)
+      expect(tile.values[3]).toEqual(newNilPlaceholder())
       expect(tile.getTileAtStage(3)).toBeNil()
     })
 
     test("removes nil entry when previous stage was already nil", () => {
       const tile = createProjectTile()
       tile.values[1] = "concrete"
-      tile.values[3] = nilPlaceholder
+      tile.values[3] = newNilPlaceholder()
 
       tile.setTileAtStage(5, nil)
 
@@ -151,10 +151,10 @@ describe("ProjectTile", () => {
       expect(tile.getLastStage()).toBeNil()
     })
 
-    test("returns stage with nilPlaceholder", () => {
+    test("returns stage with a nil placeholder", () => {
       const tile = createProjectTile()
       tile.values[2] = "concrete"
-      tile.values[5] = nilPlaceholder
+      tile.values[5] = newNilPlaceholder()
       expect(tile.getLastStage()).toBe(5)
     })
   })
