@@ -779,6 +779,70 @@ describe("undo-redo", () => {
     })
   })
 
+  describe("reviving the ghost of a mined entity, outside the editor", () => {
+    type Assembler = ProjectEntity<AssemblingMachineBlueprintEntity>
+    let entity: Assembler
+    before_each(() => {
+      ctx.player.set_controller({ type: defines.controllers.god })
+      entity = ctx.buildEntity(1, { name: "assembling-machine-2", direction: 0 })
+      applyDiffViaWorld(ctx.wp, entity, 2, (worldEntity) => worldEntity.set_recipe("copper-cable"))
+    })
+    after_each(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+
+    function getGhost(): LuaEntity {
+      return ctx.surfaces[0].find_entities_filtered({ type: "entity-ghost" })[0]
+    }
+    function changeGhostAndRevive(change: (ghost: LuaEntity) => void, check: (restored: Assembler) => void): void {
+      clearUndoStacks(ctx.player)
+      ctx.player.teleport([10, 14], ctx.surfaces[0])
+      ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, 1)!, true)
+      expect(ctx.project.content.countNumEntities()).toBe(0)
+      after_ticks(1, () => {
+        pressUndo(ctx.player)
+        change(getGhost())
+        getGhost().revive({ raise_revive: true })
+
+        const [restored] = ctx.project.content.allEntities() as Assembler[]
+        expect(restored.id).toBe(entity.id)
+        ctx.assertEntityCorrect(restored, false)
+        expect(restored.getValueAtStage(2)!.recipe).toBe("copper-cable")
+        check(restored)
+      })
+    }
+
+    test("keeps settings changed on the ghost", () => {
+      changeGhostAndRevive(
+        (ghost) => ghost.set_recipe("iron-gear-wheel"),
+        (restored) => expect(restored.firstValue.recipe).toBe("iron-gear-wheel"),
+      )
+    })
+
+    test("keeps an upgrade of the ghost", () => {
+      changeGhostAndRevive(
+        (ghost) => ghost.order_upgrade({ force: "player", target: "assembling-machine-3", player: ctx.player }),
+        (restored) => expect(restored.firstValue.name).toBe("assembling-machine-3"),
+      )
+    })
+
+    test("changes nothing if the ghost was not changed", () => {
+      const items = [
+        {
+          id: { name: "speed-module" },
+          items: { in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 0 }] },
+        },
+      ]
+      ctx.project.content.setEntityProp(entity, 1, "items", items)
+      changeGhostAndRevive(
+        (ghost) => expect(ghost.insert_plan.length).toBe(1),
+        (restored) => {
+          expect(restored.firstValue).toEqual(entity.firstValue)
+          expect(restored.stageDiffs).toEqual(entity.stageDiffs)
+          expect(restored.getUnstagedValue(1)).toBeNil()
+        },
+      )
+    })
+  })
+
   describe("changes that Factorio undoes without an event", () => {
     const red = defines.wire_connector_id.circuit_red
     const poles = { name: "medium-electric-pole" }

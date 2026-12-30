@@ -166,6 +166,8 @@ export class ProjectActions {
     return this.transactions.transaction(() => {
       if (!this.content.undo(record)) return false
       this.transactions.adopt(entity, stage, luaEntity)
+      // The ghost can be changed between the undo and when it is built.
+      this.tryUpdateEntityFromWorld(entity, stage, nil)
       this.flushAndSaveWires(entity, stage)
       return true
     })
