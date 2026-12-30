@@ -20,6 +20,9 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - A rail deleted under a train that is kept is removed, and only the carriages in its way go missing.
 - After "Resync with world", a wire is in the project if it is in at least one stage's world. A wire whose ends are never
   in the world together is kept.
+- A bridge (see `glossary.md`) is saved if a deletion, a move to a later stage or a lower last stage took its pole out
+  of that stage. Undoing that removes it, unlike Factorio's own undo. A bridge from rebuilding a pole, or from an undo
+  that takes a pole out of stages, is removed from the world.
 - Highlights are simply all redrawn for rare events (a moved last stage, migrations).
 - Actions still call `destroy`, `rotate` and `cancel_upgrade` on the `LuaEntity` that the player acted on. These handle
   the input, and do not update the world from the content.
@@ -42,6 +45,9 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - `can_be_destroyed()` is false for a ground rail under a train, but true for an elevated one. Destroying an elevated rail
   also destroys the carriages on it, without telling which mod did it. See `src/entity/occupied-rails.ts`.
 - `WorldPresentation.onFlush` updates entities in build order, as trains need their rails.
+- `WorldPresentation.onFlush` must find the bridges to save before it rebuilds other poles, as it can't tell afterwards
+  which pole a bridge is from.
+- The content must make an undo record before it notifies its observer, as the flush can add bridges to it.
 
 ## Limits
 
@@ -51,6 +57,8 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - Separate trains that touch are coupled when a stage is rebuilt, as couplings are not saved.
 - Undoing a rail deletion does not bring back the carriages that went missing. The cleanup tool does.
 - "Resync with world" does not pick up a wire that was removed in only one stage.
+- Wires are the same in all stages, so a saved bridge is also in the stages that still have its pole. Moving the pole back
+  without undo leaves it.
 
 ## Speed
 
@@ -74,6 +82,9 @@ Checking the whole line of an underground belt (`16b65a4f`), 500 pairs over 5 st
 Saving the wires of new and restored entities in every stage: at most about 10% slower for 600 poles, part of which is
 noise.
 
+Bridges, 600 poles over 5 stages: deleting every second one 17 -> 56 ms, or 18 -> 112 ms one by one. Moving every second
+one to stage 3 takes 122 ms; it was 51 ms when the bridges were removed instead of saved.
+
 ## Not tested
 
 - Deletion tags with several connected players, as tests have one.
@@ -91,9 +102,7 @@ noise.
 
 ## Follow-ups
 
-- When a power pole between two others is removed, Factorio connects those two to each other. The project does not know
-  this wire, so it is lost once either pole is updated. Found by the random tests, which therefore use only two poles.
-  Old. To decide: save the wire, or remove it from the world.
+None.
 
 ## Friction
 

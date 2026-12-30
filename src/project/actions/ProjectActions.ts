@@ -132,7 +132,7 @@ export class ProjectActions {
   ): ProjectEntity | nil {
     return this.transactions.transaction(() => {
       const projectEntity = this.addAndAdopt(entity, stage, stagedInfo, items)
-      if (projectEntity) this.flushAndSaveWires(projectEntity, stage)
+      if (projectEntity) this.flushAndSaveWires(projectEntity)
       return projectEntity
     })
   }
@@ -169,19 +169,19 @@ export class ProjectActions {
       this.transactions.adopt(entity, stage, luaEntity)
       // The ghost can be changed between the undo and when it is built.
       this.tryUpdateEntityFromWorld(entity, stage, nil)
-      this.flushAndSaveWires(entity, stage)
+      this.flushAndSaveWires(entity)
       return true
     })
   }
 
   /** Saves the wires that Factorio connected by itself, for which the world entities of later stages must exist. */
-  private flushAndSaveWires(addedEntity: ProjectEntity, stage: StageNumber): void {
+  private flushAndSaveWires(addedEntity: ProjectEntity): void {
     this.transactions.flush()
-    this.saveWiresOfAdded(addedEntity, stage)
+    this.saveWiresOfAllStages(addedEntity)
   }
 
-  private saveWiresOfAdded(entity: ProjectEntity, stage: StageNumber): void {
-    saveWireConnections(this.content, entity, stage, entity.lastStageWith(this.settings), this.worldPresenter)
+  private saveWiresOfAllStages(entity: ProjectEntity): void {
+    saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
   }
 
   // === Entity deletion ===
@@ -447,7 +447,7 @@ export class ProjectActions {
   }
 
   private updateWiresFromWorld(entity: ProjectEntity, stage: StageNumber): WireUpdateResult {
-    const connectionsChanged = saveWireConnections(this.content, entity, stage, stage, this.worldPresenter)
+    const connectionsChanged = saveWireConnections(this.content, entity, stage, this.worldPresenter)
     if (!connectionsChanged) return WireUpdateResult.NoChange
     return WireUpdateResult.Updated
   }
@@ -706,7 +706,7 @@ export class ProjectActions {
         }
       }
       for (const entity of this.content.allEntities()) {
-        saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
+        this.saveWiresOfAllStages(entity)
       }
     })
   }
@@ -794,7 +794,16 @@ export class ProjectActions {
   onGestureUndone(records: readonly UndoRecord[]): void {
     if (!this.valid) return
     this.transactions.transaction(() => {
-      for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
+      const restored: ProjectEntity[] = []
+      for (const i of $range(records.length, 1, -1)) {
+        const record = records[i - 1]
+        if (this.content.undo(record) && record.kind == "delete") restored.push(record.entity)
+      }
+      if (restored.length == 0) return
+      this.transactions.flush()
+      for (const entity of restored) {
+        if (this.content.hasEntity(entity)) this.saveWiresOfAllStages(entity)
+      }
     })
   }
 }

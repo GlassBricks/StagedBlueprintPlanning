@@ -7,8 +7,8 @@ import { LuaEntity, LuaWireConnector } from "factorio:runtime"
 import { isEmpty } from "../lib"
 import { WorldEntityLookup } from "../project/WorldPresentation"
 import { MutableProjectContent, ProjectContent } from "./ProjectContent"
-import { ProjectEntity, StageCount, StageNumber, WireConnections } from "./ProjectEntity"
-import { getDirectionalInfo, ProjectWireConnection, wireConnectionMatches } from "./wire-connection"
+import { ProjectEntity, StageCount, StageNumber } from "./ProjectEntity"
+import { findWireConnection, getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
 interface WireSourceAndTarget {
   sourceId: defines.wire_connector_id
@@ -25,12 +25,7 @@ function updateWireConnectionsAtStage(
   if (!luaEntity) return
   const projectConnections = entity.wireConnections
 
-  const [matchingConnections, extraConnections] = partitionExistingWireConnections(
-    projectConnections,
-    luaEntity,
-    content,
-    stage,
-  )
+  const [matchingConnections, extraConnections] = partitionExistingWireConnections(entity, luaEntity, content, stage)
   for (const [extraConnection] of extraConnections) {
     luaEntity.get_wire_connector(extraConnection.sourceId, false)?.disconnect_from(extraConnection.target)
   }
@@ -52,19 +47,13 @@ function saveWireConnections(
   content: MutableProjectContent,
   entity: ProjectEntity,
   stage: StageNumber,
-  higherStageForMerging: StageNumber | nil,
   worldEntities: WorldEntityLookup,
 ): boolean {
   const luaEntity = worldEntities.getWorldEntity(entity, stage)
   if (!luaEntity) return false
 
   const projectConnections = entity.wireConnections
-  const [matchingConnections, extraConnections] = partitionExistingWireConnections(
-    projectConnections,
-    luaEntity,
-    content,
-    stage,
-  )
+  const [matchingConnections, extraConnections] = partitionExistingWireConnections(entity, luaEntity, content, stage)
 
   let hasDiff = !isEmpty(extraConnections)
 
@@ -82,19 +71,6 @@ function saveWireConnections(
   }
 
   addWires(content, entity, extraConnections)
-
-  if (higherStageForMerging) {
-    const higherEntity = worldEntities.getWorldEntity(entity, higherStageForMerging)
-    if (higherEntity) {
-      const [, extraConnectionsHigher] = partitionExistingWireConnections(
-        projectConnections,
-        higherEntity,
-        content,
-        higherStageForMerging,
-      )
-      addWires(content, entity, extraConnectionsHigher)
-    }
-  }
 
   return hasDiff
 }
@@ -118,7 +94,7 @@ function saveWiresOfAllStages(
     const luaEntity = worldEntities.getWorldEntity(entity, stage)
     if (!luaEntity) continue
 
-    const [matching, extra] = partitionExistingWireConnections(projectConnections, luaEntity, content, stage)
+    const [matching, extra] = partitionExistingWireConnections(entity, luaEntity, content, stage)
     for (const [definition, otherEntity] of extra) newWires.set(definition, otherEntity)
 
     for (const [otherEntity, connections] of projectConnections ?? new LuaMap()) {
@@ -152,7 +128,7 @@ function addWires(
 }
 
 function partitionExistingWireConnections(
-  projectConnections: WireConnections | nil,
+  entity: ProjectEntity,
   luaEntity: LuaEntity,
   content: ProjectContent,
   stage: StageNumber,
@@ -175,12 +151,7 @@ function partitionExistingWireConnections(
       }
       const otherEntity = content.findCompatibleWithLuaEntity(otherLuaEntity, nil, stage)
       if (!otherEntity) continue
-      let matchingConnection: ProjectWireConnection | nil
-      if (projectConnections) {
-        const otherConnections = projectConnections.get(otherEntity)
-        matchingConnection =
-          otherConnections && findMatchingWireConnection(otherConnections, otherEntity, thisId, otherId)
-      }
+      const matchingConnection = findWireConnection(entity, thisId, otherEntity, otherId)
       const connectionDefinition = {
         sourceId: thisId,
         target: connection.target,
@@ -195,20 +166,33 @@ function partitionExistingWireConnections(
   return $multi(matching, extra)
 }
 
-function findMatchingWireConnection(
-  connections: ReadonlyLuaSet<ProjectWireConnection>,
-  toEntity: ProjectEntity,
-  sourceId: defines.wire_connector_id,
-  targetId: defines.wire_connector_id,
-): ProjectWireConnection | nil {
-  for (const connection of connections) {
-    if (wireConnectionMatches(connection, toEntity, sourceId, targetId)) {
-      return connection
+/** Wires between two keys of `entities` that are in the world, but not in the content. */
+function findUnsavedWiresBetween(
+  content: ProjectContent,
+  entities: ReadonlyLuaMap<ProjectEntity>,
+  stage: StageNumber,
+  worldEntities: WorldEntityLookup,
+): ProjectWireConnection[] {
+  const result: ProjectWireConnection[] = []
+  for (const [entity] of entities) {
+    const luaEntity = worldEntities.getWorldEntity(entity, stage)
+    if (!luaEntity) continue
+    const [, extra] = partitionExistingWireConnections(entity, luaEntity, content, stage)
+    for (const [{ sourceId, target }, otherEntity] of extra) {
+      // Each wire is found from both ends.
+      if (entity.id > otherEntity.id || !entities.has(otherEntity)) continue
+      result.push({
+        fromEntity: entity,
+        fromId: sourceId,
+        toEntity: otherEntity,
+        toId: target.wire_connector_id,
+      })
     }
   }
+  return result
 }
 
-export { saveWireConnections, saveWiresOfAllStages, updateWireConnectionsAtStage }
+export { findUnsavedWiresBetween, saveWireConnections, saveWiresOfAllStages, updateWireConnectionsAtStage }
 
 // noinspection JSUnusedGlobalSymbols
 export const _mockable = true

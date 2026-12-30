@@ -20,7 +20,9 @@ import {
 } from "../entity/prototype-info"
 import { registerEntity } from "../entity/registration"
 import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../entity/save-load"
-import { updateWireConnectionsAtStage } from "../entity/wires"
+import { DeleteRecord, RemovalRecord } from "../entity/undo-record"
+import { findWireConnection, ProjectWireConnection } from "../entity/wire-connection"
+import { findUnsavedWiresBetween, updateWireConnectionsAtStage } from "../entity/wires"
 import { deepCompare, Mutable, PRecord, RegisterClass } from "../lib"
 import { Position } from "../lib/geometry"
 import { submitTask } from "../lib/task"
@@ -53,8 +55,24 @@ export interface TileCollision {
   actualValue: string
 }
 
+type EntityStages<T extends ProjectEntity = ProjectEntity> = LuaMap<T, LuaSet<StageNumber>>
+
 /** Underground belts, each with the stages where its type in the world may be wrong. */
-type UndergroundStages = LuaMap<UndergroundBeltProjectEntity, LuaSet<StageNumber>>
+type UndergroundStages = EntityStages<UndergroundBeltProjectEntity>
+
+/**
+ * A wire that Factorio made between two neighbours of a removed pole.
+ *
+ * It is saved if a player's action took the pole out of that stage. Otherwise the pole is built again, or an undo brings
+ * back the wires from before, so the bridge is removed.
+ */
+interface CableBridge {
+  readonly connection: ProjectWireConnection
+  readonly removal: RemovalRecord
+}
+
+/** By stage, the neighbours of the poles that were removed there. */
+type RemovedNeighbors = LuaMap<StageNumber, LuaMap<ProjectEntity, RemovalRecord>>
 
 export interface WorldEntityTypes extends HighlightTypes {
   worldOrPreviewEntity: LuaEntity
@@ -104,9 +122,13 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void {
     const { content } = this
 
+    for (const [entity] of updates) {
+      if (!content.hasEntity(entity)) this.deleteWorldEntities(entity)
+    }
+    // Before other poles are removed, whose bridges must not be saved.
+    const bridges = this.findBridges(updates)
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.destroyOutdatedStages(entity, update)
-      else this.deleteWorldEntities(entity)
     }
 
     const inContent: ProjectEntity[] = []
@@ -124,6 +146,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }
+    this.removeUnsavedBridges(updates)
 
     for (const [entity, { lastStageChanged }] of updates) {
       if (!content.hasEntity(entity)) continue
@@ -131,6 +154,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       else this.updateAllHighlights(entity)
     }
     this.updateOutdatedErrorHighlights(undergrounds)
+    // Last, as this changes the content, which can lead to another flush.
+    this.saveBridges(bridges)
   }
 
   onStageDiscarded(
@@ -554,6 +579,84 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.highlights.deleteAllHighlights(entity)
   }
 
+  private getChangedStages(entity: ProjectEntity, update: PendingUpdate): StageNumber[] {
+    const result: StageNumber[] = []
+    const isDeleted = !this.content.hasEntity(entity)
+    for (const stage of $range(1, this.settings.stageCount())) {
+      const isRemoved = update.lastStageChanged && entity.isPastLastStage(stage)
+      if (isDeleted || isRemoved || isOutdatedAt(update, stage)) result.push(stage)
+    }
+    return result
+  }
+
+  // === Bridges ===
+
+  /** Removes the poles that a player's action took out of the world, and finds the bridges that Factorio then made. */
+  private findBridges(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): CableBridge[] {
+    const removedNeighbors: RemovedNeighbors = new LuaMap()
+    for (const [pole, { removal }] of updates) {
+      if (!removal || !isPole(pole)) continue
+      if (this.content.hasEntity(pole)) this.leaveStages(pole, removal, removedNeighbors)
+      else if (removal.kind == "delete") this.addNeighborsOfDeleted(removal, removedNeighbors)
+    }
+
+    const result: CableBridge[] = []
+    for (const [stage, neighbors] of removedNeighbors) {
+      for (const connection of findUnsavedWiresBetween(this.content, neighbors, stage, this)) {
+        result.push({ connection, removal: neighbors.get(connection.fromEntity)! })
+      }
+    }
+    return result
+  }
+
+  /** The previews are made later, as for other entities. */
+  private leaveStages(pole: ProjectEntity, removal: RemovalRecord, removedNeighbors: RemovedNeighbors): void {
+    for (const stage of $range(1, this.settings.stageCount())) {
+      if (pole.isInStage(stage) || !this.getWorldEntity(pole, stage)) continue
+      this.destroyWorldOrPreviewEntity(pole, stage)
+      for (const [neighbor] of pole.wireConnections ?? new LuaMap()) {
+        addRemovedNeighbor(removedNeighbors, stage, neighbor, removal)
+      }
+    }
+  }
+
+  private addNeighborsOfDeleted(deletion: DeleteRecord, removedNeighbors: RemovedNeighbors): void {
+    for (const [, neighborId] of deletion.wires) {
+      const neighbor = this.content.findById(neighborId)
+      if (!neighbor) continue
+      for (const stage of $range(1, this.settings.stageCount())) {
+        addRemovedNeighbor(removedNeighbors, stage, neighbor, deletion)
+      }
+    }
+  }
+
+  private saveBridges(bridges: readonly CableBridge[]): void {
+    const { content } = this
+    for (const { connection, removal } of bridges) {
+      const { fromEntity, fromId, toEntity, toId } = connection
+      if (!content.hasEntity(fromEntity) || !content.hasEntity(toEntity)) continue
+      // It can be made in several stages.
+      if (findWireConnection(fromEntity, fromId, toEntity, toId)) continue
+      removal.bridges = [...(removal.bridges ?? []), [fromEntity.id, fromId, toEntity.id, toId]]
+      content.addWireConnection(connection)
+    }
+  }
+
+  private removeUnsavedBridges(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void {
+    const neighbors: EntityStages = new LuaMap()
+    for (const [pole, update] of updates) {
+      if (update.added || !isPole(pole) || !this.content.hasEntity(pole) || !pole.wireConnections) continue
+      for (const stage of this.getChangedStages(pole, update)) {
+        for (const [neighbor] of pole.wireConnections) {
+          if (neighbor.isInStage(stage)) addStage(neighbors, neighbor, stage)
+        }
+      }
+    }
+    for (const [neighbor, stages] of neighbors) {
+      for (const stage of stages) updateWireConnectionsAtStage(this.content, neighbor, stage, this)
+    }
+  }
+
   // === Underground belts ===
 
   /**
@@ -565,12 +668,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     changed: UndergroundBeltProjectEntity,
     update: PendingUpdate,
   ): void {
-    const changedStages: StageNumber[] = []
-    const isDeleted = !this.content.hasEntity(changed)
-    for (const stage of $range(1, this.settings.stageCount())) {
-      const isRemoved = update.lastStageChanged && changed.isPastLastStage(stage)
-      if (isDeleted || isRemoved || isOutdatedAt(update, stage)) changedStages.push(stage)
-    }
+    const changedStages = this.getChangedStages(changed, update)
     if (changedStages.length == 0) return
     for (const underground of this.content.findUndergroundsInLine(changed, maxUndergroundDistance)) {
       for (const stage of changedStages) {
@@ -635,11 +733,29 @@ function inBuildOrder(entities: ProjectEntity[]): ProjectEntity[] {
   return [...first, ...elevatedRails, ...last]
 }
 
-function addStage(undergrounds: UndergroundStages, entity: UndergroundBeltProjectEntity, stage: StageNumber): void {
-  let stages = undergrounds.get(entity)
+function isPole(entity: ProjectEntity): boolean {
+  return entity.getType() == "electric-pole"
+}
+
+function addRemovedNeighbor(
+  removedNeighbors: RemovedNeighbors,
+  stage: StageNumber,
+  neighbor: ProjectEntity,
+  removal: RemovalRecord,
+): void {
+  let neighbors = removedNeighbors.get(stage)
+  if (!neighbors) {
+    neighbors = new LuaMap()
+    removedNeighbors.set(stage, neighbors)
+  }
+  neighbors.set(neighbor, removal)
+}
+
+function addStage<T extends ProjectEntity>(entityStages: EntityStages<T>, entity: T, stage: StageNumber): void {
+  let stages = entityStages.get(entity)
   if (!stages) {
     stages = new LuaSet()
-    undergrounds.set(entity, stages)
+    entityStages.set(entity, stages)
   }
   stages.add(stage)
 }

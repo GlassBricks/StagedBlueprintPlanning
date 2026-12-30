@@ -63,9 +63,9 @@ describe("outside a transaction", () => {
     const entity = addEntity()
     setStackSize(entity, 3, 3)
     expect(flushes).toEqual([[[entity, { minChangedStage: 3 }]]])
-    content.setEntityLastStage(entity, 4)
+    const [, removal] = content.setEntityLastStage(entity, 4)
     expect(flushes).toHaveLength(2)
-    expect(flushes[1]).toEqual([[entity, { lastStageChanged: true }]])
+    expect(flushes[1]).toEqual([[entity, { lastStageChanged: true, removal }]])
   })
 
   test("flush with nothing pending does nothing", () => {
@@ -87,11 +87,12 @@ describe("gathering", () => {
 
   test("a deleted entity", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
-      content.deleteEntity(entity)
+    const removal = transactions.transaction(() => {
+      const record = content.deleteEntity(entity)
       expect(flushes).toEqual([])
+      return record
     })
-    expect(flushes).toEqual([[[entity, { wiresChanged: true }]]])
+    expect(flushes).toEqual([[[entity, { removal, wiresChanged: true }]]])
   })
 
   test("several changes: keeps the lowest stage", () => {
@@ -124,20 +125,20 @@ describe("gathering", () => {
     const entity = addEntity()
     content.setEntityLastStage(entity, 5)
     flushes = []
-    transactions.transaction(() => {
+    const removal = transactions.transaction(() => {
       content.setEntityLastStage(entity, 3)
-      content.setEntityLastStage(entity, 7)
+      return content.setEntityLastStage(entity, 7)[1]
     })
-    expect(flushes).toEqual([[[entity, { lastStageChanged: true, oldLastStage: 5 }]]])
+    expect(flushes).toEqual([[[entity, { lastStageChanged: true, oldLastStage: 5, removal }]]])
   })
 
   test("several last stage changes, starting from no last stage", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    const removal = transactions.transaction(() => {
       content.setEntityLastStage(entity, 5)
-      content.setEntityLastStage(entity, 3)
+      return content.setEntityLastStage(entity, 3)[1]
     })
-    expect(flushes).toEqual([[[entity, { lastStageChanged: true }]]])
+    expect(flushes).toEqual([[[entity, { lastStageChanged: true, removal }]]])
   })
 
   test("wires: both ends", () => {
@@ -155,14 +156,14 @@ describe("gathering", () => {
   test("several entities, in the order they were first changed", () => {
     const entity1 = addEntity(0)
     const entity2 = addEntity(1)
-    transactions.transaction(() => {
+    const removal = transactions.transaction(() => {
       setStackSize(entity2, 2, 2)
       setStackSize(entity1, 1, 1)
-      content.setEntityLastStage(entity2, 4)
+      return content.setEntityLastStage(entity2, 4)[1]
     })
     expect(flushes).toEqual([
       [
-        [entity2, { minChangedStage: 2, lastStageChanged: true }],
+        [entity2, { minChangedStage: 2, lastStageChanged: true, removal }],
         [entity1, { minChangedStage: 1 }],
       ],
     ])
@@ -361,7 +362,7 @@ describe("discarding a stage", () => {
     content.addEntity(deleted)
     flushes = []
     content.discardStage(3)
-    expect(flushes).toEqual([[[deleted, { wiresChanged: true }]]])
+    expect(flushes).toMatchTable([[[deleted, { removal: { kind: "delete", entity: deleted }, wiresChanged: true }]]])
     expect(discards).toEqual([[3, [deleted], [], []]])
     expect(content.hasEntity(entity)).toBe(true)
   })

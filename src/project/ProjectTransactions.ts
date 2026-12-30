@@ -5,11 +5,14 @@
 import { LuaEntity, MapPosition } from "factorio:runtime"
 import { ContentObserver } from "../entity/ProjectContent"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
+import { DeleteRecord, FirstStageRecord, LastStageRecord, RemovalRecord } from "../entity/undo-record"
 import { globalEvent, RegisterClass } from "../lib"
 
 /** What changed about one entity. A deleted entity also has one, and is then not in the content. */
 export interface PendingUpdate {
   added?: true
+  /** Of the last deletion or stage move, except by an undo. */
+  removal?: RemovalRecord
   minChangedStage?: StageNumber
   lastStageChanged?: true
   /** From before the first change. Nil also means no last stage. */
@@ -116,20 +119,24 @@ export class ProjectTransactions implements ContentObserver {
     this.flushIfOutside()
   }
 
-  onEntityDeleted(entity: ProjectEntity): void {
+  onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void {
+    const update = this.getUpdate(entity)
+    update.removal = record
     // Deleting removes its wires, which matters if it is put back in the same transaction.
-    this.getUpdate(entity).wiresChanged = true
+    update.wiresChanged = true
     this.flushIfOutside()
   }
 
-  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
+  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber, record?: FirstStageRecord): void {
     const update = this.getUpdate(entity)
+    if (record) update.removal = record
     update.minChangedStage = math.min(update.minChangedStage ?? fromStage, fromStage)
     this.flushIfOutside()
   }
 
-  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
+  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil, record?: LastStageRecord): void {
     const update = this.getUpdate(entity)
+    if (record) update.removal = record
     if (!update.lastStageChanged) {
       update.lastStageChanged = true
       update.oldLastStage = oldLastStage

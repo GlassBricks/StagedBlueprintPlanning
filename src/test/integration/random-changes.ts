@@ -35,8 +35,7 @@ const entityKinds: { names: string[]; positions: Position[]; directions: defines
   },
   {
     names: ["medium-electric-pole"],
-    // Only two: Factorio connects the neighbours of a removed pole to each other, which the project does not know.
-    positions: [1, 7].map((x) => Pos(x + 0.5, 8.5)),
+    positions: [1, 4, 7, 10].map((x) => Pos(x + 0.5, 8.5)),
     directions: [north],
   },
 ]

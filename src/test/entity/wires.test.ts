@@ -165,7 +165,7 @@ describe("circuit wires", () => {
       for (const number of existing) content.addWireConnection(wires[number - 1])
       for (const number of world) [addWire1, addWire2, addWire3][number - 1]()
 
-      const hasDiff = Wires.saveWireConnections(content, entity1, 1, nil, mockWorldEntityLookup)
+      const hasDiff = Wires.saveWireConnections(content, entity1, 1, mockWorldEntityLookup)
       expect(hasDiff).toBe(!shallowCompare(existing, world))
 
       const connections = entity1.wireConnections?.get(entity2)
@@ -265,7 +265,6 @@ describe("power switch connections", () => {
         content,
         from == "pole" ? poleEntity : powerSwitchEntity,
         1,
-        nil,
         mockWorldEntityLookup,
       )
       expect(hasDiff).toBe(true)

@@ -125,24 +125,25 @@ export function assertEntityCorrect(
         if (!otherWorldEntity) return []
         return Object.keys(connections).map((connection) => ({
           toId: connection.toId,
-          entities: newLuaSet(thisWorldEntity.unit_number!, otherWorldEntity.unit_number!),
+          otherEntity: otherWorldEntity.unit_number!,
         }))
       })
 
       const actualConnections: {
         toId: defines.wire_connector_id
-        entities: LuaSet<UnitNumber>
+        otherEntity: UnitNumber
       }[] = []
       for (const [, connectionPoint] of pairs(thisWorldEntity.get_wire_connectors(false))) {
         for (const connection of connectionPoint.connections) {
           actualConnections.push({
             toId: connection.target.wire_connector_id,
-            entities: newLuaSet(thisWorldEntity.unit_number!, connection.target.owner.unit_number!),
+            otherEntity: connection.target.owner.unit_number!,
           })
         }
       }
-      expectedConnections.sort((a, b) => a.toId - b.toId)
-      actualConnections.sort((a, b) => a.toId - b.toId)
+      for (const connections of [expectedConnections, actualConnections]) {
+        connections.sort((a, b) => (a.toId != b.toId ? a.toId - b.toId : a.otherEntity - b.otherEntity))
+      }
 
       expect(actualConnections).toEqual(expectedConnections)
     }

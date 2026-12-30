@@ -37,6 +37,7 @@ Date: ????
     - Fixed that error and change highlights could stay behind, or go missing, after moving an entity's first or last stage or rebuilding a stage.
     - Fixed that previews could show the entity from before an upgrade, after moving its first stage.
     - Fixed that wires to a new power pole were not saved, if the other pole was only in some stages in between.
+    - Fixed that when a power pole is deleted, moved to a later stage, or removed from later stages, the wires that the game adds between its neighbours were not saved.
     - Fixed that the entity info GUI did not update after an undo, or a change by a tool.
   Optimizations:
     - Improved performance of large blueprint paste operations.

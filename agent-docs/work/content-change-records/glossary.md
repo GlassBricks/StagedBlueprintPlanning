@@ -25,6 +25,8 @@ completed.
 
 **Missing mark**: A note that the world entity at one project entity and stage is gone and should stay gone.
 
+**Bridge**: A wire that Factorio makes between two neighbours of a power pole when that pole is removed. No other type of entity causes it. _Avoid_: auto-connection
+
 ## Undo
 
 **Undo record**: The data the mod remembers to undo one stage move, last-stage change, delete or exclusion from blueprints of one entity. _Avoid_: patch, change record, undo action

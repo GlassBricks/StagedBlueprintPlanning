@@ -15,7 +15,7 @@ import {
 } from "factorio:runtime"
 import { EntityId, isEntityIdTaken } from "../../entity/ProjectEntity"
 import { allowOverlapDifferentDirection } from "../../entity/prototype-info"
-import { DeleteRecord, SavedWire } from "../../entity/undo-record"
+import { DeleteRecord, SavedBridge, SavedWire } from "../../entity/undo-record"
 import { deserializeEntity, EntityExport, serializeEntity } from "../../import-export/entity"
 import { isEmpty } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
@@ -31,6 +31,7 @@ export interface DeletedEntityTag {
   readonly id: EntityId
   readonly info: EntityExport
   readonly wires: readonly SavedWire[]
+  readonly bridges?: readonly SavedBridge[]
 }
 
 interface UntaggedDeletion {
@@ -43,8 +44,11 @@ declare const storage: {
   untaggedDeletions?: LuaMap<string, UntaggedDeletion>
 }
 
-export function encodeDeletionTag(project: ProjectId, { epoch, entity, wires }: DeleteRecord): DeletedEntityTag {
-  return { version: 1, project, epoch, id: entity.id, info: serializeEntity(entity), wires }
+export function encodeDeletionTag(
+  project: ProjectId,
+  { epoch, entity, wires, bridges }: DeleteRecord,
+): DeletedEntityTag {
+  return { version: 1, project, epoch, id: entity.id, info: serializeEntity(entity), wires, bridges }
 }
 
 /** Makes the entity from the tag, in the direction of `luaEntity`. */
@@ -61,7 +65,8 @@ export function readDeletionTag(
   if (!isEntityIdTaken(tag.id)) return nil
 
   const entity = deserializeEntity({ ...tag.info, direction: luaEntity.direction }, tag.id)
-  return { project: tag.project, record: { kind: "delete", epoch: tag.epoch, entity, wires: tag.wires } }
+  const { project, epoch, wires, bridges } = tag
+  return { project, record: { kind: "delete", epoch, entity, wires, bridges } }
 }
 
 /** Other items can be pushed before the delayed event runs, which can be in the next tick. */

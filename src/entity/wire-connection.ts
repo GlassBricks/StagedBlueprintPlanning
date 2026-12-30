@@ -29,6 +29,19 @@ export function getDirectionalInfo(
   return $multi(connection.fromEntity, connection.toId, connection.fromId)
 }
 
+export function findWireConnection(
+  fromEntity: ProjectEntity,
+  fromId: defines.wire_connector_id,
+  toEntity: ProjectEntity,
+  toId: defines.wire_connector_id,
+): ProjectWireConnection | nil {
+  const connections = fromEntity.wireConnections?.get(toEntity)
+  if (!connections) return nil
+  for (const connection of connections) {
+    if (wireConnectionMatches(connection, toEntity, fromId, toId)) return connection
+  }
+}
+
 export function wireConnectionMatches(
   connection: ProjectWireConnection,
   toEntity: ProjectEntity,
