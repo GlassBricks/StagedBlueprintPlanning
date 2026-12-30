@@ -17,7 +17,7 @@ import {
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
-import { saveWireConnections } from "../../entity/wires"
+import { saveWireConnections, saveWiresOfAllStages } from "../../entity/wires"
 import {
   applyStageInfoExport,
   fromExportStageDiffs,
@@ -695,33 +695,29 @@ export class ProjectActions {
   }
 
   /**
-   * Reads all stages and the wires of new entities before updating the world, as an update in one stage would also
-   * overwrite later stages and wires that are not read yet.
+   * Reads all stages and wires before updating the world, as an update in one stage would also overwrite later stages
+   * and wires that are not read yet.
    */
   readWorld(): void {
     this.transactions.transaction(() => {
-      const addedAtStage = new LuaMap<ProjectEntity, StageNumber>()
       for (const stage of $range(1, this.settings.stageCount())) {
         for (const entity of this.surfaces.getSurface(stage)?.find_entities() ?? []) {
-          if (!isWorldEntityProjectEntity(entity)) continue
-          const added = this.readWorldEntity(entity, stage)
-          if (added) addedAtStage.set(added, stage)
+          if (isWorldEntityProjectEntity(entity)) this.readWorldEntity(entity, stage)
         }
       }
-      for (const [entity, stage] of addedAtStage) {
-        if (this.content.hasEntity(entity)) this.saveWiresOfAdded(entity, stage)
+      for (const entity of this.content.allEntities()) {
+        saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
       }
     })
   }
 
-  /** Must be in a transaction, and does not flush. Returns the entity if it was added. */
-  private readWorldEntity(entity: LuaEntity, stage: StageNumber): ProjectEntity | nil {
+  /** Must be in a transaction, and does not flush. */
+  private readWorldEntity(entity: LuaEntity, stage: StageNumber): void {
     if (this.content.findCompatibleWithLuaEntity(entity, nil, stage)) {
       this.onEntityPossiblyUpdated(entity, stage, nil, nil)
-      return nil
+      return
     }
-    if (this.destroyIfDifferentDirection(entity, stage, nil)) return nil
-    return this.addAndAdopt(entity, stage)
+    if (!this.destroyIfDifferentDirection(entity, stage, nil)) this.addAndAdopt(entity, stage)
   }
 
   // === Surface ===

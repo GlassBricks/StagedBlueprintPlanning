@@ -3,11 +3,12 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { InserterBlueprintEntity } from "factorio:runtime"
+import { InserterBlueprintEntity, LuaWireConnector } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { submitProjectBlueprintBookTask } from "../../blueprints/blueprint-creation"
 import { Prototypes } from "../../constants"
 import { StageMoveResult } from "../../entity/ProjectContent"
+import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
@@ -419,6 +420,68 @@ describe("resyncWithWorld", () => {
       expect(connection?.target.owner).toEqual(ctx.wp.getWorldEntity(chest, stage))
     }
     ctx.assertEntityCorrect(pole, false)
+  })
+
+  describe("wires between entities that are already in the project", () => {
+    const { circuit_red } = defines.wire_connector_id
+    let pole1: ProjectEntity
+    let pole2: ProjectEntity
+    before_each(() => {
+      pole1 = ctx.buildEntity(1, { name: "medium-electric-pole", position: Pos(5.5, 5.5) })
+      pole2 = ctx.buildEntity(1, { name: "medium-electric-pole", position: Pos(7.5, 5.5) })
+    })
+    const wire = () => ({ fromEntity: pole1, toEntity: pole2, fromId: circuit_red, toId: circuit_red })
+    function getWorldWire(stage: StageNumber): [LuaWireConnector, LuaWireConnector] {
+      return [
+        ctx.wp.getWorldEntity(pole1, stage)!.get_wire_connector(circuit_red, true),
+        ctx.wp.getWorldEntity(pole2, stage)!.get_wire_connector(circuit_red, true),
+      ]
+    }
+    function resync(): void {
+      ctx.project.actions.resyncWithWorld()
+      runEntireCurrentTask()
+    }
+    function hasRedWire(): boolean {
+      const connections = pole1.wireConnections?.get(pole2)
+      return connections != nil && Object.keys(connections).some(({ fromId }) => fromId == circuit_red)
+    }
+
+    test("keeps, and restores, a wire that is missing in one stage", () => {
+      ctx.project.content.addWireConnection(wire())
+      const [from, to] = getWorldWire(2)
+      expect(from.disconnect_from(to)).toBe(true)
+      resync()
+      expect(hasRedWire()).toBe(true)
+      for (const entity of [pole1, pole2]) ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("removes a wire that is in no stage", () => {
+      ctx.project.content.addWireConnection(wire())
+      for (const stage of $range(1, 6)) {
+        const [from, to] = getWorldWire(stage)
+        expect(from.disconnect_from(to)).toBe(true)
+      }
+      resync()
+      expect(hasRedWire()).toBe(false)
+      for (const entity of [pole1, pole2]) ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("adds a wire that is in one stage", () => {
+      const [from, to] = getWorldWire(3)
+      expect(from.connect_to(to)).toBe(true)
+      resync()
+      expect(hasRedWire()).toBe(true)
+      for (const entity of [pole1, pole2]) ctx.assertEntityCorrect(entity, false)
+    })
+
+    test("keeps a wire if its ends are never in the world together", () => {
+      ctx.project.content.addWireConnection(wire())
+      ctx.project.content.setEntityFirstStage(pole2, 4)
+      for (const stage of $range(4, 6)) ctx.wp.getWorldEntity(pole2, stage)!.destroy()
+      resync()
+      expect(hasRedWire()).toBe(true)
+      for (const entity of [pole1, pole2]) ctx.assertEntityCorrect(entity, false)
+    })
   })
 
   test("another project updates normally while it runs", () => {
