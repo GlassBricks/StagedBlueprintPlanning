@@ -7,7 +7,7 @@ import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
 import { InternalProjectEntity, newProjectEntity, StageDiffsInternal, StageNumber } from "../../entity/ProjectEntity"
 import { normalizeStagedData } from "../../entity/staged-data-normalize"
-import { nilPlaceholder } from "../../utils/diff-value"
+import { isNilPlaceholder, newNilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
   a?: unknown
@@ -43,14 +43,14 @@ function normalizeAndCheckValues(entity: InternalProjectEntity<TestEntity>): boo
 
 describe("stage diffs", () => {
   test("normalized staged data is not changed", () => {
-    const entity = makeEntity(2, 5, { a: 1 }, { 3: { a: 2 }, 5: { a: nilPlaceholder, b: 1 } })
+    const entity = makeEntity(2, 5, { a: 1 }, { 3: { a: 2 }, 5: { a: newNilPlaceholder(), b: 1 } })
     expect(normalizeAndCheckValues(entity)).toBe(false)
     expect(entity.firstValue).toEqual({ name: "foo", a: 1 })
-    expect(entity.stageDiffs).toEqual({ 3: { a: 2 }, 5: { a: nilPlaceholder, b: 1 } })
+    expect(entity.stageDiffs).toEqual({ 3: { a: 2 }, 5: { a: newNilPlaceholder(), b: 1 } })
   })
 
   test("diffs at or below the first stage are folded into the first value", () => {
-    const entity = makeEntity(3, nil, { a: 1, b: 1 }, { 2: { a: 2 }, 3: { a: 3, b: nilPlaceholder }, 4: { a: 4 } })
+    const entity = makeEntity(3, nil, { a: 1, b: 1 }, { 2: { a: 2 }, 3: { a: 3, b: newNilPlaceholder() }, 4: { a: 4 } })
     expect(normalizeAndCheckValues(entity)).toBe(true)
     expect(entity.firstValue).toEqual({ name: "foo", a: 3 })
     expect(entity.stageDiffs).toEqual({ 4: { a: 4 } })
@@ -69,9 +69,9 @@ describe("stage diffs", () => {
   })
 
   test("setting a property to nil is removed only if there is no value below", () => {
-    const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: nilPlaceholder, b: nilPlaceholder } })
+    const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: newNilPlaceholder(), b: newNilPlaceholder() } })
     expect(normalizeAndCheckValues(entity)).toBe(true)
-    expect(entity.stageDiffs).toEqual({ 2: { a: nilPlaceholder } })
+    expect(entity.stageDiffs).toEqual({ 2: { a: newNilPlaceholder() } })
   })
 
   test("a diff that only becomes redundant after folding another is removed", () => {
@@ -88,13 +88,13 @@ describe("stage diffs", () => {
   })
 
   test("a real empty table is not the nil placeholder", () => {
-    const emptyToNil = makeEntity(1, nil, { a: {} }, { 2: { a: nilPlaceholder } })
+    const emptyToNil = makeEntity(1, nil, { a: {} }, { 2: { a: newNilPlaceholder() } })
     expect(normalizeAndCheckValues(emptyToNil)).toBe(false)
-    expect(emptyToNil.stageDiffs![2]!.a).toEqual(nilPlaceholder)
+    expect(emptyToNil.stageDiffs![2]!.a).toEqual(newNilPlaceholder())
 
     const nilToEmpty = makeEntity(1, nil, {}, { 2: { a: {} } })
     expect(normalizeAndCheckValues(nilToEmpty)).toBe(false)
-    expect(nilToEmpty.stageDiffs![2]!.a).not.toEqual(nilPlaceholder)
+    expect(nilToEmpty.stageDiffs![2]!.a).not.toEqual(newNilPlaceholder())
 
     const emptyToEmpty = makeEntity(1, nil, { a: {} }, { 2: { a: {} } })
     expect(normalizeAndCheckValues(emptyToEmpty)).toBe(true)
@@ -108,7 +108,7 @@ describe("stage diffs", () => {
   })
 
   test("every combination of diffs keeps its values, and is normalized after one pass", () => {
-    const getOption = (index: number): unknown => (index == 0 ? nil : [1, {}, nilPlaceholder][index - 1])
+    const getOption = (index: number): unknown => (index == 0 ? nil : [1, {}, newNilPlaceholder()][index - 1])
     const numOptions = 4
     const pick = (combination: number, position: number) =>
       getOption(math.floor(combination / numOptions ** position) % numOptions)
@@ -117,7 +117,7 @@ describe("stage diffs", () => {
       const stageDiffs: Record<StageNumber, { a?: unknown }> = {}
       for (const stage of $range(1, 5)) stageDiffs[stage] = { a: pick(combination, stage) }
       const a = pick(combination, 0)
-      const entity = makeEntity(2, 4, { a: a == nilPlaceholder ? nil : a }, stageDiffs)
+      const entity = makeEntity(2, 4, { a: isNilPlaceholder(a) ? nil : a }, stageDiffs)
 
       const valuesBefore = getResolvedValues(entity).join()
       normalizeStagedData(entity)

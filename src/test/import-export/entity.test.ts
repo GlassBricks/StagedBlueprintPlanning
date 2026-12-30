@@ -17,7 +17,7 @@ import {
   StageDiffsExport,
   toExportStageDiffs,
 } from "../../import-export/entity"
-import { nilPlaceholder } from "../../utils/diff-value"
+import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 
 test("toBpStageDiffs", () => {
@@ -25,7 +25,7 @@ test("toBpStageDiffs", () => {
     2: {
       a: 1,
       b: {},
-      c: nilPlaceholder,
+      c: newNilPlaceholder(),
     },
   }
   const expected = {
@@ -49,7 +49,7 @@ test("fromBpStageDiffs", () => {
     2: {
       a: 1,
       b: {},
-      c: nilPlaceholder,
+      c: newNilPlaceholder(),
     },
   }
   expect(fromExportStageDiffs(value)).toEqual(expected)
@@ -65,7 +65,7 @@ describe("serializeEntity and deserializeEntity", () => {
     }
     const entity = newProjectEntity(initialEntity, { x: 1, y: 2 }, 4, 1)
     entity.setLastStage(5)
-    entity.setStagedData(initialEntity, { 2: { a: 1, b: "test", c: nilPlaceholder } }, nil)
+    entity.setStagedData(initialEntity, { 2: { a: 1, b: "test", c: newNilPlaceholder() } }, nil)
 
     const exportedEntity: EntityExport = serializeEntity(entity, 17)
     expect(exportedEntity).toEqual({
@@ -103,7 +103,7 @@ describe("serializeEntity and deserializeEntity", () => {
         2: {
           a: 1,
           b: "test",
-          c: nilPlaceholder,
+          c: newNilPlaceholder(),
         },
       },
     })
@@ -165,7 +165,7 @@ describe("deserializeAllEntities", () => {
       { name: "foo", a: 2 },
       { name: "foo" },
     ])
-    expect(entity.stageDiffs).toEqual({ 4: { a: nilPlaceholder } })
+    expect(entity.stageDiffs).toEqual({ 4: { a: newNilPlaceholder() } })
     expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
   })
 

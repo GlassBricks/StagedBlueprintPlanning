@@ -10,7 +10,7 @@ import { DeleteRecord } from "../../../entity/undo-record"
 import { Pos } from "../../../lib/geometry"
 import { ProjectId } from "../../../project/Project"
 import { DeletionTagName, encodeDeletionTag, readDeletionTag } from "../../../project/undo/deletion-tags"
-import { nilPlaceholder } from "../../../utils/diff-value"
+import { newNilPlaceholder } from "../../../utils/diff-value"
 import { simpleInsertPlan } from "../../entity/entity-util"
 import { setupTestSurfaces } from "../Project-mock"
 
@@ -44,11 +44,9 @@ describe("encoding a deletion", () => {
       pos,
       defines.direction.east,
       2,
-      nil,
-      7 as EntityId,
     )
     entity.setLastStage(5)
-    entity._applyDiffAtStage(3, { override_stack_size: nilPlaceholder })
+    entity._applyDiffAtStage(3, { override_stack_size: newNilPlaceholder() })
     entity._applyDiffAtStage(5, { name: "fast-inserter" })
     entity.setUnstagedValue(4, { items: [simpleInsertPlan(defines.inventory.chest, "coal", 1)] })
     entity.setExcludedFromBlueprints(2, true)
@@ -71,11 +69,11 @@ describe("encoding a deletion", () => {
     expect(result.record.entity).not.toBe(entity)
     expect(result.record.entity).toEqual(entity)
     const { stageDiffs } = result.record.entity as ProjectEntity<InserterEntity>
-    expect(stageDiffs?.[3]?.override_stack_size).toEqual(nilPlaceholder)
+    expect(stageDiffs?.[3]?.override_stack_size).toEqual(newNilPlaceholder())
   })
 
   test("the entity gets the direction of the LuaEntity", () => {
-    const entity = newProjectEntity({ name: "inserter" }, pos, defines.direction.west, 1, nil, 7 as EntityId)
+    const entity = newProjectEntity({ name: "inserter" }, pos, defines.direction.west, 1)
     const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
 
     const result = readDeletionTag(createInserter(), throughUndoStack(tag))!
@@ -89,14 +87,7 @@ describe("encoding a deletion", () => {
     expect(readDeletionTag(luaEntity, { other: 1 })).toBeNil()
     expect(readDeletionTag(luaEntity, { [DeletionTagName]: { version: 2 } })).toBeNil()
 
-    const entity = newProjectEntity(
-      { name: "inserter" },
-      Pos(11.5, 10.5),
-      defines.direction.east,
-      1,
-      nil,
-      7 as EntityId,
-    )
+    const entity = newProjectEntity({ name: "inserter" }, Pos(11.5, 10.5), defines.direction.east, 1)
     const tag = encodeDeletionTag(4 as ProjectId, { kind: "delete", epoch: 1, entity, wires: [] })
     expect(readDeletionTag(luaEntity, { [DeletionTagName]: tag as unknown as AnyBasic })).toBeNil()
   })

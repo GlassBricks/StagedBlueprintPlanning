@@ -7,7 +7,7 @@ import { newProjectContent } from "../entity/ProjectContent"
 import { isEmpty } from "../lib"
 import { createProject, Project, Stage, StageSettings } from "../project/Project"
 import { type SurfaceSettings } from "../project/surfaces"
-import { isNilPlaceholder, nilPlaceholder } from "../utils/diff-value"
+import { isNilPlaceholder, newNilPlaceholder } from "../utils/diff-value"
 import {
   getCurrentValues,
   getCurrentValuesOf,
@@ -73,7 +73,7 @@ function importOverrideValues<T extends object>(
   for (const key of ks) {
     const value = (values as Record<string, unknown>)[key as string]
     if (value == nil) continue
-    propertiesTable[key].set(isExportedNil(value) ? nilPlaceholder : (value as never))
+    propertiesTable[key].set(isExportedNil(value) ? newNilPlaceholder() : (value as never))
   }
 }
 

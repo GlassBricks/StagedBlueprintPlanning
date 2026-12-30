@@ -14,7 +14,7 @@ import {
 } from "../../entity/ProjectEntity"
 import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
 import { visitAll } from "../../lib"
-import { isNilPlaceholder, nilPlaceholder } from "../../utils/diff-value"
+import { isNilPlaceholder, newNilPlaceholder } from "../../utils/diff-value"
 
 interface TestEntity extends Entity {
   recipe?: string
@@ -142,7 +142,7 @@ describe("undoing a first stage move", () => {
           stageDiffs: {
             3: { recipe: "pipe", filter: [{ index: 1 }] },
             4: { recipe: "belt", condition: { count: 4 } },
-            5: { filter: nilPlaceholder },
+            5: { filter: newNilPlaceholder() },
             7: { recipe: "gear", bar: 7 },
           },
           stageProperties: {
@@ -163,18 +163,18 @@ describe("undoing a first stage move", () => {
         oldStage: 2,
         newStage: 5,
         fold: {
-          firstValue: { recipe: "gear", filter: nilPlaceholder, condition: nilPlaceholder },
+          firstValue: { recipe: "gear", filter: newNilPlaceholder(), condition: newNilPlaceholder() },
           stageDiffs: {
             3: { recipe: "pipe", filter: [{ index: 1 }] },
             4: { recipe: "belt", condition: { count: 4 } },
-            5: { filter: nilPlaceholder },
+            5: { filter: newNilPlaceholder() },
           },
           stageProperties: { unstagedValue: { 3: { _forTest: [3] } }, excludedFromBlueprints: { 2: true } },
         },
       })
       const fold = record.fold!
-      expect((fold.firstValue as TestEntity).filter).toEqual(nilPlaceholder)
-      expect((fold.stageDiffs[5] as TestEntity).filter).toEqual(nilPlaceholder)
+      expect((fold.firstValue as TestEntity).filter).toEqual(newNilPlaceholder())
+      expect((fold.stageDiffs[5] as TestEntity).filter).toEqual(newNilPlaceholder())
     })
 
     test("nothing edited: restores everything", () => {
@@ -205,7 +205,7 @@ describe("undoing a first stage move", () => {
       expect(entity.stageDiffs).toEqual({
         3: { recipe: "pipe", filter: [{ index: 1 }] },
         4: { recipe: "belt", condition: { count: 4 } },
-        5: { filter: nilPlaceholder },
+        5: { filter: newNilPlaceholder() },
         7: { recipe: "gear", bar: 7 },
       })
       expect(entity.isExcludedFromBlueprints(2)).toBe(true)
@@ -309,7 +309,7 @@ describe("undoing a first stage move", () => {
   })
 
   test("setting a property that the fold removed to an empty table is an edit", () => {
-    const entity = addEntity(2, { filter: 1 }, { stageDiffs: { 3: { filter: nilPlaceholder } } })
+    const entity = addEntity(2, { filter: 1 }, { stageDiffs: { 3: { filter: newNilPlaceholder() } } })
     const record = moveFirstStage(entity, 5)
     content.setEntityProp(entity, 5, "filter", {})
     expectUndone(record, entity, ["changed from 2"])
@@ -347,7 +347,7 @@ describe("undoing a last stage change", () => {
           stageDiffs: {
             3: { recipe: "pipe" },
             5: { recipe: "belt", condition: { count: 5 } },
-            6: { filter: nilPlaceholder },
+            6: { filter: newNilPlaceholder() },
           },
           stageProperties: {
             unstagedValue: { 4: { _forTest: [4] }, 5: { _forTest: [5] } },
@@ -367,11 +367,11 @@ describe("undoing a last stage change", () => {
         oldLastStage,
         newLastStage: 4,
         dropped: {
-          stageDiffs: { 5: { recipe: "belt", condition: { count: 5 } }, 6: { filter: nilPlaceholder } },
+          stageDiffs: { 5: { recipe: "belt", condition: { count: 5 } }, 6: { filter: newNilPlaceholder() } },
           stageProperties: { unstagedValue: { 5: { _forTest: [5] } }, excludedFromBlueprints: { 6: true } },
         },
       })
-      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toEqual(nilPlaceholder)
+      expect((record.dropped!.stageDiffs![6] as TestEntity).filter).toEqual(newNilPlaceholder())
     })
 
     test("nothing edited: restores everything", () => {
@@ -386,7 +386,7 @@ describe("undoing a last stage change", () => {
         3: { recipe: "pipe" },
         4: { recipe: "inserter" },
         5: { recipe: "belt", condition: { count: 5 } },
-        6: { filter: nilPlaceholder },
+        6: { filter: newNilPlaceholder() },
       })
     })
 
@@ -397,7 +397,7 @@ describe("undoing a last stage change", () => {
       expect(entity.lastStage).toBe(oldLastStage)
       expect(entity.stageDiffs).toEqual({
         3: { recipe: "belt" },
-        4: { filter: nilPlaceholder },
+        4: { filter: newNilPlaceholder() },
         5: { condition: { count: 5 } },
       })
       expect(entity.getUnstagedValue(5)).toEqual({ _forTest: [5] })
@@ -563,6 +563,59 @@ describe("undoing an exclusion from blueprints", () => {
     expect(content.setEntityExcludedFromBlueprints(entity, stage, true)).toBeNil()
     expect(entity.isExcludedFromBlueprints(stage)).toBe(false)
     expect(notifications).toEqual([])
+  })
+})
+
+describe("after adding a stage at the end", () => {
+  const numStages = 7
+  function addStageAtEnd(): void {
+    content.insertStage(numStages + 1, true)
+  }
+
+  test("undoes a first stage move", () => {
+    const entity = addEntity(2, { recipe: "gear" }, { stageDiffs: { 3: { recipe: "pipe" } } })
+    const before = getStagedData(entity)
+    const record = moveFirstStage(entity, 5)
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test.each([
+    ["no last stage", {}],
+    ["the project's last stage", { lastStage: numStages }],
+  ])("undoes a last stage change from %s", (_, options) => {
+    const entity = addEntity(2, { recipe: "gear" }, { ...options, stageDiffs: { 6: { recipe: "pipe" } } })
+    const before = getStagedData(entity)
+    const record = moveLastStage(entity, 4)
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test("undoes a last stage change to what was the last stage", () => {
+    const entity = addEntity(2)
+    const record = moveLastStage(entity, numStages)
+    addStageAtEnd()
+    expect(entity.lastStage).toBe(numStages + 1)
+    expect(content.undo(record)).toBe(true)
+    expect(entity.lastStage).toBeNil()
+  })
+
+  test("undoes a delete", () => {
+    const entity = addEntity(2)
+    const record = content.deleteEntity(entity)!
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(content.hasEntity(entity)).toBe(true)
+  })
+
+  test("undoes an exclusion", () => {
+    const entity = addEntity(2)
+    const record = content.setEntityExcludedFromBlueprints(entity, 3, true)!
+    addStageAtEnd()
+    expect(content.undo(record)).toBe(true)
+    expect(entity.isExcludedFromBlueprints(3)).toBe(false)
   })
 })
 

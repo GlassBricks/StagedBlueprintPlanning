@@ -200,10 +200,9 @@ function takeNewEntityId(): EntityId {
   return id
 }
 
-/** The id can be from another save, such as a later save of the same game, so it may not have been taken yet. */
-function reuseEntityId(id: EntityId): EntityId {
-  storage.nextEntityId = math.max(storage.nextEntityId ?? 1, id + 1) as EntityId
-  return id
+/** Whether an entity in this save has, or had, this id. */
+export function isEntityIdTaken(id: EntityId): boolean {
+  return id < (storage.nextEntityId ?? 1)
 }
 
 // kinda messy
@@ -225,7 +224,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   constructor(firstStage: StageNumber, firstValue: T, position: Position, direction: defines.direction, id?: EntityId) {
     super(firstStage, firstValue)
-    this.id = id != nil ? reuseEntityId(id) : takeNewEntityId()
+    this.id = id ?? takeNewEntityId()
     this.position = position
     this.direction = direction
     if (this.oneStageOnly()) {

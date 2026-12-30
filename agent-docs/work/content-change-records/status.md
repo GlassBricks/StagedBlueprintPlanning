@@ -12,6 +12,8 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - Deletion tags match on direction only for types that can overlap in different directions. A turret's undo action has
   no direction, so matching on it would lose its staged data.
 - A deletion tag only applies at the position it was made for, because a blueprint copied from a tagged ghost keeps it.
+- The epoch is random, not a counter, because that blueprint can also be taken to another save, where the ids mean other
+  entities. Two branches of one save still share an epoch until stages change; this gap is accepted.
 - For the pair or world neighbour of a changed underground belt, only the type is corrected. A full refresh would
   rebuild the first end of a pair when the second one dies.
 - Actions still call `destroy`, `rotate` and `cancel_upgrade` on the `LuaEntity` that the player acted on. These handle

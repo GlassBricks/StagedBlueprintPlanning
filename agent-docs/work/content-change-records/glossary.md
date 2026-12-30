@@ -29,7 +29,7 @@ completed.
 
 **Undo record**: The data the mod remembers to undo one stage move, last-stage change, delete or exclusion from blueprints of one entity. _Avoid_: patch, change record, undo action
 
-**Epoch**: A per-project counter that advances whenever stages are inserted, merged or discarded. Undo data from an older epoch is not applied.
+**Epoch**: A random number per project, replaced whenever stages are inserted, merged or discarded, except when a stage is added at the end. Undo data from another epoch is not applied.
 
 **Mod-owned gesture**: A **gesture** whose undo item the mod pushes itself, because Factorio records nothing for it: a mod tool, a GUI stage change, a force delete.
 

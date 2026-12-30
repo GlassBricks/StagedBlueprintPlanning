@@ -11,7 +11,7 @@ import { getRegisteredProjectEntity, registerEntity } from "../../entity/registr
 import { getEntityDiff } from "../../entity/stage-diff"
 import { deepCompare, deepCopy, Events, shallowCopy } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { nilPlaceholder } from "../../utils/diff-value"
+import { newNilPlaceholder } from "../../utils/diff-value"
 
 import { createRollingStock } from "./createRollingStock"
 
@@ -59,7 +59,7 @@ before_each(() => {
   projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
   projectEntity._applyDiffAtStage(3, { override_stack_size: 2, filter_mode: "blacklist" })
   projectEntity._applyDiffAtStage(5, { override_stack_size: 3 })
-  projectEntity._applyDiffAtStage(7, { filter_mode: nilPlaceholder })
+  projectEntity._applyDiffAtStage(7, { filter_mode: newNilPlaceholder() })
   projectEntity.setUnstagedValue(3, { _forTest: 3 })
   projectEntity.setUnstagedValue(5, { _forTest: 5 })
   projectEntity.setUnstagedValue(7, { _forTest: 7 })
@@ -172,7 +172,7 @@ describe("getValueAtStage", () => {
     expect(result).toEqual({ ...entity, override_stack_size: 3, filter_mode: "blacklist" })
   })
 
-  test("replaces nilPlaceholder with nil", () => {
+  test("replaces a nil placeholder with nil", () => {
     const result = projectEntity.getValueAtStage(7)
     const expected = { ...entity, override_stack_size: 3 }
     delete expected.filter_mode
@@ -285,7 +285,7 @@ describe("adjustValueAtStage", () => {
       a?: object
     }
     const setToNilLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
-    setToNilLater._applyDiffAtStage(3, { a: nilPlaceholder })
+    setToNilLater._applyDiffAtStage(3, { a: newNilPlaceholder() })
     setToNilLater.adjustValueAtStage(1, { name: "test", a: {} })
     expect(setToNilLater.getValueAtStage(3)).toEqual({ name: "test" })
 
@@ -363,7 +363,7 @@ describe("setPropAtStage", () => {
       a?: object
     }
     const setToNilLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
-    setToNilLater._applyDiffAtStage(3, { a: nilPlaceholder })
+    setToNilLater._applyDiffAtStage(3, { a: newNilPlaceholder() })
     setToNilLater.adjustValueAtStage(1, { name: "test", a: {} })
     expect(setToNilLater.getValueAtStage(3)).toEqual({ name: "test" })
 

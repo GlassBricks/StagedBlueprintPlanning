@@ -118,8 +118,8 @@ export interface MutableProjectContent extends ProjectContent {
   deleteTile(position: Position): boolean
 
   changeEntityPosition(entity: ProjectEntity, position: Position): boolean
-  /** Modifies all entities */
-  insertStage(stageNumber: StageNumber): void
+  /** Modifies all entities. Undo data from before still applies if `isAtEnd`. */
+  insertStage(stageNumber: StageNumber, isAtEnd?: boolean): void
   mergeStage(stageNumber: StageNumber): void
   discardStage(stageNumber: StageNumber): void
 
@@ -181,13 +181,17 @@ OnPrototypeInfoLoaded.addListener((i) => {
   ;({ nameToType, nameToCategory, rotationTypes: pasteCompatibleRotations } = i)
 })
 
+/** Random, as a deletion tag can come from another save, in a blueprint. */
+export function newEpoch(): number {
+  return math.random(2 ** 31 - 1)
+}
+
 @RegisterClass("EntityMap")
 class ProjectContentImpl implements MutableProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
-  /** All entities. */
   byId = new LuaMap<EntityId, ProjectEntity>()
-  /** Advances whenever stage numbers change, so that undo data from before is not applied. */
-  epoch = 1
+  /** Changes whenever stage numbers change, so that undo data from before is not applied. */
+  epoch = newEpoch()
   private observer: ContentObserver | nil
 
   tiles = newMap2d<ProjectTile>()
@@ -469,8 +473,8 @@ class ProjectContentImpl implements MutableProjectContent {
     return true
   }
 
-  insertStage(stageNumber: StageNumber): void {
-    this.epoch += 1
+  insertStage(stageNumber: StageNumber, isAtEnd?: boolean): void {
+    if (!isAtEnd) this.epoch = newEpoch()
     for (const [, entity] of this.byId) {
       entity._asMut().insertStage(stageNumber)
     }
@@ -481,7 +485,7 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
   mergeStage(stageNumber: StageNumber): void {
-    this.epoch += 1
+    this.epoch = newEpoch()
     for (const [, entity] of this.byId) {
       entity._asMut().mergeStage(stageNumber)
     }
@@ -493,7 +497,7 @@ class ProjectContentImpl implements MutableProjectContent {
   }
 
   discardStage(stageNumber: StageNumber): void {
-    this.epoch += 1
+    this.epoch = newEpoch()
     const deleted: ProjectEntity[] = []
     const updated: ProjectEntity[] = []
     const updatedTiles: MapPosition[] = []

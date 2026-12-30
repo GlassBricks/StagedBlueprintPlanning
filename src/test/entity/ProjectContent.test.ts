@@ -9,6 +9,7 @@ import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../
 import {
   EntityId,
   InternalProjectEntity,
+  isEntityIdTaken,
   newProjectEntity,
   ProjectEntity,
   StageNumber,
@@ -73,11 +74,16 @@ describe("entity ids", () => {
     expect(addFoo().id).not.toBe(other.id)
   })
 
-  test("a given id is not given to a later entity", () => {
-    const id = (addFoo().id + 1) as EntityId
-    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, id)
-    expect(entity.id).toBe(id)
-    expect(addFoo().id).toBeGreaterThan(id)
+  test("isEntityIdTaken", () => {
+    const { id } = addFoo()
+    expect(isEntityIdTaken(id)).toBe(true)
+    expect(isEntityIdTaken((id + 1) as EntityId)).toBe(false)
+  })
+
+  test("making an entity with a given id does not affect later ids", () => {
+    const { id } = addFoo()
+    newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, (id + 100) as EntityId)
+    expect(addFoo().id).toBe(id + 1)
   })
 
   test("adding an entity whose id is in use is an error", () => {
@@ -146,6 +152,11 @@ describe("undoing a delete", () => {
 
     expect(content.undo(record)).toBe(true)
     expect(Object.keys(entity.wireConnections!)).toEqual([entity])
+  })
+
+  test("refuses a record from another content", () => {
+    const record = addAndDelete(makeInserter(0))
+    expect(newProjectContent().undo(record)).toBe(false)
   })
 
   test("refuses if its id is in use", () => {

@@ -12,7 +12,7 @@ import { exportProject, exportStage, importProjectDataOnly, ProjectExport } from
 import { asMutable, deepCopy, Mutable } from "../../lib"
 import { _deleteAllProjects, createProject } from "../../project/Project"
 import { getDefaultSurfaceSettings, NormalSurfaceSettings } from "../../project/surfaces"
-import { nilPlaceholder } from "../../utils/diff-value"
+import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 
 after_each(() => {
@@ -192,7 +192,7 @@ test("exports and imports surface settings", () => {
 test("exports NilPlaceholder override values", () => {
   const project = createProject("test", 2, nil)
   const stage = project.getStage(1)!
-  stage.getSettings().blueprintOverrideSettings.icon1.set(nilPlaceholder)
+  stage.getSettings().blueprintOverrideSettings.icon1.set(newNilPlaceholder())
   stage.getSettings().blueprintOverrideSettings.icon3.set({ type: "item", name: "iron-plate" })
 
   const exported = exportStage(stage)
@@ -203,14 +203,14 @@ test("exports NilPlaceholder override values", () => {
 test("round trips NilPlaceholder override values", () => {
   const project = createProject("test", 2, nil)
   const stage = project.getStage(1)!
-  stage.getSettings().blueprintOverrideSettings.icon1.set(nilPlaceholder)
+  stage.getSettings().blueprintOverrideSettings.icon1.set(newNilPlaceholder())
   stage.getSettings().blueprintOverrideSettings.icon2.set({ type: "item", name: "iron-plate" })
 
   const exported = exportProject(project)
   const imported = importProjectDataOnly(exported)
 
   const importedOverrides = imported.getStage(1)!.getSettings().blueprintOverrideSettings
-  expect(importedOverrides.icon1.get()).toEqual(nilPlaceholder)
+  expect(importedOverrides.icon1.get()).toEqual(newNilPlaceholder())
   expect(importedOverrides.icon2.get()).toEqual({ type: "item", name: "iron-plate" })
   expect(importedOverrides.icon3.get()).toBeNil()
 })
@@ -232,8 +232,8 @@ test("imports both older forms of NilPlaceholder override values", () => {
 
   const imported = importProjectDataOnly(exported)
   const overrides = imported.getStage(1)!.getSettings().blueprintOverrideSettings
-  expect(overrides.icon1.get()).toEqual(nilPlaceholder)
-  expect(overrides.icon2.get()).toEqual(nilPlaceholder)
+  expect(overrides.icon1.get()).toEqual(newNilPlaceholder())
+  expect(overrides.icon2.get()).toEqual(newNilPlaceholder())
 })
 
 test("imports project without surface settings (backward compatibility)", () => {
