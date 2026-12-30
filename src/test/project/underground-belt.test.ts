@@ -132,6 +132,25 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     checkPair(u2, nil, 2)
   })
 
+  test("findUndergroundsInLine finds belts of any kind on the same axis within the distance", () => {
+    const u1 = createUnderground(0, "input", 1)
+    const u2 = createUnderground(-2, "input", 3)
+    const u3 = createUnderground(2, "output", 1)
+    u3.applyUpgradeAtStage(1, { name: "fast-underground-belt" })
+    createUnderground(3, "output", 1)
+    const crossing = newProjectEntity<UndergroundBeltEntity>(
+      { name: "underground-belt", type: "input" },
+      Pos.normalize(direction_vectors[direction]).times(1),
+      (direction + defines.direction.east) % 16,
+      1,
+    )
+    content.addEntity(crossing)
+    expect(content.findUndergroundsInLine(u1, 2)).toEqual([u2, u1, u3])
+
+    content.deleteEntity(u1)
+    expect(content.findUndergroundsInLine(u1, 2)).toEqual([u2, u3])
+  })
+
   test("with name argument", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "output", 1)

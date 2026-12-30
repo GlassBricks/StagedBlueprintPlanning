@@ -28,6 +28,9 @@ export interface PrototypeInfo {
   requiresRebuild: ReadonlyLuaSet<string>
   mayHaveModdedGui: ReadonlyLuaSet<string>
   excludedNames: ReadonlyLuaSet<string>
+
+  /** The longest `max_underground_distance` of any underground belt. */
+  maxUndergroundDistance: number
 }
 /**
  * Compatible rotations for pasting entities.
@@ -166,6 +169,11 @@ function computeEntityPrototypeInfo(): PrototypeInfo {
       for (const name of category) nameToCategory.delete(name)
     }
   }
+  let maxUndergroundDistance = 0
+  for (const [, prototype] of prototypes.get_entity_filtered([{ filter: "type", type: "underground-belt" }])) {
+    maxUndergroundDistance = math.max(maxUndergroundDistance, prototype.max_underground_distance ?? 0)
+  }
+
   const blueprintableTilePrototypes = prototypes.get_tile_filtered([{ filter: "blueprintable" }])
   const blueprintableTiles = new LuaSet<string>()
   for (const [name] of blueprintableTilePrototypes) {
@@ -183,6 +191,7 @@ function computeEntityPrototypeInfo(): PrototypeInfo {
     excludedNames: newLuaSet("ee-linked-belt", "ee-infinity-cargo-wagon", "ee-infinity-fluid-wagon"),
     twoDirectionTanks: list_to_map(getPassedPrototypeInfo().twoDirectionOnlyTanks),
     blueprintableTiles,
+    maxUndergroundDistance,
   }
 }
 

@@ -560,13 +560,14 @@ describe("underground belt inconsistencies", () => {
 
 describe("upgrading with an upgrade planner", () => {
   const east = defines.direction.east
-  function build(stage: StageNumber, x: number, type: "input" | "output", name: string): UndergroundBeltProjectEntity {
-    return ctx.buildEntity(stage, {
-      name,
-      type,
-      direction: east,
-      position: pos.add(x, 0),
-    }) as UndergroundBeltProjectEntity
+  function build(
+    stage: StageNumber,
+    x: number,
+    type: "input" | "output",
+    name: string,
+    direction: defines.direction = east,
+  ): UndergroundBeltProjectEntity {
+    return ctx.buildEntity(stage, { name, type, direction, position: pos.add(x, 0) }) as UndergroundBeltProjectEntity
   }
   function upgrade(belt: UndergroundBeltProjectEntity, stage: StageNumber, target: string): void {
     ctx.wp.getWorldEntity(belt, stage)!.order_upgrade({ force: "player", target, player: ctx.player })
@@ -610,6 +611,59 @@ describe("upgrading with an upgrade planner", () => {
     expect(right.hasStageDiff()).toBe(false)
     ctx.assertEntityCorrect(left, false)
     ctx.assertEntityCorrect(right, false)
+  })
+
+  describe("two belts of the same type that connect past a pair between them", () => {
+    const { west } = defines.direction
+    function expectOneHasError(belts: UndergroundBeltProjectEntity[], stage: StageNumber): void {
+      expect(belts.filter((belt) => ctx.wp.hasErrorAt(belt, stage)).length).toBe(1)
+      for (const belt of belts) ctx.assertEntityCorrect(belt, ctx.wp.hasErrorAt(belt, stage) && stage)
+    }
+
+    test("once the pair is upgraded, the error is shown", () => {
+      const left = build(1, 1, "input", "fast-underground-belt")
+      const right = build(1, 3, "output", "fast-underground-belt")
+      const outer = [build(2, 0, "input", "fast-underground-belt"), build(2, 5, "input", "fast-underground-belt", west)]
+      for (const belt of outer) ctx.assertEntityCorrect(belt, false)
+
+      upgrade(left, 1, "express-underground-belt")
+
+      ctx.assertEntityCorrect(left, false)
+      ctx.assertEntityCorrect(right, false)
+      expectOneHasError(outer, 2)
+    })
+
+    test("once a stage that separated them is discarded, the error is shown", () => {
+      const left = build(1, 1, "input", "express-underground-belt")
+      const right = build(1, 3, "output", "express-underground-belt")
+      upgrade(left, 2, "fast-underground-belt")
+      const outer = [build(3, 0, "input", "fast-underground-belt"), build(3, 5, "input", "fast-underground-belt", west)]
+      for (const belt of outer) ctx.assertEntityCorrect(belt, false)
+
+      ctx.project.discardStage(2)
+
+      ctx.assertEntityCorrect(left, false)
+      ctx.assertEntityCorrect(right, false)
+      expectOneHasError(outer, 2)
+    })
+  })
+
+  test("cancelling the upgrade does not flip the belt after the errors are shown", () => {
+    const slow = "underground-belt"
+    const belts = [
+      build(2, 0, "input", slow),
+      build(3, 1, "input", slow, defines.direction.west),
+      build(2, 3, "output", slow),
+      build(3, 4, "output", "fast-underground-belt"),
+    ]
+    ctx.wp.getWorldEntity(belts[2], 2)!.rotate({ by_player: ctx.player })
+
+    upgrade(belts[0], 3, "fast-underground-belt")
+
+    for (const belt of belts) {
+      const isShown = ctx.wp.entityStorage.get(belt, "errorOutline", 3) != nil
+      expect(isShown).toBe(ctx.wp.hasErrorAt(belt, 3))
+    }
   })
 })
 

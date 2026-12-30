@@ -454,14 +454,14 @@ export class ProjectActions {
   // === Upgrade ===
 
   onEntityMarkedForUpgrade(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
-    const isHandled = this.transactions.transaction(() => {
+    this.transactions.transaction(() => {
       const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
-      if (!projectEntity) return false
+      if (!projectEntity) return
       const result = this.tryUpgradeEntityFromWorld(projectEntity, stage)
       notifyIfUpdateError(result, projectEntity, byPlayer)
-      return true
+      // Before the world is updated: an underground belt marked for upgrade is disconnected, and can be flipped by this.
+      if (entity.valid) entity.cancel_upgrade(entity.force)
     })
-    if (isHandled && entity.valid) entity.cancel_upgrade(entity.force)
   }
 
   // === Tools ===
