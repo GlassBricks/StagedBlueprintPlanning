@@ -18,7 +18,6 @@ import {
 } from "../entity/prototype-info"
 import { registerEntity } from "../entity/registration"
 import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../entity/save-load"
-import { findUndergroundPair } from "../entity/underground-belt"
 import { updateWireConnectionsAtStage } from "../entity/wires"
 import { deepCompare, Mutable, PRecord, RegisterClass } from "../lib"
 import { Position } from "../lib/geometry"
@@ -60,8 +59,9 @@ export interface WorldEntityTypes extends HighlightTypes {
 }
 
 let nameToType: PrototypeInfo["nameToType"]
+let maxUndergroundDistance: number
 OnPrototypeInfoLoaded.addListener((info) => {
-  nameToType = info.nameToType
+  ;({ nameToType, maxUndergroundDistance } = info)
 })
 
 @RegisterClass("RebuildAllStagesTask")
@@ -121,32 +121,25 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void {
     const { content } = this
 
-    const undergrounds: UndergroundStages = new LuaMap()
     for (const [entity, update] of updates) {
-      if (!content.hasEntity(entity)) {
-        this.addPairsOfDeleted(undergrounds, entity)
-        this.deleteWorldEntities(entity)
-      } else {
-        this.addPairsBeforeUpdate(undergrounds, entity, update)
-        this.destroyOutdatedStages(entity, update)
-      }
+      if (content.hasEntity(entity)) this.destroyOutdatedStages(entity, update)
+      else this.deleteWorldEntities(entity)
     }
 
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedStages(entity, update)
     }
+    const undergrounds: UndergroundStages = new LuaMap()
     for (const [entity, update] of updates) {
-      if (content.hasEntity(entity)) this.addWithPairsAfterUpdate(undergrounds, entity, update)
+      if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, update)
     }
-    const outdatedHighlights = new LuaSet<ProjectEntity>()
-    this.flipWrongUndergrounds(undergrounds, outdatedHighlights)
+    this.flipWrongUndergrounds(undergrounds)
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }
 
-    for (const [entity] of updates) outdatedHighlights.add(entity)
-    for (const [underground] of undergrounds) outdatedHighlights.add(underground)
-    for (const entity of outdatedHighlights) this.updateHighlightsIfInContent(entity)
+    for (const [entity] of updates) this.updateHighlightsIfInContent(entity)
+    this.updateOutdatedErrorHighlights(undergrounds)
   }
 
   onStageDiscarded(
@@ -155,15 +148,14 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     updated: ProjectEntity[],
     updatedTiles: MapPosition[],
   ): void {
+    for (const entity of deleted) this.deleteWorldEntities(entity)
+    for (const entity of updated) this.updateWorldEntities(entity, stageNumber)
     const undergrounds: UndergroundStages = new LuaMap()
-    for (const entity of deleted) {
-      this.addPairsOfDeleted(undergrounds, entity)
-      this.deleteWorldEntities(entity)
+    for (const entity of [...deleted, ...updated]) {
+      if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, { minChangedStage: stageNumber })
     }
-    for (const entity of updated) {
-      this.updateWorldEntities(entity, stageNumber)
-    }
-    for (const [underground] of undergrounds) this.updateHighlightsIfInContent(underground)
+    this.flipWrongUndergrounds(undergrounds)
+    this.updateOutdatedErrorHighlights(undergrounds)
     for (const tilePosition of updatedTiles) {
       this.updateTilesInRange(tilePosition, stageNumber, nil)
     }
@@ -302,8 +294,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
   refreshEntity(entity: ProjectEntity, stage: StageNumber): void {
     this.updateStage(entity, stage)
-    if (!entity.isInStage(stage)) return
-    updateWireConnectionsAtStage(this.content, entity, stage, this)
+    if (entity.isInStage(stage)) updateWireConnectionsAtStage(this.content, entity, stage, this)
     this.highlights.updateAllHighlights(entity)
   }
 
@@ -565,68 +556,36 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
   // === Underground belts ===
 
-  private addPairsOfDeleted(undergrounds: UndergroundStages, entity: ProjectEntity): void {
-    if (!entity.isUndergroundBelt()) return
-    for (const stage of $range(1, this.settings.stageCount())) {
-      if (this.getWorldEntity(entity, stage)) {
-        this.addWorldNeighbor(undergrounds, entity, stage)
-      } else if (entity.isInStage(stage)) {
-        this.addContentPair(undergrounds, entity, stage)
-      }
-    }
-  }
-
-  /** Adds the belts that the update may disconnect. */
-  private addPairsBeforeUpdate(undergrounds: UndergroundStages, entity: ProjectEntity, update: PendingUpdate): void {
-    if (!entity.isUndergroundBelt()) return
-    for (const stage of $range(1, this.settings.stageCount())) {
-      if (isOutdatedAt(update, stage) || entity.isPastLastStage(stage)) {
-        this.addWorldNeighbor(undergrounds, entity, stage)
-      }
-    }
-  }
-
-  /** Also adds the belt itself, as its pair may have been updated after it. */
-  private addWithPairsAfterUpdate(undergrounds: UndergroundStages, entity: ProjectEntity, update: PendingUpdate): void {
-    if (!entity.isUndergroundBelt()) return
-    for (const stage of $range(entity.firstStage, entity.lastStageWith(this.settings))) {
-      if (!isOutdatedAt(update, stage)) continue
-      addStage(undergrounds, entity, stage)
-      const pair = this.addContentPair(undergrounds, entity, stage)
-      this.addWorldNeighbor(undergrounds, entity, stage, pair)
-    }
-  }
-
-  private addContentPair(
+  /**
+   * Adds every belt that the changed one could connect to, or that could connect past it, in the changed stages. This
+   * can be any belt in line, as an update can both make and break connections.
+   */
+  private addUndergroundsInLine(
     undergrounds: UndergroundStages,
-    entity: UndergroundBeltProjectEntity,
-    stage: StageNumber,
-  ): UndergroundBeltProjectEntity | nil {
-    const pair = findUndergroundPair(this.content, entity, stage)
-    if (pair) addStage(undergrounds, pair, stage)
-    return pair
-  }
-
-  private addWorldNeighbor(
-    undergrounds: UndergroundStages,
-    entity: UndergroundBeltProjectEntity,
-    stage: StageNumber,
-    contentPair?: UndergroundBeltProjectEntity,
+    changed: UndergroundBeltProjectEntity,
+    update: PendingUpdate,
   ): void {
-    const worldNeighbor = this.getWorldEntity(entity, stage)?.underground_belt_neighbour
-    if (!worldNeighbor) return
-    const isContentPair = contentPair && this.getWorldOrPreviewEntity(contentPair, stage) == worldNeighbor
-    if (isContentPair) return
-    const neighbor = this.findUnderground(worldNeighbor, stage)
-    if (neighbor) addStage(undergrounds, neighbor, stage)
+    const changedStages: StageNumber[] = []
+    const isDeleted = !this.content.hasEntity(changed)
+    for (const stage of $range(1, this.settings.stageCount())) {
+      const isRemoved = update.lastStageChanged && changed.isPastLastStage(stage)
+      if (isDeleted || isRemoved || isOutdatedAt(update, stage)) changedStages.push(stage)
+    }
+    if (changedStages.length == 0) return
+    for (const underground of this.content.findUndergroundsInLine(changed, maxUndergroundDistance)) {
+      for (const stage of changedStages) {
+        if (underground.isInStage(stage)) addStage(undergrounds, underground, stage)
+      }
+    }
   }
 
   /**
    * Flips belts of the wrong type, except where that would make a neighbour wrong. An ordinary update does so too, but
    * depends on whether the neighbour was updated before. Flipping never changes which belts are connected, so one pass
-   * is enough.
+   * is enough. Adds the neighbours that this flips.
    */
-  private flipWrongUndergrounds(undergrounds: UndergroundStages, flippedNeighbors: LuaSet<ProjectEntity>): void {
+  private flipWrongUndergrounds(undergrounds: UndergroundStages): void {
+    const flippedNeighbors: [UndergroundBeltProjectEntity, StageNumber][] = []
     for (const [entity, stages] of undergrounds) {
       if (!this.content.hasEntity(entity)) continue
       for (const stage of stages) {
@@ -638,7 +597,19 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
         if (neighbor && worldNeighbor.belt_to_ground_type == neighbor.firstValue.type) continue
 
         forceFlipUnderground(worldEntity)
-        if (neighbor) flippedNeighbors.add(neighbor)
+        if (neighbor) flippedNeighbors.push([neighbor, stage])
+      }
+    }
+    for (const [neighbor, stage] of flippedNeighbors) addStage(undergrounds, neighbor, stage)
+  }
+
+  private updateOutdatedErrorHighlights(undergrounds: UndergroundStages): void {
+    for (const [entity, stages] of undergrounds) {
+      for (const stage of stages) {
+        const isErrorShown = this.entityStorage.get(entity, "errorOutline", stage) != nil
+        if (isErrorShown == this.hasErrorAt(entity, stage)) continue
+        this.updateHighlightsIfInContent(entity)
+        break
       }
     }
   }

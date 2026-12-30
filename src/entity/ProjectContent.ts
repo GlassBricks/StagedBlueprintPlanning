@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { BoundingBox, LuaEntity, MapPosition } from "factorio:runtime"
-import { oppositedirection } from "util"
+import { direction_vectors, oppositedirection } from "util"
 import { Prototypes } from "../constants"
 import { deepCopy, isEmpty, PRecord, RegisterClass } from "../lib"
 import { BBox, Position } from "../lib/geometry"
@@ -92,6 +92,9 @@ export interface ProjectContent {
 
   findCompatibleFromPreview(previewEntity: LuaEntity, stage: StageNumber): ProjectEntity | nil
   findCompatibleFromPreviewOrLuaEntity(entity: LuaEntity, stage: StageNumber): ProjectEntity | nil
+
+  /** All underground belts on the axis of `entity` up to `distance` tiles away, at any stage, including itself. */
+  findUndergroundsInLine(entity: UndergroundBeltProjectEntity, distance: number): UndergroundBeltProjectEntity[]
 
   countNumEntities(): number
   /** A snapshot. If something in a loop over it can delete other entities, check `hasEntity`. */
@@ -318,6 +321,21 @@ class ProjectContentImpl implements MutableProjectContent {
       cur = cur._next
     }
     return nil
+  }
+
+  findUndergroundsInLine(entity: UndergroundBeltProjectEntity, distance: number): UndergroundBeltProjectEntity[] {
+    const { x, y } = entity.position
+    const [dx, dy] = direction_vectors[entity.direction]
+    const axis = entity.direction % defines.direction.south
+    const result: UndergroundBeltProjectEntity[] = []
+    for (const i of $range(-distance, distance)) {
+      let cur = this.byPosition.get(x + i * dx, y + i * dy)
+      while (cur != nil) {
+        if (cur.isUndergroundBelt() && cur.direction % defines.direction.south == axis) result.push(cur)
+        cur = cur._next
+      }
+    }
+    return result
   }
 
   countNumEntities(): number {
