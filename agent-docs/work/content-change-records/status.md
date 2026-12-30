@@ -1,6 +1,7 @@
 # Summary: content change records
 
-All 12 phases are done. `bun run check` passes, and the user confirmed all manual checks.
+All 12 phases are done, and the user confirmed their manual checks. The follow-ups found during the work were fixed
+afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "Not tested".
 
 ## Decisions during the work
 
@@ -14,8 +15,12 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - A deletion tag only applies at the position it was made for, because a blueprint copied from a tagged ghost keeps it.
 - The epoch is random, not a counter, because that blueprint can also be taken to another save, where the ids mean other
   entities. Two branches of one save still share an epoch until stages change; this gap is accepted.
-- For the pair or world neighbour of a changed underground belt, only the type is corrected. A full refresh would
-  rebuild the first end of a pair when the second one dies.
+- For the other underground belts in line with a changed one, only the type is corrected. A full refresh would rebuild
+  the first end of a pair when the second one dies.
+- A rail deleted under a train that is kept is removed, and only the carriages in its way go missing.
+- After "Resync with world", a wire is in the project if it is in at least one stage's world. A wire whose ends are never
+  in the world together is kept.
+- Highlights are simply all redrawn for rare events (a moved last stage, migrations).
 - Actions still call `destroy`, `rotate` and `cancel_upgrade` on the `LuaEntity` that the player acted on. These handle
   the input, and do not update the world from the content.
 
@@ -27,16 +32,25 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - Older migrations use `allEntities()`, so `byId` is made in a `Migrations.early`.
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
   remnants, whose deletion notifies it, and remnants before normalizing staged data, which would build them again.
-  Restarting a resync is last, as it can run at once.
-- `ProjectActions.readWorld` must not flush before all stages, and the wires of new entities, are read. Updating the world
-  would overwrite what is not read yet.
+  Highlights are redrawn after all of those. Restarting a stage task is last, as it can run at once.
+- `ProjectActions.readWorld` must not flush before all stages and wires are read. Updating the world would overwrite what
+  is not read yet. `rereadUndone` has the same rule.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.
+- Factorio marks the upgrades of a paste before it connects the wires. So `blueprint-paste.ts` holds them until the
+  entity's settings are pasted.
+- `cancel_upgrade` must be called before the flush: a marked underground belt is not connected to its pair.
+- `can_be_destroyed()` is false for a ground rail under a train, but true for an elevated one. Destroying an elevated rail
+  also destroys the carriages on it, without telling which mod did it. See `src/entity/occupied-rails.ts`.
+- `WorldPresentation.onFlush` updates entities in build order, as trains need their rails.
 
 ## Limits
 
 - Robots mining a planner selection: staged data comes back only if that undo item is still among the player's newest 5
   when the entity is mined.
 - Development saves made between 2c and 8b can hold undo entries of an old shape. No migration clears them.
+- Separate trains that touch are coupled when a stage is rebuilt, as couplings are not saved.
+- Undoing a rail deletion does not bring back the carriages that went missing. The cleanup tool does.
+- "Resync with world" does not pick up a wire that was removed in only one stage.
 
 ## Speed
 
@@ -46,6 +60,20 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - Underground belts: building, stage delete, force delete and their undos are 12 to 33% slower (at most about 55 ms)
   from phase 12, for looking up pairs and updating their highlights. Upgrading 500 pairs is 12 to 17% faster.
 
+Checking the whole line of an underground belt (`16b65a4f`), 500 pairs over 5 stages, before -> after in ms:
+
+|                    | 1 pair per row     | 10 pairs per row   |
+| ------------------ | ------------------ | ------------------ |
+| Build              | 99 -> 81           | 89 -> 113          |
+| Upgrade in stage 2 | 145 -> 111         | 109 -> 147         |
+| Upgrade planner    | 122 -> 117         | 115 -> 132         |
+| Stage delete, undo | 46 -> 52, 80 -> 89 | 38 -> 43, 59 -> 66 |
+| Force delete, undo | 47 -> 38, 77 -> 72 | 41 -> 34, 81 -> 84 |
+| Delete one by one  | 73 -> 43           | 58 -> 75           |
+
+Saving the wires of new and restored entities in every stage: at most about 10% slower for 600 poles, part of which is
+noise.
+
 ## Not tested
 
 - Deletion tags with several connected players, as tests have one.
@@ -53,42 +81,19 @@ All 12 phases are done. `bun run check` passes, and the user confirmed all manua
 - The changed 2.14.0 migration is not in `test:migration`. It was checked by hand on a save from 2.13.3, remnants
   included. That release is for Factorio 2.0, so it was built from `ea91be79` with patches to load in 2.1:
   `factorio_version`, the selection mode flags, `minable_flag`, and no `bplib`. It is not a real 2.0 save. 13 of 15
-  tests passed; the other two fail on the missing highlight under Follow-ups.
+  tests passed; the other two failed on a missing highlight. The migration that redraws highlights should fix that, but
+  was not run on that save. The removal of its old highlights is only tested on made-up data.
+- By hand: the undo key while an entity window is open, deleting a stage during a resync, and loading a real save from
+  before 2.14.
+- Deleting a stage while blueprints are made: that stage is skipped, but the entity filter of later stages may use the old
+  stage numbers.
+- The random tests have no trains, tiles, blueprints, stage changes, or other mods.
 
 ## Follow-ups
 
-Seen in the game. The code from before this work does the same, unless noted:
-
-- An underground upgrade that is refused because it would change the pair is applied at the belt's first stage, but
-  reverted at the current one. The belt ends up upgraded from its first stage, with the old belt as a stage diff. Not
-  compared with the old code.
-- Lowering the last stage of an entity with errors leaves error outlines in the stages past it. Not compared with the
-  old code.
-- After a player's upgrade, a belt nearby can be flipped with no error shown. Seen once in random runs; not traced.
-- After migrating the 2.13.3 save, an entity with changes in later stages has no highlight for them.
-- Resetting a train of 3 carriages leaves the third uncoupled.
-- Pasting an upgraded entity over an existing one loses the paste's wires.
-- Refreshing one stage can also update later stages, without their wires.
-- Merging stage 1 when an entity is only in stage 1 leaves its `lastStage` at 0.
-
-Confirmed with temporary tests, since removed. "Old" means that `main` has the same code; it was not run there:
-
-- **New in this work:** outside the editor, upgrading a tagged ghost, or changing its settings, is reverted to the tag's
-  entity when it is revived. `readDeletionTag` takes only the direction from the ghost.
-- Deleting a stage while a resync or a rebuild of all stages runs crashes the game, unless the task is at its last step.
-  `updateTaskGui` gets the title of a stage that does not exist, outside `protectedAction`. Old.
-- Undoing a wire that the player placed removes it from the world in that stage only. The project and the other stages
-  keep it, as nothing handles wire actions in `on_undo_applied`. Undoing a wire removal was not tested. Old.
-- "Resync with world" does not read changed wires between entities that are already in the project, so it reverts them,
-  also after the undo above. Old.
-- Force deleting a train together with its rails can leave rails in the world that are not in the project. Factorio does
-  not destroy a rail under a train, and `EntityStorage.destroyIfValid` ignores that. It depends on the order of the
-  entities: it happens in the order of `find_entities_filtered` with an area, but not without one. The order that the
-  selection tool gives was not checked. Undoing then shows errors on those rails, which rebuilding the stage fixes, but
-  the cleanup tool does not. Undo does not build a train before its rails, as was suspected here. Old.
-- The stage info panel of an open entity GUI is not refreshed by an undo: after undoing "Move to this stage", it shows
-  the wrong first stage, and the button stays disabled. Not compared with the old code. Not checked whether the undo key
-  works while the GUI is open.
+- When a power pole between two others is removed, Factorio connects those two to each other. The project does not know
+  this wire, so it is lost once either pole is updated. Found by the random tests, which therefore use only two poles.
+  Old. To decide: save the wire, or remove it from the world.
 
 ## Friction
 

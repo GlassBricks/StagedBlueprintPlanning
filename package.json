@@ -62,6 +62,8 @@
     "test": "factorio-test run",
     "pretest:migration": "tstl",
     "test:migration": "bun scripts/test-migration.ts",
+    "pretest:fuzz": "tstl",
+    "test:fuzz": "bun scripts/test-fuzz.ts",
     "test:all": "bun run test && bun run test:migration",
     "test:rebuild": "bun run clean && bun run build:test && bun run test",
     "check-clean-tree": "git diff --exit-code HEAD --",

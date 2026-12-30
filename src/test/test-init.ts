@@ -56,7 +56,7 @@ if ("factorio-test" in script.active_mods) {
   }
 
   commands.add_command("reinit", "", reinit)
-  const tagBlacklist: string[] = ["migration"]
+  const tagBlacklist: string[] = ["migration", "fuzz"]
 
   const testFiles = getProjectFilesMatchingRegex("\\.test\\.tsx?$")
   const testNames = testFiles.map((x) => string.gsub(x, "%.", "_")[0])

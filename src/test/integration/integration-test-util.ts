@@ -41,14 +41,15 @@ export function applyDiffViaWorld(
   checkForEntityUpdates(worldEntity, nil)
 }
 
+/** `expectError` is the first stage with an error. */
 export function assertEntityCorrect(
   project: Project,
   entity: ProjectEntity,
-  expectError: number | false,
+  expectError: number | false | "any",
   wp: WorldPresentation,
 ): void {
-  const found = project.content.findCompatibleEntity(entity.firstValue.name, entity.position, entity.direction, 1)
-  expect(found).toBe(entity)
+  const { firstValue, position, direction, firstStage } = entity
+  expect(project.content.findCompatibleEntity(firstValue.name, position, direction, firstStage)).toBe(entity)
 
   let hasError: number | false = false
   for (const stage of $range(1, entity.lastStageWith(project.settings))) {
@@ -93,7 +94,7 @@ export function assertEntityCorrect(
     }
   }
 
-  expect(hasError).toBe(expectError)
+  if (expectError != "any") expect(hasError).toBe(expectError)
 
   for (const stage of $range(entity.lastStageWith(project.settings) + 1, project.settings.stageCount())) {
     expect(wp.getWorldOrPreviewEntity(entity, stage)).toBeNil()
