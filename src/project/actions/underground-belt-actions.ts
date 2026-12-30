@@ -87,33 +87,37 @@ export function handleUndergroundBeltUpdate(
     })
   }
 
-  const applyStage = isSelfOrPairFirstStage ? thisUg.firstStage : stage
-  const pairApplyStage = pair && isSelfOrPairFirstStage ? pair.firstStage : stage
-  let cannotUpgradeChangedPair = false
-  let newPair: UndergroundBeltProjectEntity | nil = nil
-  if (upgraded) {
-    ctx.content.applyEntityUpgrade(thisUg, applyStage, targetUpgrade)
-    newPair = findUndergroundPair(ctx.content, thisUg, stage, targetUpgrade.name)
-    if (pair == nil) {
-      if (newPair != nil) {
-        const pairPair = findUndergroundPair(ctx.content, newPair, stage, nil, thisUg)
-        cannotUpgradeChangedPair = pairPair != nil && pairPair != thisUg
-      }
-    } else {
-      cannotUpgradeChangedPair = newPair != nil && newPair != pair
+  if (!upgraded) return EntityUpdateResult.Updated
+
+  if (wouldChangePair(ctx.content, thisUg, pair, stage, targetUpgrade.name)) {
+    if (!rotated) {
+      ctx.transactions.markDirty(thisUg, stage)
+      if (pair) ctx.transactions.markDirty(pair, stage)
     }
-    if (cannotUpgradeChangedPair) {
-      ctx.content.applyEntityUpgrade(thisUg, stage, oldUpgrade)
-    } else if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
-      ctx.content.applyEntityUpgrade(pair, pairApplyStage, targetUpgrade)
-    }
+    return EntityUpdateResult.CannotUpgradeChangedPair
   }
 
-  if (cannotUpgradeChangedPair && !rotated) {
-    ctx.transactions.markDirty(thisUg, stage)
-    if (pair) ctx.transactions.markDirty(pair, stage)
-  }
-  return cannotUpgradeChangedPair ? EntityUpdateResult.CannotUpgradeChangedPair : EntityUpdateResult.Updated
+  ctx.transactions.transaction(() => {
+    ctx.content.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
+    if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
+      const pairStage = isSelfOrPairFirstStage ? pair.firstStage : math.max(stage, pair.firstStage)
+      ctx.content.applyEntityUpgrade(pair, pairStage, targetUpgrade)
+    }
+  })
+  return EntityUpdateResult.Updated
+}
+
+/** Whether upgrading `entity` to `upgradeName` would connect it to another belt than `pair`, or break up another pair. */
+function wouldChangePair(
+  content: MutableProjectContent,
+  entity: UndergroundBeltProjectEntity,
+  pair: UndergroundBeltProjectEntity | nil,
+  stage: StageNumber,
+  upgradeName: string,
+): boolean {
+  const newPair = findUndergroundPair(content, entity, stage, upgradeName)
+  if (!newPair || newPair == pair) return false
+  return pair != nil || findUndergroundPair(content, newPair, stage, nil, entity) != nil
 }
 
 export function fixNewUndergroundBelt(

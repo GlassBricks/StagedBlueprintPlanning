@@ -7,7 +7,7 @@ import { BlueprintEntity, LuaEntity, PlayerIndex, UndergroundBeltBlueprintEntity
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { UndergroundBeltEntity } from "../../entity/Entity"
-import { ProjectEntity, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
+import { ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
 import { checkUndergroundPairFlippable } from "../../entity/save-load"
 import { findUndergroundPair } from "../../entity/underground-belt"
 import { assert, Events } from "../../lib"
@@ -555,6 +555,61 @@ describe("underground belt inconsistencies", () => {
         direction: defines.direction.east,
       })
     })
+  })
+})
+
+describe("upgrading with an upgrade planner", () => {
+  const east = defines.direction.east
+  function build(stage: StageNumber, x: number, type: "input" | "output", name: string): UndergroundBeltProjectEntity {
+    return ctx.buildEntity(stage, {
+      name,
+      type,
+      direction: east,
+      position: pos.add(x, 0),
+    }) as UndergroundBeltProjectEntity
+  }
+  function upgrade(belt: UndergroundBeltProjectEntity, stage: StageNumber, target: string): void {
+    ctx.wp.getWorldEntity(belt, stage)!.order_upgrade({ force: "player", target, player: ctx.player })
+  }
+
+  test("an upgrade that would change the pair is refused, and leaves no changes", () => {
+    const left = build(1, 0, "input", "underground-belt")
+    const right = build(2, 1, "output", "fast-underground-belt")
+    const otherRight = build(1, 2, "output", "underground-belt")
+    expect(findUndergroundPair(ctx.project.content, left, 2)).toBe(otherRight)
+
+    upgrade(left, 2, "fast-underground-belt")
+
+    expect(left.firstValue.name).toBe("underground-belt")
+    expect(left.hasStageDiff()).toBe(false)
+    expect(otherRight.firstValue.name).toBe("underground-belt")
+    for (const belt of [left, right, otherRight]) ctx.assertEntityCorrect(belt, false)
+  })
+
+  test("a refused upgrade in the pair's first stage does not change the belt's first stage", () => {
+    const left = build(1, 0, "input", "underground-belt")
+    const right = build(2, 2, "output", "underground-belt")
+    const blocking = build(1, 1, "output", "fast-underground-belt")
+
+    upgrade(left, 2, "fast-underground-belt")
+
+    expect(left.firstValue.name).toBe("underground-belt")
+    expect(left.hasStageDiff()).toBe(false)
+    for (const belt of [left, right, blocking]) ctx.assertEntityCorrect(belt, false)
+  })
+
+  test("a pair that starts in a later stage is upgraded there", () => {
+    const left = build(1, 0, "input", "underground-belt")
+    const right = build(3, 1, "output", "underground-belt")
+
+    upgrade(left, 2, "fast-underground-belt")
+
+    expect(left.firstValue.name).toBe("underground-belt")
+    expect(left.getPropAtStage(2, "name")[0]).toBe("fast-underground-belt")
+    expect(right.firstValue.name).toBe("fast-underground-belt")
+    expect(right.hasStageDiff()).toBe(false)
+    ctx.assertEntityCorrect(left, false)
+    ctx.assertEntityCorrect(right, false)
   })
 })
 
