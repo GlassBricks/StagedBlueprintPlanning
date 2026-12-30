@@ -12,16 +12,29 @@ type MutableStageDiffs = PRecord<StageNumber, Mutable<StageDiff<Entity>>>
 
 /**
  * Removes stage diffs and stage properties that are outside the entity's stages or have no effect.
- * `getValueAtStage` gives the same result as before, at every stage.
+ * Also removes train couplings, which older versions saved.
+ * Otherwise, `getValueAtStage` gives the same result as before, at every stage.
  *
  * All that changes an entity's staged data ends with this, so that equal staged data always looks the same.
  *
  * Returns true if anything changed.
  */
 export function normalizeStagedData(entity: InternalProjectEntity): boolean {
+  const couplingRemoved = removeTrainCoupling(entity.firstValue)
   const diffsChanged = normalizeStageDiffs(entity)
   const propertiesChanged = normalizeStageProperties(entity)
-  return diffsChanged || propertiesChanged
+  return couplingRemoved || diffsChanged || propertiesChanged
+}
+
+/**
+ * The entity numbers of coupled carriages in a blueprint, which mean nothing outside it. Without them, a carriage is
+ * coupled to those that it touches when it is built.
+ */
+export function removeTrainCoupling(value: object): boolean {
+  assume<{ stock_connections?: unknown }>(value)
+  if (value.stock_connections == nil) return false
+  delete value.stock_connections
+  return true
 }
 
 function normalizeStageDiffs(entity: InternalProjectEntity): boolean {

@@ -102,6 +102,35 @@ describe("train entities", () => {
     })
   })
 
+  describe.each([3, 4])("a train of %d carriages stays coupled", (length) => {
+    const types = ["locomotive", "cargo-wagon", "cargo-wagon", "cargo-wagon"].slice(0, length)
+    let entities: MovableProjectEntity[]
+    before_each(() => {
+      entities = createRollingStocks(ctx.surfaces[0], ...types).map(
+        (carriage) => ctx.project.actions.addNewEntity(carriage, 1) as MovableProjectEntity,
+      )
+    })
+    function assertCoupled(): void {
+      for (const entity of entities) {
+        expect(ctx.wp.getWorldEntity(entity, 1)!.train!.carriages).toHaveLength(length)
+        assertTrainEntityCorrect(entity, false)
+      }
+    }
+
+    test("when its location is reset", () => {
+      ctx.project.actions.resetVehicleLocation(entities[0])
+      assertCoupled()
+    })
+
+    test("when the stage is rebuilt", () => {
+      for (const rail of ctx.surfaces[0].find_entities_filtered({ type: "straight-rail" })) {
+        ctx.project.actions.addNewEntity(rail, 1)
+      }
+      ctx.wp.rebuildStage(1)
+      assertCoupled()
+    })
+  })
+
   test("resetVehicleLocation preserves preview entities at earlier stages", () => {
     const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
     const entity = ctx.project.actions.addNewEntity(trainLuaEntity, 3)!
@@ -246,6 +275,7 @@ test("rebuilding stage places wagon and elevated rails correctly", () => {
 
   ctx.player.teleport([0, 0], ctx.surfaces[0])
   ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
+  expect(ctx.project.content.allEntities().some((entity) => entity.isMovable())).toBe(true)
 
   ctx.wp.rebuildAllStages()
 

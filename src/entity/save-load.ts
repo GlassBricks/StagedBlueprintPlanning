@@ -46,8 +46,10 @@ import {
   OnPrototypeInfoLoaded,
   PrototypeInfo,
   RotationType,
+  trainTypes,
   tranSignalTypes,
 } from "./prototype-info"
+import { removeTrainCoupling } from "./staged-data-normalize"
 import { getUndergroundDirection } from "./underground-belt"
 import build_check_manual_ghost = defines.build_check_type.manual_ghost
 import floor = math.floor
@@ -81,17 +83,20 @@ function findEntityIndex(mapping: Record<number, LuaEntity>, entity: LuaEntity):
   }
 }
 
+/** How far above its position an elevated entity is selected. */
+function getSelectionHeight(entity: LuaEntity): number {
+  const { type } = entity
+  if (trainTypes.has(type)) return entity.draw_data.height
+  const isElevated =
+    elevatedRailTypes.has(type) || (tranSignalTypes.has(type) && entity.rail_layer == defines.rail_layer.elevated)
+  return isElevated ? 4 : 0
+}
+
 function blueprintEntity(entity: LuaEntity): Mutable<BlueprintEntity> | nil {
   const { surface, position } = entity
 
   for (const radius of [0.01, 2]) {
-    let area = BBox.around(position, radius)
-    if (
-      elevatedRailTypes.has(entity.type) ||
-      (tranSignalTypes.has(entity.type) && entity.rail_layer == defines.rail_layer.elevated)
-    ) {
-      area = area.translate(Pos(0, -4))
-    }
+    const area = BBox.around(position, radius).translate(Pos(0, -getSelectionHeight(entity)))
     const indexMapping = bpStack.create_blueprint({
       surface,
       force: entity.force_index,
@@ -468,6 +473,7 @@ function removeExtraProperties(entity: Mutable<BlueprintEntity>): Mutable<Entity
   entity.direction = nil
   entity.wires = nil
   entity.tags = nil
+  removeTrainCoupling(entity)
   if (entity.quality == "normal") entity.quality = nil
   if (!entity.items) return $multi(entity)
 

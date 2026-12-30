@@ -41,6 +41,15 @@ function normalizeAndCheckValues(entity: InternalProjectEntity<TestEntity>): boo
   return changed
 }
 
+test("train couplings are removed", () => {
+  const entity = makeEntity(1, nil, { a: 1 }, {})
+  const firstValue = entity.firstValue as { stock_connections?: unknown }
+  firstValue.stock_connections = { stock: 2 }
+  expect(normalizeStagedData(entity)).toBe(true)
+  expect(firstValue).toEqual({ name: "foo", a: 1 })
+  expect(normalizeStagedData(entity)).toBe(false)
+})
+
 describe("stage diffs", () => {
   test("normalized staged data is not changed", () => {
     const entity = makeEntity(2, 5, { a: 1 }, { 3: { a: 2 }, 5: { a: newNilPlaceholder(), b: 1 } })
