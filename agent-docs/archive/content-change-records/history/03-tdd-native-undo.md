@@ -7,7 +7,7 @@ repos:
 
 # Technical Design: Content Patches and Undo
 
-> Superseded by `agent-docs/work/content-change-records/03-tdd-content-patches.md`.
+> Superseded by `agent-docs/archive/content-change-records/03-tdd-content-patches.md`.
 
 Status: draft, written before research. Until it is revised against the research document, read it
 as a statement of goals, not as settled answers. Neither section is approved. Items marked

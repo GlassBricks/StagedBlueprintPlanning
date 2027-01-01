@@ -47,6 +47,7 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 ## Notes
 
 - For _user-visible_ changes, also update `src/changelog.txt`. The latest version in changelog usually unreleased.
+- Before changing how world entities or wires are read or updated, or deleting project entities in a loop, read `agent-docs/World-updates.md`.
 - For Factorio API documentation, prefer inspecting `node_modules/typed-factorio/**/*.d.ts` over online documentation.
 - `agent-docs/`: "context directory" refers to here. Holds agent-facing docs and work notes. See `agent-docs/AGENTS.md`.
 
