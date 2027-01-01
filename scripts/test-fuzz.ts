@@ -19,7 +19,8 @@ if (!Number.isInteger(seed) || seed < 1 || seed >= maxSeed) {
 console.log(`Seed: ${seed}. To run the same tests again: bun run test:fuzz ${seed}`)
 await fsp.writeFile(seedFile, `return ${seed}\n`)
 try {
-  runBin("factorio-test", ["run", "--config", "factorio-test.fuzz.json"])
+  // Setting the blacklist replaces the one in test-init.ts, which includes "fuzz"
+  runBin("factorio-test", ["run", "--tag-whitelist", "fuzz", "--tag-blacklist", "migration", "--no-output-file"])
 } finally {
   await fsp.rm(seedFile)
 }

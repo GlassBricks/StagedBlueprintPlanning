@@ -48,7 +48,9 @@ async function testMigrationFrom(version: string): Promise<void> {
   const versionParts = getParts(version)
   const save = await ensureFixtureSave(version, versionParts)
   console.log(`\nTesting migration from ${version}: ${versionParts.join(", ")}`)
-  runBin("factorio-test", ["run", "--config", "factorio-test.migration.json", "--save", save])
+  // Setting the blacklist replaces the one in test-init.ts, which includes "migration"
+  const tagArgs = ["--tag-whitelist", "migration", "--tag-blacklist", "fuzz"]
+  runBin("factorio-test", ["run", ...tagArgs, "--no-output-file", "--save", save])
 }
 
 async function getVersionsToTest(): Promise<string[]> {
