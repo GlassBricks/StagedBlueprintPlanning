@@ -58,9 +58,6 @@ describe("encoding a deletion", () => {
         [defines.wire_connector_id.circuit_red, 8 as EntityId, defines.wire_connector_id.circuit_green],
         [defines.wire_connector_id.circuit_green, 9 as EntityId, defines.wire_connector_id.circuit_red],
       ],
-      bridges: [
-        [8 as EntityId, defines.wire_connector_id.circuit_red, 9 as EntityId, defines.wire_connector_id.circuit_red],
-      ],
     }
 
     const tags = throughUndoStack(encodeDeletionTag(4 as ProjectId, record))
@@ -69,7 +66,6 @@ describe("encoding a deletion", () => {
     expect(result.project).toBe(4)
     expect(result.record.epoch).toBe(3)
     expect(result.record.wires).toEqual(record.wires)
-    expect(result.record.bridges).toEqual(record.bridges)
     expect(result.record.entity).not.toBe(entity)
     expect(result.record.entity).toEqual(entity)
     const { stageDiffs } = result.record.entity as ProjectEntity<InserterEntity>

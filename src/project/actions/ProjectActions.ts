@@ -132,7 +132,7 @@ export class ProjectActions {
   ): ProjectEntity | nil {
     return this.transactions.transaction(() => {
       const projectEntity = this.addAndAdopt(entity, stage, stagedInfo, items)
-      if (projectEntity) this.flushAndSaveWires(projectEntity)
+      if (projectEntity) this.transactions.adoptWires(projectEntity)
       return projectEntity
     })
   }
@@ -169,19 +169,8 @@ export class ProjectActions {
       this.transactions.adopt(entity, stage, luaEntity)
       // The ghost can be changed between the undo and when it is built.
       this.tryUpdateEntityFromWorld(entity, stage, nil)
-      this.flushAndSaveWires(entity)
       return true
     })
-  }
-
-  /** Saves the wires that Factorio connected by itself, for which the world entities of later stages must exist. */
-  private flushAndSaveWires(addedEntity: ProjectEntity): void {
-    this.transactions.flush()
-    this.saveWiresOfAllStages(addedEntity)
-  }
-
-  private saveWiresOfAllStages(entity: ProjectEntity): void {
-    saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
   }
 
   // === Entity deletion ===
@@ -274,6 +263,7 @@ export class ProjectActions {
     const compatible = this.content.findCompatibleWithLuaEntity(worldEntity, previousDirection, stage)
 
     if (!compatible) {
+      if (this.hasLeftStage(worldEntity, stage)) return nil
       this.tryAddNewEntity(worldEntity, stage, byPlayer, stagedInfo, items)
       return nil
     }
@@ -284,6 +274,12 @@ export class ProjectActions {
 
     this.transactions.adopt(compatible, stage, worldEntity)
     return compatible
+  }
+
+  /** Whether it belongs to an entity that is past its last stage, so it is removed when the transaction ends. */
+  private hasLeftStage(worldEntity: LuaEntity, stage: StageNumber): boolean {
+    const entity = this.content.findEntityExact(worldEntity, worldEntity.position, stage, this.worldPresenter)
+    return entity != nil && entity.isPastLastStage(stage)
   }
 
   private tryUpdateEntityFromWorld(
@@ -415,15 +411,6 @@ export class ProjectActions {
   private handleRotate(projectEntity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
     const result = this.tryRotateEntityFromWorld(projectEntity, stage)
     notifyIfUpdateError(result, projectEntity, byPlayer)
-
-    if (!projectEntity.isUndergroundBelt()) return
-    // The rotation can replace the world entity, and change what it is paired with.
-    this.transactions.flush()
-    const worldPair = this.worldPresenter.getWorldEntity(projectEntity, stage)?.underground_belt_neighbour
-    // A ghost pair is not a mod-tracked entity; never adopt/revive it (would turn the player's
-    // ghost into a real entity).
-    if (!worldPair || worldPair.type == "entity-ghost") return
-    this.getCompatibleAtCurrentStageOrAdd(worldPair, stage, nil, byPlayer)
   }
 
   onUndergroundBeltDragRotated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): void {
@@ -706,12 +693,12 @@ export class ProjectActions {
         }
       }
       for (const entity of this.content.allEntities()) {
-        this.saveWiresOfAllStages(entity)
+        saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
       }
     })
   }
 
-  /** Must be in a transaction, and does not flush. */
+  /** Must be in a transaction. */
   private readWorldEntity(entity: LuaEntity, stage: StageNumber): void {
     if (this.content.findCompatibleWithLuaEntity(entity, nil, stage)) {
       this.onEntityPossiblyUpdated(entity, stage, nil, nil)
@@ -794,16 +781,7 @@ export class ProjectActions {
   onGestureUndone(records: readonly UndoRecord[]): void {
     if (!this.valid) return
     this.transactions.transaction(() => {
-      const restored: ProjectEntity[] = []
-      for (const i of $range(records.length, 1, -1)) {
-        const record = records[i - 1]
-        if (this.content.undo(record) && record.kind == "delete") restored.push(record.entity)
-      }
-      if (restored.length == 0) return
-      this.transactions.flush()
-      for (const entity of restored) {
-        if (this.content.hasEntity(entity)) this.saveWiresOfAllStages(entity)
-      }
+      for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
     })
   }
 }

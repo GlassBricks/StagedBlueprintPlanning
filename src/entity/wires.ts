@@ -16,7 +16,7 @@ interface WireSourceAndTarget {
 }
 
 function updateWireConnectionsAtStage(
-  content: MutableProjectContent,
+  content: ProjectContent,
   entity: ProjectEntity,
   stage: StageNumber,
   worldEntities: WorldEntityLookup,
@@ -166,33 +166,24 @@ function partitionExistingWireConnections(
   return $multi(matching, extra)
 }
 
-/** Wires between two keys of `entities` that are in the world, but not in the content. */
-function findUnsavedWiresBetween(
+/** Wires of the entity that are in the world, but not in the content. */
+function findUnsavedWires(
   content: ProjectContent,
-  entities: ReadonlyLuaMap<ProjectEntity>,
+  entity: ProjectEntity,
   stage: StageNumber,
   worldEntities: WorldEntityLookup,
 ): ProjectWireConnection[] {
+  const luaEntity = worldEntities.getWorldEntity(entity, stage)
+  if (!luaEntity) return []
   const result: ProjectWireConnection[] = []
-  for (const [entity] of entities) {
-    const luaEntity = worldEntities.getWorldEntity(entity, stage)
-    if (!luaEntity) continue
-    const [, extra] = partitionExistingWireConnections(entity, luaEntity, content, stage)
-    for (const [{ sourceId, target }, otherEntity] of extra) {
-      // Each wire is found from both ends.
-      if (entity.id > otherEntity.id || !entities.has(otherEntity)) continue
-      result.push({
-        fromEntity: entity,
-        fromId: sourceId,
-        toEntity: otherEntity,
-        toId: target.wire_connector_id,
-      })
-    }
+  const [, extra] = partitionExistingWireConnections(entity, luaEntity, content, stage)
+  for (const [{ sourceId, target }, toEntity] of extra) {
+    result.push({ fromEntity: entity, fromId: sourceId, toEntity, toId: target.wire_connector_id })
   }
   return result
 }
 
-export { findUnsavedWiresBetween, saveWireConnections, saveWiresOfAllStages, updateWireConnectionsAtStage }
+export { findUnsavedWires, saveWireConnections, saveWiresOfAllStages, updateWireConnectionsAtStage }
 
 // noinspection JSUnusedGlobalSymbols
 export const _mockable = true

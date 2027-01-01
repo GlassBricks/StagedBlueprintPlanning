@@ -115,14 +115,14 @@ describe("undo-redo", () => {
       ctx.assertEntityCorrect(entity2, false)
     }
 
-    test("saves the wires that Factorio connects to a restored pole", () => {
+    test("does not connect a restored pole to a new one, as in Factorio", () => {
       const pole = ctx.buildEntity(1, { name: "medium-electric-pole" })
       forceDelete([ctx.wp.getWorldEntity(pole, 1)!])
       const newPole = ctx.buildEntity(1, { name: "medium-electric-pole", position: pos2 })
 
       pressUndo(ctx.player)
       const [restored] = ctx.project.content.allEntities().filter((entity) => entity != newPole)
-      expect(restored.wireConnections?.get(newPole)).toBeAny()
+      expect(restored.wireConnections?.get(newPole)).toBeNil()
       for (const entity of [restored, newPole]) ctx.assertEntityCorrect(entity, false)
     })
 

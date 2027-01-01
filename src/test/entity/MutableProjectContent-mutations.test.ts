@@ -112,25 +112,16 @@ describe("MutableProjectContent mutations", () => {
       const entity = makeEntity(0, 3)
       content.addEntity(entity)
       observer.onEntityChanged.clear()
-      const [, record] = content.setEntityFirstStage(entity, 1)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1, record)
+      content.setEntityFirstStage(entity, 1)
+      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("fires with old stage when moving up", () => {
       const entity = makeEntity(0, 1)
       content.addEntity(entity)
       observer.onEntityChanged.clear()
-      const [, record] = content.setEntityFirstStage(entity, 3)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1, record)
-    })
-
-    test("fires without a record when undone", () => {
-      const entity = makeEntity(0, 1)
-      content.addEntity(entity)
-      const [, record] = content.setEntityFirstStage(entity, 3)
-      observer.onEntityChanged.clear()
-      content.undo(record!)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1, nil)
+      content.setEntityFirstStage(entity, 3)
+      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
   })
 
@@ -138,17 +129,8 @@ describe("MutableProjectContent mutations", () => {
     test("fires onEntityLastStageChanged with old last stage", () => {
       const entity = makeEntity()
       content.addEntity(entity)
-      const [, record] = content.setEntityLastStage(entity, 5)
-      expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, nil, record)
-    })
-
-    test("fires without a record when undone", () => {
-      const entity = makeEntity()
-      content.addEntity(entity)
-      const [, record] = content.setEntityLastStage(entity, 5)
-      observer.onEntityLastStageChanged.clear()
-      content.undo(record!)
-      expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, 5, nil)
+      content.setEntityLastStage(entity, 5)
+      expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, nil)
     })
 
     test("preserves old last stage value", () => {
@@ -156,8 +138,8 @@ describe("MutableProjectContent mutations", () => {
       content.addEntity(entity)
       content.setEntityLastStage(entity, 5)
       observer.onEntityLastStageChanged.clear()
-      const [, record] = content.setEntityLastStage(entity, 3)
-      expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, 5, record)
+      content.setEntityLastStage(entity, 3)
+      expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, 5)
     })
   })
 

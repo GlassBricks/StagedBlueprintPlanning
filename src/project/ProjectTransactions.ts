@@ -5,14 +5,15 @@
 import { LuaEntity, MapPosition } from "factorio:runtime"
 import { ContentObserver } from "../entity/ProjectContent"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
-import { DeleteRecord, FirstStageRecord, LastStageRecord, RemovalRecord } from "../entity/undo-record"
+import { DeleteRecord } from "../entity/undo-record"
 import { globalEvent, RegisterClass } from "../lib"
 
 /** What changed about one entity. A deleted entity also has one, and is then not in the content. */
 export interface PendingUpdate {
   added?: true
-  /** Of the last deletion or stage move, except by an undo. */
-  removal?: RemovalRecord
+  /** Save the wires that Factorio connects to the entity by itself. They are removed otherwise. */
+  adoptWires?: true
+  deletion?: DeleteRecord
   minChangedStage?: StageNumber
   lastStageChanged?: true
   /** From before the first change. Nil also means no last stage. */
@@ -58,8 +59,7 @@ export class ProjectTransactions implements ContentObserver {
     }
   }
 
-  /** Brings the world up to date now, also inside a transaction. */
-  flush(): void {
+  private flush(): void {
     const { pending } = this
     if (pending.isEmpty()) return
     // Replaced first, as updating the world can raise events that lead to more changes.
@@ -74,6 +74,12 @@ export class ProjectTransactions implements ContentObserver {
    */
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
     if (this.world.adopt(entity, stage, luaEntity)) this.markDirty(entity, stage)
+  }
+
+  /** For an entity that the player built: saves the wires that Factorio connects to it by itself, in any stage. */
+  adoptWires(entity: ProjectEntity): void {
+    this.getUpdate(entity).adoptWires = true
+    this.flushIfOutside()
   }
 
   /** For when the world may not match the content. Without a stage: every stage. */
@@ -121,22 +127,20 @@ export class ProjectTransactions implements ContentObserver {
 
   onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void {
     const update = this.getUpdate(entity)
-    update.removal = record
+    update.deletion = record
     // Deleting removes its wires, which matters if it is put back in the same transaction.
     update.wiresChanged = true
     this.flushIfOutside()
   }
 
-  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber, record?: FirstStageRecord): void {
+  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
     const update = this.getUpdate(entity)
-    if (record) update.removal = record
     update.minChangedStage = math.min(update.minChangedStage ?? fromStage, fromStage)
     this.flushIfOutside()
   }
 
-  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil, record?: LastStageRecord): void {
+  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
     const update = this.getUpdate(entity)
-    if (record) update.removal = record
     if (!update.lastStageChanged) {
       update.lastStageChanged = true
       update.oldLastStage = oldLastStage

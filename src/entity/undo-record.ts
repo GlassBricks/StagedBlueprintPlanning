@@ -16,15 +16,7 @@ interface BaseRecord {
   readonly epoch: number
 }
 
-/** A change that can take the entity out of the world, in some or all stages. */
-export type RemovalRecord = FirstStageRecord | LastStageRecord | DeleteRecord
-
-interface BaseRemovalRecord extends BaseRecord {
-  /** Added when the world is updated. Undo removes them. */
-  bridges?: readonly SavedBridge[]
-}
-
-export interface FirstStageRecord extends BaseRemovalRecord {
+export interface FirstStageRecord extends BaseRecord {
   readonly kind: "first-stage"
   readonly entity: EntityId
   readonly oldStage: StageNumber
@@ -40,7 +32,7 @@ export interface Fold<D = StageDiff<Entity>> {
   readonly stageProperties?: StagePropertiesData
 }
 
-export interface LastStageRecord extends BaseRemovalRecord {
+export interface LastStageRecord extends BaseRecord {
   readonly kind: "last-stage"
   readonly entity: EntityId
   readonly oldLastStage: StageNumber | nil
@@ -54,7 +46,7 @@ export interface DroppedData<D = StageDiff<Entity>> {
   readonly stageProperties?: StagePropertiesData
 }
 
-export interface DeleteRecord extends BaseRemovalRecord {
+export interface DeleteRecord extends BaseRecord {
   readonly kind: "delete"
   readonly entity: ProjectEntity
   readonly wires: readonly SavedWire[]
@@ -72,9 +64,6 @@ export type SavedWire = readonly [
   otherId: EntityId,
   otherConnector: defines.wire_connector_id,
 ]
-
-/** A wire that Factorio made between two neighbours of a removed pole, and that is now in the content. */
-export type SavedBridge = readonly [id: EntityId, ...wire: SavedWire]
 
 /** Whether the first value still has everything the fold put there. */
 export function foldStillApplies(entity: ProjectEntity, fold: Fold): boolean {

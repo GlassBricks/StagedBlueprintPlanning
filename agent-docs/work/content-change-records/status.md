@@ -20,9 +20,13 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - A rail deleted under a train that is kept is removed, and only the carriages in its way go missing.
 - After "Resync with world", a wire is in the project if it is in at least one stage's world. A wire whose ends are never
   in the world together is kept.
-- A bridge (see `glossary.md`) is saved if a deletion, a move to a later stage or a lower last stage took its pole out
-  of that stage. Undoing that removes it, unlike Factorio's own undo. A bridge from rebuilding a pole, or from an undo
-  that takes a pole out of stages, is removed from the world.
+- A bridge (see `glossary.md`) is saved whenever a pole leaves a stage in the content, also by an undo. Undo keeps it, as
+  Factorio's own undo does. Only a bridge from rebuilding a pole is removed from the world.
+- Wires that Factorio connects to a new pole are saved only if the player built it (`ProjectTransactions.adoptWires`). A
+  restored pole gets exactly its recorded wires, even if there are none. Factorio's own undo does the same (tested in
+  2.1.28, in editor and god mode).
+- Transactions can't be flushed early. After a rotation, an underground belt in the world that the project does not know is
+  not added; "Resync with world" does that.
 - Highlights are simply all redrawn for rare events (a moved last stage, migrations).
 - Actions still call `destroy`, `rotate` and `cancel_upgrade` on the `LuaEntity` that the player acted on. These handle
   the input, and do not update the world from the content.
@@ -36,8 +40,8 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - The order of the `$CURRENT_VERSION` migrations in `src/project/index.ts` matters: `ProjectTransactions` before settings
   remnants, whose deletion notifies it, and remnants before normalizing staged data, which would build them again.
   Highlights are redrawn after all of those. Restarting a stage task is last, as it can run at once.
-- `ProjectActions.readWorld` must not flush before all stages and wires are read. Updating the world would overwrite what
-  is not read yet. `rereadUndone` has the same rule.
+- `ProjectActions.readWorld` must read all stages and wires in one transaction. Updating the world would overwrite what is
+  not read yet. `rereadUndone` has the same rule.
 - `applyPastedEntity` needs its transaction. Otherwise the update after the settings removes wires not saved yet.
 - Factorio marks the upgrades of a paste before it connects the wires. So `blueprint-paste.ts` holds them until the
   entity's settings are pasted.
@@ -46,8 +50,10 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
   also destroys the carriages on it, without telling which mod did it. See `src/entity/occupied-rails.ts`.
 - `WorldPresentation.onFlush` updates entities in build order, as trains need their rails.
 - `WorldPresentation.onFlush` must find the bridges to save before it rebuilds other poles, as it can't tell afterwards
-  which pole a bridge is from.
-- The content must make an undo record before it notifies its observer, as the flush can add bridges to it.
+  which pole a bridge is from. It must adopt wires before it updates any, which would remove them.
+- `content.adoptWires` is the only content change that does not notify the observer, as `onFlush` itself calls it.
+- In a transaction, the world entity of an entity that left that stage stays until the end. Looking it up in the content
+  finds nothing, so check `hasLeftStage` before adding it.
 
 ## Limits
 
@@ -58,7 +64,7 @@ afterwards, one commit each, from `9e5d1227` on. Their manual checks are under "
 - Undoing a rail deletion does not bring back the carriages that went missing. The cleanup tool does.
 - "Resync with world" does not pick up a wire that was removed in only one stage.
 - Wires are the same in all stages, so a saved bridge is also in the stages that still have its pole. Moving the pole back
-  without undo leaves it.
+  leaves it.
 
 ## Speed
 
@@ -79,11 +85,11 @@ Checking the whole line of an underground belt (`16b65a4f`), 500 pairs over 5 st
 | Force delete, undo | 47 -> 38, 77 -> 72 | 41 -> 34, 81 -> 84 |
 | Delete one by one  | 73 -> 43           | 58 -> 75           |
 
-Saving the wires of new and restored entities in every stage: at most about 10% slower for 600 poles, part of which is
-noise.
+Wires that Factorio adds, 600 poles over 5 stages, when they were saved with extra flushes -> in the same flush, in ms:
 
-Bridges, 600 poles over 5 stages: deleting every second one 17 -> 56 ms, or 18 -> 112 ms one by one. Moving every second
-one to stage 3 takes 122 ms; it was 51 ms when the bridges were removed instead of saved.
+| Build     | Move every second one to stage 3 | Undo that | Delete every second one | Undo that | Delete one by one |
+| --------- | -------------------------------- | --------- | ----------------------- | --------- | ----------------- |
+| 216 -> 85 | 108 -> 58                        | 66 -> 46  | 30 -> 25                | 62 -> 49  | 52 -> 48          |
 
 ## Not tested
 

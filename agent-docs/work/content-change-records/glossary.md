@@ -19,7 +19,7 @@ completed.
 
 **Flush**: To bring the world up to date with the content, once, when a **transaction** ends. _Avoid_: settle, sync, commit
 
-**Adopt**: To take a world entity the player or the game made as a project entity's world entity at a stage, where the mod would otherwise create one. _Avoid_: replace
+**Adopt**: To take a world entity the player or the game made as a project entity's world entity at a stage, where the mod would otherwise create one. Also, to take wires that Factorio made by itself into the content. _Avoid_: replace
 
 **Dirty mark**: A note that the world at one project entity and stage may not match the content, to be repaired at the next **flush**. _Avoid_: suspect, refresh request
 

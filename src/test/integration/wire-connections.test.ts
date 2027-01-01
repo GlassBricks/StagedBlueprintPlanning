@@ -5,7 +5,7 @@
 
 import { BlueprintEntity, InserterBlueprintEntity, LuaEntity, SurfaceCreateEntity } from "factorio:runtime"
 import expect from "tstl-expect"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
+import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { saveEntity } from "../../entity/save-load"
 import { UndoRecord } from "../../entity/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../entity/wire-connection"
@@ -61,6 +61,14 @@ describe("poles and wire connections", () => {
     const pole = setupPole2(2)
     expect(pole.wireConnections?.get(between)).toBeAny()
     for (const each of [between, pole]) ctx.assertEntityCorrect(each, false)
+  })
+
+  test("adding a pole without the player building it: removes the wires that Factorio connects", () => {
+    const pole1 = setupPole(2)
+    const pole2 = newProjectEntity({ name: "medium-electric-pole" }, pos.minus(Pos(0, 2)), 0, 2)
+    ctx.project.content.addEntity(pole2)
+    expect(pole2.wireConnections).toBeNil()
+    for (const each of [pole1, pole2]) ctx.assertEntityCorrect(each, false)
   })
 
   function disconnectPole(pole1: LuaEntity, pole2: LuaEntity) {
@@ -127,7 +135,7 @@ describe("poles and wire connections", () => {
       assertCorrect(a, c)
     })
 
-    test("deleting a pole by hand saves the new wire, and undoing it removes that wire", () => {
+    test("deleting a pole by hand saves the new wire, and undoing it keeps that wire, as in Factorio", () => {
       const [a, b, c] = setupPoleRow(3)
       const { position } = b
       ctx.player.teleport([0, 0], ctx.surfaces[0])
@@ -138,13 +146,13 @@ describe("poles and wire connections", () => {
       after_ticks(1, () => {
         ctx.player.undo_redo_stack.undo()
         const restored = ctx.project.content.findCompatibleEntity("medium-electric-pole", position, nil, 1)!
-        expect(getNeighbors(a)).toEqual([restored])
-        expect(getNeighbors(c)).toEqual([restored])
+        expect(getNeighbors(a)).toEqual([c, restored])
+        expect(getNeighbors(c)).toEqual([a, restored])
         assertCorrect(a, restored, c)
       })
     })
 
-    test("deleting several poles in a row together saves one wire past them, and undoing it removes that wire", () => {
+    test("deleting several poles in a row together saves one wire past them, and undoing it keeps that wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
       const { actions } = ctx.project
       const records = actions.transactions.transaction(() => [
@@ -155,8 +163,8 @@ describe("poles and wire connections", () => {
       assertCorrect(a, c)
 
       actions.onGestureUndone(records)
-      expect(getNeighbors(a)).toEqual([b1])
-      expect(getNeighbors(c)).toEqual([b2])
+      expect(getNeighbors(a)).toEqual([c, b1])
+      expect(getNeighbors(c)).toEqual([a, b2])
       assertCorrect(a, b1, b2, c)
     })
 
@@ -187,7 +195,7 @@ describe("poles and wire connections", () => {
     test.each<[string, (this: void, pole: ProjectEntity) => UndoRecord | nil]>([
       ["moving poles to a later stage", (pole) => moveTo(pole, 3)],
       ["lowering the last stage of poles", (pole) => setLastStage(pole, 2)],
-    ])("%s saves the new wire in all stages, and undoing it removes that wire", (_, action) => {
+    ])("%s saves the new wire in all stages, and undoing it keeps that wire", (_, action) => {
       const [a, b1, b2, c] = setupPoleRow(4)
       const records = changeTogether(
         () => action(b1),
@@ -198,34 +206,19 @@ describe("poles and wire connections", () => {
       assertCorrect(a, b1, b2, c)
 
       ctx.project.actions.onGestureUndone(records)
-      expect(getNeighbors(a)).toEqual([b1])
-      expect(getNeighbors(c)).toEqual([b2])
+      expect(getNeighbors(a)).toEqual([b1, c])
+      expect(getNeighbors(c)).toEqual([b2, a])
       assertCorrect(a, b1, b2, c)
     })
 
-    test("undoing a move to an earlier stage saves no wire", () => {
+    test("undoing a move to an earlier stage saves the new wire", () => {
       const [a, b, c] = setupPoleRow(3)
       const { content, actions } = ctx.project
-      actions.onGestureUndone([moveTo(b, 3)!])
-      expect(getNeighbors(a)).toEqual([b])
-
       moveTo(b, 3)
       for (const connection of a.wireConnections!.get(c)!) content.removeWireConnection(connection)
       actions.onGestureUndone([moveTo(b, 1)!])
       expect(b.firstStage).toBe(3)
-      expect(getNeighbors(a)).toEqual([b])
-      expect(getNeighbors(c)).toEqual([b])
-      assertCorrect(a, b, c)
-    })
-
-    test("undoing the removal of a last stage saves no wire", () => {
-      const [a, b, c] = setupPoleRow(3)
-      const { content, actions } = ctx.project
-      setLastStage(b, 2)
-      for (const connection of a.wireConnections!.get(c)!) content.removeWireConnection(connection)
-      actions.onGestureUndone([setLastStage(b, nil)!])
-      expect(b.lastStage).toBe(2)
-      expect(getNeighbors(a)).toEqual([b])
+      expect(getNeighbors(a)).toEqual([b, c])
       assertCorrect(a, b, c)
     })
 

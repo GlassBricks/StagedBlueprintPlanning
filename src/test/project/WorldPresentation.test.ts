@@ -347,6 +347,10 @@ describe("onFlush()", () => {
   function transaction(fn: () => void): void {
     project.transactions.transaction(fn)
   }
+  function addEntities(...entities: ProjectEntity[]): void {
+    for (const each of entities) content.addEntity(each)
+    wireUpdater.updateWireConnectionsAtStage.clear()
+  }
   function stagesWithUpdatedWires(entity: ProjectEntity): StageNumber[] {
     return wireUpdater.updateWireConnectionsAtStage.calls
       .filter(([, wiredEntity]) => wiredEntity == entity)
@@ -378,7 +382,7 @@ describe("onFlush()", () => {
     expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([])
   })
 
-  test("added: builds all stages up to the last at the end, and does not update wires", () => {
+  test("added: builds all stages up to the last and updates their wires, at the end", () => {
     const mut = entity._asMut()
     mut.setFirstStage(2)
     mut.setLastStage(3)
@@ -391,7 +395,7 @@ describe("onFlush()", () => {
     assertEntityCorrect(3)
     assertNothingPresent(4)
     expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([3])
-    expect(stagesWithUpdatedWires(entity)).toEqual([])
+    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3])
   })
 
   test("added: shows an error where it can't be built", () => {
@@ -404,7 +408,7 @@ describe("onFlush()", () => {
 
   test("last stage raised: builds only the new stages, and updates their wires", () => {
     entity._asMut().setLastStage(2)
-    content.addEntity(entity)
+    addEntities(entity)
     wp().getWorldEntity(entity, 1)!.inserter_stack_size_override = 9
     content.setEntityLastStage(entity, 3)
     expect(wp().getWorldEntity(entity, 1)!.inserter_stack_size_override).toBe(9)
@@ -432,7 +436,7 @@ describe("onFlush()", () => {
 
   test("last stage lowered then raised in one transaction: rebuilds only from the old last stage", () => {
     entity._asMut().setLastStage(3)
-    content.addEntity(entity)
+    addEntities(entity)
     const oldEntity = wp().getWorldEntity(entity, 3)!
     transaction(() => {
       content.setEntityLastStage(entity, 2)
@@ -444,7 +448,7 @@ describe("onFlush()", () => {
   })
 
   test("changed: updates from the lowest changed stage, with wires", () => {
-    content.addEntity(entity)
+    addEntities(entity)
     setWorldStackSizes(9)
     transaction(() => {
       setStackSize(4, 4)
@@ -458,7 +462,7 @@ describe("onFlush()", () => {
 
   test("changed below the new stages of a raised last stage: updates each stage once", () => {
     entity._asMut().setLastStage(3)
-    content.addEntity(entity)
+    addEntities(entity)
     transaction(() => {
       setStackSize(3, 3)
       content.setEntityLastStage(entity, 4)
@@ -470,8 +474,7 @@ describe("onFlush()", () => {
   test("wires changed: updates only the wires, in all its stages", () => {
     entity._asMut().setFirstStage(2)
     const other = newProjectEntity({ name: "inserter" }, Pos(2.5, 0.5), origDir, 2)
-    content.addEntity(entity)
-    content.addEntity(other)
+    addEntities(entity, other)
     wp().getWorldEntity(entity, 2)!.inserter_stack_size_override = 9
     const { circuit_red } = defines.wire_connector_id
     transaction(() => {
@@ -492,7 +495,7 @@ describe("onFlush()", () => {
   })
 
   test("deleted and put back in one transaction: keeps its world entities, and updates them", () => {
-    content.addEntity(entity)
+    addEntities(entity)
     const oldEntity = wp().getWorldEntity(entity, 1)
     transaction(() => {
       setStackSize(3, 3)
@@ -505,7 +508,7 @@ describe("onFlush()", () => {
   })
 
   test("dirty: updates only that stage, with wires and highlights", () => {
-    content.addEntity(entity)
+    addEntities(entity)
     setWorldStackSizes(9)
     wp().getWorldEntity(entity, 2)!.destroy()
     project.transactions.markDirty(entity, 2)
@@ -516,7 +519,7 @@ describe("onFlush()", () => {
   })
 
   test("for rebuild: makes the world entity of only that stage again, with wires", () => {
-    content.addEntity(entity)
+    addEntities(entity)
     setWorldStackSizes(9)
     const oldEntity = wp().getWorldEntity(entity, 3)!
     project.transactions.markForRebuild(entity, 3)
@@ -544,7 +547,7 @@ describe("onFlush()", () => {
 
   test("missing: shows a preview with an error, and leaves the other stages alone", () => {
     entity._asMut().applyUpgradeAtStage(2, { name: "fast-inserter" })
-    content.addEntity(entity)
+    addEntities(entity)
     setWorldStackSizes(9)
     project.transactions.markMissing(entity, 2)
     assertHasPreview(2)
@@ -623,7 +626,7 @@ describe("onFlush()", () => {
       return createEntity(surfaces[stage - 1], entity.position, entity.direction, value, nil)!
     }
     function addAndClearStage(stage: StageNumber): void {
-      content.addEntity(entity)
+      addEntities(entity)
       setWorldStackSizes(9)
       wp().getWorldEntity(entity, stage)!.destroy()
     }
@@ -669,7 +672,7 @@ describe("onFlush()", () => {
       expect(stagesWithUpdatedWires(entity)).toEqual([4, 2])
     })
 
-    test("for an added entity: does not build another one, or update its wires", () => {
+    test("for an added entity: does not build another one", () => {
       const luaEntity = createAt(2, 5)
       transaction(() => {
         content.addEntity(entity)
@@ -677,7 +680,6 @@ describe("onFlush()", () => {
       })
       expect(wp().getWorldEntity(entity, 2)).toBe(luaEntity)
       expect(getWorldStackSizes()).toEqual([1, 1, 1, 1])
-      expect(stagesWithUpdatedWires(entity)).toEqual([])
     })
 
     test("before the first stage: becomes a preview", () => {
