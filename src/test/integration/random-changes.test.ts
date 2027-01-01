@@ -11,7 +11,7 @@ test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])("random changes, part %d", (part) => 
   new RandomChanges(ctx, 1000 * part).run(100)
 })
 
-/** Set by `scripts/test-fuzz.ts`, as Factorio has no randomness that differs between runs. */
+/** Set by `scripts/run-fuzz-tests.ts`, as Factorio has no randomness that differs between runs. */
 function readFuzzSeed(): number {
   const [hasSeed, seed] = pcall(() => require("@NoResolution:test.integration.fuzz-seed") as number)
   return hasSeed ? seed : 1

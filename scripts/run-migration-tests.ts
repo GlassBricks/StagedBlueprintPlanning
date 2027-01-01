@@ -6,7 +6,7 @@ import * as fsp from "fs/promises"
 import * as path from "path"
 import semver from "semver"
 import type { FixturePart } from "../src/test/migration/fixture-part.js"
-import { ensureFixtureSave, repoRoot, runBin } from "./migration-release.js"
+import { ensureFixtureSave, repoRoot, runBin } from "./create-migration-save.js"
 
 /** The releases that can create this state, relevant for migration testing. No limit if absent. */
 interface ReleaseRange {

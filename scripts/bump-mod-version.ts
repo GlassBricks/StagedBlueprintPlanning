@@ -25,7 +25,7 @@ const args = process.argv.slice(2)
 
 const arg = args[0]
 if (!arg || !["major", "minor", "patch"].includes(arg)) {
-  console.log("Usage: bump-version.ts <major|minor|patch>")
+  console.log("Usage: bump-mod-version.ts <major|minor|patch>")
   process.exit(0)
 }
 

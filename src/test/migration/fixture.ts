@@ -7,7 +7,7 @@
  *
  * - Prefer Factorio calls with `raise_built`. Only import what exists in every supported version.
  * - Use the types below for the old API, not the current ones, as TSTL picks the emitted Lua from types.
- * - Keep all code in this file: `scripts/migration-release.ts` copies and hashes only this one.
+ * - Keep all code in this file: `scripts/create-migration-save.ts` copies and hashes only this one.
  *
  * See `agent-docs/Migrations.md`.
  */

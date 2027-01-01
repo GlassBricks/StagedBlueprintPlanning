@@ -5,7 +5,7 @@
 import * as crypto from "crypto"
 import * as fsp from "fs/promises"
 import * as path from "path"
-import { repoRoot, runBin } from "./migration-release.js"
+import { repoRoot, runBin } from "./create-migration-save.js"
 
 const maxSeed = 2 ** 31
 const seedFile = path.join(repoRoot, "src/test/integration/fuzz-seed.lua")

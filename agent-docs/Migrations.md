@@ -6,7 +6,7 @@ A migration transforms data in existing saves when the shape of anything in `sto
 
 The API is in `src/lib/migration.ts`; `src/project/index.ts` has many examples.
 
-- For the version, write `$CURRENT_VERSION` (global variable declared in index.ts) literally. `scripts/subst-current-version.ts` replaces it with the real version at release.
+- For the version, write `$CURRENT_VERSION` (global variable declared in index.ts) literally. `scripts/substitute-current-version.ts` replaces it with the real version at release.
 - To access old fields, declare an interface with the old data shape, and cast stored objects to it.
 - Placement:
   - Project data: `src/project/index.ts`
@@ -21,10 +21,10 @@ It finds them by registration name, so avoid changing the name. If you must, cal
 
 ## Testing migrations
 
-`bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside old releases of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. If creating a save fails, see `scripts/migration-release.ts`.
+`bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside old releases of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. If creating a save fails, see `scripts/create-migration-save.ts`.
 
 ### When adding a migration
 
-- Ensure test coverage from `src/test/migration/fixture-part.ts`, `fixture.ts` and `scripts/test-migration.ts`.
+- Ensure test coverage from `src/test/migration/fixture-part.ts`, `fixture.ts` and `scripts/run-migration-tests.ts`.
 - A check for a one-time migration must be in a part with a `last` in `ReleaseRange`.
 - Check with `bun run test:migration`.
