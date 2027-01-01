@@ -216,6 +216,19 @@ describe("blueprinting", () => {
       }
     })
 
+    test("with stage info, downgrading to normal quality", () => {
+      const entities = [pos, pos2].map((position) =>
+        ctx.buildEntity(1, { name: "iron-chest", quality: "legendary", position }),
+      )
+      for (const entity of entities) expect(entity.firstValue.quality).toBe("legendary")
+      paste(1, ["iron-chest", "iron-chest"], { firstStage: 1, lastStage: nil })
+      assertWiredInAllStages(entities)
+      for (const entity of entities) {
+        expect(entity.firstValue.quality).toBeNil()
+        expect(ctx.wp.getWorldEntity(entity, 1)!.quality.name).toBe("normal")
+      }
+    })
+
     test("with stage info where a later stage has the upgrade", () => {
       const entities = [pos, pos2].map((position) => ctx.buildEntity(2, { name: "iron-chest", position }))
       paste(3, ["steel-chest", "steel-chest"], {
@@ -556,6 +569,37 @@ test("a paste whose stage move is refused is reverted in the world", () => {
     "iron-stick",
     "iron-stick",
   ])
+})
+
+describe("pasting staged data in a stage before its first stage keeps the first stage", () => {
+  function pasteAtStage(stage: number, firstStage: number): void {
+    const stageInfo: StageInfoExport = { firstStage, lastStage: nil, firstValue: { name: "iron-chest" } }
+    const stack = ctx.player.cursor_stack!
+    stack.set_stack("blueprint")
+    stack.set_blueprint_entities([
+      { entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
+    ])
+    ctx.player.teleport(pos, ctx.surfaces[stage - 1])
+    ctx.player.build_from_cursor({ position: pos })
+  }
+
+  function assertOnlyEntityStartsAt(firstStage: number): void {
+    const entities = ctx.project.content.allEntities()
+    expect(entities).toHaveLength(1)
+    expect(entities[0].firstStage).toBe(firstStage)
+    ctx.assertEntityCorrect(entities[0], false)
+  }
+
+  test("as a new entity", () => {
+    pasteAtStage(1, 3)
+    assertOnlyEntityStartsAt(3)
+  })
+
+  test.each([1, 3, 4])("over an existing entity in stage %d", (existingStage) => {
+    ctx.buildEntity(existingStage, { name: "iron-chest", position: pos })
+    pasteAtStage(1, 3)
+    assertOnlyEntityStartsAt(3)
+  })
 })
 
 test("pasting staged data in a stage after its last stage adds only that entity", () => {

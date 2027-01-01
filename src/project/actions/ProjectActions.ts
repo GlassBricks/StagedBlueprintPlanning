@@ -108,9 +108,9 @@ export class ProjectActions {
     byPlayer: PlayerIndex | nil,
     stagedInfo?: StageInfoExport,
     items?: BlueprintInsertPlan[],
-  ): void {
-    if (this.destroyIfDifferentDirection(entity, stage, byPlayer)) return
-    this.addNewEntity(entity, stage, stagedInfo, items)
+  ): ProjectEntity | nil {
+    if (this.destroyIfDifferentDirection(entity, stage, byPlayer)) return nil
+    return this.addNewEntity(entity, stage, stagedInfo, items)
   }
 
   private destroyIfDifferentDirection(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): boolean {
@@ -160,13 +160,15 @@ export class ProjectActions {
     const { entity } = record
     if (entity.firstStage != stage) return false
 
-    UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
+    const flippedToMatchPair = UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
 
     return this.transactions.transaction(() => {
       if (!this.content.undo(record)) return false
       this.transactions.adopt(entity, stage, luaEntity)
       // The ghost can be changed between the undo and when it is built.
-      this.tryUpdateEntityFromWorld(entity, stage, nil)
+      // If flipped, the world still has the old direction, which is not a rotation by the player.
+      const direction = flippedToMatchPair ? nil : luaEntity.direction
+      this.handleUpdate(entity, luaEntity, stage, direction, nil, true, nil)
       return true
     })
   }
@@ -235,8 +237,7 @@ export class ProjectActions {
   ): ProjectEntity | nil {
     const compatible = this.content.findCompatibleWithLuaEntity(entity, previousDirection, stage)
     if (!compatible) {
-      this.tryAddNewEntity(entity, stage, byPlayer, stagedInfo, items)
-      return nil
+      return this.tryAddNewEntity(entity, stage, byPlayer, stagedInfo, items)
     }
 
     this.transactions.transaction(() => {

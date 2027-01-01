@@ -50,7 +50,9 @@ class Ref<T extends AnyNotNil> {
 
 interface ProjectBlueprintPlan {
   project: Project
-  playerIndex?: PlayerIndex // Absent in tasks saved by versions before 2.15.5
+  /** When the task was made. */
+  stages?: readonly Stage[]
+  playerIndex?: PlayerIndex
   stagePlans: LuaMap<StageNumber, StageBlueprintPlan>
 
   excludeFromFutureBlueprintStages: LuaSet<StageNumber>
@@ -61,9 +63,7 @@ interface ProjectBlueprintPlan {
 }
 
 interface StageBlueprintPlan {
-  /** Can be deleted while the task runs. */
   stage: Stage
-  stageName?: string // Absent in tasks saved by versions before 2.16.2
 
   projectPlan: ProjectBlueprintPlan
 
@@ -151,7 +151,6 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
   ) {}
 
   run(): void {
-    if (!this.stagePlan.stage.valid) return
     const stageNumber = this.stagePlan.stage.stageNumber
     const stageLimit = this.stageLimit ?? Infinity
     const minStage = max(1, stageNumber - stageLimit + 1)
@@ -185,7 +184,7 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stageName]
+    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stage.getSettings().name.get()]
   }
 }
 
@@ -199,7 +198,6 @@ class TakeStageBlueprintStep implements BlueprintStep {
 
   run(): void {
     const { stage, bbox } = this.stagePlan
-    if (!stage.valid) return
     const stageName = stage.getSettings().name.get()
     const result = takeSingleBlueprint({
       stack: this.actualStack,
@@ -238,7 +236,7 @@ class TakeStageBlueprintStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.TakeStageBlueprint, this.stagePlan.stageName]
+    return [L_GuiBlueprintBookTask.TakeStageBlueprint, this.stagePlan.stage.getSettings().name.get()]
   }
 }
 
@@ -280,7 +278,6 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
 
   run(): void {
     const stage = this.stagePlan.stage
-    if (!stage.valid) return
     const stageNumber = stage.stageNumber
     const project = stage.project
     const content = project.content
@@ -303,7 +300,7 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
   }
 
   title(): LocalisedString {
-    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stageName]
+    return [L_GuiBlueprintBookTask.PreparingStage, this.stagePlan.stage.getSettings().name.get()]
   }
 }
 
@@ -324,14 +321,33 @@ class ShowBlueprintBookStringStep implements BlueprintStep {
   }
 }
 
+/** Steps use stage numbers from when the task was made. Adding stages at the end does not affect those. */
+function haveStagesChanged({ project, stages }: ProjectBlueprintPlan): boolean {
+  if (!stages) return false
+  return !project.valid || stages.some((stage, i) => project.getStage(i + 1) != stage)
+}
+
 @RegisterClass("BlueprintCreationTask")
 class BlueprintCreationTask extends EnumeratedItemsTask<BlueprintStep> {
+  private cancelled?: true
+
   constructor(
     steps: BlueprintStep[],
     private inventory?: LuaInventory,
     private title?: LocalisedString,
+    private projectPlans?: readonly ProjectBlueprintPlan[],
   ) {
     super(steps)
+  }
+  override step(): void {
+    if (this.projectPlans?.some((plan) => haveStagesChanged(plan))) {
+      this.cancel()
+      return
+    }
+    super.step()
+  }
+  override isDone(): boolean {
+    return this.cancelled == true || super.isDone()
   }
   override getTitle(): LocalisedString {
     return this.title
@@ -348,6 +364,7 @@ class BlueprintCreationTask extends EnumeratedItemsTask<BlueprintStep> {
     if (this.inventory?.valid) this.inventory.destroy()
   }
   override cancel(): void {
+    this.cancelled = true
     this.done()
   }
 }
@@ -363,6 +380,7 @@ class BlueprintingTaskBuilder {
     if (!this.projectPlans.has(project)) {
       const plan: ProjectBlueprintPlan = {
         project,
+        stages: [...project.getAllStages()],
         playerIndex: this.playerIndex,
         stagePlans: new LuaMap(),
         excludeFromFutureBlueprintStages: new LuaSet(),
@@ -386,7 +404,6 @@ class BlueprintingTaskBuilder {
     const plan: StageBlueprintPlan = {
       stack,
       stage,
-      stageName: stage.getSettings().name.get(),
       bbox: stage.getBlueprintBBox(),
       projectPlan,
       overridableSettings,
@@ -450,7 +467,9 @@ class BlueprintingTaskBuilder {
   }
 
   build(taskTitle: (LocalisedString & object) | nil): BlueprintCreationTask {
-    return new BlueprintCreationTask(this.tasks, this.inventory, taskTitle)
+    const projectPlans: ProjectBlueprintPlan[] = []
+    for (const [, plan] of this.projectPlans) projectPlans.push(plan)
+    return new BlueprintCreationTask(this.tasks, this.inventory, taskTitle, projectPlans)
   }
 
   private hasExcludedEntitiesAtStage(projectPlan: ProjectBlueprintPlan, stageNumber: StageNumber): boolean {

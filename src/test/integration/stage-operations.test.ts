@@ -499,39 +499,64 @@ describe("resyncWithWorld", () => {
   })
 })
 
-describe("deleting a stage while a task runs", () => {
-  const tasks: Record<string, () => void> = {
-    "resync with world": () => ctx.project.actions.resyncWithWorld(),
-    "rebuild all stages": () => ctx.wp.rebuildAllStages(),
-    "blueprint book": () => submitProjectBlueprintBookTask(ctx.project, ctx.player),
-  }
-  const cases = Object.keys(tasks).flatMap((name) => [1, 3, 6].map((stage) => [name, stage] as const))
-
-  test.each(cases)("%s, stage %d", (name, deletedStage) => {
-    const entity = ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
-    // It writes the book to the cursor.
-    ctx.player.cursor_stack!.set_stack("blueprint-book")
-    const stageNames = ctx.project.getAllStages().map((stage) => stage.getSettings().name.get())
+describe("while a task runs", () => {
+  function expectNoErrors(): void {
     // Errors in a task are caught and logged.
     const log = mock.on(globalThis, "log", true)
-
-    tasks[name]()
-    after_ticks(1, () => ctx.project.getStage(deletedStage)!.deleteByMerging())
     after_ticks(30, () => {
       expect(isTaskRunning()).toBe(false)
       expect(log).not.toHaveBeenCalled()
-      ctx.assertEntityCorrect(entity, false)
-      if (name != "blueprint book") return
+    })
+  }
 
-      const inventory = ctx.player.cursor_stack!.get_inventory(defines.inventory.item_main)!
-      const labels = new LuaSet<string>()
-      for (const i of $range(1, inventory.length)) {
-        const stack = inventory[i - 1]
-        if (stack.valid_for_read && stack.is_blueprint_setup()) labels.add(stack.label!)
-      }
-      for (const [i, stageName] of ipairs(stageNames)) {
-        if (i != deletedStage) expect(labels.has(stageName)).toBe(true)
-      }
+  const tasks: Record<string, () => void> = {
+    "resync with world": () => ctx.project.actions.resyncWithWorld(),
+    "rebuild all stages": () => ctx.wp.rebuildAllStages(),
+  }
+  const cases = Object.keys(tasks).flatMap((name) => [1, 3, 6].map((stage) => [name, stage] as const))
+
+  test.each(cases)("%s, deleting stage %d", (name, deletedStage) => {
+    const entity = ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
+    expectNoErrors()
+    tasks[name]()
+    after_ticks(1, () => ctx.project.getStage(deletedStage)!.deleteByMerging())
+    after_ticks(30, () => ctx.assertEntityCorrect(entity, false))
+  })
+
+  function startBlueprintBook(): void {
+    ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
+    ctx.player.cursor_stack!.set_stack("blueprint-book")
+    expectNoErrors()
+    submitProjectBlueprintBookTask(ctx.project, ctx.player)
+  }
+
+  function countFinishedBlueprints(): number {
+    const inventory = ctx.player.cursor_stack!.get_inventory(defines.inventory.item_main)!
+    let count = 0
+    for (const i of $range(1, inventory.length)) {
+      const stack = inventory[i - 1]
+      if (stack.valid_for_read && stack.is_blueprint_setup()) count++
+    }
+    return count
+  }
+
+  const stageChanges: Record<string, () => void> = {
+    "merging the first stage": () => ctx.project.mergeStage(1),
+    "discarding a middle stage": () => ctx.project.discardStage(3),
+    "merging the last stage": () => ctx.project.mergeStage(6),
+    "inserting a stage": () => void ctx.project.insertStage(3),
+    "deleting the project": () => ctx.project.delete(),
+  }
+  test.each(Object.keys(stageChanges))("%s cancels a blueprint book", (name) => {
+    startBlueprintBook()
+    after_ticks(3, () => {
+      expect(isTaskRunning()).toBe(true)
+      const finishedBefore = countFinishedBlueprints()
+      stageChanges[name]()
+      after_ticks(1, () => {
+        expect(isTaskRunning()).toBe(false)
+        expect(countFinishedBlueprints()).toBe(finishedBefore)
+      })
     })
   })
 })

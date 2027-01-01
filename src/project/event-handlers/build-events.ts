@@ -49,6 +49,9 @@ function applyPastedEntity(
       if (stagedInfo) entity.cancel_upgrade(entity.force)
       else actions.onEntityMarkedForUpgrade(entity, stageNumber, player)
     }
+    // Otherwise, reading the wires would count as building over its preview, which moves it to this stage.
+    if (stagedInfo && projectEntity && stageNumber < projectEntity.firstStage) return
+
     let worldEntity: LuaEntity | nil = entity
     if (!entity.valid && projectEntity) {
       worldEntity = stage.project.worldPresentation.getWorldEntity(projectEntity, stageNumber)

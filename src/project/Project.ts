@@ -166,7 +166,7 @@ class ProjectImpl implements Project {
     const newLastStage = this.settings.stageCount() + 1
     assert(stageNumber >= 1 && stageNumber <= newLastStage, "Invalid new stage number")
 
-    this.content.insertStage(stageNumber, stageNumber == newLastStage)
+    this.content.insertStage(stageNumber)
     this.worldPresentation.onStageInserted(stageNumber)
 
     const name = this.settings.getNewStageName(stageNumber)

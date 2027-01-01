@@ -122,8 +122,8 @@ export interface MutableProjectContent extends ProjectContent {
   deleteTile(position: Position): boolean
 
   changeEntityPosition(entity: ProjectEntity, position: Position): boolean
-  /** Modifies all entities. Undo data from before still applies if `isAtEnd`. */
-  insertStage(stageNumber: StageNumber, isAtEnd?: boolean): void
+  /** Modifies all entities. */
+  insertStage(stageNumber: StageNumber): void
   mergeStage(stageNumber: StageNumber): void
   discardStage(stageNumber: StageNumber): void
 
@@ -199,7 +199,9 @@ export function newEpoch(): number {
 class ProjectContentImpl implements MutableProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
   byId = new LuaMap<EntityId, ProjectEntity>()
-  /** Changes whenever stage numbers change, so that undo data from before is not applied. */
+  /**
+   * Changes whenever stages change, so that undo data from before is not applied.
+   */
   epoch = newEpoch()
   private observer: ContentObserver | nil
 
@@ -507,8 +509,8 @@ class ProjectContentImpl implements MutableProjectContent {
     return true
   }
 
-  insertStage(stageNumber: StageNumber, isAtEnd?: boolean): void {
-    if (!isAtEnd) this.epoch = newEpoch()
+  insertStage(stageNumber: StageNumber): void {
+    this.epoch = newEpoch()
     for (const [, entity] of this.byId) {
       entity._asMut().insertStage(stageNumber)
     }

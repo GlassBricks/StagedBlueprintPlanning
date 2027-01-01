@@ -120,19 +120,20 @@ function wouldChangePair(
   return pair != nil || findUndergroundPair(content, newPair, stage, nil, entity) != nil
 }
 
+/** Returns whether the entity was flipped to match its pair. */
 export function fixNewUndergroundBelt(
   content: MutableProjectContent,
   projectEntity: InternalProjectEntity,
   entity: LuaEntity,
   stage: StageNumber,
-): void {
-  if (entity.type != "underground-belt") return
+): boolean {
+  if (entity.type != "underground-belt") return false
   assume<InternalUndergroundBeltProjectEntity>(projectEntity)
   const pair = findUndergroundPair(content, projectEntity, stage)
-  if (!pair) return
+  if (!pair) return false
   const expectedType = pair.firstValue.type == "output" ? "input" : "output"
-  if (expectedType != projectEntity.firstValue.type) {
-    projectEntity.setTypeProperty(expectedType)
-    projectEntity.direction = pair.direction
-  }
+  if (expectedType == projectEntity.firstValue.type) return false
+  projectEntity.setTypeProperty(expectedType)
+  projectEntity.direction = pair.direction
+  return true
 }

@@ -237,18 +237,6 @@ describe("deletion tags", () => {
       })
     })
 
-    test("restores after a stage was added at the end", () => {
-      const entity = ctx.buildEntity(2)
-      mine(entity)
-      after_ticks(1, () => {
-        ctx.project.insertStage(ctx.project.settings.stageCount() + 1)
-        pressUndo(ctx.player)
-        const restored = findEntity("inserter")
-        expect(restored.id).toBe(entity.id)
-        ctx.assertEntityCorrect(restored, false)
-      })
-    })
-
     test("restores wires to an entity that was not deleted", () => {
       const [pole1, pole2] = buildPoles()
       mine(pole1)
@@ -560,6 +548,33 @@ describe("deletion tags", () => {
       }
       undoAndRedo()
       undoAndRedo()
+    })
+
+    test("an underground belt whose pair was flipped since keeps the pair flipped", () => {
+      const { east, west } = defines.direction
+      const input = ctx.buildEntity(2, { name: "underground-belt", type: "input", direction: east })
+      const output = ctx.buildEntity(2, {
+        name: "underground-belt",
+        type: "output",
+        direction: east,
+        position: pos2,
+      })
+      mine(input)
+      after_ticks(1, () => {
+        const worldOutput = ctx.wp.getWorldEntity(output, 2)!
+        // Without a player, so that the deletion stays the last undo item.
+        assert(worldOutput.rotate())
+        ctx.project.actions.onEntityRotated(worldOutput, 2, east, nil)
+        expect(output).toMatchTable({ direction: west, firstValue: { type: "input" } })
+
+        pressUndo(ctx.player)
+        const restored = findEntity("underground-belt", pos)
+        expect(restored.id).toBe(input.id)
+        expect(output).toMatchTable({ direction: west, firstValue: { type: "input" } })
+        expect(restored).toMatchTable({ direction: west, firstValue: { type: "output" } })
+        ctx.assertEntityCorrect(restored, false)
+        ctx.assertEntityCorrect(output, false)
+      })
     })
 
     test("a pair of underground belts, deconstructed together", () => {
