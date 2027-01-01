@@ -21,7 +21,7 @@ function addListener(listener: (this: void, a: string, b: number) => void): void
   event.addListener(listener)
 }
 function observer(invoke: (a: string, b: number) => void): Func<(a: string, b: number) => void> {
-  return { invoke: (a: string, b: number) => invoke(a, b) } as Func<(a: string, b: number) => void>
+  return { invoke: (a: string, b: number) => invoke(a, b) }
 }
 
 after_each(() => {
