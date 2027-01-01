@@ -6,7 +6,7 @@
 import { LuaPlayer, OnGuiClickEvent, TableGuiElement } from "factorio:runtime"
 import { createStageReference } from "../blueprints/stage-reference"
 import { Sprites } from "../constants"
-import { Events, ibind, RegisterClass, Subscription } from "../lib"
+import { Events, ibind, RegisterClass } from "../lib"
 import {
   Component,
   destroy,
@@ -16,15 +16,16 @@ import {
   renderMultiple,
   renderNamed,
 } from "../lib/factoriojsx"
+import { Migrations } from "../lib/migration"
 import { L_Gui } from "../locale"
 import { Project } from "../project/Project"
+import { stageAdded, stageDeleted } from "../project/ProjectList"
 
 @RegisterClass("gui:StageReferencePanel")
 class StageReferencePanel extends Component<{
   project: Project
 }> {
   private project!: Project
-  private subscription!: Subscription
   private element!: TableGuiElement
   override render(
     props: {
@@ -33,9 +34,8 @@ class StageReferencePanel extends Component<{
     context: RenderContext,
   ): Element {
     this.project = props.project
-    this.subscription = context.getSubscription()
-    this.project.stageAdded.subscribe(this.subscription, ibind(this.setup))
-    this.project.stageDeleted.subscribe(this.subscription, ibind(this.setup))
+    stageAdded.subscribe(context.getSubscription(), ibind(this.onStagesChanged))
+    stageDeleted.subscribe(context.getSubscription(), ibind(this.onStagesChanged))
     context.onMount(() => this.setup())
     return (
       <frame
@@ -63,6 +63,10 @@ class StageReferencePanel extends Component<{
         </frame>
       </frame>
     )
+  }
+
+  private onStagesChanged(project: Project) {
+    if (project == this.project) this.setup()
   }
 
   private setup() {
@@ -108,4 +112,8 @@ Events.on_gui_closed((e) => {
   const player = game.get_player(e.player_index)
   if (!player) return
   destroy(player.gui.relative[stageReferenceBoxName])
+})
+
+Migrations.fromAny(() => {
+  for (const [, player] of game.players) destroy(player.gui.relative[stageReferenceBoxName])
 })

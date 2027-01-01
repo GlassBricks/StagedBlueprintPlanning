@@ -9,6 +9,7 @@ declare const storage: {
 export const projectCreated = globalEvent<[Project]>("projectCreated")
 export const projectDeleted = globalEvent<[Project]>("projectDeleted")
 export const projectsReordered = globalEvent<[Project, Project]>("projectsReordered")
+export const stageAdded = globalEvent<[project: Project, stage: Stage]>("stageAdded")
 export const stageDeleted = globalEvent<[project: Project, stage: Stage]>("stageDeleted")
 
 export function getAllProjects(): readonly Project[] {

@@ -124,6 +124,13 @@ describe("migrated save", () => {
     }
   })
 
+  test("projects no longer have their own stage events", () => {
+    for (const project of getAllProjects()) {
+      const { stageAdded, preStageDeleted, stageDeleted } = project as unknown as Record<string, unknown>
+      expect([stageAdded, preStageDeleted, stageDeleted]).toEqual([])
+    }
+  })
+
   testPart("remnants", "settings remnants are deleted, with their wires and world objects", (project) => {
     const pole = findEntity(project, "medium-electric-pole", Pos(5.5, 3.5))
     expect(project.content.allEntities()).toEqual([pole])

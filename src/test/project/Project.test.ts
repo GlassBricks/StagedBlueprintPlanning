@@ -8,20 +8,28 @@ import { getIconsFromSettings } from "../../blueprints/blueprint-settings"
 import { getReferencedStage } from "../../blueprints/stage-reference"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { getProjectById, getStageAtSurface } from "../../project/project-refs"
-import { projectCreated, projectDeleted } from "../../project/ProjectList"
+import { projectCreated, projectDeleted, stageAdded, stageDeleted } from "../../project/ProjectList"
 import { getCurrentValues } from "../../utils/properties-obj"
 
 let createdListener: MockNoSelf<AnySelflessFun>
 let deletedListener: MockNoSelf<AnySelflessFun>
+let stageAddedListener: MockNoSelf<AnySelflessFun>
+let stageDeletedListener: MockNoSelf<AnySelflessFun>
 before_each(() => {
   createdListener = mock.fnNoSelf()
   deletedListener = mock.fnNoSelf()
   projectCreated.addListener(createdListener)
   projectDeleted.addListener(deletedListener)
+  stageAddedListener = mock.fnNoSelf()
+  stageDeletedListener = mock.fnNoSelf()
+  stageAdded.addListener(stageAddedListener)
+  stageDeleted.addListener(stageDeletedListener)
 })
 after_each(() => {
   projectCreated.removeListener(createdListener)
   projectDeleted.removeListener(deletedListener)
+  stageAdded.removeListener(stageAddedListener)
+  stageDeleted.removeListener(stageDeletedListener)
   _deleteAllProjects()
 })
 
@@ -79,10 +87,8 @@ describe("Stages", () => {
 })
 
 test("insert stage", () => {
-  const stageAddedListener = mock.fn()
   const project = createProject("Mock", 2)
   const oldStage = project.getStage(1)!
-  project.stageAdded._subscribeIndependently({ invoke: stageAddedListener })
 
   const stage = project.insertStage(1)
 
@@ -99,7 +105,7 @@ test("insert stage", () => {
   expect(project.getStage(1)!).toEqual(stage)
   expect(project.getStage(2)!).toEqual(oldStage)
 
-  expect(stageAddedListener).toHaveBeenCalledWith(stage)
+  expect(stageAddedListener).toHaveBeenCalledWith(project, stage)
 
   const anotherInserted = project.insertStage(1)
   expect(anotherInserted).not.toBe(stage)
@@ -118,11 +124,7 @@ test("insert stage", () => {
 })
 
 test("delete stage", () => {
-  const preDeleteListener = mock.fn()
-  const deleteListener = mock.fn()
   const project = createProject("Test", 3)
-  project.preStageDeleted._subscribeIndependently({ invoke: preDeleteListener })
-  project.stageDeleted._subscribeIndependently({ invoke: deleteListener })
 
   const stage1 = project.getStage(1)!
   const stage2 = project.getStage(2)!
@@ -143,8 +145,7 @@ test("delete stage", () => {
   expect(project.getStage(1)!).toEqual(stage1)
   expect(project.getStage(2)!).toEqual(stage3)
 
-  expect(preDeleteListener).toHaveBeenCalledWith(stage2)
-  expect(deleteListener).toHaveBeenCalledWith(stage2)
+  expect(stageDeletedListener).toHaveBeenCalledWith(project, stage2)
 })
 
 test("delete stage by deleting surface", () => {
@@ -167,9 +168,7 @@ test("deleting last stage deletes project", () => {
 
 describe("discardStage()", () => {
   test("discards stage and raises events", () => {
-    const preDeleteListener = mock.fn()
     const project = createProject("Test", 3)
-    project.preStageDeleted._subscribeIndependently({ invoke: preDeleteListener })
 
     const stage1 = project.getStage(1)!
     const stage2 = project.getStage(2)!
@@ -181,7 +180,7 @@ describe("discardStage()", () => {
     expect(stage1.stageNumber).toEqual(1)
     expect(stage3.stageNumber).toEqual(2)
 
-    expect(preDeleteListener).toHaveBeenCalledWith(stage2)
+    expect(stageDeletedListener).toHaveBeenCalledWith(project, stage2)
   })
 
   test("deletes entire project when discarding only stage", () => {

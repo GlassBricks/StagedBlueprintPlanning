@@ -8,6 +8,7 @@ import { StageNumber } from "../entity/ProjectEntity"
 import { bind, ibind, MutableProperty, RegisterClass, Subscription } from "../lib"
 import { Component, Element, ElemProps, FactorioJsx, RenderContext } from "../lib/factoriojsx"
 import { Project, Stage } from "../project/Project"
+import { stageAdded, stageDeleted } from "../project/ProjectList"
 import { playerCurrentStage, teleportToStage } from "./player-current-stage"
 
 export type StageSelectorProps<T extends "drop-down" | "list-box"> = {
@@ -57,8 +58,12 @@ export class StageSelector<T extends "drop-down" | "list-box"> extends Component
     }
     playerCurrentStage(this.playerIndex).subscribeAndRaise(subscription, ibind(this.playerStageChanged))
 
-    this.project.stageAdded.subscribe(subscription, ibind(this.setup))
-    this.project.stageDeleted.subscribe(subscription, ibind(this.setup))
+    stageAdded.subscribe(subscription, ibind(this.onStagesChanged))
+    stageDeleted.subscribe(subscription, ibind(this.onStagesChanged))
+  }
+
+  private onStagesChanged(project: Project) {
+    if (project == this.project) this.setup()
   }
 
   private setDropDownItem(stageNumber: StageNumber, name: LocalisedString) {

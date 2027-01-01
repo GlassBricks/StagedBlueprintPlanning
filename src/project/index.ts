@@ -63,9 +63,6 @@ interface OldProject {
   stages: Record<number, unknown>
   settings?: ProjectSettings
   surfaces?: ProjectSurfaces
-  stageAdded?: SimpleEvent<unknown>
-  preStageDeleted?: SimpleEvent<unknown>
-  stageDeleted?: SimpleEvent<unknown>
 }
 
 Migrations.early("2.4.0", () => {
@@ -135,10 +132,23 @@ Migrations.early("2.14.0", () => {
 
     old.localEvents?.closeAll()
     delete old.localEvents
+  }
+})
 
-    old.stageAdded ??= new SimpleEvent()
-    old.preStageDeleted ??= new SimpleEvent()
-    old.stageDeleted ??= new SimpleEvent()
+Migrations.early($CURRENT_VERSION, () => {
+  interface ProjectWithEvents {
+    stageAdded?: SimpleEvent<unknown>
+    preStageDeleted?: SimpleEvent<unknown>
+    stageDeleted?: SimpleEvent<unknown>
+  }
+  for (const project of getAllProjects()) {
+    const old = project as ProjectWithEvents
+    old.stageAdded?.closeAll()
+    old.preStageDeleted?.closeAll()
+    old.stageDeleted?.closeAll()
+    delete old.stageAdded
+    delete old.preStageDeleted
+    delete old.stageDeleted
   }
 })
 

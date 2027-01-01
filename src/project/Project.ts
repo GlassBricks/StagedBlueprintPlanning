@@ -6,12 +6,12 @@ import { LuaSurface, SurfaceIndex } from "factorio:runtime"
 import { BlueprintSettingsTable } from "../blueprints/blueprint-settings"
 import { MutableProjectContent, newProjectContent } from "../entity/ProjectContent"
 import { StageNumber } from "../entity/ProjectEntity"
-import { Events, isEmpty, Mutable, RegisterClass, SimpleEvent, SimpleSubscribable } from "../lib"
+import { Events, isEmpty, Mutable, RegisterClass } from "../lib"
 import { BBox } from "../lib/geometry"
 
 import { ProjectActions } from "./actions"
 import { getStageAtSurface } from "./project-refs"
-import { addProject, stageDeleted as globalStageDeleted, removeProject } from "./ProjectList"
+import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
 import { ProjectTransactions } from "./ProjectTransactions"
@@ -36,10 +36,6 @@ export interface Project {
 
   actions: ProjectActions
   worldPresentation: WorldPresentation
-
-  readonly stageAdded: SimpleSubscribable<Stage>
-  readonly preStageDeleted: SimpleSubscribable<Stage>
-  readonly stageDeleted: SimpleSubscribable<Stage>
 
   getStage(stageNumber: StageNumber): Stage | nil
   getAllStages(): readonly Stage[]
@@ -97,10 +93,6 @@ class ProjectImpl implements Project {
   readonly surfaces: ProjectSurfaces
 
   content: MutableProjectContent
-
-  readonly stageAdded = new SimpleEvent<Stage>()
-  readonly preStageDeleted = new SimpleEvent<Stage>()
-  readonly stageDeleted = new SimpleEvent<Stage>()
 
   valid = true
   private readonly stages: Record<number, StageImpl> = {}
@@ -196,7 +188,7 @@ class ProjectImpl implements Project {
       this.actions.rebuildEntity(hub, stageNumber)
     }
     this.worldPresentation.rebuildStage(stageNumber)
-    this.stageAdded.raise(newStage)
+    stageAdded.raise(this, newStage)
     return newStage
   }
 
@@ -208,8 +200,6 @@ class ProjectImpl implements Project {
       this.delete()
       return
     }
-
-    this.preStageDeleted.raise(stage)
 
     this.unregisterStageFromSurfaceMap(stage)
     ;(stage as Mutable<Stage>).valid = false
@@ -232,8 +222,7 @@ class ProjectImpl implements Project {
     const adjacentStage = index == 1 ? 1 : index - 1
     this.worldPresentation.rebuildStage(adjacentStage)
 
-    this.stageDeleted.raise(stage)
-    globalStageDeleted.raise(this, stage)
+    stageDeleted.raise(this, stage)
   }
 
   mergeStage(index: StageNumber): void {
@@ -255,9 +244,6 @@ class ProjectImpl implements Project {
     }
     this.surfaces.destroyAll()
     removeProject(this)
-    this.stageAdded.closeAll()
-    this.preStageDeleted.closeAll()
-    this.stageDeleted.closeAll()
     this.surfaces.close()
   }
 
