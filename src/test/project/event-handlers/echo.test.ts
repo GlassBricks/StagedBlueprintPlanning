@@ -36,11 +36,11 @@ test("a mod undo item is undone by the actions", () => {
   const records: UndoRecord[] = [{ kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }]
   pushModItem(ctx.getProject(), ctx.getPlayer().index, records)
   pressUndo(ctx.getPlayer())
-  expect(ctx.getProject().actions.onGestureUndone).toHaveBeenCalledWith(records)
+  expect(ctx.getProject().getActions().onGestureUndone).toHaveBeenCalledWith(records)
 })
 
 describe("a tagged build", () => {
-  const actions = () => ctx.getProject().actions
+  const actions = () => ctx.getProject().getActions()
 
   before_each(() => {
     actions().onEntityRestored.returns(true)

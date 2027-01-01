@@ -47,7 +47,7 @@ function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   if (!stage) return
   const updateLater: LuaEntity[] = []
   const { stageNumber } = stage
-  const { actions } = stage
+  const actions = stage.getActions()
   actions.transactions.transaction(() => {
     for (const entity of e.entities) {
       if (entity.train) {
@@ -79,7 +79,7 @@ function stageMoveToolUsed(e: OnPlayerSelectedAreaEvent): void {
     error("moveTargetStage was not set")
   }
   const { stageNumber } = stage
-  const { actions } = stage
+  const actions = stage.getActions()
   const onlyIfMatchesFirstStage = e.name != defines.events.on_player_alt_selected_area
   const records = collectRecords(actions, e.entities, (entity) =>
     actions.onSendToStageUsed(entity, stageNumber, targetStage, onlyIfMatchesFirstStage, playerIndex),
@@ -99,7 +99,8 @@ function selectionToolUsed(
   const stage = getStageAtSurface(e.surface.index)
   if (!stage) return
 
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   const playerIndex = e.player_index
   const records = collectRecords(actions, e.entities, (entity) => actions[action](entity, stageNumber, playerIndex))
   pushModItem(stage.project, playerIndex, records)
@@ -158,7 +159,8 @@ addSelectionToolHandlers(Prototypes.StagedCopyTool, {
 function forceDeleteToolUsed(event: OnPlayerSelectedAreaEvent): void {
   const stage = getStageAtSurface(event.surface.index)
   if (!stage) return
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   const records = collectRecords(actions, event.entities, (entity) =>
     actions.onEntityForceDeleteUsed(entity, stageNumber),
   )
@@ -173,7 +175,8 @@ addSelectionToolHandlers(Prototypes.ForceDeleteTool, {
 function excludeFromBlueprintsToolUsed(e: OnPlayerSelectedAreaEvent, excluded: boolean): void {
   const stage = getStageAtSurface(e.surface.index)
   if (!stage) return
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   const records = collectRecords(actions, e.entities, (entity) =>
     actions.onExcludeFromBlueprintsUsed(entity, stageNumber, excluded),
   )
@@ -229,7 +232,8 @@ Events.on_marked_for_deconstruction((e) => {
   if (!playerData) return
   const targetStage = playerData.moveTargetStage
   if (!targetStage) return
-  const { actions, stageNumber } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   const record = actions.transactions.transaction(() =>
     actions.onSendToStageUsed(entity, stageNumber, targetStage, true, playerIndex),
   )
@@ -258,7 +262,7 @@ Events.on(CustomInputs.ForceDelete, (e) => {
   const stage = getStageAtEntityOrPreview(entity)
   if (!stage) return
   const { name, position } = entity
-  const record = stage.actions.onEntityForceDeleteUsed(entity, stage.stageNumber)
+  const record = stage.getActions().onEntityForceDeleteUsed(entity, stage.stageNumber)
   if (record) {
     player.play_sound({ path: "entity-mined/" + name, position })
     pushModItem(stage.project, playerIndex, [record])
@@ -278,6 +282,6 @@ Events.on(CustomInputs.MoveToThisStage, (e) => {
     return
   }
 
-  const record = stage.actions.onMoveEntityToStageCustomInput(entity, stage.stageNumber, e.player_index)
+  const record = stage.getActions().onMoveEntityToStageCustomInput(entity, stage.stageNumber, e.player_index)
   if (record) pushModItem(stage.project, e.player_index, [record])
 })

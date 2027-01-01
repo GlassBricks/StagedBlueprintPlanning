@@ -5,17 +5,20 @@
 
 import expect from "tstl-expect"
 import { direction_vectors } from "util"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { UndergroundBeltEntity } from "../../entity/Entity"
-import { MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import { newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
 import { findUndergroundPair } from "../../entity/underground-belt"
 import { Pos } from "../../lib/geometry"
 import direction = defines.direction
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 
 before_each(() => {
   content = newProjectContent()
+  mutator = new ContentMutator(content, nil)
 })
 // describe.each([defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west])(
 describe.each([direction.north, direction.west])("findUndergroundPair, direction %s", (direction) => {
@@ -26,7 +29,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
       direction,
       stage,
     )
-    content.addEntity(underground)
+    mutator.addEntity(underground)
     return underground
   }
   function checkPair(
@@ -144,10 +147,10 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
       (direction + defines.direction.east) % 16,
       1,
     )
-    content.addEntity(crossing)
+    mutator.addEntity(crossing)
     expect(content.findUndergroundsInLine(u1, 2)).toEqual([u2, u1, u3])
 
-    content.deleteEntity(u1)
+    mutator.deleteEntity(u1)
     expect(content.findUndergroundsInLine(u1, 2)).toEqual([u2, u3])
   })
 

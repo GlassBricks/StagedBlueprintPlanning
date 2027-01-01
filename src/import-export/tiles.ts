@@ -2,8 +2,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { ContentMutator } from "../entity/ContentMutator"
 import { ReadonlyMap2D } from "../entity/map2d"
-import { MutableProjectContent } from "../entity/ProjectContent"
 import { StageNumber } from "../entity/ProjectEntity"
 import { PRecord, PRRecord, shallowCopy } from "../lib"
 import { createProjectTile, ProjectTile } from "../tiles/ProjectTile"
@@ -33,7 +33,7 @@ export function serializeTiles(tiles: ReadonlyMap2D<ProjectTile>): TilesExport {
 }
 
 /** Tile names that don't exist in the current game are skipped. */
-export function deserializeTiles(content: MutableProjectContent, tiles: TilesExport): void {
+export function deserializeTiles(mutator: ContentMutator, tiles: TilesExport): void {
   const unknownNames = new LuaSet<string>()
   for (const [xKey, row] of pairs(tiles)) {
     for (const [yKey, tileExport] of pairs(row)) {
@@ -41,7 +41,7 @@ export function deserializeTiles(content: MutableProjectContent, tiles: TilesExp
       const y = tonumber(yKey)
       if (x == nil || y == nil) continue
       const tile = deserializeTile(tileExport, unknownNames)
-      if (!tile.isEmpty()) content.setTile({ x, y }, tile)
+      if (!tile.isEmpty()) mutator.setTile({ x, y }, tile)
     }
   }
   for (const name of unknownNames) {

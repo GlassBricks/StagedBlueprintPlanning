@@ -5,13 +5,15 @@
 
 import { LuaEntity, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
-import { MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import { ContentMutator } from "../../entity/ContentMutator"
+import { newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../entity/wire-connection"
 import { shallowCompare } from "../../lib"
 import { WorldEntityLookup } from "../../project/WorldPresentation"
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 let surface: LuaSurface
 let worldEntities: LuaMap<ProjectEntity, LuaMap<StageNumber, LuaEntity>>
 
@@ -36,6 +38,7 @@ const mockWorldEntityLookup: WorldEntityLookup = {
 
 before_each(() => {
   content = newProjectContent()
+  mutator = new ContentMutator(content, nil)
   surface = game.surfaces[1]
   surface.find_entities().forEach((e) => e.destroy())
   worldEntities = new LuaMap()
@@ -55,8 +58,8 @@ describe("circuit wires", () => {
     entity2 = newProjectEntity({ name: "arithmetic-combinator" }, { x: 7.5, y: 6 }, 0, 1)
     setWorldEntity(entity1, 1, luaEntity1)
     setWorldEntity(entity2, 1, luaEntity2)
-    content.addEntity(entity1)
-    content.addEntity(entity2)
+    mutator.addEntity(entity1)
+    mutator.addEntity(entity2)
   })
 
   function addWire1(): void {
@@ -115,20 +118,20 @@ describe("circuit wires", () => {
       ).toEqual(luaEntity2.get_wire_connector(defines.wire_connector_id.combinator_output_red, true))
     }
     test("can add wires", () => {
-      content.addWireConnection(getExpectedWire1())
+      mutator.addWireConnection(getExpectedWire1())
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
       assertWire1Matches()
     })
     test("can update wires", () => {
       addWire1()
       addWire2()
-      content.addWireConnection(getExpectedWire1())
+      mutator.addWireConnection(getExpectedWire1())
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
       assertWire1Matches()
     })
     test("ignores entities not in the project", () => {
       addWire1() // entity1 -> entity2
-      content.deleteEntity(entity2)
+      mutator.deleteEntity(entity2)
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
       // wire should still be there
       assertWire1Matches()
@@ -141,7 +144,7 @@ describe("circuit wires", () => {
         fromId: defines.wire_connector_id.combinator_input_red,
         toId: defines.wire_connector_id.combinator_output_red,
       }
-      content.addWireConnection(wire1)
+      mutator.addWireConnection(wire1)
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
 
       expect(
@@ -162,10 +165,10 @@ describe("circuit wires", () => {
       [[1, 2], [1, 3], "mixed"],
     ])("diff: %s -> %s: %s", (existing, world) => {
       const wires = [getExpectedWire1(), getExpectedWire2(), getExpectedWire3()]
-      for (const number of existing) content.addWireConnection(wires[number - 1])
+      for (const number of existing) mutator.addWireConnection(wires[number - 1])
       for (const number of world) [addWire1, addWire2, addWire3][number - 1]()
 
-      const hasDiff = Wires.saveWireConnections(content, entity1, 1, mockWorldEntityLookup)
+      const hasDiff = Wires.saveWireConnections(mutator, entity1, 1, mockWorldEntityLookup)
       expect(hasDiff).toBe(!shallowCompare(existing, world))
 
       const connections = entity1.wireConnections?.get(entity2)
@@ -192,8 +195,8 @@ describe("power switch connections", () => {
     powerSwitchEntity = newProjectEntity({ name: "power-switch" }, powerSwitch.position, 0, 1)
     setWorldEntity(poleEntity, 1, pole)
     setWorldEntity(powerSwitchEntity, 1, powerSwitch)
-    content.addEntity(poleEntity)
-    content.addEntity(powerSwitchEntity)
+    mutator.addEntity(poleEntity)
+    mutator.addEntity(powerSwitchEntity)
   })
 
   describe.each(["pole", "power switch"])("from %s", (from) => {
@@ -216,7 +219,7 @@ describe("power switch connections", () => {
     })
 
     test("can add wires", () => {
-      content.addWireConnection({
+      mutator.addWireConnection({
         fromEntity: poleEntity,
         toEntity: powerSwitchEntity,
         fromId: defines.wire_connector_id.pole_copper,
@@ -239,7 +242,7 @@ describe("power switch connections", () => {
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_left_copper, true))
 
-      content.addWireConnection({
+      mutator.addWireConnection({
         fromEntity: powerSwitchEntity,
         toEntity: poleEntity,
         fromId: defines.wire_connector_id.power_switch_right_copper,
@@ -262,7 +265,7 @@ describe("power switch connections", () => {
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
 
       const hasDiff = Wires.saveWireConnections(
-        content,
+        mutator,
         from == "pole" ? poleEntity : powerSwitchEntity,
         1,
         mockWorldEntityLookup,
@@ -290,13 +293,13 @@ describe("power switch connections", () => {
     const pole2 = surface.create_entity({ name: "medium-electric-pole", position: { x: 5.5, y: 6.5 } })!
     const pole2Entity = newProjectEntity({ name: "medium-electric-pole" }, pole2.position, 0, 1)
     setWorldEntity(pole2Entity, 1, pole2)
-    content.addEntity(pole2Entity)
+    mutator.addEntity(pole2Entity)
 
     pole2
       .get_wire_connector(defines.wire_connector_id.pole_copper, true)
       .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
 
-    content.addWireConnection({
+    mutator.addWireConnection({
       fromEntity: poleEntity,
       toEntity: powerSwitchEntity,
       fromId: defines.wire_connector_id.pole_copper,

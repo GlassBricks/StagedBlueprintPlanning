@@ -15,7 +15,7 @@ Events.on_player_setup_blueprint((event) => {
   if (!stage) return
   const projectContent = stage.project.content
   const stageNumber = stage.stageNumber
-  const wp = stage.project.worldPresentation
+  const wp = stage.project.getWorldPresentation()
 
   const unstagedValues: PRecord<
     number,

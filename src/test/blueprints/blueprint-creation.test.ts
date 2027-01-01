@@ -186,7 +186,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   createEntity(stage1) // not included
   const e1 = createEntity(stage1, [1.5, 1.5]) // included, as has changed in stage 2
   const e1Proj = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  const e1Stage2 = project.worldPresentation.getWorldEntity(e1Proj, 2)!
+  const e1Stage2 = project.getWorldPresentation().getWorldEntity(e1Proj, 2)!
   e1Stage2.get_inventory(defines.inventory.chest)!.set_bar(3)
   checkForEntityUpdates(e1Stage2, nil)
   const e2 = createEntity(stage2, [2.5, 2.5]) // included
@@ -196,10 +196,9 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const e4 = createEntity(stage1, [5.5, 5.5], "steel-chest") // included, in additional whitelist
 
   const e5 = createEntity(stage1, [6.5, 6.5], "iron-chest") // included, has wire-connection with e3
-  const e5stage3 = project.worldPresentation.getWorldEntity(
-    project.content.findCompatibleWithLuaEntity(e5, nil, 1)!,
-    3,
-  )!
+  const e5stage3 = project
+    .getWorldPresentation()
+    .getWorldEntity(project.content.findCompatibleWithLuaEntity(e5, nil, 1)!, 3)!
   e5stage3
     .get_wire_connector(defines.wire_connector_id.circuit_red, true)
     .connect_to(e3.get_wire_connector(defines.wire_connector_id.circuit_red, true))
@@ -209,7 +208,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const pole2 = createEntity(stage1, [8.5, 8.5], "small-electric-pole") // included, has connection with pole1
   const pole1Project = project.content.findCompatibleWithLuaEntity(pole1, nil, 1)!
   const pole2Project = project.content.findCompatibleWithLuaEntity(pole2, nil, 1)!
-  project.content.addWireConnection({
+  project.getActions().mutator.addWireConnection({
     fromEntity: pole1Project,
     toEntity: pole2Project,
     fromId: defines.wire_connector_id.pole_copper,
@@ -268,7 +267,7 @@ test("includes entity with only unstaged value when stageLimit is active", () =>
 
   const e1 = createEntity(stage1, [0.5, 0.5], "fast-inserter")
   const projectEntity = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.content.setEntityUnstagedValue(projectEntity, 3, {
+  project.getActions().mutator.setEntityUnstagedValue(projectEntity, 3, {
     items: [simpleInsertPlan(defines.inventory.crafter_input, "iron-ore", 0, 10)],
   })
 
@@ -387,7 +386,7 @@ test("excludes entity marked as excludedFromBlueprints", () => {
   const e2 = createEntity(stage1, [1.5, 1.5])
 
   const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.content.setEntityExcludedFromBlueprints(e1Project, 1, true)
+  project.getActions().mutator.setEntityExcludedFromBlueprints(e1Project, 1, true)
 
   const stack = player.cursor_stack!
   const ret = takeStageBlueprint(stage1, player)
@@ -403,7 +402,7 @@ test("exclusion at one stage does not affect other stages", () => {
   const e1 = createEntity(stage1, [0.5, 0.5])
 
   const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.content.setEntityExcludedFromBlueprints(e1Project, 2, true)
+  project.getActions().mutator.setEntityExcludedFromBlueprints(e1Project, 2, true)
 
   const stack = player.cursor_stack!
   const ret = takeStageBlueprint(stage1, player)

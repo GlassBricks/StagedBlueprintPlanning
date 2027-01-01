@@ -24,7 +24,6 @@ import { Component, destroy, Element, ElemProps, FactorioJsx, RenderContext, ren
 import { DraggableSpace, HorizontalPusher, RefreshButton, TitleBar } from "../lib/factoriojsx/components"
 import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
-import { ProjectActions } from "../project/actions"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
 import { Project, Stage } from "../project/Project"
 import { stageDeleted } from "../project/ProjectList"
@@ -53,7 +52,7 @@ playerStageChanged.addListener((player, stage, oldStage) => {
   if (stage == nil || oldStage.project != stage.project) {
     player.opened = nil
   } else {
-    player.opened = stage.project.worldPresentation.getWorldOrPreviewEntity(projectEntity, stage.stageNumber)
+    player.opened = stage.project.getWorldPresentation().getWorldOrPreviewEntity(projectEntity, stage.stageNumber)
   }
 })
 
@@ -74,7 +73,6 @@ function SmallToolButton(props: ElemProps<"sprite-button">) {
 class EntityProjectInfo extends Component<EntityStageInfoProps> {
   playerIndex!: PlayerIndex
   stage!: Stage
-  actions!: ProjectActions
   entity!: ProjectEntity
 
   override render(props: EntityStageInfoProps, context: RenderContext): Element {
@@ -87,8 +85,6 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     const currentStageNum = stage.stageNumber
     const project = stage.project
 
-    this.actions = project.actions
-
     const isRollingStock = entity.isMovable()
 
     const firstStageNum = entity.firstStage
@@ -99,7 +95,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     const lastStageDisplay = isRollingStock ? nil : entity.lastStage
 
     const isErrorEntity =
-      entity.isInStage(currentStageNum) && project.worldPresentation.getWorldEntity(entity, currentStageNum) == nil
+      entity.isInStage(currentStageNum) && project.getWorldPresentation().getWorldEntity(entity, currentStageNum) == nil
 
     function StageButton(buttonStage: Stage): Element {
       return (
@@ -200,30 +196,29 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     if (player) teleportToStage(player, stage)
   }
   private moveToThisStage() {
-    this.pushUndo(this.actions.userMoveEntityToStage(this.entity, this.stage.stageNumber, this.playerIndex))
+    this.pushUndo(this.stage.getActions().userMoveEntityToStage(this.entity, this.stage.stageNumber, this.playerIndex))
     this.rerender(true)
   }
   private removeLastStage() {
-    this.pushUndo(this.actions.userSetLastStage(this.entity, nil, this.playerIndex))
+    this.pushUndo(this.stage.getActions().userSetLastStage(this.entity, nil, this.playerIndex))
   }
   private pushUndo(record: UndoRecord | nil) {
     if (record) pushModItem(this.stage.project, this.playerIndex, [record])
   }
   private resetVehicleLocation() {
-    this.actions.resetVehicleLocation(this.entity)
+    this.stage.getActions().resetVehicleLocation(this.entity)
     this.rerender(false)
   }
   private setVehicleLocationHere() {
-    this.actions.setVehicleLocationHere(this.entity)
+    this.stage.getActions().setVehicleLocationHere(this.entity)
   }
 
   private cancelExcludeFromBlueprints() {
-    const { project, stageNumber } = this.stage
-    this.pushUndo(project.content.setEntityExcludedFromBlueprints(this.entity, stageNumber, false))
+    this.pushUndo(this.stage.getActions().cancelExcludeFromBlueprints(this.entity, this.stage.stageNumber))
   }
 
   private deleteEntity() {
-    this.pushUndo(this.actions.forceDeleteEntity(this.entity))
+    this.pushUndo(this.stage.getActions().forceDeleteEntity(this.entity))
   }
 
   private renderStageDiffSettings(stageDiff: StageDiff<BlueprintEntity>): Element {
@@ -263,28 +258,27 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   private resetProp(event: OnGuiClickEvent) {
     const prop = event.element.tags.prop as keyof BlueprintEntity | true
     if (prop == true) {
-      this.actions.resetAllProps(this.entity, this.stage.stageNumber)
+      this.stage.getActions().resetAllProps(this.entity, this.stage.stageNumber)
     } else {
-      this.actions.resetProp(this.entity, this.stage.stageNumber, prop as keyof Entity)
+      this.stage.getActions().resetProp(this.entity, this.stage.stageNumber, prop as keyof Entity)
     }
     this.rerender(true)
   }
   private applyToLowerStage(event: OnGuiClickEvent) {
     const prop = event.element.tags.prop as keyof BlueprintEntity | true
     if (prop == true) {
-      this.actions.moveAllPropsDown(this.entity, this.stage.stageNumber)
+      this.stage.getActions().moveAllPropsDown(this.entity, this.stage.stageNumber)
     } else {
-      this.actions.movePropDown(this.entity, this.stage.stageNumber, prop as keyof Entity)
+      this.stage.getActions().movePropDown(this.entity, this.stage.stageNumber, prop as keyof Entity)
     }
   }
 
   private rerender(reopen: boolean) {
     const player = game.get_player(this.playerIndex)
     if (!player) return
-    const worldEntity = this.stage.project.worldPresentation.getWorldOrPreviewEntity(
-      this.entity,
-      this.stage.stageNumber,
-    )
+    const worldEntity = this.stage.project
+      .getWorldPresentation()
+      .getWorldOrPreviewEntity(this.entity, this.stage.stageNumber)
     if (!worldEntity) {
       player.opened = nil
       return

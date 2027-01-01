@@ -1,7 +1,8 @@
 import { BlueprintInsertPlan, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
 import { Colors, Settings } from "../../constants"
+import { ContentMutator, StageMoveResult } from "../../entity/ContentMutator"
 import { Entity, LuaEntityInfo, TrainEntity } from "../../entity/Entity"
-import { MutableProjectContent, StageMoveResult } from "../../entity/ProjectContent"
+import { ProjectContent } from "../../entity/ProjectContent"
 import {
   getNameAndQuality,
   InserterProjectEntity,
@@ -24,7 +25,7 @@ import {
   parseStageProperties,
   StageInfoExport,
 } from "../../import-export/entity"
-import { assertNever, RegisterClass } from "../../lib"
+import { assertNever } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { submitTask } from "../../lib/task"
 import { L_Interaction } from "../../locale"
@@ -50,17 +51,18 @@ export declare const enum WireUpdateResult {
   NoChange = "no-change",
 }
 
-@RegisterClass("ProjectActions")
 export class ProjectActions {
-  valid = true
+  readonly content: ProjectContent
 
   constructor(
-    readonly content: MutableProjectContent,
+    readonly mutator: ContentMutator,
     readonly transactions: ProjectTransactions,
     readonly worldPresenter: WorldPresenter,
     readonly settings: ProjectSettings,
     readonly surfaces: SurfaceProvider,
-  ) {}
+  ) {
+    this.content = mutator.content
+  }
 
   // === Entity creation ===
 
@@ -92,7 +94,7 @@ export class ProjectActions {
     byPlayer: PlayerIndex | nil,
   ): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    const [, record] = this.content.setEntityFirstStage(entity, stage)
+    const [, record] = this.mutator.setEntityFirstStage(entity, stage)
     if (!record) {
       this.transactions.markForRebuild(entity, stage)
       return nil
@@ -147,10 +149,10 @@ export class ProjectActions {
 
     UgActions.fixNewUndergroundBelt(this.content, internalEntity, entity, stage)
 
-    // After content.addEntity(), treat as ProjectEntity (read-only); all further
-    // mutations go through MutableProjectContent to trigger observer notifications.
+    // After mutator.addEntity(), treat as ProjectEntity (read-only); all further
+    // mutations go through ContentMutator to trigger observer notifications.
     const projectEntity: ProjectEntity = internalEntity
-    this.content.addEntity(projectEntity)
+    this.mutator.addEntity(projectEntity)
     this.transactions.adopt(projectEntity, stage, entity)
     return projectEntity
   }
@@ -163,7 +165,7 @@ export class ProjectActions {
     const flippedToMatchPair = UgActions.fixNewUndergroundBelt(this.content, entity._asMut(), luaEntity, stage)
 
     return this.transactions.transaction(() => {
-      if (!this.content.undo(record)) return false
+      if (!this.mutator.undo(record)) return false
       this.transactions.adopt(entity, stage, luaEntity)
       // The ghost can be changed between the undo and when it is built.
       // If flipped, the world still has the old direction, which is not a rotation by the player.
@@ -189,11 +191,11 @@ export class ProjectActions {
       }
       return nil
     }
-    return this.content.deleteEntity(projectEntity)
+    return this.mutator.deleteEntity(projectEntity)
   }
 
   forceDeleteEntity(entity: ProjectEntity): DeleteRecord | nil {
-    return this.content.deleteEntity(entity)
+    return this.mutator.deleteEntity(entity)
   }
 
   // === Entity updates ===
@@ -330,11 +332,11 @@ export class ProjectActions {
       if (rotated) {
         const rotateAllowed = stage == entity.firstStage
         if (rotateAllowed) {
-          this.content.setEntityDirection(entity, targetDirection)
+          this.mutator.setEntityDirection(entity, targetDirection)
           const entityType = entitySource.type
           if (entityType == "loader" || entityType == "loader-1x1") {
             assume<LoaderProjectEntity>(entity)
-            this.content.setTypeProperty(entity, entitySource.loader_type)
+            this.mutator.setTypeProperty(entity, entitySource.loader_type)
           } else if (entityType == "inserter") {
             assume<InserterProjectEntity>(entity)
             const pickup = entity.firstValue.pickup_position
@@ -343,7 +345,7 @@ export class ProjectActions {
             const drop = entity.firstValue.drop_position
               ? Pos.minus(entitySource.drop_position, entitySource.position)
               : nil
-            this.content.setInserterPositions(entity, pickup, drop)
+            this.mutator.setInserterPositions(entity, pickup, drop)
           }
         } else {
           this.transactions.markDirty(entity, stage)
@@ -356,7 +358,7 @@ export class ProjectActions {
         hasDiff = true
       } else if (targetUpgrade) {
         this.checkUpgradeType(entity, targetUpgrade.name)
-        if (this.content.applyEntityUpgrade(entity, stage, targetUpgrade)) {
+        if (this.mutator.applyEntityUpgrade(entity, stage, targetUpgrade)) {
           hasDiff = true
         }
       }
@@ -381,8 +383,8 @@ export class ProjectActions {
     const [value, unstagedValue] = saveEntity(entitySource, items)
     if (value == nil) return false
 
-    const hasDiff = this.content.adjustEntityValue(entity, stage, value)
-    const hasUnstagedDiff = this.content.setEntityUnstagedValue(entity, stage, unstagedValue)
+    const hasDiff = this.mutator.adjustEntityValue(entity, stage, value)
+    const hasUnstagedDiff = this.mutator.setEntityUnstagedValue(entity, stage, unstagedValue)
     return hasDiff || hasUnstagedDiff
   }
 
@@ -433,7 +435,7 @@ export class ProjectActions {
   }
 
   private updateWiresFromWorld(entity: ProjectEntity, stage: StageNumber): WireUpdateResult {
-    const connectionsChanged = saveWireConnections(this.content, entity, stage, this.worldPresenter)
+    const connectionsChanged = saveWireConnections(this.mutator, entity, stage, this.worldPresenter)
     if (!connectionsChanged) return WireUpdateResult.NoChange
     return WireUpdateResult.Updated
   }
@@ -462,7 +464,11 @@ export class ProjectActions {
 
   onExcludeFromBlueprintsUsed(entity: LuaEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
     const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    return projectEntity && this.content.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
+    return projectEntity && this.mutator.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
+  }
+
+  cancelExcludeFromBlueprints(entity: ProjectEntity, stage: StageNumber): ExcludeRecord | nil {
+    return this.mutator.setEntityExcludedFromBlueprints(entity, stage, false)
   }
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
@@ -494,7 +500,7 @@ export class ProjectActions {
     this.transactions.transaction(() => {
       const targetStage = info.firstStage
       if (targetStage != entity.firstStage) {
-        const [result] = this.content.setEntityFirstStage(entity, targetStage)
+        const [result] = this.mutator.setEntityFirstStage(entity, targetStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
@@ -503,7 +509,7 @@ export class ProjectActions {
       const lastStage = info.lastStage
       const oldLastStage = entity.lastStage
       if (lastStage != oldLastStage) {
-        const [result] = this.content.setEntityLastStage(entity, lastStage)
+        const [result] = this.mutator.setEntityLastStage(entity, lastStage)
         if (result != StageMoveResult.Updated) {
           moveResult = result
           return
@@ -511,7 +517,7 @@ export class ProjectActions {
       }
 
       const stageDiffs = info.stageDiffs ? fromExportStageDiffs(info.stageDiffs) : nil
-      this.content.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
+      this.mutator.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
     })
     return moveResult
   }
@@ -519,19 +525,19 @@ export class ProjectActions {
   // === Props ===
 
   resetProp<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T): boolean {
-    return this.content.resetEntityProp(entity, stage, prop)
+    return this.mutator.resetEntityProp(entity, stage, prop)
   }
 
   movePropDown<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T): boolean {
-    return this.content.moveEntityPropDown(entity, stage, prop) != nil
+    return this.mutator.moveEntityPropDown(entity, stage, prop) != nil
   }
 
   resetAllProps(entity: ProjectEntity, stage: StageNumber): boolean {
-    return this.content.resetEntityValue(entity, stage)
+    return this.mutator.resetEntityValue(entity, stage)
   }
 
   moveAllPropsDown(entity: ProjectEntity, stage: StageNumber): boolean {
-    return this.content.moveEntityValueDown(entity, stage) != nil
+    return this.mutator.moveEntityValueDown(entity, stage) != nil
   }
 
   // === Vehicles ===
@@ -567,7 +573,7 @@ export class ProjectActions {
     if (train) {
       this.setTrainLocationHere(train, stage)
     } else {
-      this.content.changeEntityPosition(entity, luaEntity.position)
+      this.mutator.changeEntityPosition(entity, luaEntity.position)
     }
   }
 
@@ -578,9 +584,9 @@ export class ProjectActions {
       const projectEntity = this.content.findCompatibleWithLuaEntity(luaEntity, nil, stage)
       if (projectEntity) {
         this.transactions.transaction(() => {
-          this.content.changeEntityPosition(projectEntity, luaEntity.position)
+          this.mutator.changeEntityPosition(projectEntity, luaEntity.position)
           assume<ProjectEntity<TrainEntity>>(projectEntity)
-          this.content.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
+          this.mutator.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
         })
       } else {
         this.addNewEntity(luaEntity, stage)
@@ -677,7 +683,7 @@ export class ProjectActions {
   }
 
   resyncWithWorld(): void {
-    submitTask(new ResyncWithWorldTask(this, this.surfaces))
+    submitTask(new ResyncWithWorldTask(this.settings, this.surfaces))
   }
 
   /**
@@ -692,7 +698,7 @@ export class ProjectActions {
         }
       }
       for (const entity of this.content.allEntities()) {
-        saveWiresOfAllStages(this.content, entity, this.settings, this.worldPresenter)
+        saveWiresOfAllStages(this.mutator, entity, this.settings, this.worldPresenter)
       }
     })
   }
@@ -720,7 +726,7 @@ export class ProjectActions {
 
   userMoveEntityToStage(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    const [result, record] = this.content.setEntityFirstStage(entity, stage)
+    const [result, record] = this.mutator.setEntityFirstStage(entity, stage)
     if (result == StageMoveResult.Updated) {
       this.notifyMovedFromStage(entity, oldStage, byPlayer)
     } else if (result == StageMoveResult.NoChange) {
@@ -736,7 +742,7 @@ export class ProjectActions {
     newLastStage: StageNumber | nil,
     byPlayer: PlayerIndex,
   ): LastStageRecord | nil {
-    const [result, record] = this.content.setEntityLastStage(entity, newLastStage)
+    const [result, record] = this.mutator.setEntityLastStage(entity, newLastStage)
     notifyIfMoveError(result, entity, byPlayer)
     return record
   }
@@ -747,7 +753,7 @@ export class ProjectActions {
     byPlayer: PlayerIndex,
   ): FirstStageRecord | nil {
     const oldStage = entity.firstStage
-    const [result, record] = this.content.setEntityFirstStage(entity, stage)
+    const [result, record] = this.mutator.setEntityFirstStage(entity, stage)
     notifyIfMoveError(result, entity, byPlayer)
     if (record && oldStage < stage) createIndicator(entity, byPlayer, ">>", Colors.Blueish)
     return record
@@ -759,7 +765,7 @@ export class ProjectActions {
     toStage: StageNumber,
     byPlayer: PlayerIndex,
   ): FirstStageRecord | nil {
-    const [result, record] = this.content.setEntityFirstStage(entity, toStage)
+    const [result, record] = this.mutator.setEntityFirstStage(entity, toStage)
     notifyIfMoveError(result, entity, byPlayer)
     if (record && toStage < fromStage) createIndicator(entity, byPlayer, "<<", Colors.Orange)
     return record
@@ -778,9 +784,8 @@ export class ProjectActions {
 
   /** Undoes what it can. */
   onGestureUndone(records: readonly UndoRecord[]): void {
-    if (!this.valid) return
     this.transactions.transaction(() => {
-      for (const i of $range(records.length, 1, -1)) this.content.undo(records[i - 1])
+      for (const i of $range(records.length, 1, -1)) this.mutator.undo(records[i - 1])
     })
   }
 }

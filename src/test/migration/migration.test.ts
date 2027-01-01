@@ -15,7 +15,6 @@ import { getPlayer } from "../../lib/test/misc"
 import { HighlightTypes } from "../../project/EntityHighlights"
 import { getAllProjects, Project } from "../../project/Project"
 import { getStageAtSurface } from "../../project/project-refs"
-import { ProjectTransactions } from "../../project/ProjectTransactions"
 import { AllProjectsName } from "../../ui/AllProjectsDec"
 import { ModButtonName } from "../../ui/mod-button"
 import { applyDiffViaWorld, assertEntityCorrect } from "../integration/integration-test-util"
@@ -55,7 +54,7 @@ function getAssembler(project: Project): ProjectEntity<AssemblingMachineBlueprin
 }
 
 function assertNoOrphanedWorldObjects(project: Project): void {
-  const { entityStorage } = project.worldPresentation
+  const { entityStorage } = project.getWorldPresentation()
   const { data } = entityStorage as unknown as { data: ReadonlyLuaMap<ProjectEntity, unknown> }
   for (const [entity] of data) expect(project.content.hasEntity(entity)).toBe(true)
 }
@@ -69,7 +68,7 @@ function assertProjectCorrect(project: Project): void {
   _assertCorrect(project.content)
   assertNoOrphanedWorldObjects(project)
   for (const entity of project.content.allEntities()) {
-    assertEntityCorrect(project, entity, false, project.worldPresentation)
+    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
   }
 }
 
@@ -107,20 +106,12 @@ describe("migrated save", () => {
     expect(appendsNumbers).toEqual([true, false, true])
   })
 
-  test("content changes go through ProjectTransactions, which replaced batches", () => {
+  test("project services are not stored", () => {
     for (const project of getAllProjects()) {
-      expect((project.content as { batchDepth?: number }).batchDepth).toBeNil()
-
-      const { transactions } = project.actions
-      expect(transactions instanceof ProjectTransactions).toBe(true)
-      expect((project.content as unknown as { observer: unknown }).observer).toBe(transactions)
-      expect((transactions as unknown as { world: unknown }).world).toBe(project.worldPresentation)
-    }
-  })
-
-  test("project actions no longer have a project id", () => {
-    for (const { actions } of getAllProjects()) {
-      expect((actions as { projectId?: unknown }).projectId).toBeNil()
+      const { actions, worldPresentation } = project as unknown as Record<string, unknown>
+      const { observer, batchDepth } = project.content as unknown as Record<string, unknown>
+      const stageActions = project.getAllStages().map((stage) => (stage as { actions?: unknown }).actions)
+      expect([actions, worldPresentation, observer, batchDepth, ...stageActions]).toEqual([])
     }
   })
 
@@ -147,7 +138,7 @@ describe("migrated save", () => {
   })
 
   testPart("stagedData", "redundant and out of range staged data is removed", (project) => {
-    const wp = project.worldPresentation
+    const wp = project.getWorldPresentation()
     const stages = [1, 2, 3, 4, 5, 6]
     const stagesWithHighlight = (entity: ProjectEntity, type: keyof HighlightTypes) =>
       stages.filter((stage) => wp.entityStorage.get(entity, type, stage) != nil)
@@ -191,7 +182,7 @@ describe("migrated save", () => {
   })
 
   testPart("missingHighlights", "highlights are drawn again", (project) => {
-    const { entityStorage } = project.worldPresentation
+    const { entityStorage } = project.getWorldPresentation()
     expect(entityStorage.get(getAssembler(project), "configChangedHighlight", 2)).toBeAny()
   })
 
@@ -280,10 +271,10 @@ describe("migrated save", () => {
     surface.create_entity({ name: "inserter", position: Pos(0.5, 0.5), force: "player", raise_built: true })
 
     const inserter = findEntity<ProjectEntity<InserterBlueprintEntity>>(project, "inserter", Pos(0.5, 0.5))
-    applyDiffViaWorld(project.worldPresentation, inserter, 2, (entity) => {
+    applyDiffViaWorld(project.getWorldPresentation(), inserter, 2, (entity) => {
       entity.inserter_stack_size_override = 2
     })
-    expect(project.worldPresentation.getWorldEntity(inserter, 3)!.inserter_stack_size_override).toBe(2)
+    expect(project.getWorldPresentation().getWorldEntity(inserter, 3)!.inserter_stack_size_override).toBe(2)
     assertProjectCorrect(project)
   })
 

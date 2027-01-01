@@ -4,19 +4,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { LuaSurface, SurfaceIndex } from "factorio:runtime"
 import { BlueprintSettingsTable } from "../blueprints/blueprint-settings"
-import { MutableProjectContent, newProjectContent } from "../entity/ProjectContent"
+import { newProjectContent, ProjectContent } from "../entity/ProjectContent"
 import { StageNumber } from "../entity/ProjectEntity"
 import { Events, isEmpty, Mutable, RegisterClass } from "../lib"
 import { BBox } from "../lib/geometry"
 
-import { ProjectActions } from "./actions"
+import type { ProjectActions } from "./actions"
+import { EntityStorage } from "./EntityStorage"
 import { getStageAtSurface } from "./project-refs"
+import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
-import { ProjectTransactions } from "./ProjectTransactions"
 import { getDefaultSurfaceSettings, SurfaceSettings } from "./surfaces"
-import { WorldPresentation } from "./WorldPresentation"
+import type { WorldEntityTypes, WorldPresentation } from "./WorldPresentation"
 
 export type ProjectId = number & {
   _projectIdBrand: never
@@ -30,12 +31,13 @@ export interface Project {
 
   readonly settings: ProjectSettings
   readonly surfaces: ProjectSurfaces
-  readonly content: MutableProjectContent
+  readonly content: ProjectContent
+  readonly entityStorage: EntityStorage<WorldEntityTypes>
 
   readonly valid: boolean
 
-  actions: ProjectActions
-  worldPresentation: WorldPresentation
+  getActions(): ProjectActions
+  getWorldPresentation(): WorldPresentation
 
   getStage(stageNumber: StageNumber): Stage | nil
   getAllStages(): readonly Stage[]
@@ -61,7 +63,7 @@ export interface Stage {
 
   getID(): StageId
 
-  readonly actions: ProjectActions
+  getActions(): ProjectActions
 
   getSettings(): StageSettingsData
   getBlueprintSettingsView(): BlueprintSettingsTable
@@ -92,28 +94,22 @@ class ProjectImpl implements Project {
   readonly settings: ProjectSettings
   readonly surfaces: ProjectSurfaces
 
-  content: MutableProjectContent
+  content: ProjectContent
+  readonly entityStorage = new EntityStorage<WorldEntityTypes>()
 
   valid = true
   private readonly stages: Record<number, StageImpl> = {}
-
-  worldPresentation: WorldPresentation
-  actions: ProjectActions
 
   constructor(
     readonly id: ProjectId,
     name: string,
     initialNumStages: number,
     surfaceSettings: SurfaceSettings | nil = getDefaultSurfaceSettings(),
-    content: MutableProjectContent = newProjectContent(),
+    content: ProjectContent = newProjectContent(),
   ) {
     this.content = content
     this.settings = new ProjectSettings(name, surfaceSettings)
     this.surfaces = new ProjectSurfaces(this.settings)
-    this.worldPresentation = new WorldPresentation(this.settings, this.surfaces, this.content)
-    const transactions = new ProjectTransactions(this.worldPresentation)
-    this.content.setObserver(transactions)
-    this.actions = new ProjectActions(this.content, transactions, this.worldPresentation, this.settings, this.surfaces)
     for (const i of $range(1, initialNumStages)) {
       this.settings.insertStageSettings(i, `Stage ${i}`)
       const [surface] = this.surfaces.createSurface(i, this.content.computeBoundingBox())
@@ -127,7 +123,7 @@ class ProjectImpl implements Project {
     name: string,
     initialNumStages: number,
     surfaceSettings: SurfaceSettings | nil = getDefaultSurfaceSettings(),
-    content?: MutableProjectContent,
+    content?: ProjectContent,
   ): ProjectImpl {
     const project = new ProjectImpl(
       storage.nextProjectId++ as ProjectId,
@@ -142,6 +138,14 @@ class ProjectImpl implements Project {
       initSpacePlatform(project)
     }
     return project
+  }
+
+  getActions(): ProjectActions {
+    return getProjectServices(this).actions
+  }
+
+  getWorldPresentation(): WorldPresentation {
+    return getProjectServices(this).worldPresentation
   }
 
   registerEvents(): void {
@@ -166,8 +170,8 @@ class ProjectImpl implements Project {
     const newLastStage = this.settings.stageCount() + 1
     assert(stageNumber >= 1 && stageNumber <= newLastStage, "Invalid new stage number")
 
-    this.content.insertStage(stageNumber)
-    this.worldPresentation.onStageInserted(stageNumber)
+    getProjectServices(this).mutator.insertStage(stageNumber)
+    this.getWorldPresentation().onStageInserted(stageNumber)
 
     const name = this.settings.getNewStageName(stageNumber)
     this.settings.insertStageSettings(stageNumber, name)
@@ -185,9 +189,9 @@ class ProjectImpl implements Project {
     this.settings.blueprintBookTemplate.onStageInserted(stageNumber, this)
 
     if (hub) {
-      this.actions.rebuildEntity(hub, stageNumber)
+      this.getActions().rebuildEntity(hub, stageNumber)
     }
-    this.worldPresentation.rebuildStage(stageNumber)
+    this.getWorldPresentation().rebuildStage(stageNumber)
     stageAdded.raise(this, newStage)
     return newStage
   }
@@ -213,14 +217,15 @@ class ProjectImpl implements Project {
 
     this.rebuildSurfaceMap()
 
-    this.worldPresentation.onStageDeleted(index)
+    this.getWorldPresentation().onStageDeleted(index)
+    const { mutator } = getProjectServices(this)
     if (isMerge) {
-      this.content.mergeStage(index)
+      mutator.mergeStage(index)
     } else {
-      this.content.discardStage(index)
+      mutator.discardStage(index)
     }
     const adjacentStage = index == 1 ? 1 : index - 1
-    this.worldPresentation.rebuildStage(adjacentStage)
+    this.getWorldPresentation().rebuildStage(adjacentStage)
 
     stageDeleted.raise(this, stage)
   }
@@ -237,7 +242,6 @@ class ProjectImpl implements Project {
     if (!this.valid) return
     this.settings.blueprintBookTemplate.destroy()
     this.valid = false
-    this.actions.valid = false
     for (const [, stage] of pairs(this.stages)) {
       this.unregisterStageFromSurfaceMap(stage)
       ;(stage as Mutable<Stage>).valid = false
@@ -277,7 +281,7 @@ function initSpacePlatform(project: ProjectImpl): void {
   for (const stage of project.getAllStages()) {
     const surface = stage.getSurface()
     for (const hub of surface.find_entities_filtered({ type: "space-platform-hub" })) {
-      project.actions.rebuildEntity(hub, stage.stageNumber)
+      project.getActions().rebuildEntity(hub, stage.stageNumber)
     }
   }
 
@@ -285,7 +289,7 @@ function initSpacePlatform(project: ProjectImpl): void {
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
   for (const tile of tiles) {
-    project.actions.onTileBuilt(tile.position, tile.name, 1)
+    project.getActions().onTileBuilt(tile.position, tile.name, 1)
   }
 }
 
@@ -293,7 +297,7 @@ export function createProject(
   name: string,
   initialNumStages: number,
   surfaceSettings: SurfaceSettings | nil = getDefaultSurfaceSettings(),
-  content?: MutableProjectContent,
+  content?: ProjectContent,
 ): Project {
   return ProjectImpl.create(name, initialNumStages, surfaceSettings, content)
 }
@@ -311,15 +315,15 @@ export function _deleteAllProjects(): void {
 class StageImpl implements Stage {
   readonly valid = true
 
-  actions: ProjectActions
-
   id?: StageId
 
   constructor(
     public project: ProjectImpl,
     public stageNumber: StageNumber,
-  ) {
-    this.actions = project.actions
+  ) {}
+
+  getActions(): ProjectActions {
+    return this.project.getActions()
   }
 
   getSurface(): LuaSurface {

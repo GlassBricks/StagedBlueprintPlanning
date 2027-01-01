@@ -768,7 +768,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
         defines.direction.south,
         1,
       )
-      project.content.addEntity(projectEntity)
+      project.getActions().mutator.addEntity(projectEntity)
 
       expect(checkUndergroundPairFlippable(entity)).toEqual([projectEntity, false])
     })
@@ -790,7 +790,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
         defines.direction.south,
         1,
       )
-      project.content.addEntity(projectEntity)
+      project.getActions().mutator.addEntity(projectEntity)
 
       expect(checkUndergroundPairFlippable(entity)).toEqual([projectEntity, true])
     })
@@ -823,7 +823,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
       rightUnderground.direction,
       1,
     )
-    project.content.addEntity(rightEntity)
+    project.getActions().mutator.addEntity(rightEntity)
 
     expect(checkUndergroundPairFlippable(rightUnderground)).toMatchTable([expect.anything(), false])
 

@@ -1,5 +1,6 @@
 import { LuaEntity } from "factorio:runtime"
-import { MutableProjectContent } from "../../entity/ProjectContent"
+import { ContentMutator } from "../../entity/ContentMutator"
+import { ProjectContent } from "../../entity/ProjectContent"
 import {
   InternalProjectEntity,
   InternalUndergroundBeltProjectEntity,
@@ -12,7 +13,8 @@ import { ProjectTransactions } from "../ProjectTransactions"
 import { EntityUpdateResult } from "./ProjectActions"
 
 interface UndergroundBeltContext {
-  readonly content: MutableProjectContent
+  readonly content: ProjectContent
+  readonly mutator: ContentMutator
   readonly transactions: ProjectTransactions
 }
 
@@ -41,8 +43,8 @@ function handleUndergroundFlippedBack(
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
   ctx.transactions.transaction(() => {
-    ctx.content.setEntityDirection(pair, worldEntity.direction)
-    ctx.content.setTypeProperty(pair, oppositeType)
+    ctx.mutator.setEntityDirection(pair, worldEntity.direction)
+    ctx.mutator.setTypeProperty(pair, oppositeType)
   })
   return EntityUpdateResult.Updated
 }
@@ -78,11 +80,11 @@ export function handleUndergroundBeltUpdate(
     const oldType = thisUg.firstValue.type
     const newType = oldType == "input" ? "output" : "input"
     ctx.transactions.transaction(() => {
-      ctx.content.setEntityDirection(thisUg, targetDirection)
-      ctx.content.setTypeProperty(thisUg, newType)
+      ctx.mutator.setEntityDirection(thisUg, targetDirection)
+      ctx.mutator.setTypeProperty(thisUg, newType)
       if (pair) {
-        ctx.content.setEntityDirection(pair, targetDirection)
-        ctx.content.setTypeProperty(pair, oldType)
+        ctx.mutator.setEntityDirection(pair, targetDirection)
+        ctx.mutator.setTypeProperty(pair, oldType)
       }
     })
   }
@@ -98,10 +100,10 @@ export function handleUndergroundBeltUpdate(
   }
 
   ctx.transactions.transaction(() => {
-    ctx.content.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
+    ctx.mutator.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
     if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
       const pairStage = isSelfOrPairFirstStage ? pair.firstStage : math.max(stage, pair.firstStage)
-      ctx.content.applyEntityUpgrade(pair, pairStage, targetUpgrade)
+      ctx.mutator.applyEntityUpgrade(pair, pairStage, targetUpgrade)
     }
   })
   return EntityUpdateResult.Updated
@@ -109,7 +111,7 @@ export function handleUndergroundBeltUpdate(
 
 /** Whether upgrading `entity` to `upgradeName` would connect it to another belt than `pair`, or break up another pair. */
 function wouldChangePair(
-  content: MutableProjectContent,
+  content: ProjectContent,
   entity: UndergroundBeltProjectEntity,
   pair: UndergroundBeltProjectEntity | nil,
   stage: StageNumber,
@@ -122,7 +124,7 @@ function wouldChangePair(
 
 /** Returns whether the entity was flipped to match its pair. */
 export function fixNewUndergroundBelt(
-  content: MutableProjectContent,
+  content: ProjectContent,
   projectEntity: InternalProjectEntity,
   entity: LuaEntity,
   stage: StageNumber,

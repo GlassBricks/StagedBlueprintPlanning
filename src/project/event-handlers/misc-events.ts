@@ -18,7 +18,7 @@ Events.on_chunk_generated((e) => {
   })
   const { stageNumber, project } = stage
 
-  const { actions } = stage
+  const actions = stage.getActions()
   for (const entity of entities) {
     if (entity.valid) actions.onChunkGeneratedForEntity(entity, stageNumber)
   }
@@ -117,7 +117,7 @@ export function getCurrentlyOpenedModdedGui(player: LuaPlayer): ProjectEntity | 
 Events.on_surface_cleared((e) => {
   const stage = getStageAtSurface(e.surface_index)
   if (!stage) return
-  stage.actions.onSurfaceCleared(stage.stageNumber)
+  stage.getActions().onSurfaceCleared(stage.stageNumber)
 })
 
 Events.on_train_changed_state((e) => {

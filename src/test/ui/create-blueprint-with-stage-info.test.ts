@@ -30,7 +30,7 @@ function addEntity<E extends Entity = Entity>(stage: StageNumber, args: SurfaceC
   const entity = project.surfaces.getSurface(stage)!.create_entity(args)!
   assert(entity)
 
-  return assert(project.actions.addNewEntity(entity, stage, nil)) as ProjectEntity<E>
+  return assert(project.getActions().addNewEntity(entity, stage, nil)) as ProjectEntity<E>
 }
 
 test("create blueprint of simple entity", () => {

@@ -4,13 +4,15 @@
 
 import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
-import { MutableProjectContent, newProjectContent, StageMoveResult } from "../../entity/ProjectContent"
+import { ContentMutator, StageMoveResult } from "../../entity/ContentMutator"
+import { newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
 import { PendingUpdate, ProjectTransactions, StageMark } from "../../project/ProjectTransactions"
 
 type Flush = [entity: ProjectEntity, update: PendingUpdate][]
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 let transactions: ProjectTransactions
 let flushes: Flush[]
 let discards: unknown[][]
@@ -33,18 +35,18 @@ before_each(() => {
     },
     onStageDiscarded: (...args) => discards.push(args),
   })
-  content.setObserver(transactions)
+  mutator = new ContentMutator(content, transactions)
 })
 
 function addEntity(x: number = 0): ProjectEntity {
   const entity = newProjectEntity({ name: "inserter" }, { x, y: 0 }, 0, 1)
-  content.addEntity(entity)
+  mutator.addEntity(entity)
   flushes = []
   return entity
 }
 
 function setStackSize(entity: ProjectEntity, stage: number, value: number): void {
-  content.adjustEntityValue(entity, stage, { name: "inserter", override_stack_size: value } as never)
+  mutator.adjustEntityValue(entity, stage, { name: "inserter", override_stack_size: value } as never)
 }
 
 function marksOf(...marks: [stage: StageNumber, mark: StageMark][]): LuaMap<StageNumber, StageMark> {
@@ -55,7 +57,7 @@ function marksOf(...marks: [stage: StageNumber, mark: StageMark][]): LuaMap<Stag
 
 function connect(fromEntity: ProjectEntity, toEntity: ProjectEntity): void {
   const id = defines.wire_connector_id.circuit_red
-  content.addWireConnection({ fromEntity, toEntity, fromId: id, toId: id })
+  mutator.addWireConnection({ fromEntity, toEntity, fromId: id, toId: id })
 }
 
 describe("outside a transaction", () => {
@@ -63,7 +65,7 @@ describe("outside a transaction", () => {
     const entity = addEntity()
     setStackSize(entity, 3, 3)
     expect(flushes).toEqual([[[entity, { minChangedStage: 3 }]]])
-    content.setEntityLastStage(entity, 4)
+    mutator.setEntityLastStage(entity, 4)
     expect(flushes).toHaveLength(2)
     expect(flushes[1]).toEqual([[entity, { lastStageChanged: true }]])
   })
@@ -73,7 +75,7 @@ describe("gathering", () => {
   test("an added entity", () => {
     const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
     transactions.transaction(() => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       expect(flushes).toEqual([])
     })
     expect(flushes).toEqual([[[entity, { added: true }]]])
@@ -82,7 +84,7 @@ describe("gathering", () => {
   test("an added entity that adopts wires", () => {
     const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
     transactions.transaction(() => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       transactions.adoptWires(entity)
       expect(flushes).toEqual([])
     })
@@ -92,7 +94,7 @@ describe("gathering", () => {
   test("a deleted entity", () => {
     const entity = addEntity()
     const deletion = transactions.transaction(() => {
-      const record = content.deleteEntity(entity)
+      const record = mutator.deleteEntity(entity)
       expect(flushes).toEqual([])
       return record
     })
@@ -116,22 +118,22 @@ describe("gathering", () => {
       0,
       1,
     )
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     flushes = []
     transactions.transaction(() => {
-      content.setEntityDirection(entity, defines.direction.west)
-      content.setTypeProperty(entity, "output")
+      mutator.setEntityDirection(entity, defines.direction.west)
+      mutator.setTypeProperty(entity, "output")
     })
     expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
   })
 
   test("several last stage changes: keeps the oldest last stage", () => {
     const entity = addEntity()
-    content.setEntityLastStage(entity, 5)
+    mutator.setEntityLastStage(entity, 5)
     flushes = []
     transactions.transaction(() => {
-      content.setEntityLastStage(entity, 3)
-      content.setEntityLastStage(entity, 7)
+      mutator.setEntityLastStage(entity, 3)
+      mutator.setEntityLastStage(entity, 7)
     })
     expect(flushes).toEqual([[[entity, { lastStageChanged: true, oldLastStage: 5 }]]])
   })
@@ -139,8 +141,8 @@ describe("gathering", () => {
   test("several last stage changes, starting from no last stage", () => {
     const entity = addEntity()
     transactions.transaction(() => {
-      content.setEntityLastStage(entity, 5)
-      content.setEntityLastStage(entity, 3)
+      mutator.setEntityLastStage(entity, 5)
+      mutator.setEntityLastStage(entity, 3)
     })
     expect(flushes).toEqual([[[entity, { lastStageChanged: true }]]])
   })
@@ -163,7 +165,7 @@ describe("gathering", () => {
     transactions.transaction(() => {
       setStackSize(entity2, 2, 2)
       setStackSize(entity1, 1, 1)
-      content.setEntityLastStage(entity2, 4)
+      mutator.setEntityLastStage(entity2, 4)
     })
     expect(flushes).toEqual([
       [
@@ -257,7 +259,7 @@ describe("transaction", () => {
   test("does not flush if nothing changed", () => {
     const entity = addEntity()
     transactions.transaction(() => {
-      expect(content.setEntityFirstStage(entity, 1)[0]).toBe(StageMoveResult.NoChange)
+      expect(mutator.setEntityFirstStage(entity, 1)[0]).toBe(StageMoveResult.NoChange)
     })
     expect(flushes).toEqual([])
   })
@@ -337,9 +339,9 @@ describe("discarding a stage", () => {
   test("is passed on, after the deletions", () => {
     const entity = addEntity()
     const deleted = newProjectEntity({ name: "inserter" }, { x: 1, y: 0 }, 0, 3)
-    content.addEntity(deleted)
+    mutator.addEntity(deleted)
     flushes = []
-    content.discardStage(3)
+    mutator.discardStage(3)
     expect(flushes).toMatchTable([[[deleted, { deletion: { kind: "delete", entity: deleted }, wiresChanged: true }]]])
     expect(discards).toEqual([[3, [deleted], [], []]])
     expect(content.hasEntity(entity)).toBe(true)
@@ -347,7 +349,7 @@ describe("discarding a stage", () => {
 
   test("raises an error inside a transaction, as gathered stage numbers would be wrong", () => {
     addEntity()
-    expect(() => transactions.transaction(() => content.discardStage(3))).toError("inside a transaction")
+    expect(() => transactions.transaction(() => mutator.discardStage(3))).toError("inside a transaction")
     expect(discards).toEqual([])
   })
 })

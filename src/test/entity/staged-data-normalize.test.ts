@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
 import { InternalProjectEntity, newProjectEntity, StageDiffsInternal, StageNumber } from "../../entity/ProjectEntity"
@@ -174,7 +175,8 @@ test("a vehicle only keeps staged data in its one stage", () => {
 
 test("addEntity normalizes the entity", () => {
   const content = newProjectContent()
+  const mutator = new ContentMutator(content, nil)
   const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 2 } })
-  content.addEntity(entity)
+  mutator.addEntity(entity)
   expect(entity.stageDiffs).toEqual({ 3: { a: 2 } })
 })

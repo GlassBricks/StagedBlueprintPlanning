@@ -38,7 +38,8 @@ export function withTileEventsDisabled<A extends any[], R>(f: (this: void, ...ar
 function onTileBuilt(e: OnPlayerBuiltTileEvent | OnRobotBuiltTileEvent | OnSpacePlatformBuiltTileEvent): void {
   const stage = getStageAtSurface(e.surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   const name = e.tile.name
   for (const posData of e.tiles) {
     actions.onTileBuilt(posData.position, name, stageNumber)
@@ -50,7 +51,8 @@ Events.script_raised_set_tiles((e) => {
   if (e.mod_name == script.mod_name) return
   const stage = getStageAtSurface(e.surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   for (const posData of e.tiles) {
     actions.onTileBuilt(posData.position, posData.name, stageNumber)
   }
@@ -63,7 +65,8 @@ export function handleTileMined(
 ): boolean {
   const stage = getStageAtSurface(surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return false
-  const { stageNumber, actions } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   for (const posData of tiles) {
     actions.onTileMined(posData.position, stageNumber)
   }

@@ -47,7 +47,7 @@ describe("space platform hub", () => {
       expect(hubEntity.firstStage).toBe(1)
       expect(hubEntity.lastStage).toBeNil()
 
-      const wq = project.worldPresentation
+      const wq = project.getWorldPresentation()
       for (const stage of $range(1, project.settings.stageCount())) {
         const worldEntity = wq.getWorldEntity(hubEntity, stage)
         expect(worldEntity).toBeAny()
@@ -73,7 +73,7 @@ describe("space platform hub", () => {
     expect(projectEntity.lastStage).toBe(nil)
 
     expect(newWorldEntity.name).toBe("space-platform-hub")
-    assertEntityCorrect(project, projectEntity, false, project.worldPresentation)
+    assertEntityCorrect(project, projectEntity, false, project.getWorldPresentation())
   })
 })
 
@@ -114,7 +114,7 @@ describe("space platform tiles", () => {
       }
     }
     for (const position of positionsToRemove) {
-      project.actions.deleteTile(position)
+      project.getActions().deleteTile(position)
     }
 
     const newStage = project.insertStage(project.settings.stageCount())

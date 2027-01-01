@@ -95,7 +95,7 @@ describe("undo-redo", () => {
     function buildWiredEntities(): [ProjectEntity, ProjectEntity] {
       const entity1 = ctx.buildEntity(3, { name: "medium-electric-pole" })
       const entity2 = ctx.buildEntity(3, { name: "medium-electric-pole", position: pos2 })
-      ctx.project.content.addWireConnection({
+      ctx.project.getActions().mutator.addWireConnection({
         fromEntity: entity1,
         toEntity: entity2,
         fromId: defines.wire_connector_id.circuit_red,
@@ -150,8 +150,10 @@ describe("undo-redo", () => {
       ctx.createEntity(5, { name: "stone-wall" })
       const entity = ctx.buildEntity(3, { name: "medium-electric-pole" })
       const pole = ctx.buildEntity(3, { name: "medium-electric-pole", position: pos2 })
-      ctx.project.content.applyEntityUpgrade(entity, 4, { name: "medium-electric-pole", quality: "legendary" })
-      ctx.project.content.addWireConnection({
+      ctx.project
+        .getActions()
+        .mutator.applyEntityUpgrade(entity, 4, { name: "medium-electric-pole", quality: "legendary" })
+      ctx.project.getActions().mutator.addWireConnection({
         fromEntity: entity,
         toEntity: pole,
         fromId: defines.wire_connector_id.circuit_red,
@@ -232,8 +234,8 @@ describe("undo-redo", () => {
       entity = ctx.buildEntity(2)
       setStackSize(3, 2)
       setStackSize(5, 3)
-      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
-      ctx.project.content.setEntityLastStage(entity, lastStage)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entity, 3, true)
+      ctx.project.getActions().mutator.setEntityLastStage(entity, lastStage)
     }
     function setStackSize(stage: StageNumber, value: number): void {
       applyDiffViaWorld(ctx.wp, entity, stage, (e) => {
@@ -358,7 +360,7 @@ describe("undo-redo", () => {
 
     test("restores the wires in the world", () => {
       const poles = [pos, pos2].map((position) => ctx.buildEntity(2, { name: "medium-electric-pole", position }))
-      ctx.project.content.addWireConnection({
+      ctx.project.getActions().mutator.addWireConnection({
         fromEntity: poles[0],
         toEntity: poles[1],
         fromId: defines.wire_connector_id.circuit_red,
@@ -448,8 +450,8 @@ describe("undo-redo", () => {
     test("a group is undone last to first", () => {
       buildStagedInserter()
       const oldData = getData()
-      const { content } = ctx.project
-      const records = [3, 5].map((stage) => content.setEntityFirstStage(entity, stage)[1]!)
+      const { mutator } = ctx.project.getActions()
+      const records = [3, 5].map((stage) => mutator.setEntityFirstStage(entity, stage)[1]!)
       pushModItem(ctx.project, ctx.player.index, records)
 
       pressUndo(ctx.player)
@@ -462,7 +464,7 @@ describe("undo-redo", () => {
       setSendTarget(4)
       const worldEntities = entities.map((e) => ctx.wp.getWorldEntity(e, 2)!)
       raiseToolEvent("on_player_selected_area", Prototypes.StageMoveTool, worldEntities)
-      ctx.project.content.deleteEntity(entities[1])
+      ctx.project.getActions().mutator.deleteEntity(entities[1])
 
       pressUndo(ctx.player)
       expect(entities.map((e) => e.firstStage)).toEqual([2, 4, 2])
@@ -481,7 +483,7 @@ describe("undo-redo", () => {
       const otherProject = createProject("other", 3)
       getProjectPlayerData(ctx.player.index, otherProject)!.moveTargetStage = 3
       const chest = otherProject.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos })!
-      const otherEntity = otherProject.actions.addNewEntity(chest, 1)!
+      const otherEntity = otherProject.getActions().addNewEntity(chest, 1)!
       useFilteredMoveTool([chest])
       expect(otherEntity.firstStage).toBe(3)
 
@@ -524,8 +526,8 @@ describe("undo-redo", () => {
 
     test("excluding with the tool", () => {
       const entities = [ctx.buildEntity(2), ctx.buildEntity(2, { position: pos2 })]
-      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 5, true)
-      ctx.project.content.setEntityExcludedFromBlueprints(entities[1], 3, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entities[0], 5, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entities[1], 3, true)
       exclude(entities, 3)
       assertExcludedIn(entities[0], [3, 5])
       assertExcludedIn(entities[1], [3])
@@ -537,8 +539,8 @@ describe("undo-redo", () => {
 
     test("cancelling with the tool", () => {
       const entities = [ctx.buildEntity(2), ctx.buildEntity(2, { position: pos2 })]
-      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 3, true)
-      ctx.project.content.setEntityExcludedFromBlueprints(entities[0], 5, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entities[0], 3, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entities[0], 5, true)
       cancelExclude(entities, 3)
       assertExcludedIn(entities[0], [5])
       assertExcludedIn(entities[1], [])
@@ -550,7 +552,7 @@ describe("undo-redo", () => {
 
     test("cancelling in the GUI", () => {
       const entity = ctx.buildEntity(2)
-      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entity, 3, true)
       clickCancel(entity, 3)
       assertExcludedIn(entity, [])
 
@@ -563,7 +565,7 @@ describe("undo-redo", () => {
       cancelExclude([entity], 3)
       assertNoUndoItem()
 
-      ctx.project.content.setEntityExcludedFromBlueprints(entity, 3, true)
+      ctx.project.getActions().mutator.setEntityExcludedFromBlueprints(entity, 3, true)
       exclude([entity], 3)
       assertNoUndoItem()
     })
@@ -589,12 +591,14 @@ describe("undo-redo", () => {
   // Each function after a reload runs in a new Lua state, where `ctx` is not set up.
   test("a stage move with the filtered tool survives reloads", () => {
     const entity = ctx.buildEntity(2)
-    ctx.project.content.setEntityProp<InserterBlueprintEntity, "override_stack_size">(
-      entity as ProjectEntity<InserterBlueprintEntity>,
-      3,
-      "override_stack_size",
-      nil,
-    )
+    ctx.project
+      .getActions()
+      .mutator.setEntityProp<InserterBlueprintEntity, "override_stack_size">(
+        entity as ProjectEntity<InserterBlueprintEntity>,
+        3,
+        "override_stack_size",
+        nil,
+      )
     getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = 4
     ctx.player.cursor_stack!.set_stack(Prototypes.FilteredStageMoveTool)
     markForDeconstruction(ctx.wp.getWorldEntity(entity, 2)!)
@@ -613,7 +617,7 @@ describe("undo-redo", () => {
       pressUndo(getPlayer())
       expect(entity.firstStage).toBe(2)
       expect((entity.getValueAtStage(3) as InserterBlueprintEntity).override_stack_size).toBeNil()
-      assertEntityCorrect(project, entity, false, project.worldPresentation)
+      assertEntityCorrect(project, entity, false, project.getWorldPresentation())
     })
 
   test("an undo item that waits for the end of the event survives a reload", () => {
@@ -626,7 +630,19 @@ describe("undo-redo", () => {
 
     pressUndo(getPlayer())
     expect(entity.firstStage).toBe(2)
-    assertEntityCorrect(project, entity, false, project.worldPresentation)
+    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
+  })
+
+  test("a change reaches the world after a reload, when the project services are made again", () => {
+    ctx.buildEntity(1)
+  }).after_reload_mods(() => {
+    const [project] = getAllProjects()
+    const entity = project.content.findCompatibleEntity("inserter", pos, nil, 1)!
+    project.getActions().mutator.setEntityDirection(entity, defines.direction.south)
+    for (const stage of project.getAllStages()) {
+      const worldEntity = stage.getSurface().find_entity("inserter", pos)
+      expect(worldEntity?.direction).toBe(defines.direction.south)
+    }
   })
 
   describe("group undo", () => {
@@ -683,7 +699,7 @@ describe("undo-redo", () => {
 
     test("restores the carriages of a train deleted together", () => {
       const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
-      const entities = carriages.map((carriage) => ctx.project.actions.addNewEntity(carriage, 3)!)
+      const entities = carriages.map((carriage) => ctx.project.getActions().addNewEntity(carriage, 3)!)
       const orientations = carriages.map((carriage) => carriage.orientation)
       forceDelete(carriages)
       for (const entity of entities) ctx.assertEntityNotPresent(entity)
@@ -736,7 +752,7 @@ describe("undo-redo", () => {
 
     test("rotated belt", () => {
       const entity = ctx.buildEntity(2, { name: "transport-belt" })
-      ctx.project.content.applyEntityUpgrade(entity, 4, { name: "fast-transport-belt" })
+      ctx.project.getActions().mutator.applyEntityUpgrade(entity, 4, { name: "fast-transport-belt" })
       ctx.buildByHand(2, "transport-belt", pos, south)
       assertEachStep(
         [entity],
@@ -751,7 +767,7 @@ describe("undo-redo", () => {
         ctx.buildEntity(2, { name: "underground-belt", type: "output", position: pos2 }),
       ]
       for (const entity of pair) {
-        ctx.project.content.applyEntityUpgrade(entity, 4, { name: "express-underground-belt" })
+        ctx.project.getActions().mutator.applyEntityUpgrade(entity, 4, { name: "express-underground-belt" })
       }
       const names = () => pair.map((entity) => entity.firstValue.name)
       ctx.buildByHand(2, "fast-underground-belt", pos, east)
@@ -842,7 +858,7 @@ describe("undo-redo", () => {
           items: { in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 0 }] },
         },
       ]
-      ctx.project.content.setEntityProp(entity, 1, "items", items)
+      ctx.project.getActions().mutator.setEntityProp(entity, 1, "items", items)
       changeGhostAndRevive(
         (ghost) => expect(ghost.insert_plan.length).toBe(1),
         (restored) => {

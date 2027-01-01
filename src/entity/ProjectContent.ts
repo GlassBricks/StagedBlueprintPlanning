@@ -3,27 +3,17 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BoundingBox, LuaEntity, MapPosition } from "factorio:runtime"
+import { BoundingBox, LuaEntity } from "factorio:runtime"
 import { direction_vectors, oppositedirection } from "util"
 import { Prototypes } from "../constants"
-import { deepCopy, isEmpty, PRecord, RegisterClass } from "../lib"
+import { isEmpty, PRecord, RegisterClass } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { WorldEntityLookup } from "../project/WorldPresentation"
 import { ProjectTile } from "../tiles/ProjectTile"
-import { Entity, EntityIdentification, UnstagedEntityProps } from "./Entity"
-import { LinkedMap2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
+import { EntityIdentification } from "./Entity"
+import { LinkedMap2D, Map2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
+import { EntityId, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "./ProjectEntity"
 import {
-  EntityId,
-  InserterProjectEntity,
-  NameAndQuality,
-  ProjectEntity,
-  StageDiffs,
-  StageNumber,
-  StagePropertiesData,
-  UndergroundBeltProjectEntity,
-} from "./ProjectEntity"
-import {
-  allowOverlapDifferentDirection,
   isMovableEntity,
   isPreviewEntity,
   movableTypes,
@@ -34,40 +24,7 @@ import {
 import { getRegisteredProjectEntity } from "./registration"
 import { normalizeStagedData } from "./staged-data-normalize"
 import { getUndergroundDirection } from "./underground-belt"
-import {
-  DeleteRecord,
-  ExcludeRecord,
-  FirstStageRecord,
-  foldStillApplies,
-  LastStageRecord,
-  SavedWire,
-  UndoRecord,
-} from "./undo-record"
-import { findWireConnection, getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
-
-export declare const enum StageMoveResult {
-  Updated = "updated",
-  NoChange = "no-change",
-  CannotMovePastLastStage = "cannot-move-past-last-stage",
-  CannotMoveBeforeFirstStage = "cannot-move-before-first-stage",
-  IntersectsAnotherEntity = "intersects-another-entity",
-  EntityIsPersistent = "entity-is-persistent",
-}
-
-export interface ContentObserver {
-  onEntityAdded(entity: ProjectEntity): void
-  onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void
-  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void
-  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void
-  onWiresChanged(entity: ProjectEntity): void
-
-  onStageDiscarded(
-    stageNumber: StageNumber,
-    deleted: ProjectEntity[],
-    updated: ProjectEntity[],
-    updatedTiles: MapPosition[],
-  ): void
-}
+import { findWireConnection, ProjectWireConnection } from "./wire-connection"
 
 export interface ProjectContent {
   hasEntity(entity: ProjectEntity): boolean
@@ -106,88 +63,33 @@ export interface ProjectContent {
    * Will return slightly larger than actual
    */
   computeBoundingBox(): BoundingBox | nil
+
+  /** Only for `ContentMutator`, and for `adoptWires`. */
+  _asMut(): InternalProjectContent
 }
 
-export interface MutableProjectContent extends ProjectContent {
-  setObserver(observer: ContentObserver | nil): void
+/** Raw writes, which check no rules and notify nobody. To change the content, use `ContentMutator`. */
+export interface InternalProjectContent extends ProjectContent {
+  readonly byId: ReadonlyLuaMap<EntityId, ProjectEntity>
+  readonly epoch: number
+  readonly tiles: Map2D<ProjectTile>
 
-  /** Normalizes the entity's staged data. The entity's id must not be in use. */
-  addEntity(entity: ProjectEntity): void
-  /** Nil if the entity is not in the content. */
-  deleteEntity(entity: ProjectEntity): DeleteRecord | nil
-  /** False if refused. May notify more than once about an entity. */
-  undo(record: UndoRecord): boolean
+  addToIndex(entity: ProjectEntity): void
+  removeFromIndex(entity: ProjectEntity): void
+  setPosition(entity: ProjectEntity, position: Position): void
+  renewEpoch(): void
 
-  setTile(position: Position, tile: ProjectTile): void
-  deleteTile(position: Position): boolean
-
-  changeEntityPosition(entity: ProjectEntity, position: Position): boolean
-  /** Modifies all entities. */
-  insertStage(stageNumber: StageNumber): void
-  mergeStage(stageNumber: StageNumber): void
-  discardStage(stageNumber: StageNumber): void
-
-  setEntityDirection(entity: ProjectEntity, direction: defines.direction): void
-
-  /** Only moves the entity, and gives a record, if the result is `Updated`. */
-  setEntityFirstStage(
-    entity: ProjectEntity,
-    stage: StageNumber,
-  ): LuaMultiReturn<[result: StageMoveResult, record?: FirstStageRecord]>
-  /** Only moves the last stage, and gives a record, if the result is `Updated`. */
-  setEntityLastStage(
-    entity: ProjectEntity,
-    stage: StageNumber | nil,
-  ): LuaMultiReturn<[result: StageMoveResult, record?: LastStageRecord]>
-
-  adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean
-  setEntityProp<T extends Entity, K extends keyof T>(
-    entity: ProjectEntity<T>,
-    stage: StageNumber,
-    prop: K,
-    value: T[K],
-  ): boolean
-  applyEntityUpgrade(entity: ProjectEntity, stage: StageNumber, upgrade: NameAndQuality): boolean
-  resetEntityValue(entity: ProjectEntity, stage: StageNumber): boolean
-  resetEntityProp<T extends Entity, K extends keyof T>(entity: ProjectEntity<T>, stage: StageNumber, prop: K): boolean
-  moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): StageNumber | nil
-  moveEntityPropDown<T extends Entity, K extends keyof T>(
-    entity: ProjectEntity<T>,
-    stage: StageNumber,
-    prop: K,
-  ): StageNumber | nil
-
-  /** Replaces all staged data except the first and last stage. Takes over the given tables. */
-  setStagedData(
-    entity: ProjectEntity,
-    firstValue: Entity,
-    stageDiffs: StageDiffs | nil,
-    stageProperties: StagePropertiesData | nil,
-  ): void
-
-  setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean
-  clearEntityUnstagedValues(entity: ProjectEntity): void
-
-  /** Nil if nothing changed, or if the entity is not in that stage. */
-  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil
-
-  addWireConnection(connection: ProjectWireConnection): void
-  removeWireConnection(connection: ProjectWireConnection): void
   /**
-   * Adds wires that Factorio made in the world, if both ends are in the content and it does not have them yet. Does not
-   * notify the observer: this is for use while it updates the world, and it must then update these wires too.
+   * Adds wires that Factorio made in the world, if both ends are in the content and it does not have them yet. This is
+   * for use while updating the world, which must then update these wires too.
    */
   adoptWires(wires: readonly ProjectWireConnection[]): void
-
-  setTypeProperty(entity: UndergroundBeltProjectEntity, type: "input" | "output"): void
-  setInserterPositions(entity: InserterProjectEntity, pickup: Position | nil, drop: Position | nil): void
 }
 
-let nameToType: PrototypeInfo["nameToType"]
 let nameToCategory: PrototypeInfo["nameToCategory"]
 let pasteCompatibleRotations: PrototypeInfo["rotationTypes"]
 OnPrototypeInfoLoaded.addListener((i) => {
-  ;({ nameToType, nameToCategory, rotationTypes: pasteCompatibleRotations } = i)
+  ;({ nameToCategory, rotationTypes: pasteCompatibleRotations } = i)
 })
 
 /** Random, as a deletion tag can come from another save, in a blueprint. */
@@ -196,20 +98,14 @@ export function newEpoch(): number {
 }
 
 @RegisterClass("EntityMap")
-class ProjectContentImpl implements MutableProjectContent {
+class ProjectContentImpl implements InternalProjectContent {
   readonly byPosition: LinkedMap2D<ProjectEntity> = newLinkedMap2d()
   byId = new LuaMap<EntityId, ProjectEntity>()
   /**
    * Changes whenever stages change, so that undo data from before is not applied.
    */
   epoch = newEpoch()
-  private observer: ContentObserver | nil
-
   tiles = newMap2d<ProjectTile>()
-
-  setObserver(observer: ContentObserver | nil): void {
-    this.observer = observer
-  }
 
   hasEntity(entity: ProjectEntity): boolean {
     return this.byId.get(entity.id) == entity
@@ -292,21 +188,6 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
 
-  private findCompatibleWithExistingEntity(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
-    const name = entity.firstValue.name
-    return this.findCompatibleWithLuaEntity(
-      {
-        name,
-        type: nameToType.get(name) ?? ("unknown" as never),
-        position: entity.position,
-        direction: entity.direction,
-        belt_to_ground_type: entity.isUndergroundBelt() ? entity.firstValue.type : nil,
-      },
-      nil,
-      stage,
-    )
-  }
-
   findCompatibleFromPreview(previewEntity: LuaEntity, stage: StageNumber): ProjectEntity | nil {
     const actualName = previewEntity.name.substring(Prototypes.PreviewEntityPrefix.length)
     const direction = isMovableEntity(actualName) ? 0 : previewEntity.direction
@@ -382,365 +263,31 @@ class ProjectContentImpl implements MutableProjectContent {
     return BBox.expand(BBox.coords(minX, minY, maxX, maxY), 20)
   }
 
-  addEntity(entity: ProjectEntity): void {
-    const { byId } = this
-    assert(!byId.has(entity.id), "The entity's id is in use")
-    normalizeStagedData(entity._asMut())
-    byId.set(entity.id, entity)
-    const { x, y } = entity.position
-    this.byPosition.add(x, y, entity)
-
-    this.observer?.onEntityAdded(entity)
+  _asMut(): InternalProjectContent {
+    return this
   }
 
-  deleteEntity(entity: ProjectEntity): DeleteRecord | nil {
-    if (!this.hasEntity(entity)) return nil
+  addToIndex(entity: ProjectEntity): void {
+    this.byId.set(entity.id, entity)
+    const { x, y } = entity.position
+    this.byPosition.add(x, y, entity)
+  }
+
+  removeFromIndex(entity: ProjectEntity): void {
     this.byId.delete(entity.id)
     const { x, y } = entity.position
     this.byPosition.delete(x, y, entity)
-
-    const record: DeleteRecord = { kind: "delete", epoch: this.epoch, entity, wires: getSavedWires(entity) }
-    entity._asMut().removeAllWireConnections()
-    this.observer?.onEntityDeleted(entity, record)
-    return record
   }
 
-  undo(record: UndoRecord): boolean {
-    if (record.epoch != this.epoch) return false
-    switch (record.kind) {
-      case "first-stage":
-        return this.undoFirstStageMove(record)
-      case "last-stage":
-        return this.undoLastStageMove(record)
-      case "delete":
-        return this.undoDelete(record)
-      case "exclude":
-        return this.undoExclude(record)
-    }
-  }
-
-  private undoFirstStageMove({ entity: id, oldStage, newStage, fold }: FirstStageRecord): boolean {
-    const entity = this.byId.get(id)
-    if (!entity || isRefusal(this.checkFirstStageMove(entity, oldStage))) return false
-
-    const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
-    this.setEntityFirstStage(entity, oldStage)
-    if (foldToRestore) {
-      entity._asMut().restoreFold(deepCopy(foldToRestore))
-      this.observer?.onEntityChanged(entity, oldStage)
-    }
-    return true
-  }
-
-  private undoLastStageMove({ entity: id, oldLastStage, newLastStage, dropped }: LastStageRecord): boolean {
-    const entity = this.byId.get(id)
-    if (!entity || isRefusal(this.checkLastStageMove(entity, oldLastStage))) return false
-
-    const droppedToRestore = entity.lastStage == newLastStage ? dropped : nil
-    this.setEntityLastStage(entity, oldLastStage)
-    if (droppedToRestore) {
-      entity._asMut().restoreDroppedData(deepCopy(droppedToRestore))
-      this.observer?.onEntityChanged(entity, newLastStage! + 1)
-    }
-    return true
-  }
-
-  private undoDelete({ entity, wires }: DeleteRecord): boolean {
-    // The id is in use if the entity was already restored, from another copy of the same deletion tag.
-    if (this.byId.has(entity.id) || this.isPositionTaken(entity)) return false
-
-    this.addEntity(entity)
-    for (const [fromId, otherEntityId, toId] of wires) {
-      const toEntity = this.byId.get(otherEntityId)
-      if (toEntity) this.addWireConnection({ fromEntity: entity, fromId, toEntity, toId })
-    }
-    return true
-  }
-
-  private undoExclude({ entity: id, stage, wasExcluded }: ExcludeRecord): boolean {
-    const entity = this.byId.get(id)
-    if (!entity || !entity.isInStage(stage)) return false
-    this.setEntityExcludedFromBlueprints(entity, stage, wasExcluded)
-    return true
-  }
-
-  private isPositionTaken(entity: ProjectEntity): boolean {
-    const { firstStage, lastStage } = entity
-    const existing = this.findFirstAtSamePosition(entity, firstStage)
-    return existing != nil && (lastStage == nil || existing.firstStage <= lastStage)
-  }
-
-  /**
-   * Of the entities that are at `stage` or later, finds the one that starts earliest. Can be the entity itself.
-   *
-   * Matches as when building: a different direction only fits in the same position for some entity types.
-   */
-  private findFirstAtSamePosition(entity: ProjectEntity, stage: StageNumber): ProjectEntity | nil {
-    const type = entity.getType()
-    const allowsDifferentDirection = type != nil && allowOverlapDifferentDirection.has(type)
-    return allowsDifferentDirection
-      ? this.findCompatibleWithExistingEntity(entity, stage)
-      : this.findCompatibleEntity(entity.firstValue.name, entity.position, nil, stage)
-  }
-
-  setTile(position: Position, tile: ProjectTile): void {
-    const { x, y } = position
-    this.tiles.set(x, y, tile)
-  }
-
-  deleteTile(position: Position): boolean {
-    const { x, y } = position
-    const tile = this.tiles[x]?.[y]
-    if (!tile) return false
-    this.tiles.delete(x, y)
-    return true
-  }
-
-  changeEntityPosition(entity: ProjectEntity, position: Position): boolean {
-    if (!this.hasEntity(entity)) return false
+  setPosition(entity: ProjectEntity, position: Position): void {
     const { x, y } = entity.position
-    const { x: newX, y: newY } = position
-    if (x == newX && y == newY) return false
-    const { byPosition } = this
-    byPosition.delete(x, y, entity)
+    this.byPosition.delete(x, y, entity)
     entity._asMut().position = position
-    byPosition.add(newX, newY, entity)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-    return true
+    this.byPosition.add(position.x, position.y, entity)
   }
 
-  insertStage(stageNumber: StageNumber): void {
+  renewEpoch(): void {
     this.epoch = newEpoch()
-    for (const [, entity] of this.byId) {
-      entity._asMut().insertStage(stageNumber)
-    }
-    for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
-      for (const [, tile] of pairs(r)) {
-        tile.insertStage(stageNumber)
-      }
-    }
-  }
-  mergeStage(stageNumber: StageNumber): void {
-    this.epoch = newEpoch()
-    for (const [, entity] of this.byId) {
-      entity._asMut().mergeStage(stageNumber)
-    }
-    for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
-      for (const [, tile] of pairs(r)) {
-        tile.mergeStage(stageNumber)
-      }
-    }
-  }
-
-  discardStage(stageNumber: StageNumber): void {
-    this.epoch = newEpoch()
-    const deleted: ProjectEntity[] = []
-    const updated: ProjectEntity[] = []
-    const updatedTiles: MapPosition[] = []
-    for (const [, entity] of this.byId) {
-      if (entity.firstStage == stageNumber && !entity.isPersistent()) {
-        deleted.push(entity)
-      } else {
-        if (entity._asMut().discardStage(stageNumber)) {
-          updated.push(entity)
-        }
-      }
-    }
-    // Afterwards, as this updates the world, which needs the new stage numbers of the other entities.
-    for (const entity of deleted) this.deleteEntity(entity)
-
-    const tilesToRemove: Array<{ x: number; y: number }> = []
-    for (const [x, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.tiles)) {
-      for (const [y, tile] of pairs(r)) {
-        const hasChanges = tile.discardStage(stageNumber)
-        if (hasChanges) {
-          const position = { x, y }
-          if (tile.isEmpty()) {
-            tilesToRemove.push(position)
-          }
-          updatedTiles.push(position)
-        }
-      }
-    }
-    for (const pos of tilesToRemove) {
-      this.deleteTile(pos)
-    }
-    this.observer?.onStageDiscarded(stageNumber, deleted, updated, updatedTiles)
-  }
-
-  setEntityDirection(entity: ProjectEntity, direction: defines.direction): void {
-    entity._asMut().direction = direction
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
-  setEntityFirstStage(
-    entity: ProjectEntity,
-    stage: StageNumber,
-  ): LuaMultiReturn<[result: StageMoveResult, record?: FirstStageRecord]> {
-    const result = this.checkFirstStageMove(entity, stage)
-    if (result != StageMoveResult.Updated) return $multi(result)
-
-    const oldFirstStage = entity.firstStage
-    const oldLastStage = entity.lastStage
-    const fold = entity._asMut().setFirstStage(stage)
-    this.observer?.onEntityChanged(entity, math.min(stage, oldFirstStage))
-    if (entity.lastStage != oldLastStage) {
-      this.observer?.onEntityLastStageChanged(entity, oldLastStage)
-    }
-    return $multi(result, {
-      kind: "first-stage",
-      epoch: this.epoch,
-      entity: entity.id,
-      oldStage: oldFirstStage,
-      newStage: stage,
-      fold,
-    })
-  }
-
-  setEntityLastStage(
-    entity: ProjectEntity,
-    stage: StageNumber | nil,
-  ): LuaMultiReturn<[result: StageMoveResult, record?: LastStageRecord]> {
-    const result = this.checkLastStageMove(entity, stage)
-    if (result != StageMoveResult.Updated) return $multi(result)
-
-    const oldLastStage = entity.lastStage
-    const dropped = entity._asMut().setLastStage(stage)
-    this.observer?.onEntityLastStageChanged(entity, oldLastStage)
-    return $multi(result, {
-      kind: "last-stage",
-      epoch: this.epoch,
-      entity: entity.id,
-      oldLastStage,
-      newLastStage: stage,
-      dropped,
-    })
-  }
-
-  private checkFirstStageMove(entity: ProjectEntity, stage: StageNumber): StageMoveResult {
-    if (entity.isPersistent() && stage != 1) return StageMoveResult.EntityIsPersistent
-    if (entity.firstStage == stage) return StageMoveResult.NoChange
-    if (entity.isMovable()) return StageMoveResult.Updated
-    if (entity.lastStage && stage > entity.lastStage) return StageMoveResult.CannotMovePastLastStage
-    if (this.hasEntityBelow(entity, stage)) return StageMoveResult.IntersectsAnotherEntity
-    return StageMoveResult.Updated
-  }
-
-  private checkLastStageMove(entity: ProjectEntity, stage: StageNumber | nil): StageMoveResult {
-    if (entity.isPersistent()) return StageMoveResult.EntityIsPersistent
-    if (entity.isMovable() || entity.lastStage == stage) return StageMoveResult.NoChange
-    if (stage != nil && stage < entity.firstStage) return StageMoveResult.CannotMoveBeforeFirstStage
-    if (this.hasEntityAbove(entity, stage)) return StageMoveResult.IntersectsAnotherEntity
-    return StageMoveResult.Updated
-  }
-
-  /** Whether another entity is in the stages from `newFirstStage` up to this entity. */
-  private hasEntityBelow(entity: ProjectEntity, newFirstStage: StageNumber): boolean {
-    if (newFirstStage >= entity.firstStage) return false
-    const found = this.findFirstAtSamePosition(entity, newFirstStage)
-    return found != nil && found != entity
-  }
-
-  /** Whether another entity is in the stages from this entity up to `newLastStage`. */
-  private hasEntityAbove(entity: ProjectEntity, newLastStage: StageNumber | nil): boolean {
-    const { lastStage } = entity
-    if (lastStage == nil || (newLastStage != nil && newLastStage < lastStage)) return false
-    const found = this.findFirstAtSamePosition(entity, lastStage + 1)
-    return found != nil && (newLastStage == nil || found.firstStage <= newLastStage)
-  }
-
-  adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean {
-    const changed = entity._asMut().adjustValueAtStage(stage, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  setEntityProp<T extends Entity, K extends keyof T>(
-    entity: ProjectEntity<T>,
-    stage: StageNumber,
-    prop: K,
-    value: T[K],
-  ): boolean {
-    const changed = entity._asMut().setPropAtStage(stage, prop, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  applyEntityUpgrade(entity: ProjectEntity, stage: StageNumber, upgrade: NameAndQuality): boolean {
-    const changed = entity._asMut().applyUpgradeAtStage(stage, upgrade)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  resetEntityValue(entity: ProjectEntity, stage: StageNumber): boolean {
-    const changed = entity._asMut().resetValue(stage)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  resetEntityProp<T extends Entity, K extends keyof T>(entity: ProjectEntity<T>, stage: StageNumber, prop: K): boolean {
-    const changed = entity._asMut().resetProp(stage, prop)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): StageNumber | nil {
-    const result = entity._asMut().moveValueDown(stage)
-    if (result != nil) this.observer?.onEntityChanged(entity, result)
-    return result
-  }
-
-  moveEntityPropDown<T extends Entity, K extends keyof T>(
-    entity: ProjectEntity<T>,
-    stage: StageNumber,
-    prop: K,
-  ): StageNumber | nil {
-    const result = entity._asMut().movePropDown(stage, prop)
-    if (result != nil) this.observer?.onEntityChanged(entity, result)
-    return result
-  }
-
-  setStagedData(
-    entity: ProjectEntity,
-    firstValue: Entity,
-    stageDiffs: StageDiffs | nil,
-    stageProperties: StagePropertiesData | nil,
-  ): void {
-    entity._asMut().setStagedData(firstValue, stageDiffs, stageProperties)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
-  setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean {
-    const changed = entity._asMut().setUnstagedValue(stage, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
-    return changed
-  }
-
-  clearEntityUnstagedValues(entity: ProjectEntity): void {
-    entity._asMut().clearPropertyInAllStages("unstagedValue")
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
-  setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
-    if (!entity.isInStage(stage)) return nil
-    const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
-    if (!changed) return nil
-    this.observer?.onEntityChanged(entity, stage)
-    return { kind: "exclude", epoch: this.epoch, entity: entity.id, stage, wasExcluded: !excluded }
-  }
-
-  addWireConnection(connection: ProjectWireConnection): void {
-    connection.fromEntity._asMut().addOneWayWireConnection(connection)
-    connection.toEntity._asMut().addOneWayWireConnection(connection)
-    this.observer?.onWiresChanged(connection.fromEntity)
-    this.observer?.onWiresChanged(connection.toEntity)
-  }
-
-  removeWireConnection(connection: ProjectWireConnection): void {
-    connection.fromEntity._asMut().removeOneWayWireConnection(connection)
-    connection.toEntity._asMut().removeOneWayWireConnection(connection)
-    this.observer?.onWiresChanged(connection.fromEntity)
-    this.observer?.onWiresChanged(connection.toEntity)
   }
 
   adoptWires(wires: readonly ProjectWireConnection[]): void {
@@ -753,38 +300,9 @@ class ProjectContentImpl implements MutableProjectContent {
     }
   }
 
-  setTypeProperty(entity: UndergroundBeltProjectEntity, type: "input" | "output"): void {
-    entity._asMut().setTypeProperty(type)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
-  setInserterPositions(entity: InserterProjectEntity, pickup: Position | nil, drop: Position | nil): void {
-    const internal = entity._asMut()
-    internal.setPickupPosition(pickup)
-    internal.setDropPosition(drop)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
   __tostring(): string {
     return `ProjectContent(${this.countNumEntities()} entities)`
   }
-}
-
-function isRefusal(result: StageMoveResult): boolean {
-  return result != StageMoveResult.Updated && result != StageMoveResult.NoChange
-}
-
-function getSavedWires(entity: ProjectEntity): SavedWire[] {
-  const result: SavedWire[] = []
-  const { wireConnections } = entity
-  if (!wireConnections) return result
-  for (const [, connections] of wireConnections) {
-    for (const connection of connections) {
-      const [otherEntity, thisId, otherId] = getDirectionalInfo(connection, entity)
-      result.push([thisId, otherEntity.id, otherId])
-    }
-  }
-  return result
 }
 
 export function _assertCorrect(content: ProjectContent): void {
@@ -805,6 +323,6 @@ export function _assertCorrect(content: ProjectContent): void {
   }
 }
 
-export function newProjectContent(): MutableProjectContent {
+export function newProjectContent(): ProjectContent {
   return new ProjectContentImpl()
 }

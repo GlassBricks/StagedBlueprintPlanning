@@ -94,13 +94,13 @@ export function luaEntityCreated(entity: LuaEntity, player: PlayerIndex | nil): 
   if (isWorldEntityProjectEntity(entity)) {
     trackIfPendingAutomatic(entity)
     if (tryFastReplace(entity, stage, player)) return
-    stage.actions.onEntityCreated(entity, stage.stageNumber, player)
+    stage.getActions().onEntityCreated(entity, stage.stageNumber, player)
   }
 }
 
 export function luaEntityDeleted(entity: LuaEntity): void {
   const stage = getStageAtEntity(entity)
-  if (stage) tagDeletion(stage.project, nil, stage.actions.onEntityDeleted(entity, stage.stageNumber))
+  if (stage) tagDeletion(stage.project, nil, stage.getActions().onEntityDeleted(entity, stage.stageNumber))
 }
 
 export function luaEntityDestroyedByScript(entity: LuaEntity): void {
@@ -110,18 +110,18 @@ export function luaEntityDestroyedByScript(entity: LuaEntity): void {
 
 export function luaEntityPossiblyUpdated(entity: LuaEntity, player: PlayerIndex | nil): void {
   const stage = getStageAtEntity(entity)
-  if (stage) stage.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, nil, player)
+  if (stage) stage.getActions().onEntityPossiblyUpdated(entity, stage.stageNumber, nil, player)
 }
 
 export function luaEntityMarkedForUpgrade(entity: LuaEntity, player: PlayerIndex | nil): void {
   const stage = getStageAtEntity(entity)
   if (!stage || tryHoldUpgrade(entity, stage, player)) return
-  stage.actions.onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+  stage.getActions().onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
 }
 
 export function luaEntityDied(entity: LuaEntity): void {
   const stage = getStageAtEntity(entity)
-  if (stage) stage.actions.onEntityDied(entity, stage.stageNumber)
+  if (stage) stage.getActions().onEntityDied(entity, stage.stageNumber)
 }
 
 export function luaEntityRotated(
@@ -133,7 +133,7 @@ export function luaEntityRotated(
   const stage = getStageAtSurface(entity.surface_index)
   if (!stage) return
   if (isWorldEntityProjectEntity(entity)) {
-    stage.actions.onEntityRotated(entity, stage.stageNumber, previousDirection, player)
+    stage.getActions().onEntityRotated(entity, stage.stageNumber, previousDirection, player)
     return
   }
   if (isPreviewEntity(entity)) {
@@ -146,7 +146,7 @@ export function luaEntityRotated(
   if (entity.type == "entity-ghost" && entity.ghost_type == "underground-belt") {
     const pair = entity.underground_belt_neighbour
     if (pair && isWorldEntityProjectEntity(pair)) {
-      stage.actions.onEntityRotated(pair, stage.stageNumber, pair.direction, player)
+      stage.getActions().onEntityRotated(pair, stage.stageNumber, pair.direction, player)
     }
   }
 }
@@ -156,7 +156,7 @@ export const checkForEntityUpdates = luaEntityPossiblyUpdated
 export function checkForCircuitWireUpdates(entity: LuaEntity, byPlayer: PlayerIndex | nil): void {
   const stage = getStageAtEntity(entity)
   if (stage) {
-    stage.actions.onWiresPossiblyUpdated(entity, stage.stageNumber, byPlayer)
+    stage.getActions().onWiresPossiblyUpdated(entity, stage.stageNumber, byPlayer)
   }
 }
 
@@ -181,5 +181,5 @@ export function maybeDestroyObjectForStage(unitNumber: UnitNumber): void {
   if (!surfaceIndex) return
   const stage = getStageAtSurface(surfaceIndex)
   if (!stage) return
-  stage.project.actions.maybeDeleteProjectEntity(entity, stage.stageNumber)
+  stage.project.getActions().maybeDeleteProjectEntity(entity, stage.stageNumber)
 }

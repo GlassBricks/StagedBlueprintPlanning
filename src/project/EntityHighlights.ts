@@ -19,7 +19,7 @@ import {
 import { Entity } from "../entity/Entity"
 import { ProjectEntity, StageCount, StageNumber } from "../entity/ProjectEntity"
 import { isPreviewEntity, OnPrototypeInfoLoaded, PrototypeInfo } from "../entity/prototype-info"
-import { assertNever, RegisterClass } from "../lib"
+import { assertNever } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { createHighlightBox, createSprite } from "./create-highlight"
 import { EntityStorage } from "./EntityStorage"
@@ -141,7 +141,6 @@ const prototypesToSkipRequestHighlight = newLuaSet(
   "railgun-turret",
 )
 
-@RegisterClass("EntityHighlights")
 export class EntityHighlights {
   constructor(
     private surfaces: SurfaceProvider,

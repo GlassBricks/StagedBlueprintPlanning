@@ -21,14 +21,14 @@ if (remote.interfaces.bobinserters && remote.interfaces.bobinserters.get_changed
     entity.teleport(Pos(1.5, 0))
     Events.raiseFakeEvent(eventId, { entity })
 
-    expect(ctx.getProject().actions.onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, nil, nil)
+    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, nil, nil)
   })
 }
 
 test("calls onSurfaceCleared", () => {
   Events.raiseFakeEventNamed("on_surface_cleared", { surface_index: ctx.getSurface().index })
   after_ticks(5, () => {
-    expect(ctx.getProject().actions.onSurfaceCleared).toHaveBeenCalledWith(1)
+    expect(ctx.getProject().getActions().onSurfaceCleared).toHaveBeenCalledWith(1)
   })
 })
 
@@ -56,7 +56,7 @@ describe("tiles", () => {
         surface_index: ctx.getSurface().index,
       })
 
-      expect(ctx.getProject().actions.onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
     })
     test("robot built tile", () => {
       Events.raiseFakeEventNamed("on_robot_built_tile", {
@@ -73,7 +73,7 @@ describe("tiles", () => {
         ],
       })
 
-      expect(ctx.getProject().actions.onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
     })
 
     test("script built tile", () => {
@@ -86,14 +86,14 @@ describe("tiles", () => {
           },
         ],
       })
-      expect(ctx.getProject().actions.onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
     })
 
     test("player mined tile", () => {
       const surface = ctx.getSurface()
       surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
       ctx.getPlayer().mine_tile(surface.get_tile(tilePos.x, tilePos.y))
-      expect(ctx.getProject().actions.onTileMined).toHaveBeenCalledWith(tilePos, 1)
+      expect(ctx.getProject().getActions().onTileMined).toHaveBeenCalledWith(tilePos, 1)
     })
     test("robot mined tile", () => {
       const surface = ctx.getSurface()
@@ -108,7 +108,7 @@ describe("tiles", () => {
         ],
         robot: nil!,
       })
-      expect(ctx.getProject().actions.onTileMined).toHaveBeenCalledWith(tilePos, 1)
+      expect(ctx.getProject().getActions().onTileMined).toHaveBeenCalledWith(tilePos, 1)
     })
   })
   describe("if tiles disabled", () => {

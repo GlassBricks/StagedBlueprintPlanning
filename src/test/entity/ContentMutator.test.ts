@@ -1,11 +1,6 @@
 import expect, { mock } from "tstl-expect"
-import {
-  _assertCorrect,
-  ContentObserver,
-  MutableProjectContent,
-  newProjectContent,
-  StageMoveResult,
-} from "../../entity/ProjectContent"
+import { ContentMutator, ContentObserver, StageMoveResult } from "../../entity/ContentMutator"
+import { _assertCorrect, newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
 import { ProjectWireConnection } from "../../entity/wire-connection"
 
@@ -36,31 +31,32 @@ function makeWireConnection(from: ProjectEntity, to: ProjectEntity): ProjectWire
   }
 }
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 let observer: mock.MockedObject<ContentObserver>
 
 before_each(() => {
   content = newProjectContent()
   observer = createMockObserver()
-  content.setObserver(observer)
+  mutator = new ContentMutator(content, observer)
 })
 after_each(() => {
   _assertCorrect(content)
 })
 
-describe("MutableProjectContent mutations", () => {
+describe("ContentMutator", () => {
   describe("addEntity()", () => {
     test("fires onEntityAdded", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       expect(observer.onEntityAdded).toHaveBeenCalledWith(entity)
     })
 
     test("is an error, and does not fire, if entity already added", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityAdded.clear()
-      expect(() => content.addEntity(entity)).toThrow("in use")
+      expect(() => mutator.addEntity(entity)).toThrow("in use")
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
     })
   })
@@ -68,14 +64,14 @@ describe("MutableProjectContent mutations", () => {
   describe("deleteEntity()", () => {
     test("fires onEntityDeleted", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      const record = content.deleteEntity(entity)
+      mutator.addEntity(entity)
+      const record = mutator.deleteEntity(entity)
       expect(observer.onEntityDeleted).toHaveBeenCalledWith(entity, record)
     })
 
     test("does not fire if entity not in content", () => {
       const entity = makeEntity()
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
       expect(observer.onEntityDeleted).not.toHaveBeenCalled()
     })
   })
@@ -83,16 +79,16 @@ describe("MutableProjectContent mutations", () => {
   describe("changeEntityPosition()", () => {
     test("fires onEntityChanged with firstStage", () => {
       const entity = makeEntity(0, 3)
-      content.addEntity(entity)
-      content.changeEntityPosition(entity, { x: 5, y: 5 })
+      mutator.addEntity(entity)
+      mutator.changeEntityPosition(entity, { x: 5, y: 5 })
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 3)
     })
 
     test("does not fire when position unchanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.changeEntityPosition(entity, { x: 0, y: 0 })
+      mutator.changeEntityPosition(entity, { x: 0, y: 0 })
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
   })
@@ -100,9 +96,9 @@ describe("MutableProjectContent mutations", () => {
   describe("setEntityDirection()", () => {
     test("fires onEntityChanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.setEntityDirection(entity, defines.direction.east)
+      mutator.setEntityDirection(entity, defines.direction.east)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
     })
   })
@@ -110,17 +106,17 @@ describe("MutableProjectContent mutations", () => {
   describe("setEntityFirstStage()", () => {
     test("fires onEntityChanged with min of old and new stage", () => {
       const entity = makeEntity(0, 3)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.setEntityFirstStage(entity, 1)
+      mutator.setEntityFirstStage(entity, 1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("fires with old stage when moving up", () => {
       const entity = makeEntity(0, 1)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.setEntityFirstStage(entity, 3)
+      mutator.setEntityFirstStage(entity, 3)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
   })
@@ -128,17 +124,17 @@ describe("MutableProjectContent mutations", () => {
   describe("setEntityLastStage()", () => {
     test("fires onEntityLastStageChanged with old last stage", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.setEntityLastStage(entity, 5)
+      mutator.addEntity(entity)
+      mutator.setEntityLastStage(entity, 5)
       expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, nil)
     })
 
     test("preserves old last stage value", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.setEntityLastStage(entity, 5)
+      mutator.addEntity(entity)
+      mutator.setEntityLastStage(entity, 5)
       observer.onEntityLastStageChanged.clear()
-      content.setEntityLastStage(entity, 3)
+      mutator.setEntityLastStage(entity, 3)
       expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, 5)
     })
   })
@@ -152,7 +148,7 @@ describe("MutableProjectContent mutations", () => {
     ): ProjectEntity {
       const entity = newProjectEntity({ name }, { x: 0, y: 0 }, direction, firstStage)
       entity.setLastStage(lastStage)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       return entity
     }
 
@@ -168,10 +164,10 @@ describe("MutableProjectContent mutations", () => {
       expect(observer.onEntityLastStageChanged).not.toHaveBeenCalled()
     }
     function expectFirstStageNotMoved(entity: ProjectEntity, stage: StageNumber, expected: StageMoveResult): void {
-      expectNotMoved(entity, () => content.setEntityFirstStage(entity, stage)[0], expected)
+      expectNotMoved(entity, () => mutator.setEntityFirstStage(entity, stage)[0], expected)
     }
     function expectLastStageNotMoved(entity: ProjectEntity, stage: StageNumber | nil, expected: StageMoveResult): void {
-      expectNotMoved(entity, () => content.setEntityLastStage(entity, stage)[0], expected)
+      expectNotMoved(entity, () => mutator.setEntityLastStage(entity, stage)[0], expected)
     }
 
     test("moving to the same stage changes nothing", () => {
@@ -183,14 +179,14 @@ describe("MutableProjectContent mutations", () => {
     test("the first stage can move to the last stage, but not past it", () => {
       const entity = addEntity("inserter", 2, 4)
       expectFirstStageNotMoved(entity, 5, StageMoveResult.CannotMovePastLastStage)
-      expect(content.setEntityFirstStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityFirstStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
       expect(entity.firstStage).toBe(4)
     })
 
     test("the last stage can move to the first stage, but not before it", () => {
       const entity = addEntity("inserter", 2, 4)
       expectLastStageNotMoved(entity, 1, StageMoveResult.CannotMoveBeforeFirstStage)
-      expect(content.setEntityLastStage(entity, 2)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityLastStage(entity, 2)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(2)
     })
 
@@ -199,7 +195,7 @@ describe("MutableProjectContent mutations", () => {
       const entity = addEntity("fast-inserter", 5)
       expectFirstStageNotMoved(entity, 2, StageMoveResult.IntersectsAnotherEntity)
       expectFirstStageNotMoved(entity, 1, StageMoveResult.IntersectsAnotherEntity)
-      expect(content.setEntityFirstStage(entity, 3)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityFirstStage(entity, 3)[0]).toBe(StageMoveResult.Updated)
       expect(entity.firstStage).toBe(3)
     })
 
@@ -208,7 +204,7 @@ describe("MutableProjectContent mutations", () => {
       addEntity("fast-inserter", 5)
       expectLastStageNotMoved(entity, 5, StageMoveResult.IntersectsAnotherEntity)
       expectLastStageNotMoved(entity, nil, StageMoveResult.IntersectsAnotherEntity)
-      expect(content.setEntityLastStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityLastStage(entity, 4)[0]).toBe(StageMoveResult.Updated)
       expect(entity.lastStage).toBe(4)
     })
 
@@ -222,8 +218,8 @@ describe("MutableProjectContent mutations", () => {
     test("a crossing rail is not in the way", () => {
       const rail = addEntity("straight-rail", 1, 2, defines.direction.north)
       const crossing = addEntity("straight-rail", 3, nil, defines.direction.east)
-      expect(content.setEntityFirstStage(crossing, 1)[0]).toBe(StageMoveResult.Updated)
-      expect(content.setEntityLastStage(rail, nil)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityFirstStage(crossing, 1)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityLastStage(rail, nil)[0]).toBe(StageMoveResult.Updated)
     })
 
     test("a persistent entity stays in every stage", () => {
@@ -235,7 +231,7 @@ describe("MutableProjectContent mutations", () => {
     test("a vehicle's last stage only moves with its first stage", () => {
       const car = addEntity("car", 2)
       expectLastStageNotMoved(car, 3, StageMoveResult.NoChange)
-      expect(content.setEntityFirstStage(car, 4)[0]).toBe(StageMoveResult.Updated)
+      expect(mutator.setEntityFirstStage(car, 4)[0]).toBe(StageMoveResult.Updated)
       expect(car.firstStage).toBe(4)
       expect(car.lastStage).toBe(4)
     })
@@ -244,18 +240,18 @@ describe("MutableProjectContent mutations", () => {
   describe("adjustEntityValue()", () => {
     test("fires onEntityChanged when value changes", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.adjustEntityValue(entity, 1, { name: "transport-belt" })
+      const changed = mutator.adjustEntityValue(entity, 1, { name: "transport-belt" })
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when value unchanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.adjustEntityValue(entity, 1, { name: "inserter" })
+      const changed = mutator.adjustEntityValue(entity, 1, { name: "inserter" })
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -264,18 +260,18 @@ describe("MutableProjectContent mutations", () => {
   describe("setEntityProp()", () => {
     test("fires onEntityChanged when prop changes", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.setEntityProp(entity, 1, "name", "transport-belt")
+      const changed = mutator.setEntityProp(entity, 1, "name", "transport-belt")
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when prop unchanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.setEntityProp(entity, 1, "name", "inserter")
+      const changed = mutator.setEntityProp(entity, 1, "name", "inserter")
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -284,18 +280,18 @@ describe("MutableProjectContent mutations", () => {
   describe("applyEntityUpgrade()", () => {
     test("fires onEntityChanged when upgrade applied", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.applyEntityUpgrade(entity, 1, { name: "fast-inserter" })
+      const changed = mutator.applyEntityUpgrade(entity, 1, { name: "fast-inserter" })
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when upgrade is same", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.applyEntityUpgrade(entity, 1, { name: "inserter" })
+      const changed = mutator.applyEntityUpgrade(entity, 1, { name: "inserter" })
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -304,19 +300,19 @@ describe("MutableProjectContent mutations", () => {
   describe("resetEntityValue()", () => {
     test("fires onEntityChanged when reset removes diff", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.adjustEntityValue(entity, 2, { name: "transport-belt" })
+      mutator.addEntity(entity)
+      mutator.adjustEntityValue(entity, 2, { name: "transport-belt" })
       observer.onEntityChanged.clear()
-      const changed = content.resetEntityValue(entity, 2)
+      const changed = mutator.resetEntityValue(entity, 2)
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
     })
 
     test("does not fire when no diff to reset", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.resetEntityValue(entity, 2)
+      const changed = mutator.resetEntityValue(entity, 2)
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -325,19 +321,19 @@ describe("MutableProjectContent mutations", () => {
   describe("resetEntityProp()", () => {
     test("fires onEntityChanged when prop reset removes diff", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.setEntityProp(entity, 2, "name", "transport-belt")
+      mutator.addEntity(entity)
+      mutator.setEntityProp(entity, 2, "name", "transport-belt")
       observer.onEntityChanged.clear()
-      const changed = content.resetEntityProp(entity, 2, "name")
+      const changed = mutator.resetEntityProp(entity, 2, "name")
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
     })
 
     test("does not fire when no diff to reset", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.resetEntityProp(entity, 2, "name")
+      const changed = mutator.resetEntityProp(entity, 2, "name")
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -346,19 +342,19 @@ describe("MutableProjectContent mutations", () => {
   describe("moveEntityValueDown()", () => {
     test("fires onEntityChanged with returned stage", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.adjustEntityValue(entity, 2, { name: "transport-belt" })
+      mutator.addEntity(entity)
+      mutator.adjustEntityValue(entity, 2, { name: "transport-belt" })
       observer.onEntityChanged.clear()
-      const result = content.moveEntityValueDown(entity, 2)
+      const result = mutator.moveEntityValueDown(entity, 2)
       expect(result).toBe(1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when no diff to move", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const result = content.moveEntityValueDown(entity, 2)
+      const result = mutator.moveEntityValueDown(entity, 2)
       expect(result).toBeNil()
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -367,19 +363,19 @@ describe("MutableProjectContent mutations", () => {
   describe("moveEntityPropDown()", () => {
     test("fires onEntityChanged with returned stage", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.setEntityProp(entity, 2, "name", "transport-belt")
+      mutator.addEntity(entity)
+      mutator.setEntityProp(entity, 2, "name", "transport-belt")
       observer.onEntityChanged.clear()
-      const result = content.moveEntityPropDown(entity, 2, "name")
+      const result = mutator.moveEntityPropDown(entity, 2, "name")
       expect(result).toBe(1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when no diff to move", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const result = content.moveEntityPropDown(entity, 2, "name")
+      const result = mutator.moveEntityPropDown(entity, 2, "name")
       expect(result).toBeNil()
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -388,12 +384,12 @@ describe("MutableProjectContent mutations", () => {
   describe("setStagedData()", () => {
     test("replaces all staged data, and fires onEntityChanged once", () => {
       const entity = makeEntity(0, 2)
-      content.addEntity(entity)
-      content.adjustEntityValue(entity, 3, { name: "fast-inserter" })
-      content.setEntityExcludedFromBlueprints(entity, 3, true)
+      mutator.addEntity(entity)
+      mutator.adjustEntityValue(entity, 3, { name: "fast-inserter" })
+      mutator.setEntityExcludedFromBlueprints(entity, 3, true)
       observer.onEntityChanged.clear()
 
-      content.setStagedData(entity, { name: "transport-belt" }, { 4: { name: "fast-transport-belt" } }, nil)
+      mutator.setStagedData(entity, { name: "transport-belt" }, { 4: { name: "fast-transport-belt" } }, nil)
       expect(entity.firstValue).toEqual({ name: "transport-belt" })
       expect(entity.stageDiffs).toEqual({ 4: { name: "fast-transport-belt" } })
       expect(entity.isExcludedFromBlueprints(3)).toBe(false)
@@ -403,9 +399,9 @@ describe("MutableProjectContent mutations", () => {
 
     test("normalizes the new staged data", () => {
       const entity = makeEntity(0, 2)
-      content.addEntity(entity)
-      content.setEntityLastStage(entity, 4)
-      content.setStagedData(
+      mutator.addEntity(entity)
+      mutator.setEntityLastStage(entity, 4)
+      mutator.setStagedData(
         entity,
         { name: "inserter" },
         { 2: { name: "fast-inserter" }, 3: { name: "fast-inserter" }, 5: { name: "bulk-inserter" } },
@@ -420,19 +416,19 @@ describe("MutableProjectContent mutations", () => {
   describe("setEntityUnstagedValue()", () => {
     test("fires onEntityChanged when value set", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      const changed = content.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
+      const changed = mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
       expect(changed).toBe(true)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
 
     test("does not fire when unchanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
-      content.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
+      mutator.addEntity(entity)
+      mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
       observer.onEntityChanged.clear()
-      const changed = content.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
+      const changed = mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
       expect(changed).toBe(false)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
@@ -441,9 +437,9 @@ describe("MutableProjectContent mutations", () => {
   describe("clearEntityUnstagedValues()", () => {
     test("fires onEntityChanged", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.clearEntityUnstagedValues(entity)
+      mutator.clearEntityUnstagedValues(entity)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
     })
   })
@@ -452,11 +448,11 @@ describe("MutableProjectContent mutations", () => {
     test("fires onWiresChanged for both entities", () => {
       const entity1 = makeEntity(0)
       const entity2 = makeEntity(1)
-      content.addEntity(entity1)
-      content.addEntity(entity2)
+      mutator.addEntity(entity1)
+      mutator.addEntity(entity2)
       observer.onWiresChanged.clear()
       const connection = makeWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
+      mutator.addWireConnection(connection)
       expect(observer.onWiresChanged).toHaveBeenCalledWith(entity1)
       expect(observer.onWiresChanged).toHaveBeenCalledWith(entity2)
     })
@@ -466,12 +462,12 @@ describe("MutableProjectContent mutations", () => {
     test("fires onWiresChanged for both entities", () => {
       const entity1 = makeEntity(0)
       const entity2 = makeEntity(1)
-      content.addEntity(entity1)
-      content.addEntity(entity2)
+      mutator.addEntity(entity1)
+      mutator.addEntity(entity2)
       const connection = makeWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
+      mutator.addWireConnection(connection)
       observer.onWiresChanged.clear()
-      content.removeWireConnection(connection)
+      mutator.removeWireConnection(connection)
       expect(observer.onWiresChanged).toHaveBeenCalledWith(entity1)
       expect(observer.onWiresChanged).toHaveBeenCalledWith(entity2)
     })
@@ -485,9 +481,9 @@ describe("MutableProjectContent mutations", () => {
         0,
         1,
       )
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.setTypeProperty(entity, "output")
+      mutator.setTypeProperty(entity, "output")
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
     })
   })
@@ -495,9 +491,9 @@ describe("MutableProjectContent mutations", () => {
   describe("setInserterPositions()", () => {
     test("fires onEntityChanged", () => {
       const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityChanged.clear()
-      content.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 })
+      mutator.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 })
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
     })
   })
@@ -506,9 +502,9 @@ describe("MutableProjectContent mutations", () => {
     test("fires onStageDiscarded with deleted/updated/tiles", () => {
       const entity1 = makeEntity(0, 1)
       const entity2 = makeEntity(1, 3)
-      content.addEntity(entity1)
-      content.addEntity(entity2)
-      content.discardStage(3)
+      mutator.addEntity(entity1)
+      mutator.addEntity(entity2)
+      mutator.discardStage(3)
       expect(observer.onStageDiscarded).toHaveBeenCalled()
       const call = observer.onStageDiscarded.lastCall!
       expect(call[0]).toBe(3)
@@ -521,20 +517,20 @@ describe("MutableProjectContent mutations", () => {
   describe("insertStage()", () => {
     test("does not fire any observer notification", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       observer.onEntityAdded.clear()
-      content.insertStage(2)
+      mutator.insertStage(2)
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
       expect(observer.onStageDiscarded).not.toHaveBeenCalled()
     })
   })
 
-  describe("setObserver()", () => {
-    test("no notifications when observer is nil", () => {
-      content.setObserver(nil)
+  describe("without an observer", () => {
+    test("changes the content, and notifies nobody", () => {
       const entity = makeEntity()
-      content.addEntity(entity)
+      new ContentMutator(content, nil).addEntity(entity)
+      expect(content.hasEntity(entity)).toBe(true)
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
     })
   })

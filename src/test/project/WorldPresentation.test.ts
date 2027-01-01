@@ -6,8 +6,9 @@
 import { BlueprintInsertPlan, EventData, LuaEntity, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity, UndergroundBeltEntity } from "../../entity/Entity"
-import { MutableProjectContent } from "../../entity/ProjectContent"
+import { ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { createEntity, createPreviewEntity, forceFlipUnderground, saveEntity } from "../../entity/save-load"
 import { findUndergroundPair } from "../../entity/underground-belt"
@@ -313,12 +314,12 @@ describe("updateWorldEntities()", () => {
 })
 
 test("updateWorldEntities recreates entity when position changes", () => {
-  project.content.addEntity(entity)
+  project.mutator.addEntity(entity)
   const oldEntity = findMainEntity(1)
   expect(oldEntity).toBeAny()
 
   const newPos = { x: 2.5, y: 2.5 }
-  project.content.changeEntityPosition(entity, newPos)
+  project.mutator.changeEntityPosition(entity, newPos)
 
   const newEntity = findMainEntity(1)
   expect(newEntity).toBeAny()
@@ -328,9 +329,11 @@ test("updateWorldEntities recreates entity when position changes", () => {
 })
 
 describe("onFlush()", () => {
-  let content: MutableProjectContent
+  let content: ProjectContent
+  let mutator: ContentMutator
   before_each(() => {
     content = project.content
+    mutator = project.mutator
   })
 
   /** Runs once, for the next entity built. */
@@ -348,7 +351,7 @@ describe("onFlush()", () => {
     project.transactions.transaction(fn)
   }
   function addEntities(...entities: ProjectEntity[]): void {
-    for (const each of entities) content.addEntity(each)
+    for (const each of entities) mutator.addEntity(each)
     wireUpdater.updateWireConnectionsAtStage.clear()
   }
   function stagesWithUpdatedWires(entity: ProjectEntity): StageNumber[] {
@@ -360,7 +363,7 @@ describe("onFlush()", () => {
     return [1, 2, 3, 4].filter((stage) => wp().entityStorage.get(entity, type, stage) != nil)
   }
   function setStackSize(stage: StageNumber, value: number): void {
-    content.setEntityProp(entity, stage, "override_stack_size", value)
+    mutator.setEntityProp(entity, stage, "override_stack_size", value)
   }
   /** Marks world entities, to tell which stages are updated. */
   function setWorldStackSizes(value: number): void {
@@ -371,11 +374,11 @@ describe("onFlush()", () => {
   }
 
   test("deleted: destroys its world objects at the end", () => {
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     setStackSize(3, 3)
     expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([3])
     transaction(() => {
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
       assertEntityCorrect(1)
     })
     for (const stage of $range(1, 4)) assertNothingPresent(stage)
@@ -387,7 +390,7 @@ describe("onFlush()", () => {
     mut.setFirstStage(2)
     mut.setLastStage(3)
     transaction(() => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       assertNothingPresent(2)
     })
     assertHasPreview(1)
@@ -400,7 +403,7 @@ describe("onFlush()", () => {
 
   test("added: shows an error where it can't be built", () => {
     surfaces[3 - 1].create_entity({ name: "stone-wall", position: entity.position })
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     expect(wp().hasErrorAt(entity, 3)).toBe(true)
     expect(findPreviewEntity(3)).not.toBeNil()
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([3])
@@ -410,7 +413,7 @@ describe("onFlush()", () => {
     entity._asMut().setLastStage(2)
     addEntities(entity)
     wp().getWorldEntity(entity, 1)!.inserter_stack_size_override = 9
-    content.setEntityLastStage(entity, 3)
+    mutator.setEntityLastStage(entity, 3)
     expect(wp().getWorldEntity(entity, 1)!.inserter_stack_size_override).toBe(9)
     assertEntityCorrect(3)
     assertNothingPresent(4)
@@ -423,9 +426,9 @@ describe("onFlush()", () => {
     ["none", nil],
   ])("last stage lowered from %s: destroys the stages past it", (_, oldLastStage) => {
     entity._asMut().setLastStage(oldLastStage)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     setWorldStackSizes(9)
-    content.setEntityLastStage(entity, 2)
+    mutator.setEntityLastStage(entity, 2)
     for (const stage of $range(1, 2)) {
       expect(wp().getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(9)
     }
@@ -439,8 +442,8 @@ describe("onFlush()", () => {
     addEntities(entity)
     const oldEntity = wp().getWorldEntity(entity, 3)!
     transaction(() => {
-      content.setEntityLastStage(entity, 2)
-      content.setEntityLastStage(entity, nil)
+      mutator.setEntityLastStage(entity, 2)
+      mutator.setEntityLastStage(entity, nil)
     })
     expect(oldEntity.valid).toBe(true)
     for (const stage of $range(1, 4)) assertEntityCorrect(stage)
@@ -465,7 +468,7 @@ describe("onFlush()", () => {
     addEntities(entity)
     transaction(() => {
       setStackSize(3, 3)
-      content.setEntityLastStage(entity, 4)
+      mutator.setEntityLastStage(entity, 4)
     })
     for (const stage of $range(1, 4)) assertEntityCorrect(stage)
     expect(stagesWithUpdatedWires(entity)).toEqual([3, 4])
@@ -478,7 +481,7 @@ describe("onFlush()", () => {
     wp().getWorldEntity(entity, 2)!.inserter_stack_size_override = 9
     const { circuit_red } = defines.wire_connector_id
     transaction(() => {
-      content.addWireConnection({ fromEntity: entity, toEntity: other, fromId: circuit_red, toId: circuit_red })
+      mutator.addWireConnection({ fromEntity: entity, toEntity: other, fromId: circuit_red, toId: circuit_red })
       expect(stagesWithUpdatedWires(entity)).toEqual([])
     })
     expect(wp().getWorldEntity(entity, 2)!.inserter_stack_size_override).toBe(9)
@@ -488,8 +491,8 @@ describe("onFlush()", () => {
 
   test("added and deleted in one transaction: builds nothing", () => {
     transaction(() => {
-      content.addEntity(entity)
-      content.deleteEntity(entity)
+      mutator.addEntity(entity)
+      mutator.deleteEntity(entity)
     })
     for (const stage of $range(1, 4)) assertNothingPresent(stage)
   })
@@ -499,8 +502,8 @@ describe("onFlush()", () => {
     const oldEntity = wp().getWorldEntity(entity, 1)
     transaction(() => {
       setStackSize(3, 3)
-      const record = content.deleteEntity(entity)!
-      expect(content.undo(record)).toBe(true)
+      const record = mutator.deleteEntity(entity)!
+      expect(mutator.undo(record)).toBe(true)
     })
     expect(wp().getWorldEntity(entity, 1)).toBe(oldEntity)
     expect(getWorldStackSizes()).toEqual([1, 1, 3, 3])
@@ -530,8 +533,8 @@ describe("onFlush()", () => {
 
   test("for rebuild: destroys all of them before it builds the first", () => {
     const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
-    content.addEntity(entity)
-    content.addEntity(other)
+    mutator.addEntity(entity)
+    mutator.addEntity(other)
     const oldEntities = [entity, other].map((each) => wp().getWorldEntity(each, 2)!)
     onBuilt = () => {
       for (const oldEntity of oldEntities) expect(oldEntity.valid).toBe(false)
@@ -558,9 +561,9 @@ describe("onFlush()", () => {
 
   describe("a marked stage that is updated anyway", () => {
     test("missing: is not rebuilt, and the stages after it still get the change", () => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       // The next update must not use the settings of this one.
-      content.addEntity(newProjectEntity({ name: "inserter", override_stack_size: 7 }, Pos(2.5, 0.5), 0, 1))
+      mutator.addEntity(newProjectEntity({ name: "inserter", override_stack_size: 7 }, Pos(2.5, 0.5), 0, 1))
       transaction(() => {
         setStackSize(2, 2)
         project.transactions.markMissing(entity, 2)
@@ -572,7 +575,7 @@ describe("onFlush()", () => {
 
     test("missing: is not rebuilt when an earlier stage is dirty", () => {
       entity._asMut().setLastStage(4)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       transaction(() => {
         project.transactions.markMissing(entity, 3)
         project.transactions.markDirty(entity, 1)
@@ -581,7 +584,7 @@ describe("onFlush()", () => {
     })
 
     test("for rebuild: is made again with the change", () => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       const oldEntities = [1, 2, 3, 4].map((stage) => wp().getWorldEntity(entity, stage)!)
       transaction(() => {
         setStackSize(2, 2)
@@ -597,7 +600,7 @@ describe("onFlush()", () => {
       const mut = entity._asMut()
       mut.setFirstStage(2)
       mut.setLastStage(3)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       transaction(() => {
         project.transactions[mark](entity, 1)
         project.transactions[mark](entity, 4)
@@ -611,10 +614,10 @@ describe("onFlush()", () => {
   })
 
   test.each(["markDirty", "markMissing", "markForRebuild"] as const)("%s, then deleted: only destroys", (mark) => {
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     transaction(() => {
       project.transactions[mark](entity, 2)
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
     })
     for (const stage of $range(1, 4)) assertNothingPresent(stage)
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
@@ -646,7 +649,7 @@ describe("onFlush()", () => {
     })
 
     test("does nothing if it was already the world entity", () => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       setWorldStackSizes(9)
       project.transactions.adopt(entity, 3, wp().getWorldEntity(entity, 3)!)
       expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
@@ -675,7 +678,7 @@ describe("onFlush()", () => {
     test("for an added entity: does not build another one", () => {
       const luaEntity = createAt(2, 5)
       transaction(() => {
-        content.addEntity(entity)
+        mutator.addEntity(entity)
         project.transactions.adopt(entity, 2, luaEntity)
       })
       expect(wp().getWorldEntity(entity, 2)).toBe(luaEntity)
@@ -684,7 +687,7 @@ describe("onFlush()", () => {
 
     test("before the first stage: becomes a preview", () => {
       entity._asMut().setFirstStage(3)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       const luaEntity = createAt(2, 5)
       project.transactions.adopt(entity, 2, luaEntity)
       expect(luaEntity.valid).toBe(false)
@@ -693,7 +696,7 @@ describe("onFlush()", () => {
 
     test("past the last stage: is destroyed", () => {
       entity._asMut().setLastStage(2)
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       const luaEntity = createAt(3, 5)
       project.transactions.adopt(entity, 3, luaEntity)
       expect(luaEntity.valid).toBe(false)
@@ -705,7 +708,7 @@ describe("onFlush()", () => {
       const luaEntity = createAt(3, 5)
       transaction(() => {
         project.transactions.adopt(entity, 3, luaEntity)
-        content.deleteEntity(entity)
+        mutator.deleteEntity(entity)
       })
       expect(luaEntity.valid).toBe(false)
       for (const stage of $range(1, 4)) assertNothingPresent(stage)
@@ -713,23 +716,23 @@ describe("onFlush()", () => {
   })
 
   test("deleting each entity in a loop over all entities reaches every one", () => {
-    for (const x of [0, 1, 2]) content.addEntity(newProjectEntity({ name: "iron-chest" }, Pos(x + 0.5, 0.5), 0, 1))
-    for (const other of content.allEntities()) content.deleteEntity(other)
+    for (const x of [0, 1, 2]) mutator.addEntity(newProjectEntity({ name: "iron-chest" }, Pos(x + 0.5, 0.5), 0, 1))
+    for (const other of content.allEntities()) mutator.deleteEntity(other)
     expect(content.countNumEntities()).toBe(0)
     expect(findAnyEntity(1)).toBeNil()
   })
 
   test("destroys before it builds, whichever change came first", () => {
     const lowered = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
-    content.addEntity(entity)
-    content.addEntity(lowered)
+    mutator.addEntity(entity)
+    mutator.addEntity(lowered)
     const replacement1 = newProjectEntity({ name: "stone-wall" }, entity.position, 0, 1)
     const replacement2 = newProjectEntity({ name: "stone-wall" }, lowered.position, 0, 3)
     transaction(() => {
-      content.addEntity(replacement1)
-      content.addEntity(replacement2)
-      content.deleteEntity(entity)
-      content.setEntityLastStage(lowered, 2)
+      mutator.addEntity(replacement1)
+      mutator.addEntity(replacement2)
+      mutator.deleteEntity(entity)
+      mutator.setEntityLastStage(lowered, 2)
     })
     for (const stage of $range(1, 4)) expect(wp().hasErrorAt(replacement1, stage)).toBe(false)
     for (const stage of $range(3, 4)) expect(wp().hasErrorAt(replacement2, stage)).toBe(false)
@@ -739,10 +742,10 @@ describe("onFlush()", () => {
   describe("a write raised while it builds", () => {
     test("deletes an entity that is still to be built: does not build it", () => {
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
-      onBuilt = () => content.deleteEntity(other)
+      onBuilt = () => mutator.deleteEntity(other)
       transaction(() => {
-        content.addEntity(entity)
-        content.addEntity(other)
+        mutator.addEntity(entity)
+        mutator.addEntity(other)
       })
       expect(onBuilt).toBeNil()
       assertEntityCorrect(1)
@@ -753,9 +756,9 @@ describe("onFlush()", () => {
     })
 
     test("marks an entity for rebuild: is rebuilt once, before or after its own turn", () => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
-      content.addEntity(other)
+      mutator.addEntity(other)
       const oldEntity = wp().getWorldEntity(other, 2)!
       let rebuilt: LuaEntity | nil
       onBuilt = () => {
@@ -773,10 +776,10 @@ describe("onFlush()", () => {
     })
 
     test("changes an entity: reaches the world", () => {
-      content.addEntity(entity)
+      mutator.addEntity(entity)
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
       onBuilt = () => setStackSize(3, 3)
-      content.addEntity(other)
+      mutator.addEntity(other)
       expect(onBuilt).toBeNil()
       expect(getWorldStackSizes()).toEqual([1, 1, 3, 3])
       expect(wp().getWorldEntity(other, 4)).toBeAny()
@@ -798,13 +801,13 @@ describe("underground pair", () => {
     })!
     assert(leftWorldEntity)
     middleUg = newProjectEntity({ name: "underground-belt", type: "input" }, Pos(0.5, 0.5), defines.direction.east, 1)
-    project.content.addEntity(middleUg)
+    project.mutator.addEntity(middleUg)
     wp().updateWorldEntities(middleUg, 1)
     const middleWorldEntity = wp().getWorldEntity(middleUg, 1)!
     assert(middleWorldEntity)
 
     rightUg = newProjectEntity({ name: "underground-belt", type: "output" }, Pos(1.5, 0.5), defines.direction.east, 1)
-    project.content.addEntity(rightUg)
+    project.mutator.addEntity(rightUg)
     wp().updateWorldEntities(rightUg, 1)
 
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
@@ -822,11 +825,11 @@ describe("underground pair", () => {
         Prototypes.PreviewEntityPrefix + "underground-belt",
       ),
     )
-    project.content.deleteEntity(middleUg)
+    project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeNil()
   })
   test("bug: deleteWorldEntities on underground belt does not crash if is preview", () => {
-    project.content.deleteEntity(middleUg)
+    project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
       underground_belt_neighbour: leftWorldEntity,
     })
@@ -836,8 +839,8 @@ describe("underground pair", () => {
   })
   test("deleting both ends in one transaction destroys both", () => {
     project.transactions.transaction(() => {
-      project.content.deleteEntity(middleUg)
-      project.content.deleteEntity(rightUg)
+      project.mutator.deleteEntity(middleUg)
+      project.mutator.deleteEntity(rightUg)
     })
     for (const ug of [middleUg, rightUg]) {
       for (const stage of $range(1, 4)) expect(wp().getWorldOrPreviewEntity(ug, stage)).toBeNil()
@@ -846,9 +849,9 @@ describe("underground pair", () => {
   })
   test("deleting one end and rotating the other in one transaction leaves no error", () => {
     project.transactions.transaction(() => {
-      project.content.deleteEntity(middleUg)
-      project.content.setEntityDirection(rightUg, defines.direction.west)
-      project.content.setTypeProperty(rightUg, "input")
+      project.mutator.deleteEntity(middleUg)
+      project.mutator.setEntityDirection(rightUg, defines.direction.west)
+      project.mutator.setTypeProperty(rightUg, "input")
     })
     expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
     expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
@@ -887,8 +890,17 @@ describe("onFlush() with connected underground belts", () => {
 
   // Whether an update can flip a belt depends on the project of its surface.
   before_each(() => {
-    const { surfaces, settings, content, worldPresentation, actions } = createProject("test", 4)
-    project = { surfaces, settings, content, worldPresentation, transactions: actions.transactions }
+    const realProject = createProject("test", 4)
+    const { surfaces, settings, content } = realProject
+    const { mutator, transactions } = realProject.getActions()
+    project = {
+      surfaces,
+      settings,
+      content,
+      mutator,
+      transactions,
+      worldPresentation: realProject.getWorldPresentation(),
+    }
   })
   after_each(() => {
     _deleteAllProjects()
@@ -896,12 +908,12 @@ describe("onFlush() with connected underground belts", () => {
 
   function addBelt(x: number, type: "input" | "output"): Belt {
     const belt = newProjectEntity<UndergroundBeltEntity>({ name: "underground-belt", type }, Pos(x, 0.5), east, 1)
-    project.content.addEntity(belt)
+    project.mutator.addEntity(belt)
     return belt
   }
   function flipInContent(belt: Belt): void {
-    project.content.setEntityDirection(belt, belt.direction == east ? west : east)
-    project.content.setTypeProperty(belt, belt.firstValue.type == "input" ? "output" : "input")
+    project.mutator.setEntityDirection(belt, belt.direction == east ? west : east)
+    project.mutator.setTypeProperty(belt, belt.firstValue.type == "input" ? "output" : "input")
   }
   function flipInWorld(belt: Belt, stage: StageNumber): void {
     forceFlipUnderground(wp().getWorldEntity(belt, stage)!)
@@ -932,7 +944,7 @@ describe("onFlush() with connected underground belts", () => {
       project.transactions.transaction(() => {
         for (const belt of reversed ? [right, left] : [left, right]) {
           flipInContent(belt)
-          project.content.applyEntityUpgrade(belt, 1, { name: "fast-underground-belt" })
+          project.mutator.applyEntityUpgrade(belt, 1, { name: "fast-underground-belt" })
         }
       })
       for (const stage of $range(1, 4)) {
@@ -966,7 +978,7 @@ describe("onFlush() with connected underground belts", () => {
     test("deleting the end that kept the other from being flipped", () => {
       project.transactions.transaction(() => flipInContent(left))
       expect(stagesWithError(left)).toEqual([1, 2, 3, 4])
-      project.content.deleteEntity(right)
+      project.mutator.deleteEntity(right)
       expect(stagesWithError(left)).toEqual([])
     })
 
@@ -1044,7 +1056,7 @@ describe("onFlush() with connected underground belts", () => {
       flipInContent(left)
       flipInContent(middle)
     })
-    project.content.setEntityLastStage(middle, 2)
+    project.mutator.setEntityLastStage(middle, 2)
     expectConnected(left, middle, 2)
     expectConnected(left, right, 3)
     expect([...stagesWithError(left), ...stagesWithError(right)]).toEqual([3, 4])
@@ -1055,14 +1067,14 @@ test("rebuildStage", () => {
   const entity1 = newProjectEntity({ name: "transport-belt" }, Pos(0, 0), 0, 1)
   const entity2 = newProjectEntity({ name: "iron-chest" }, Pos(1, 1), 0, 2)
   const entity3 = newProjectEntity({ name: "iron-chest" }, Pos(1, 1), 0, 2)
-  project.content.addEntity(entity1)
-  project.content.addEntity(entity2)
-  project.content.addEntity(entity3)
+  project.mutator.addEntity(entity1)
+  project.mutator.addEntity(entity2)
+  project.mutator.addEntity(entity3)
 
   const pos1 = Pos(0, 0)
   const tile1 = createProjectTile()
   tile1.setTileAtStage(1, "concrete")
-  project.content.setTile(pos1, tile1)
+  project.mutator.setTile(pos1, tile1)
 
   const surface = project.surfaces.getSurface(2)!
   const chest = surface.create_entity({
@@ -1089,8 +1101,8 @@ describe("circuit wires", () => {
     game.surfaces[1].find_entities().forEach((e) => e.destroy())
     entity1 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 6), 0, 1)
     entity2 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 8), 0, 1)
-    project.content.addEntity(entity1)
-    project.content.addEntity(entity2)
+    project.mutator.addEntity(entity1)
+    project.mutator.addEntity(entity2)
   })
 
   function doAdd() {
@@ -1116,7 +1128,7 @@ describe("circuit wires", () => {
   }
 
   function addWireToProject() {
-    project.content.addWireConnection({
+    project.mutator.addWireConnection({
       fromEntity: entity1,
       toEntity: entity2,
       fromId: defines.wire_connector_id.combinator_input_red,
@@ -1157,11 +1169,11 @@ describe("circuit wires", () => {
     assertSingleWire(entities)
   })
   test("adding two wired entities in one transaction connects them", () => {
-    project.content.deleteEntity(entity1)
-    project.content.deleteEntity(entity2)
+    project.mutator.deleteEntity(entity1)
+    project.mutator.deleteEntity(entity2)
     project.transactions.transaction(() => {
-      project.content.addEntity(entity1)
-      project.content.addEntity(entity2)
+      project.mutator.addEntity(entity1)
+      project.mutator.addEntity(entity2)
       addWireToProject()
     })
     assertSingleWire(getWorldEntities())
@@ -1169,15 +1181,15 @@ describe("circuit wires", () => {
   test("deleting an entity in a transaction removes its wires from the other end", () => {
     addWireToProject()
     const { luaEntity2 } = getWorldEntities()
-    project.transactions.transaction(() => project.content.deleteEntity(entity1))
+    project.transactions.transaction(() => project.mutator.deleteEntity(entity1))
     assertNoConnections(luaEntity2)
   })
   test("deleting an entity and putting it back in one transaction restores its wires", () => {
     addWireToProject()
     const entities = getWorldEntities()
     project.transactions.transaction(() => {
-      const record = project.content.deleteEntity(entity1)!
-      expect(project.content.undo(record)).toBe(true)
+      const record = project.mutator.deleteEntity(entity1)!
+      expect(project.mutator.undo(record)).toBe(true)
     })
     expect(getWorldEntities()).toEqual(entities)
     assertSingleWire(entities)
@@ -1186,8 +1198,8 @@ describe("circuit wires", () => {
     addWireToProject()
     const { luaEntity1, luaEntity2 } = getWorldEntities()
     project.transactions.transaction(() => {
-      project.content.deleteEntity(entity1)
-      project.content.addEntity(entity1)
+      project.mutator.deleteEntity(entity1)
+      project.mutator.addEntity(entity1)
     })
     assertNoConnections(luaEntity1)
     assertNoConnections(luaEntity2)
@@ -1227,7 +1239,7 @@ describe("tiles", () => {
     test("updates tile value in range", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
-      project.content.setTile(position, tile)
+      project.mutator.setTile(position, tile)
 
       wp().updateTilesInRange(position, 2, nil)
 
@@ -1240,7 +1252,7 @@ describe("tiles", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
       tile.setTileAtStage(4, nil)
-      project.content.setTile(position, tile)
+      project.mutator.setTile(position, tile)
 
       wp().updateTilesInRange(position, 1, nil)
 
@@ -1252,7 +1264,7 @@ describe("tiles", () => {
     test("respects toStage parameter", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
-      project.content.setTile(position, tile)
+      project.mutator.setTile(position, tile)
 
       wp().updateTilesInRange(position, 2, 3)
 
@@ -1264,7 +1276,7 @@ describe("tiles", () => {
     test("returns collision info when tile can't be set due to entity", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(1, "concrete")
-      project.content.setTile(position, tile)
+      project.mutator.setTile(position, tile)
 
       for (let stage = 1; stage <= 4; stage++) {
         project.surfaces.getSurface(stage)!.set_tiles([{ position, name: "concrete" }], true, false)
@@ -1291,7 +1303,7 @@ describe("tiles", () => {
     test("returns nil when no collision occurs", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
-      project.content.setTile(position, tile)
+      project.mutator.setTile(position, tile)
 
       const collision = wp().updateTilesInRange(position, 2, nil)
 

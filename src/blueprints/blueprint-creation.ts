@@ -159,7 +159,7 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
     const changedEntities = this.projectPlan.changedEntities!.get()
     const firstStageEntities = this.projectPlan.firstStageEntities!.get()
 
-    const wp = this.projectPlan.project.worldPresentation
+    const wp = this.projectPlan.project.getWorldPresentation()
     const result = new LuaSet<UnitNumber>()
     for (const stage of $range(minStage, maxStage)) {
       for (const entity of changedEntities.get(stage)!) {
@@ -281,7 +281,7 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
     const stageNumber = stage.stageNumber
     const project = stage.project
     const content = project.content
-    const wp = project.worldPresentation
+    const wp = project.getWorldPresentation()
 
     const additionalSettings = new LuaMap<UnitNumber, UnstagedEntityProps>()
     for (const entity of content.allEntities()) {

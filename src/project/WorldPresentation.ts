@@ -2,7 +2,7 @@ import { LuaEntity, MapPosition, TileWrite } from "factorio:runtime"
 import { Prototypes } from "../constants"
 import { UnstagedEntityProps } from "../entity/Entity"
 import { destroyRailIfOccupied } from "../entity/occupied-rails"
-import { MutableProjectContent, ProjectContent } from "../entity/ProjectContent"
+import { ProjectContent } from "../entity/ProjectContent"
 import {
   isWorldEntityProjectEntity,
   ProjectEntity,
@@ -23,7 +23,7 @@ import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity }
 import { DeleteRecord } from "../entity/undo-record"
 import { ProjectWireConnection } from "../entity/wire-connection"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "../entity/wires"
-import { deepCompare, Mutable, PRecord, RegisterClass } from "../lib"
+import { deepCompare, Mutable, PRecord } from "../lib"
 import { Position } from "../lib/geometry"
 import { submitTask } from "../lib/task"
 import { ProjectTile } from "../tiles/ProjectTile"
@@ -81,15 +81,14 @@ const deconstructibleTiles = Object.keys(
   ]),
 )
 
-@RegisterClass("WorldPresentation")
 export class WorldPresentation implements WorldEntityLookup, WorldPresenter, HasErrorAt, WorldUpdater {
-  readonly entityStorage = new EntityStorage<WorldEntityTypes>()
-  private highlights: EntityHighlights
+  private readonly highlights: EntityHighlights
 
   constructor(
     private readonly settings: ProjectSettings,
     private readonly surfaces: SurfaceProvider,
-    private readonly content: ProjectContent & Pick<MutableProjectContent, "adoptWires">,
+    private readonly content: ProjectContent,
+    readonly entityStorage: EntityStorage<WorldEntityTypes>,
   ) {
     this.highlights = new EntityHighlights(surfaces, settings, this, this.entityStorage)
   }
@@ -132,7 +131,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, update)
     }
     this.flipWrongUndergrounds(undergrounds)
-    content.adoptWires([...bridges, ...this.findWiresToAdopt(updates)])
+    content._asMut().adoptWires([...bridges, ...this.findWiresToAdopt(updates)])
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }

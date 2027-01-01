@@ -34,14 +34,14 @@ describe("blueprint paste", () => {
   function assertUpdated(entity: LuaEntity, position: Position = bpPos): void {
     expect(entity).toBeAny()
     expect(entity.position).toEqual(position)
-    expect(ctx.getProject().actions.onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, expect._, 1, nil, nil)
-    expect(ctx.getProject().actions.onWiresPossiblyUpdated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, expect._, 1, nil, nil)
+    expect(ctx.getProject().getActions().onWiresPossiblyUpdated).toHaveBeenCalledWith(entity, 1, 1)
   }
   // An entity newly created by the paste (on_built_entity).
   function assertCreated(entity: LuaEntity, position: Position): void {
     expect(entity).toBeAny()
     expect(entity.position).toEqual(position)
-    expect(ctx.getProject().actions.onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
   }
 
   test("create entity", () => {
@@ -142,7 +142,7 @@ describe("blueprint paste", () => {
 
     player().build_from_cursor({ position: Pos(0.5, 0.5) })
 
-    expect(ctx.getProject().actions.onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
     assertUpdated(tank, Pos(0.5, 0.5))
     ctx.setExpectedNumCalls(2)
   })
@@ -183,8 +183,8 @@ test("splitter has correct values when not flipped", () => {
 
   player.build_from_cursor({ position: Pos(0, 0.5) })
 
-  expect(ctx.getProject().actions.onEntityCreated).not.toHaveBeenCalled()
-  expect(ctx.getProject().actions.onEntityPossiblyUpdated).toHaveBeenCalledWith(
+  expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
+  expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(
     splitter,
     1,
     expect._,
@@ -192,6 +192,6 @@ test("splitter has correct values when not flipped", () => {
     nil,
     nil,
   )
-  expect(ctx.getProject().actions.onWiresPossiblyUpdated).toHaveBeenCalledWith(splitter, 1, player.index)
+  expect(ctx.getProject().getActions().onWiresPossiblyUpdated).toHaveBeenCalledWith(splitter, 1, player.index)
   ctx.setExpectedNumCalls(2)
 })

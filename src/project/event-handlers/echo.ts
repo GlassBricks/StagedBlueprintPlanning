@@ -14,7 +14,7 @@ import { getInnerName, getStageAtEntity } from "./shared-state"
 export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: PlayerIndex | nil): boolean {
   if (player && getInnerName(entity) == Prototypes.UndoReference) {
     const item = takeModItem(player, entity)
-    if (item) getProjectById(item.project)?.actions.onGestureUndone(item.records)
+    if (item) getProjectById(item.project)?.getActions().onGestureUndone(item.records)
     return true
   }
 
@@ -24,5 +24,5 @@ export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: Playe
 
   // The entity to delete can be in the way.
   clearToBeFastReplaced()
-  return stage.actions.onEntityRestored(entity, stage.stageNumber, deletion.record)
+  return stage.getActions().onEntityRestored(entity, stage.stageNumber, deletion.record)
 }

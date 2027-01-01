@@ -15,8 +15,12 @@ type RecordingAction = {
   [K in keyof ProjectActions]: ProjectActions[K] extends (...args: never) => UndoRecord | nil ? K : never
 }[keyof ProjectActions]
 
+export type MockedActionsProject = Omit<Project, "getActions"> & {
+  getActions(): ProjectActions & mock.MockedObject<ProjectActions>
+}
+
 export interface EventHandlerTestContext {
-  getProject(): Project & { actions: mock.MockedObject<ProjectActions> }
+  getProject(): MockedActionsProject
   getSurface(): LuaSurface
   getPlayer(): LuaPlayer
   getExpectedNumCalls(): number
@@ -31,7 +35,7 @@ export interface EventHandlerTestContext {
 export const pos = Pos(0.5, 0.5)
 
 export function setupEventHandlerTests(): EventHandlerTestContext {
-  let project: Project & { actions: mock.MockedObject<ProjectActions> }
+  let project: MockedActionsProject
   let surface: LuaSurface
   let player: LuaPlayer
   let expectedNumCalls = 1
@@ -42,12 +46,12 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   before_all(() => {
     player = game.players[1]
     project = createProject("Test", 2) as any
-    fStubClass(project.actions)
+    fStubClass(project.getActions())
     surface = project.getStage(1)!.getSurface()
     player.teleport(pos, surface)
   })
   before_each(() => {
-    mock.clear(project.actions)
+    mock.clear(project.getActions())
     player.teleport(pos, surface)
   })
   after_all(() => {
@@ -58,8 +62,8 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     _resetState()
     expectedNumCalls = 1
     surface.find_entities().forEach((e) => e.destroy())
-    project.actions.onEntityPossiblyUpdated.returns({} as any)
-    mock.clear(project.actions)
+    project.getActions().onEntityPossiblyUpdated.returns({} as any)
+    mock.clear(project.getActions())
   })
   after_each(() => {
     _assertInValidState()
@@ -67,7 +71,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
     let totalCalls = 0
     const calls = new LuaMap<string, number>()
-    for (const [key, value] of pairs(project.actions)) {
+    for (const [key, value] of pairs(project.getActions())) {
       if (!mock.isMock(value)) continue
       totalCalls += value.calls.length
       calls.set(key, value.calls.length)
@@ -105,7 +109,9 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
       expectedNumCalls = n
     },
     stubRecords(action) {
-      const actions = project.actions as unknown as mock.MockedObject<Record<RecordingAction, () => UndoRecord | nil>>
+      const actions = project.getActions() as unknown as mock.MockedObject<
+        Record<RecordingAction, () => UndoRecord | nil>
+      >
       const stub = actions[action]
       stub.invokes(() => {
         const record = makeRecord()
@@ -117,8 +123,8 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     assertUndoesRecords(numRecords) {
       expect(records).toHaveLength(numRecords)
       pressUndo(player)
-      expect(project.actions.onGestureUndone).toHaveBeenCalledTimes(1).and.toHaveBeenCalledWith(records)
-      project.actions.onGestureUndone.clear()
+      expect(project.getActions().onGestureUndone).toHaveBeenCalledTimes(1).and.toHaveBeenCalledWith(records)
+      project.getActions().onGestureUndone.clear()
     },
     CreateBpWithStageInfo,
   }

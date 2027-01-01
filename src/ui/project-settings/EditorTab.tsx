@@ -135,27 +135,27 @@ export class EditorTab extends Component<{ project: Project }> {
   private rebuildStage() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!(stage && stage.valid)) return
-    stage.project.worldPresentation.rebuildStage(stage.stageNumber)
+    stage.project.getWorldPresentation().rebuildStage(stage.stageNumber)
   }
 
   private rebuildAllStages() {
-    this.project.worldPresentation.rebuildAllStages()
+    this.project.getWorldPresentation().rebuildAllStages()
   }
 
   private resyncWithWorld() {
-    this.project.actions.resyncWithWorld()
+    this.project.getActions().resyncWithWorld()
   }
 
   private disableAllEntities() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!stage || !stage.valid) return
-    stage.project.worldPresentation.disableAllEntitiesInStage(stage.stageNumber)
+    stage.project.getWorldPresentation().disableAllEntitiesInStage(stage.stageNumber)
   }
 
   private enableAllEntities() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!stage || !stage.valid) return
-    stage.project.worldPresentation.enableAllEntitiesInStage(stage.stageNumber)
+    stage.project.getWorldPresentation().enableAllEntitiesInStage(stage.stageNumber)
   }
 
   private setLabTiles() {

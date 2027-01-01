@@ -21,22 +21,22 @@ import { normalizeStagedData } from "../entity/staged-data-normalize"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
-import { getCurrentTask } from "../lib/task"
+import { cancelCurrentTask, getCurrentTask } from "../lib/task"
 import { createProjectTile } from "../tiles/ProjectTile"
 import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
-import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
+import { EntityStorage } from "./EntityStorage"
 import "./event-handlers"
 import "./Project"
 import { Project } from "./Project"
+import { getProjectServices } from "./project-services"
 import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
-import { ProjectTransactions } from "./ProjectTransactions"
 import { RebuildAllStagesTask, ResyncWithWorldTask } from "./stage-tasks"
 import { getDefaultSurfaceSettings, readSurfaceSettings, SurfaceSettings, updateStageSurfaceName } from "./surfaces"
-import { WorldPresentation } from "./WorldPresentation"
+import type { WorldEntityTypes } from "./WorldPresentation"
 
 declare const storage: {
   nextEntityId?: EntityId
@@ -152,6 +152,23 @@ Migrations.early($CURRENT_VERSION, () => {
   }
 })
 
+// Early, as other migrations use the project's services, which need `entityStorage`.
+Migrations.early($CURRENT_VERSION, () => {
+  interface ProjectWithServices {
+    actions?: unknown
+    worldPresentation?: { entityStorage: EntityStorage<WorldEntityTypes> }
+  }
+  for (const project of getAllProjects()) {
+    const old = project as unknown as ProjectWithServices
+    ;(project as Mutable<Project>).entityStorage = old.worldPresentation?.entityStorage ?? new EntityStorage()
+    delete old.worldPresentation
+    delete old.actions
+    for (const stage of project.getAllStages()) delete (stage as { actions?: unknown }).actions
+
+    delete (project.content as { observer?: unknown }).observer
+  }
+})
+
 // Early, as other migrations use `allEntities()`, which reads `byId`.
 Migrations.early($CURRENT_VERSION, () => {
   interface MigratedContent {
@@ -183,7 +200,7 @@ Migrations.to("2.2.0", () => {
         const oldLastStage = entity.lastStage
         if (oldLastStage != entity.firstStage) {
           entity._asMut().setLastStage(entity.firstStage)
-          project.actions?.resetVehicleLocation(entity)
+          project.getActions().resetVehicleLocation(entity)
         }
       }
     }
@@ -279,7 +296,7 @@ Migrations.to("2.8.0", () => {
         newTile.values[old.lastStage + 1] = newNilPlaceholder()
       }
 
-      project.content.setTile(position, newTile)
+      getProjectServices(project).mutator.setTile(position, newTile)
     }
   }
 })
@@ -305,12 +322,6 @@ Migrations.to("2.12.0", () => {
   }
 })
 
-function connectNewTransactions({ content, worldPresentation }: Project): ProjectTransactions {
-  const transactions = new ProjectTransactions(worldPresentation)
-  content.setObserver(transactions)
-  return transactions
-}
-
 Migrations.to("2.14.0", () => {
   for (const project of getAllProjects()) {
     interface OldUserProject {
@@ -323,61 +334,19 @@ Migrations.to("2.14.0", () => {
     delete old.updates
     old.subscription?.close()
     delete old.subscription
-    if (!project.worldPresentation) {
-      project.worldPresentation = new WorldPresentation(project.settings, project.surfaces, project.content)
-    }
-    if (!(project.actions instanceof ProjectActions)) {
-      project.actions = new ProjectActions(
-        project.content,
-        connectNewTransactions(project),
-        project.worldPresentation,
-        project.settings,
-        project.surfaces,
-      )
-      for (const stage of project.getAllStages()) {
-        ;(stage as { actions: ProjectActions }).actions = project.actions
-      }
-    }
 
     ;(project as unknown as { registerEvents(): void }).registerEvents()
 
     interface OldProjectEntity {
       [stage: StageNumber]: LuaEntity | nil
     }
-    const es = project.worldPresentation.entityStorage
+    const es = project.entityStorage
     for (const entity of project.content.allEntities()) {
       const old = entity as unknown as OldProjectEntity
       for (const [k, v] of pairs(old)) {
         if (typeof k == "number") {
           es.set(entity, "worldOrPreviewEntity", k, v)
           delete old[k]
-        }
-      }
-    }
-  }
-
-  interface OldUndoData {
-    project?: { actions: unknown }
-    actions?: unknown
-  }
-  interface OldUndoEntry {
-    data: OldUndoData
-  }
-  interface UndoPlayerData {
-    undoEntries?: Record<number, OldUndoEntry>
-  }
-  interface UndoStorage {
-    players?: Record<number, UndoPlayerData>
-  }
-  const players = (globalThis as unknown as { storage: UndoStorage }).storage.players
-  if (players) {
-    for (const [, playerData] of pairs(players)) {
-      if (!playerData.undoEntries) continue
-      for (const [, entry] of pairs(playerData.undoEntries)) {
-        const data = entry.data
-        if (data.project && !data.actions) {
-          data.actions = data.project.actions
-          delete data.project
         }
       }
     }
@@ -401,16 +370,6 @@ Migrations.to($CURRENT_VERSION, () => {
   }
   for (const project of getAllProjects()) {
     delete (project.content as OldContent).batchDepth
-    ;(project.actions as Mutable<ProjectActions>).transactions = connectNewTransactions(project)
-  }
-})
-
-Migrations.to($CURRENT_VERSION, () => {
-  interface OldProjectActions {
-    projectId?: unknown
-  }
-  for (const project of getAllProjects()) {
-    delete (project.actions as OldProjectActions).projectId
   }
 })
 
@@ -420,7 +379,7 @@ Migrations.to($CURRENT_VERSION, () => {
   }
 })
 
-// After the migrations above: deleting an entity notifies the ProjectTransactions, and can leave old highlights.
+// After the migrations above: deleting an entity notifies `ProjectTransactions`, and can leave old highlights.
 Migrations.to($CURRENT_VERSION, () => {
   interface OldProjectEntity {
     isSettingsRemnant?: true
@@ -428,9 +387,9 @@ Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
       if (!project.content.hasEntity(entity) || !(entity as OldProjectEntity).isSettingsRemnant) continue
-      project.content.deleteEntity(entity)
+      getProjectServices(project).mutator.deleteEntity(entity)
       // deleteEntity only destroys highlights of the current types, which may not include the remnant one.
-      project.worldPresentation.entityStorage.deleteAllForEntity(entity)
+      project.entityStorage.deleteAllForEntity(entity)
     }
   }
 })
@@ -443,7 +402,7 @@ Migrations.to($CURRENT_VERSION, () => {
       const { firstStage, lastStage } = entity
       if (!lastStage || lastStage >= firstStage) continue
       entity._asMut().setLastStage(firstStage)
-      project.worldPresentation.refreshAllEntities(entity)
+      project.getWorldPresentation().refreshAllEntities(entity)
     }
   }
 })
@@ -452,7 +411,7 @@ Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     for (const entity of project.content.allEntities()) {
       if (!project.content.hasEntity(entity)) continue
-      if (normalizeStagedData(entity._asMut())) project.worldPresentation.refreshAllEntities(entity)
+      if (normalizeStagedData(entity._asMut())) project.getWorldPresentation().refreshAllEntities(entity)
     }
   }
 })
@@ -460,21 +419,23 @@ Migrations.to($CURRENT_VERSION, () => {
 // After the migrations above, which change where highlights should be. Some were also never removed, or never drawn.
 Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
-    const highlights = project.worldPresentation["highlights"]
+    const highlights = project.getWorldPresentation()["highlights"]
     for (const entity of project.content.allEntities()) highlights.redrawAllHighlights(entity)
   }
 })
 
 // Restarts a running task, as it had stage numbers instead of stages. After the migrations above, as it can run at once.
 Migrations.to($CURRENT_VERSION, () => {
-  interface OldRebuildAllStagesTask {
-    worldPresentation: WorldPresentation
+  interface OldStageTask {
+    actions?: { content: unknown }
+    worldPresentation?: { content: unknown }
   }
   const task = getCurrentTask()
-  if (!task) return
-  if (task instanceof ResyncWithWorldTask) {
-    task.actions.resyncWithWorld()
-  } else if (task instanceof RebuildAllStagesTask) {
-    ;(task as unknown as OldRebuildAllStagesTask).worldPresentation.rebuildAllStages()
-  }
+  if (!(task instanceof ResyncWithWorldTask || task instanceof RebuildAllStagesTask)) return
+  const { actions, worldPresentation } = task as unknown as OldStageTask
+  const content = (actions ?? worldPresentation)?.content
+  const project = getAllProjects().find((p) => p.content == content)
+  if (!project) cancelCurrentTask()
+  else if (task instanceof ResyncWithWorldTask) project.getActions().resyncWithWorld()
+  else project.getWorldPresentation().rebuildAllStages()
 })

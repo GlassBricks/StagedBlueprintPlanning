@@ -137,7 +137,7 @@ describe("selection-tools", () => {
 
     test.each([false, true])("deletes entities of different stages at the same position, reversed: %s", (reversed) => {
       const earlier = ctx.buildEntity(1, { name: "iron-chest" })
-      ctx.project.content.setEntityLastStage(earlier, 2)
+      ctx.project.getActions().mutator.setEntityLastStage(earlier, 2)
       const later = ctx.buildEntity(4, { name: "steel-chest" })
       const selected = [ctx.wp.getWorldEntity(earlier, 2)!, ctx.wp.getWorldOrPreviewEntity(later, 2)!]
       if (reversed) selected.reverse()

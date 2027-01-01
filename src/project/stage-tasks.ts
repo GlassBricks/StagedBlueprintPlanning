@@ -6,9 +6,8 @@ import { LocalisedString } from "factorio:runtime"
 import { RegisterClass } from "../lib"
 import { EnumeratedItemsTask } from "../lib/task"
 import { L_GuiTasks } from "../locale"
-import type { ProjectActions } from "./actions"
 import type { SurfaceProvider } from "./EntityHighlights"
-import type { Stage } from "./Project"
+import type { Project, Stage } from "./Project"
 import { getStageAtSurface } from "./project-refs"
 import type { ProjectSettings } from "./ProjectSettings"
 
@@ -32,18 +31,19 @@ export class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
 
 @RegisterClass("ResyncWithWorldTask")
 export class ResyncWithWorldTask extends EnumeratedItemsTask<"readWorld" | Stage> {
-  constructor(
-    readonly actions: ProjectActions,
-    surfaces: SurfaceProvider,
-  ) {
-    super(["readWorld", ...getStages(actions.settings, surfaces)])
+  private readonly project: Project
+
+  constructor(settings: ProjectSettings, surfaces: SurfaceProvider) {
+    const stages = getStages(settings, surfaces)
+    super(["readWorld", ...stages])
+    this.project = stages[0].project
   }
   override getTitle(): LocalisedString {
     return [L_GuiTasks.ResyncWithWorld]
   }
   protected override doTask(step: "readWorld" | Stage): void {
     if (step != "readWorld") rebuildIfValid(step)
-    else if (this.actions.valid) this.actions.readWorld()
+    else if (this.project.valid) this.project.getActions().readWorld()
   }
   protected override getTitleForTask(step: "readWorld" | Stage): LocalisedString {
     return step == "readWorld" ? [L_GuiTasks.ReadingWorld] : getRebuildTitle(step)
@@ -57,7 +57,7 @@ function getStages(settings: ProjectSettings, surfaces: SurfaceProvider): Stage[
 }
 
 function rebuildIfValid(stage: Stage): void {
-  if (stage.valid) stage.project.worldPresentation.rebuildStage(stage.stageNumber)
+  if (stage.valid) stage.project.getWorldPresentation().rebuildStage(stage.stageNumber)
 }
 
 function getRebuildTitle(stage: Stage): LocalisedString {

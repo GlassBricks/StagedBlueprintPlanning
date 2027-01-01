@@ -3,8 +3,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
+import { ContentMutator, ContentObserver } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
-import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import { _assertCorrect, newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import {
   newProjectEntity,
   ProjectEntity,
@@ -25,7 +26,8 @@ interface TestEntity extends Entity {
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8]
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 let notifications: string[]
 let dataWhenNotified: string | nil
 
@@ -36,14 +38,15 @@ before_each(() => {
     notifications.push(notification)
     dataWhenNotified = getStagedData(entity)
   }
-  content.setObserver({
+  const observer: ContentObserver = {
     onEntityAdded: () => notifications.push("added"),
     onEntityDeleted: () => notifications.push("deleted"),
     onEntityChanged: (entity, fromStage) => notify(entity, `changed from ${fromStage}`),
     onEntityLastStageChanged: (entity, oldLastStage) => notify(entity, `last stage was ${oldLastStage}`),
     onWiresChanged: () => notifications.push("wires"),
     onStageDiscarded: () => notifications.push("discarded"),
-  })
+  }
+  mutator = new ContentMutator(content, observer)
 })
 after_each(() => {
   _assertCorrect(content)
@@ -64,7 +67,7 @@ function addEntity(
   const entity = newProjectEntity<TestEntity>({ name, ...firstValue }, { x: 0, y: 0 }, 0, firstStage)
   entity.setLastStage(lastStage)
   entity.setStagedData(entity.firstValue, stageDiffs, stageProperties)
-  content.addEntity(entity)
+  mutator.addEntity(entity)
   return entity
 }
 
@@ -97,13 +100,13 @@ function expectNoSharedTables(record: UndoRecord, entity: ProjectEntity): void {
 }
 
 function moveFirstStage(entity: ProjectEntity, stage: StageNumber): FirstStageRecord {
-  const [, record] = content.setEntityFirstStage(entity, stage)
+  const [, record] = mutator.setEntityFirstStage(entity, stage)
   notifications = []
   return assert(record)
 }
 
 function moveLastStage(entity: ProjectEntity, stage: StageNumber | nil): LastStageRecord {
-  const [, record] = content.setEntityLastStage(entity, stage)
+  const [, record] = mutator.setEntityLastStage(entity, stage)
   notifications = []
   return assert(record)
 }
@@ -111,7 +114,7 @@ function moveLastStage(entity: ProjectEntity, stage: StageNumber | nil): LastSta
 function expectUndone(record: UndoRecord, entity: ProjectEntity, expectedNotifications: string[]): void {
   notifications = []
   dataWhenNotified = nil
-  expect(content.undo(record)).toBe(true)
+  expect(mutator.undo(record)).toBe(true)
   expect(notifications).toEqual(expectedNotifications)
   if (dataWhenNotified) expect(dataWhenNotified).toBe(getStagedData(entity))
 }
@@ -120,7 +123,7 @@ function expectRefused(record: UndoRecord, entity: ProjectEntity): void {
   const before = getStagedData(entity)
   const numEntities = content.countNumEntities()
   notifications = []
-  expect(content.undo(record)).toBe(false)
+  expect(mutator.undo(record)).toBe(false)
   expect(getStagedData(entity)).toBe(before)
   expect(content.countNumEntities()).toBe(numEntities)
   expect(notifications).toEqual([])
@@ -183,7 +186,7 @@ describe("undoing a first stage move", () => {
     })
 
     test("a folded property edited: moves back with the edit, without the fold", () => {
-      content.setEntityProp(entity, 5, "recipe", "inserter")
+      mutator.setEntityProp(entity, 5, "recipe", "inserter")
       expectUndone(record, entity, ["changed from 2"])
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({
@@ -198,7 +201,7 @@ describe("undoing a first stage move", () => {
     })
 
     test("only another property edited: restores the fold and keeps the edit", () => {
-      content.setEntityProp(entity, 5, "bar", 2)
+      mutator.setEntityProp(entity, 5, "bar", 2)
       expectUndone(record, entity, foldRestored)
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({ name: "assembling-machine-1", recipe: "gear", bar: 2 })
@@ -212,7 +215,7 @@ describe("undoing a first stage move", () => {
     })
 
     test("the first stage moved again: moves back to the old stage, without the fold", () => {
-      content.setEntityFirstStage(entity, 6)
+      mutator.setEntityFirstStage(entity, 6)
       expectUndone(record, entity, ["changed from 2"])
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({
@@ -226,22 +229,22 @@ describe("undoing a first stage move", () => {
     })
 
     test("an edit in a later stage is not an edit of the fold", () => {
-      content.setEntityProp(entity, 6, "recipe", "inserter")
+      mutator.setEntityProp(entity, 6, "recipe", "inserter")
       expectUndone(record, entity, foldRestored)
       expect(entity.getPropAtStage(3, "recipe")[0]).toBe("pipe")
       expect(entity.getPropAtStage(6, "recipe")[0]).toBe("inserter")
     })
 
     test("already back at the old stage: not refused, and changes nothing", () => {
-      content.setEntityFirstStage(entity, 2)
+      mutator.setEntityFirstStage(entity, 2)
       const movedBack = getStagedData(entity)
       expectUndone(record, entity, [])
       expect(getStagedData(entity)).toBe(movedBack)
     })
 
     test("still works after deleting the entity and undoing that", () => {
-      const deletion = content.deleteEntity(entity)!
-      expect(content.undo(deletion)).toBe(true)
+      const deletion = mutator.deleteEntity(entity)!
+      expect(mutator.undo(deletion)).toBe(true)
       expectUndone(record, entity, foldRestored)
       expect(getStagedData(entity)).toBe(before)
     })
@@ -252,13 +255,13 @@ describe("undoing a first stage move", () => {
       expectUndone(record, entity, foldRestored)
       expectNoSharedTables(record, entity)
 
-      content.setEntityProp(entity, 3, "recipe", "inserter")
-      content.setEntityUnstagedValue(entity, 3, nil)
+      mutator.setEntityProp(entity, 3, "recipe", "inserter")
+      mutator.setEntityUnstagedValue(entity, 3, nil)
       expect(serpent.block(record)).toBe(recordBefore)
     })
 
     test("refuses if the entity is gone", () => {
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
       expectRefused(record, entity)
       expect(content.hasEntity(entity)).toBe(false)
     })
@@ -269,7 +272,7 @@ describe("undoing a first stage move", () => {
     })
 
     test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
-      content[method](8)
+      mutator[method](8)
       expectRefused(record, entity)
     })
   })
@@ -277,7 +280,7 @@ describe("undoing a first stage move", () => {
   test("refuses to move past the last stage", () => {
     const entity = addEntity(5)
     const record = moveFirstStage(entity, 2)
-    content.setEntityLastStage(entity, 3)
+    mutator.setEntityLastStage(entity, 3)
     expectRefused(record, entity)
   })
 
@@ -303,7 +306,7 @@ describe("undoing a first stage move", () => {
   test("removing a property that the fold set to an empty table is an edit", () => {
     const entity = addEntity(2, {}, { stageDiffs: { 3: { filter: {} } } })
     const record = moveFirstStage(entity, 5)
-    content.setEntityProp(entity, 5, "filter", nil)
+    mutator.setEntityProp(entity, 5, "filter", nil)
     expectUndone(record, entity, ["changed from 2"])
     expect(entity.getValueAtStage(5)).toEqual({ name: "assembling-machine-1" })
   })
@@ -311,7 +314,7 @@ describe("undoing a first stage move", () => {
   test("setting a property that the fold removed to an empty table is an edit", () => {
     const entity = addEntity(2, { filter: 1 }, { stageDiffs: { 3: { filter: newNilPlaceholder() } } })
     const record = moveFirstStage(entity, 5)
-    content.setEntityProp(entity, 5, "filter", {})
+    mutator.setEntityProp(entity, 5, "filter", {})
     expectUndone(record, entity, ["changed from 2"])
     expect(entity.firstValue.filter).toEqual({})
     expect(entity.hasStageDiff()).toBe(false)
@@ -380,7 +383,7 @@ describe("undoing a last stage change", () => {
     })
 
     test("a dropped property edited in a lower stage: restores the later stages and keeps the edit", () => {
-      content.setEntityProp(entity, 4, "recipe", "inserter")
+      mutator.setEntityProp(entity, 4, "recipe", "inserter")
       expectUndone(record, entity, expectedNotifications)
       expect(entity.stageDiffs).toEqual({
         3: { recipe: "pipe" },
@@ -391,8 +394,8 @@ describe("undoing a last stage change", () => {
     })
 
     test("a dropped diff made redundant by an edit is not restored", () => {
-      content.setEntityProp(entity, 3, "recipe", "belt")
-      content.setEntityProp(entity, 4, "filter", nil)
+      mutator.setEntityProp(entity, 3, "recipe", "belt")
+      mutator.setEntityProp(entity, 4, "filter", nil)
       expectUndone(record, entity, expectedNotifications)
       expect(entity.lastStage).toBe(oldLastStage)
       expect(entity.stageDiffs).toEqual({
@@ -405,14 +408,14 @@ describe("undoing a last stage change", () => {
     })
 
     test("a property set to an empty table does not make its dropped removal redundant", () => {
-      content.setEntityProp(entity, 4, "filter", {})
+      mutator.setEntityProp(entity, 4, "filter", {})
       expectUndone(record, entity, expectedNotifications)
       expect(entity.getValueAtStage(5)!.filter).toEqual({})
       expect(entity.getValueAtStage(6)!.filter).toBeNil()
     })
 
     test("the last stage moved again: moves back to the old last stage, without the dropped data", () => {
-      content.setEntityLastStage(entity, 5)
+      mutator.setEntityLastStage(entity, 5)
       expectUndone(record, entity, ["last stage was 5"])
       expect(entity.lastStage).toBe(oldLastStage)
       expect(entity.stageDiffs).toEqual({ 3: { recipe: "pipe" } })
@@ -420,7 +423,7 @@ describe("undoing a last stage change", () => {
     })
 
     test("already back at the old last stage: not refused, and changes nothing", () => {
-      content.setEntityLastStage(entity, oldLastStage)
+      mutator.setEntityLastStage(entity, oldLastStage)
       const movedBack = getStagedData(entity)
       expectUndone(record, entity, [])
       expect(getStagedData(entity)).toBe(movedBack)
@@ -429,17 +432,17 @@ describe("undoing a last stage change", () => {
     test("the entity and the record share no tables, before or after undo", () => {
       expectNoSharedTables(record, entity)
       const recordBefore = serpent.block(record)
-      content.setEntityProp(entity, 3, "recipe", "belt")
+      mutator.setEntityProp(entity, 3, "recipe", "belt")
       expectUndone(record, entity, expectedNotifications)
       expectNoSharedTables(record, entity)
 
-      content.setEntityProp(entity, 6, "filter", 6)
-      content.setEntityUnstagedValue(entity, 5, nil)
+      mutator.setEntityProp(entity, 6, "filter", 6)
+      mutator.setEntityUnstagedValue(entity, 5, nil)
       expect(serpent.block(record)).toBe(recordBefore)
     })
 
     test("refuses if the entity is gone", () => {
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
       expectRefused(record, entity)
       expect(content.hasEntity(entity)).toBe(false)
     })
@@ -450,7 +453,7 @@ describe("undoing a last stage change", () => {
     })
 
     test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
-      content[method](8)
+      mutator[method](8)
       expectRefused(record, entity)
     })
   })
@@ -467,7 +470,7 @@ describe("undoing a last stage change", () => {
   test("refuses to move before the first stage", () => {
     const entity = addEntity(2, {}, { lastStage: 3 })
     const record = moveLastStage(entity, 6)
-    content.setEntityFirstStage(entity, 5)
+    mutator.setEntityFirstStage(entity, 5)
     expectRefused(record, entity)
   })
 
@@ -484,7 +487,7 @@ describe("undoing a last stage change", () => {
 
 describe("undoing an exclusion from blueprints", () => {
   function setExcluded(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord {
-    return assert(content.setEntityExcludedFromBlueprints(entity, stage, excluded))
+    return assert(mutator.setEntityExcludedFromBlueprints(entity, stage, excluded))
   }
 
   describe.each<[string, boolean]>([
@@ -519,7 +522,7 @@ describe("undoing an exclusion from blueprints", () => {
 
     test("setting it again changes nothing, and makes no record", () => {
       notifications = []
-      expect(content.setEntityExcludedFromBlueprints(entity, 4, excluded)).toBeNil()
+      expect(mutator.setEntityExcludedFromBlueprints(entity, 4, excluded)).toBeNil()
       expect(notifications).toEqual([])
     })
 
@@ -547,12 +550,12 @@ describe("undoing an exclusion from blueprints", () => {
     })
 
     test("refuses if the entity is gone", () => {
-      content.deleteEntity(entity)
+      mutator.deleteEntity(entity)
       expectRefused(record, entity)
     })
 
     test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
-      content[method](8)
+      mutator[method](8)
       expectRefused(record, entity)
     })
   })
@@ -560,7 +563,7 @@ describe("undoing an exclusion from blueprints", () => {
   test.each([1, 5])("nothing changes, and there is no record, in stage %d where the entity is not", (stage) => {
     const entity = addEntity(2, {}, { lastStage: 4 })
     notifications = []
-    expect(content.setEntityExcludedFromBlueprints(entity, stage, true)).toBeNil()
+    expect(mutator.setEntityExcludedFromBlueprints(entity, stage, true)).toBeNil()
     expect(entity.isExcludedFromBlueprints(stage)).toBe(false)
     expect(notifications).toEqual([])
   })

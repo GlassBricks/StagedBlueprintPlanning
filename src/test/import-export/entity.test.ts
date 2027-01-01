@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, StageDiffs } from "../../entity/ProjectEntity"
@@ -117,13 +118,14 @@ describe("serializeEntity and deserializeEntity", () => {
 
 test("serializeAllEntities", () => {
   const content = newProjectContent()
+  const mutator = new ContentMutator(content, nil)
   const entity1 = newProjectEntity({ name: "foo" }, { x: 1, y: 2 }, 4, 1)
   const entity2 = newProjectEntity({ name: "bar" }, { x: 3, y: 4 }, 6, 2)
-  content.addEntity(entity1)
-  content.addEntity(entity2)
+  mutator.addEntity(entity1)
+  mutator.addEntity(entity2)
   const fromId = 2
   const toId = 4
-  content.addWireConnection({
+  mutator.addWireConnection({
     fromEntity: entity1,
     toEntity: entity2,
     fromId,
@@ -142,7 +144,8 @@ test("serializeAllEntities", () => {
 describe("deserializeAllEntities", () => {
   test("normalizes staged data without changing any stage", () => {
     const content = newProjectContent()
-    deserializeAllEntities(content, [
+    const mutator = new ContentMutator(content, nil)
+    deserializeAllEntities(mutator, [
       {
         entityNumber: 1,
         position: { x: 1, y: 2 },
@@ -171,6 +174,7 @@ describe("deserializeAllEntities", () => {
 
   test("keeps overlapping entities", () => {
     const content = newProjectContent()
+    const mutator = new ContentMutator(content, nil)
     const entity: EntityExport = {
       entityNumber: 1,
       position: { x: 1, y: 2 },
@@ -178,7 +182,7 @@ describe("deserializeAllEntities", () => {
       lastStage: nil,
       firstValue: { name: "inserter" },
     }
-    deserializeAllEntities(content, [entity, { ...entity, entityNumber: 2, firstStage: 2 }])
+    deserializeAllEntities(mutator, [entity, { ...entity, entityNumber: 2, firstStage: 2 }])
     expect(content.countNumEntities()).toBe(2)
   })
 })

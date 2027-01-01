@@ -6,7 +6,8 @@
 import { LuaEntity, LuaWireConnector } from "factorio:runtime"
 import { isEmpty } from "../lib"
 import { WorldEntityLookup } from "../project/WorldPresentation"
-import { MutableProjectContent, ProjectContent } from "./ProjectContent"
+import { ContentMutator } from "./ContentMutator"
+import { ProjectContent } from "./ProjectContent"
 import { ProjectEntity, StageCount, StageNumber } from "./ProjectEntity"
 import { findWireConnection, getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
 
@@ -44,7 +45,7 @@ function updateWireConnectionsAtStage(
 }
 
 function saveWireConnections(
-  content: MutableProjectContent,
+  mutator: ContentMutator,
   entity: ProjectEntity,
   stage: StageNumber,
   worldEntities: WorldEntityLookup,
@@ -53,7 +54,12 @@ function saveWireConnections(
   if (!luaEntity) return false
 
   const projectConnections = entity.wireConnections
-  const [matchingConnections, extraConnections] = partitionExistingWireConnections(entity, luaEntity, content, stage)
+  const [matchingConnections, extraConnections] = partitionExistingWireConnections(
+    entity,
+    luaEntity,
+    mutator.content,
+    stage,
+  )
 
   let hasDiff = !isEmpty(extraConnections)
 
@@ -63,14 +69,14 @@ function saveWireConnections(
       if (!otherLuaEntity) continue
       for (const connection of connections) {
         if (!matchingConnections.has(connection)) {
-          content.removeWireConnection(connection)
+          mutator.removeWireConnection(connection)
           hasDiff = true
         }
       }
     }
   }
 
-  addWires(content, entity, extraConnections)
+  addWires(mutator, entity, extraConnections)
 
   return hasDiff
 }
@@ -80,7 +86,7 @@ function saveWireConnections(
  * together. Does not update the world.
  */
 function saveWiresOfAllStages(
-  content: MutableProjectContent,
+  mutator: ContentMutator,
   entity: ProjectEntity,
   stageCount: StageCount,
   worldEntities: WorldEntityLookup,
@@ -94,7 +100,7 @@ function saveWiresOfAllStages(
     const luaEntity = worldEntities.getWorldEntity(entity, stage)
     if (!luaEntity) continue
 
-    const [matching, extra] = partitionExistingWireConnections(entity, luaEntity, content, stage)
+    const [matching, extra] = partitionExistingWireConnections(entity, luaEntity, mutator.content, stage)
     for (const [definition, otherEntity] of extra) newWires.set(definition, otherEntity)
 
     for (const [otherEntity, connections] of projectConnections ?? new LuaMap()) {
@@ -107,18 +113,18 @@ function saveWiresOfAllStages(
   }
 
   for (const connection of missingWires) {
-    if (!foundWires.has(connection)) content.removeWireConnection(connection)
+    if (!foundWires.has(connection)) mutator.removeWireConnection(connection)
   }
-  addWires(content, entity, newWires)
+  addWires(mutator, entity, newWires)
 }
 
 function addWires(
-  content: MutableProjectContent,
+  mutator: ContentMutator,
   entity: ProjectEntity,
   wires: ReadonlyLuaMap<WireSourceAndTarget, ProjectEntity>,
 ): void {
   for (const [{ sourceId, target }, otherEntity] of wires) {
-    content.addWireConnection({
+    mutator.addWireConnection({
       fromEntity: entity,
       toEntity: otherEntity,
       fromId: sourceId,

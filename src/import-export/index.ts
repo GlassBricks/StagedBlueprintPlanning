@@ -11,7 +11,7 @@ import { importProjectDataOnly, ProjectExport } from "./project"
 function doImport(fn: () => Project): Project | string {
   const [success, result] = xpcall(fn, getErrorWithStacktrace)
   if (success) {
-    result.worldPresentation.rebuildAllStages()
+    result.getWorldPresentation().rebuildAllStages()
     return result
   }
   const [msg, stacktrace] = result

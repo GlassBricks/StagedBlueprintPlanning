@@ -33,12 +33,12 @@ export function rereadUndone(actions: readonly UndoRedoAction[], player: PlayerI
 
   for (const [project, entities] of byProject) {
     // One transaction, as updating the world would revert what is not read yet.
-    project.actions.transactions.transaction(() => {
+    project.getActions().transactions.transaction(() => {
       for (const { entity, stage, what } of entities) {
         // Reading another one can replace this one.
         if (!entity.valid) continue
-        if (what == "wires") project.actions.onWiresPossiblyUpdated(entity, stage.stageNumber, player)
-        else project.actions.onEntityPossiblyUpdated(entity, stage.stageNumber, nil, player)
+        if (what == "wires") project.getActions().onWiresPossiblyUpdated(entity, stage.stageNumber, player)
+        else project.getActions().onEntityPossiblyUpdated(entity, stage.stageNumber, nil, player)
       }
     })
   }

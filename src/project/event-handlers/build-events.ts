@@ -33,7 +33,8 @@ function applyPastedEntity(
   stagedInfo: StageInfoExport | nil,
   items: BlueprintInsertPlan[] | nil,
 ): void {
-  const { actions, stageNumber } = stage
+  const { stageNumber } = stage
+  const actions = stage.getActions()
   // One transaction, as updating the entity in the world would remove the wires that are not saved yet.
   actions.transactions.transaction(() => {
     const projectEntity = actions.onEntityPossiblyUpdated(
@@ -54,7 +55,7 @@ function applyPastedEntity(
 
     let worldEntity: LuaEntity | nil = entity
     if (!entity.valid && projectEntity) {
-      worldEntity = stage.project.worldPresentation.getWorldEntity(projectEntity, stageNumber)
+      worldEntity = stage.project.getWorldPresentation().getWorldEntity(projectEntity, stageNumber)
     }
     if (worldEntity?.valid) {
       actions.onWiresPossiblyUpdated(worldEntity, stageNumber, player)
@@ -112,7 +113,7 @@ Events.on_pre_build((e) => {
     limit: 1,
   })[0]
   if (hoveredEntity != nil) {
-    stage.actions.onUndergroundBeltDragRotated(hoveredEntity, stage.stageNumber, e.player_index)
+    stage.getActions().onUndergroundBeltDragRotated(hoveredEntity, stage.stageNumber, e.player_index)
   }
 })
 
@@ -183,7 +184,7 @@ Events.on_player_mined_entity((e) => {
   if (preMinedItemCalled == nil || isFastReplaceMine(e)) {
     setToBeFastReplaced(entity, stage, e.player_index)
   } else {
-    tagDeletion(stage.project, e.player_index, stage.actions.onEntityDeleted(entity, stage.stageNumber))
+    tagDeletion(stage.project, e.player_index, stage.getActions().onEntityDeleted(entity, stage.stageNumber))
   }
 })
 
@@ -227,9 +228,9 @@ Events.on_built_entity((e) => {
   }
 
   if (lastPreBuild == nil) {
-    stage.actions.onEntityCreated(entity, stage.stageNumber, playerIndex)
+    stage.getActions().onEntityCreated(entity, stage.stageNumber, playerIndex)
     return
   }
-  const record = stage.actions.onEntityCreated(entity, stage.stageNumber, playerIndex)
+  const record = stage.getActions().onEntityCreated(entity, stage.stageNumber, playerIndex)
   if (record) pushModItem(stage.project, playerIndex, [record], true)
 })

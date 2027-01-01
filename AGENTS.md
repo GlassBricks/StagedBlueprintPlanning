@@ -58,7 +58,7 @@ src/
 ├── project/            # Main backend: project state & logic
 │   ├── event-handlers/ # "Parses" and handles Factorio events
 │   └── actions/        # ProjectActions
-├── entity/             # ProjectEntity (data), ProjectContent (observable collection), per-entity handlers
+├── entity/             # ProjectEntity (data), ProjectContent (collection), ContentMutator (changes it), per-entity handlers
 ├── blueprints/         # Blueprint-specific logic
 ├── ui/                 # Frontend UI
 ├── lib/                # event/, factoriojsx/, geometry/, references.ts, migration.ts

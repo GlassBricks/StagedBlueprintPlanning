@@ -4,8 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect, { mock } from "tstl-expect"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { LuaEntityInfo } from "../../entity/Entity"
-import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import { _assertCorrect, newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import {
   EntityId,
   InternalProjectEntity,
@@ -22,9 +23,11 @@ import { createProjectTile } from "../../tiles/ProjectTile"
 import { setupTestSurfaces } from "../project/Project-mock"
 import { createRollingStocks } from "./createRollingStock"
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()
+  mutator = new ContentMutator(content, nil)
 })
 after_each(() => {
   _assertCorrect(content)
@@ -34,16 +37,16 @@ const surfaces = setupTestSurfaces(1)
 test("counts number of entities correctly", () => {
   const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   expect(content.countNumEntities()).toBe(0)
-  content.addEntity(entity)
+  mutator.addEntity(entity)
   expect(content.countNumEntities()).toBe(1)
-  content.deleteEntity(entity)
+  mutator.deleteEntity(entity)
   expect(content.countNumEntities()).toBe(0)
 })
 
 describe("entity ids", () => {
   function addFoo(): ProjectEntity {
     const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     return entity
   }
 
@@ -56,21 +59,21 @@ describe("entity ids", () => {
 
   test("a deleted entity's id is not reused", () => {
     const entity = addFoo()
-    content.deleteEntity(entity)
+    mutator.deleteEntity(entity)
     expect(addFoo().id).not.toBe(entity.id)
   })
 
   test("an entity added back keeps its id", () => {
     const entity = addFoo()
     const { id } = entity
-    content.deleteEntity(entity)
-    content.addEntity(entity)
+    mutator.deleteEntity(entity)
+    mutator.addEntity(entity)
     expect(entity.id).toBe(id)
   })
 
   test("entities in different contents have different ids", () => {
     const other = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    newProjectContent().addEntity(other)
+    new ContentMutator(newProjectContent(), nil).addEntity(other)
     expect(addFoo().id).not.toBe(other.id)
   })
 
@@ -89,14 +92,14 @@ describe("entity ids", () => {
   test("adding an entity whose id is in use is an error", () => {
     const { id } = addFoo()
     const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, id)
-    expect(() => content.addEntity(entity)).toThrow("in use")
+    expect(() => mutator.addEntity(entity)).toThrow("in use")
     expect(content.countNumEntities()).toBe(1)
   })
 
   test("allEntities() is a snapshot", () => {
     const entities = [addFoo(), addFoo()]
     const snapshot = content.allEntities()
-    for (const entity of snapshot) content.deleteEntity(entity)
+    for (const entity of snapshot) mutator.deleteEntity(entity)
     expect(snapshot).toEqual(entities)
     expect(content.allEntities()).toEqual([])
   })
@@ -104,8 +107,8 @@ describe("entity ids", () => {
 
 describe("undoing a delete", () => {
   function addAndDelete(entity: ProjectEntity): DeleteRecord {
-    content.addEntity(entity)
-    return content.deleteEntity(entity)!
+    mutator.addEntity(entity)
+    return mutator.deleteEntity(entity)!
   }
   function makeInserter(direction: defines.direction, firstStage: StageNumber = 1): InternalProjectEntity {
     return newProjectEntity({ name: "inserter" }, { x: 0.5, y: 0.5 }, direction, firstStage)
@@ -116,13 +119,13 @@ describe("undoing a delete", () => {
 
   function assertRefused(record: DeleteRecord): void {
     const numEntities = content.countNumEntities()
-    expect(content.undo(record)).toBe(false)
+    expect(mutator.undo(record)).toBe(false)
     expect(content.hasEntity(record.entity)).toBe(false)
     expect(content.countNumEntities()).toBe(numEntities)
   }
 
   test("deleting an entity that is not in the content gives no record", () => {
-    expect(content.deleteEntity(makeInserter(0))).toBeNil()
+    expect(mutator.deleteEntity(makeInserter(0))).toBeNil()
   })
 
   test("restores the entity, with its data and id", () => {
@@ -131,7 +134,7 @@ describe("undoing a delete", () => {
     const record = addAndDelete(entity)
     const { id } = entity
 
-    expect(content.undo(record)).toBe(true)
+    expect(mutator.undo(record)).toBe(true)
     expect(content.hasEntity(entity)).toBe(true)
     expect(content.findCompatibleEntity("inserter", entity.position, 0, 2)).toBe(entity)
     expect(entity.id).toBe(id)
@@ -141,27 +144,27 @@ describe("undoing a delete", () => {
   test("restores a wire between its own connectors", () => {
     const { circuit_red, combinator_output_red } = defines.wire_connector_id
     const entity = newProjectEntity({ name: "arithmetic-combinator" }, { x: 0.5, y: 1 }, 0, 1)
-    content.addEntity(entity)
-    content.addWireConnection({
+    mutator.addEntity(entity)
+    mutator.addWireConnection({
       fromEntity: entity,
       fromId: circuit_red,
       toEntity: entity,
       toId: combinator_output_red,
     })
-    const record = content.deleteEntity(entity)!
+    const record = mutator.deleteEntity(entity)!
 
-    expect(content.undo(record)).toBe(true)
+    expect(mutator.undo(record)).toBe(true)
     expect(Object.keys(entity.wireConnections!)).toEqual([entity])
   })
 
   test("refuses a record from another content", () => {
     const record = addAndDelete(makeInserter(0))
-    expect(newProjectContent().undo(record)).toBe(false)
+    expect(new ContentMutator(newProjectContent(), nil).undo(record)).toBe(false)
   })
 
   test("refuses if its id is in use", () => {
     const record = addAndDelete(makeInserter(0))
-    content.addEntity(newProjectEntity({ name: "foo" }, { x: 5, y: 5 }, 0, 1, nil, record.entity.id))
+    mutator.addEntity(newProjectEntity({ name: "foo" }, { x: 5, y: 5 }, 0, 1, nil, record.entity.id))
     assertRefused(record)
   })
 
@@ -170,21 +173,21 @@ describe("undoing a delete", () => {
     ["another direction", defines.direction.east],
   ])("refuses if the position is taken, in %s", (_, direction) => {
     const record = addAndDelete(makeInserter(defines.direction.north))
-    content.addEntity(makeInserter(direction))
+    mutator.addEntity(makeInserter(direction))
     assertRefused(record)
   })
 
   test("refuses if the position is taken by a later stage of the entity's range", () => {
     const record = addAndDelete(makeInserter(0, 1))
-    content.addEntity(makeInserter(0, 3))
+    mutator.addEntity(makeInserter(0, 3))
     assertRefused(record)
   })
 
   test("refuses if the entity is already in the content", () => {
     const entity = makeInserter(0)
     const record = addAndDelete(entity)
-    expect(content.undo(record)).toBe(true)
-    expect(content.undo(record)).toBe(false)
+    expect(mutator.undo(record)).toBe(true)
+    expect(mutator.undo(record)).toBe(false)
     expect(content.countNumEntities()).toBe(1)
   })
 
@@ -196,38 +199,38 @@ describe("undoing a delete", () => {
     const after = makeInserter(0, 4)
 
     const record = addAndDelete(entity)
-    content.addEntity(before)
-    content.addEntity(after)
-    expect(content.undo(record)).toBe(true)
+    mutator.addEntity(before)
+    mutator.addEntity(after)
+    expect(mutator.undo(record)).toBe(true)
     expect(content.countNumEntities()).toBe(3)
   })
 
   test("restores over a different kind of entity", () => {
     const record = addAndDelete(makeInserter(0))
-    content.addEntity(newProjectEntity({ name: "iron-chest" }, { x: 0.5, y: 0.5 }, 0, 1))
-    expect(content.undo(record)).toBe(true)
+    mutator.addEntity(newProjectEntity({ name: "iron-chest" }, { x: 0.5, y: 0.5 }, 0, 1))
+    expect(mutator.undo(record)).toBe(true)
   })
 
   test("a crossing rail does not take the position, but the same rail does", () => {
     const record = addAndDelete(makeRail(defines.direction.north))
-    content.addEntity(makeRail(defines.direction.east))
-    expect(content.undo(record)).toBe(true)
+    mutator.addEntity(makeRail(defines.direction.east))
+    expect(mutator.undo(record)).toBe(true)
 
-    content.deleteEntity(record.entity)
-    content.addEntity(makeRail(defines.direction.north))
+    mutator.deleteEntity(record.entity)
+    mutator.addEntity(makeRail(defines.direction.north))
     assertRefused(record)
   })
 
   test("a vehicle does not take the position, as it may have moved away", () => {
     const makeCar = () => newProjectEntity({ name: "car" }, { x: 0, y: 0 }, 0, 1)
     const record = addAndDelete(makeCar())
-    content.addEntity(makeCar())
-    expect(content.undo(record)).toBe(true)
+    mutator.addEntity(makeCar())
+    expect(mutator.undo(record)).toBe(true)
   })
 
   test.each(["insertStage", "mergeStage", "discardStage"] as const)("refuses a record from before %s", (method) => {
     const record = addAndDelete(makeInserter(0))
-    content[method](2)
+    mutator[method](2)
     assertRefused(record)
   })
 })
@@ -235,14 +238,14 @@ describe("undoing a delete", () => {
 describe("findCompatible", () => {
   test("matches name and direction", () => {
     const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 1)).toBe(entity)
   })
 
   test("does not match if passed stage is higher than entity's last stage", () => {
     const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     entity.setLastStage(2)
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 3)).toBeNil()
@@ -255,11 +258,11 @@ describe("findCompatible", () => {
     e2.setLastStage(4)
 
     if (o == "21") {
-      content.addEntity(e2)
-      content.addEntity(e1)
+      mutator.addEntity(e2)
+      mutator.addEntity(e1)
     } else {
-      content.addEntity(e1)
-      content.addEntity(e2)
+      mutator.addEntity(e1)
+      mutator.addEntity(e2)
     }
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 2)).toBe(e1)
@@ -268,14 +271,14 @@ describe("findCompatible", () => {
 
   test("if direction is nil, matches any direction", () => {
     const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, defines.direction.east, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, nil, 1)).toBe(entity)
   })
 
   test("matches if different name in same category", () => {
     const entity: ProjectEntity = newProjectEntity({ name: "assembling-machine-1" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("assembling-machine-2", { x: 0, y: 0 }, defines.direction.north, 1)).toBe(
       entity,
@@ -289,7 +292,7 @@ describe("findCompatible", () => {
       defines.direction.east,
       1,
     )
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("assembling-machine-2", { x: 0, y: 0 }, nil, 1)).toBe(entity)
   })
@@ -307,7 +310,7 @@ describe("findCompatible", () => {
 test("finds exact entity match by lua entity and position", () => {
   const entity: ProjectEntity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
   const luaEntity = assert(surfaces[0].create_entity({ name: "stone-furnace", position: { x: 0, y: 0 } }))
-  content.addEntity(entity)
+  mutator.addEntity(entity)
   const lookup: WorldEntityLookup = {
     getWorldOrPreviewEntity: (_e, _s) => (_e == entity && _s == 2 ? luaEntity : nil),
     getWorldEntity: (_e, _s) => (_e == entity && _s == 2 ? luaEntity : nil),
@@ -322,7 +325,7 @@ describe("findCompatibleWithLuaEntity", () => {
   test("matches simple", () => {
     const entity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
     const luaEntity = assert(surfaces[0].create_entity({ name: "stone-furnace", position: { x: 0, y: 0 } }))
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
@@ -330,7 +333,7 @@ describe("findCompatibleWithLuaEntity", () => {
   test("matches if is compatible", () => {
     const entity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
     const luaEntity = assert(surfaces[0].create_entity({ name: "steel-furnace", position: { x: 0, y: 0 } }))
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
@@ -342,7 +345,7 @@ describe("findCompatibleWithLuaEntity", () => {
     const luaEntity = assert(
       surfaces[0].create_entity({ name: "boiler", position: { x: 0.5, y: 0 }, direction: defines.direction.south }),
     )
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
@@ -367,7 +370,7 @@ describe("findCompatibleWithLuaEntity", () => {
         recipe: "fast-transport-belt", // fluid, so direction applies
       }),
     )
-    content.addEntity(entity)
+    mutator.addEntity(entity)
 
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
@@ -398,7 +401,7 @@ describe("findCompatibleWithLuaEntity", () => {
       defines.direction.west,
       1,
     )
-    content.addEntity(projectEntity)
+    mutator.addEntity(projectEntity)
 
     expect(content.findCompatibleWithLuaEntity(same, nil, 1)).toBe(projectEntity)
     expect(content.findCompatibleWithLuaEntity(flipped, nil, 1)).toBe(projectEntity)
@@ -407,7 +410,7 @@ describe("findCompatibleWithLuaEntity", () => {
   test("rolling stock only matches if is exact same entity", () => {
     const entity = newProjectEntity({ name: "locomotive" }, { x: 0, y: 0 }, 0, 1)
     const [a1, a2] = createRollingStocks(surfaces[0], "locomotive", "locomotive")
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     registerEntity(a1, entity)
 
     expect(content.findCompatibleWithLuaEntity(a1, nil, 1)).toBe(entity)
@@ -442,8 +445,8 @@ describe("findCompatibleWithLuaEntity", () => {
         direction: defines.direction.south,
       }),
     )
-    content.addEntity(entity1)
-    content.addEntity(entity2)
+    mutator.addEntity(entity1)
+    mutator.addEntity(entity2)
     // diagonal, so should have no match
     expect(content.findCompatibleWithLuaEntity(luaEntity1, nil, 1)).toBe(nil)
     // orthogonal, so should have a match
@@ -453,8 +456,8 @@ describe("findCompatibleWithLuaEntity", () => {
 
 test("changes entity position and updates internal index", () => {
   const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-  content.addEntity(entity)
-  content.changeEntityPosition(entity, { x: 1, y: 1 })
+  mutator.addEntity(entity)
+  mutator.changeEntityPosition(entity, { x: 1, y: 1 })
   expect(entity.position.x).toBe(1)
   expect(entity.position.y).toBe(1)
   expect(content.findCompatibleEntity("foo", { x: 1, y: 1 }, defines.direction.north, 1)).toBe(entity)
@@ -464,7 +467,7 @@ test("sets tile at position", () => {
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
   tile.setTileAtStage(1, "foo")
-  content.setTile(pos, tile)
+  mutator.setTile(pos, tile)
   expect(content.tiles.get(1, 2)).toBe(tile)
 })
 
@@ -472,11 +475,11 @@ test("deletes tile and returns success status", () => {
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
   tile.setTileAtStage(1, "foo")
-  content.setTile(pos, tile)
-  const ret = content.deleteTile(pos)
+  mutator.setTile(pos, tile)
+  const ret = mutator.deleteTile(pos)
   expect(content.tiles.get(1, 2)).toBeNil()
   expect(ret).toBe(true)
-  const ret2 = content.deleteTile(pos)
+  const ret2 = mutator.deleteTile(pos)
   expect(ret2).toBe(false)
 })
 
@@ -485,11 +488,11 @@ test("inserts stage for all entities and tiles", () => {
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
   tile.setTileAtStage(1, "bar")
-  content.addEntity(entity)
-  content.setTile(pos, tile)
+  mutator.addEntity(entity)
+  mutator.setTile(pos, tile)
   entity.insertStage = mock.fn()
   tile.insertStage = mock.fn()
-  content.insertStage(2)
+  mutator.insertStage(2)
   expect(entity.insertStage).toHaveBeenCalledWith(2)
   expect(tile.insertStage).toHaveBeenCalledWith(2)
 })
@@ -499,11 +502,11 @@ test("deletes stage for all entities and tiles", () => {
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
   tile.setTileAtStage(1, "bar")
-  content.addEntity(entity)
-  content.setTile(pos, tile)
+  mutator.addEntity(entity)
+  mutator.setTile(pos, tile)
   entity.mergeStage = mock.fn()
   tile.mergeStage = mock.fn()
-  content.mergeStage(2)
+  mutator.mergeStage(2)
   expect(entity.mergeStage).toHaveBeenCalledWith(2)
   expect(tile.mergeStage).toHaveBeenCalledWith(2)
 })
@@ -514,7 +517,7 @@ describe("tile support", () => {
     const tile = createProjectTile()
     tile.setTileAtStage(1, "concrete")
 
-    content.setTile(pos, tile)
+    mutator.setTile(pos, tile)
 
     expect(content.tiles.get(1, 2)).toBe(tile)
   })
@@ -523,9 +526,9 @@ describe("tile support", () => {
     const pos = { x: 1, y: 2 }
     const tile = createProjectTile()
     tile.setTileAtStage(1, "concrete")
-    content.setTile(pos, tile)
+    mutator.setTile(pos, tile)
 
-    const result = content.deleteTile(pos)
+    const result = mutator.deleteTile(pos)
 
     expect(content.tiles.get(1, 2)).toBeNil()
     expect(result).toBe(true)
@@ -533,7 +536,7 @@ describe("tile support", () => {
 
   test("returns false when deleting non-existent tile", () => {
     const pos = { x: 1, y: 2 }
-    const result = content.deleteTile(pos)
+    const result = mutator.deleteTile(pos)
     expect(result).toBe(false)
   })
 })
@@ -543,11 +546,11 @@ describe("discardStage()", () => {
     const entity1 = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
     const entity2 = newProjectEntity({ name: "inserter" }, { x: 1, y: 1 }, 0, 3)
     const entity3 = newProjectEntity({ name: "inserter" }, { x: 2, y: 2 }, 0, 2)
-    content.addEntity(entity1)
-    content.addEntity(entity2)
-    content.addEntity(entity3)
+    mutator.addEntity(entity1)
+    mutator.addEntity(entity2)
+    mutator.addEntity(entity3)
 
-    content.discardStage(3)
+    mutator.discardStage(3)
 
     expect(content.countNumEntities()).toEqual(2)
     expect(content.findCompatibleEntity("inserter", entity1.position, 0, 1)).toBe(entity1)
@@ -557,9 +560,9 @@ describe("discardStage()", () => {
 
   test("does not delete persistent entities when discarding their first stage", () => {
     const hub = newProjectEntity({ name: "space-platform-hub" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(hub)
+    mutator.addEntity(hub)
 
-    content.discardStage(1)
+    mutator.discardStage(1)
 
     expect(content.countNumEntities()).toEqual(1)
     expect(content.findCompatibleEntity("space-platform-hub", hub.position, 0, 1)).toBe(hub)
@@ -567,10 +570,10 @@ describe("discardStage()", () => {
 
   test("discards stage for remaining entities", () => {
     const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-    content.addEntity(entity)
+    mutator.addEntity(entity)
     entity.discardStage = mock.fn<typeof entity.discardStage>()
 
-    content.discardStage(2)
+    mutator.discardStage(2)
 
     expect(entity.discardStage).toHaveBeenCalledWith(2)
   })
@@ -579,9 +582,9 @@ describe("discardStage()", () => {
     const tile = createProjectTile()
     tile.values[2] = "concrete"
     const pos = { x: 5, y: 10 }
-    content.setTile(pos, tile)
+    mutator.setTile(pos, tile)
 
-    content.discardStage(2)
+    mutator.discardStage(2)
 
     expect(content.tiles.get(pos.x, pos.y)).toBeNil()
   })

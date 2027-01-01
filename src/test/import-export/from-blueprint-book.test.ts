@@ -70,7 +70,7 @@ function importBook(blueprints: TestBlueprint[]): Project {
 
 function rebuildAllStagesNow(project: Project): void {
   for (const stage of $range(1, project.settings.stageCount())) {
-    project.worldPresentation.rebuildStage(stage)
+    project.getWorldPresentation().rebuildStage(stage)
   }
 }
 
@@ -111,7 +111,7 @@ function assertHubInAllStages(project: Project): void {
   expect(hubEntity.firstStage).toBe(1)
   expect(hubEntity.lastStage).toBeNil()
   for (const stage of $range(1, project.settings.stageCount())) {
-    expect(project.worldPresentation.getWorldEntity(hubEntity, stage)?.name).toBe("space-platform-hub")
+    expect(project.getWorldPresentation().getWorldEntity(hubEntity, stage)?.name).toBe("space-platform-hub")
   }
 }
 
@@ -134,7 +134,7 @@ describe("space platform book", () => {
     expect(getWorldTile(project, 20, 0, 2)).toBe(foundation)
     const belt = getOnlyEntity(project, "transport-belt")
     expect(belt.firstStage).toBe(2)
-    expect(project.worldPresentation.hasErrorAt(belt, 2)).toBe(false)
+    expect(project.getWorldPresentation().hasErrorAt(belt, 2)).toBe(false)
     assertHubInAllStages(project)
   })
 
@@ -188,7 +188,7 @@ describe("space platform book", () => {
     const settings = project.settings.surfaceSettings as SpacePlatformSettings
     expect(settings.starterPack.quality).toBe("legendary")
     const hubEntity = getOnlyEntity(project, "space-platform-hub")
-    assertEntityCorrect(project, hubEntity, false, project.worldPresentation)
+    assertEntityCorrect(project, hubEntity, false, project.getWorldPresentation())
   })
 })
 
@@ -212,7 +212,7 @@ describe("entity changes in later stages", () => {
     )
     expect(recipes).toEqual(["iron-gear-wheel", "copper-cable", "copper-cable", "none"])
     expect(entity.hasStageDiff(3)).toBe(false)
-    assertEntityCorrect(project, entity, false, project.worldPresentation)
+    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
   })
 
   test("name, quality, and recipe can all change in the same stage", () => {
@@ -227,7 +227,7 @@ describe("entity changes in later stages", () => {
     expect(value.name).toBe("assembling-machine-3")
     expect(value.quality).toBe("rare")
     expect(value.recipe).toBe("copper-cable")
-    assertEntityCorrect(project, entity, false, project.worldPresentation)
+    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
   })
 
   test("non-module item requests only apply to their own stage", () => {
@@ -260,7 +260,7 @@ describe("entity changes in later stages", () => {
       expect(pole.hasStageDiff()).toBe(false)
       expect(pole.firstValue).toEqual({ name: "small-electric-pole" })
       expect(table_size(pole.wireConnections!)).toBe(1)
-      assertEntityCorrect(project, pole, false, project.worldPresentation)
+      assertEntityCorrect(project, pole, false, project.getWorldPresentation())
     }
   })
 

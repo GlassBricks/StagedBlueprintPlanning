@@ -1,4 +1,5 @@
-import { MutableProjectContent } from "../../entity/ProjectContent"
+import { ContentMutator } from "../../entity/ContentMutator"
+import { ProjectContent } from "../../entity/ProjectContent"
 import { StageNumber } from "../../entity/ProjectEntity"
 import { getPrototypeInfo } from "../../entity/prototype-info"
 import { Position } from "../../lib/geometry"
@@ -8,7 +9,8 @@ import { ProjectSettings } from "../ProjectSettings"
 import { WorldPresenter } from "../WorldPresentation"
 
 interface ActionContext {
-  readonly content: MutableProjectContent
+  readonly content: ProjectContent
+  readonly mutator: ContentMutator
   readonly worldPresenter: WorldPresenter
   readonly settings: ProjectSettings
   readonly surfaces: SurfaceProvider
@@ -19,7 +21,7 @@ export function setTileAtStage(ctx: ActionContext, position: Position, stage: St
 
   if (!tile && value != nil) {
     tile = createProjectTile()
-    ctx.content.setTile(position, tile)
+    ctx.mutator.setTile(position, tile)
   }
 
   if (!tile) return
@@ -28,7 +30,7 @@ export function setTileAtStage(ctx: ActionContext, position: Position, stage: St
 
   const wasEmpty = tile.isEmpty()
   if (wasEmpty) {
-    ctx.content.deleteTile(position)
+    ctx.mutator.deleteTile(position)
   }
 
   const collision = ctx.worldPresenter.updateTiles(position, stage)
@@ -36,14 +38,14 @@ export function setTileAtStage(ctx: ActionContext, position: Position, stage: St
   if (collision) {
     if (wasEmpty) {
       tile = createProjectTile()
-      ctx.content.setTile(position, tile)
+      ctx.mutator.setTile(position, tile)
     }
     tile.setTileAtStage(collision.stage, collision.actualValue)
   }
 }
 
 export function deleteTile(ctx: ActionContext, position: Position): boolean {
-  const result = ctx.content.deleteTile(position)
+  const result = ctx.mutator.deleteTile(position)
   if (result) {
     ctx.worldPresenter.updateTiles(position, 1)
   }
@@ -68,7 +70,7 @@ export function scanProjectForExistingTiles(ctx: ActionContext): void {
 
       if (!projectTile) {
         projectTile = createProjectTile()
-        ctx.content.setTile(position, projectTile)
+        ctx.mutator.setTile(position, projectTile)
       }
 
       projectTile.setTileAtStage(stage, tile.name)

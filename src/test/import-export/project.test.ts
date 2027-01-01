@@ -5,6 +5,7 @@
 
 import { MapGenSettings } from "factorio:runtime"
 import expect from "tstl-expect"
+import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
 import { newProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity } from "../../entity/ProjectEntity"
@@ -23,6 +24,7 @@ const fromId = 2
 const toId = 4
 function createSampleProject() {
   const content = newProjectContent()
+  const mutator = new ContentMutator(content, nil)
 
   const entity1 = newProjectEntity(
     {
@@ -41,10 +43,10 @@ function createSampleProject() {
     2,
     1,
   )
-  content.addEntity(entity1)
-  content.addEntity(entity2)
+  mutator.addEntity(entity1)
+  mutator.addEntity(entity2)
 
-  content.addWireConnection({
+  mutator.addWireConnection({
     fromEntity: entity1,
     toEntity: entity2,
     fromId,

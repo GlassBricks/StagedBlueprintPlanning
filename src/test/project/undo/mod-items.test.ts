@@ -26,7 +26,7 @@ before_each(() => {
   clearUndoStacks(player)
   project = createProject("Test", 1)
   undone = []
-  mock.on(project.actions, "onGestureUndone", true).invokes((records) => undone.push([...records]))
+  mock.on(project.getActions(), "onGestureUndone", true).invokes((records) => undone.push([...records]))
 })
 after_each(() => {
   _deleteAllProjects()

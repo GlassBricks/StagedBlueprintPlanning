@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaEntity, MapPosition } from "factorio:runtime"
-import { ContentObserver } from "../entity/ProjectContent"
+import { ContentObserver } from "../entity/ContentMutator"
 import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { DeleteRecord } from "../entity/undo-record"
-import { globalEvent, RegisterClass } from "../lib"
+import { globalEvent } from "../lib"
 
 /** What changed about one entity. A deleted entity also has one, and is then not in the content. */
 export interface PendingUpdate {
@@ -40,7 +40,6 @@ export interface WorldUpdater {
 export const worldUpdated = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>]>("worldUpdated")
 
 /** Gathers content changes, and brings the world up to date once per transaction. */
-@RegisterClass("ProjectTransactions")
 export class ProjectTransactions implements ContentObserver {
   private depth = 0
   private pending = new LuaMap<ProjectEntity, PendingUpdate>()

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { OverrideableBlueprintSettings, StageBlueprintSettings } from "../blueprints/blueprint-settings"
+import { ContentMutator } from "../entity/ContentMutator"
 import { newProjectContent } from "../entity/ProjectContent"
 import { isEmpty } from "../lib"
 import { createProject, Project, Stage, StageSettings } from "../project/Project"
@@ -87,8 +88,9 @@ export function importProjectDataOnly(data: ProjectExport): Project {
   const numStages = stages?.length ?? 3
 
   const content = newProjectContent()
-  deserializeAllEntities(content, assert(data.entities))
-  if (data.tiles != nil) deserializeTiles(content, data.tiles)
+  const mutator = new ContentMutator(content, nil)
+  deserializeAllEntities(mutator, assert(data.entities))
+  if (data.tiles != nil) deserializeTiles(mutator, data.tiles)
 
   const result = createProject(data.name ?? "", numStages, data?.surfaceSettings, content)
 

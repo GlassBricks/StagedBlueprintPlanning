@@ -114,7 +114,7 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
 
 /**
  * Internal mutable interface for ProjectEntity.
- * Used by MutableProjectContent and entity-internal code.
+ * Used by ContentMutator and entity-internal code.
  */
 export interface InternalProjectEntity<T extends Entity = Entity>
   extends ProjectEntity<T>, StagedValue<T, StageDiff<T>> {

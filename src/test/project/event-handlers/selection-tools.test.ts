@@ -24,7 +24,7 @@ describe("Cleanup tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onCleanupToolUsed).toHaveBeenCalledWith(entity, 1)
+    expect(ctx.getProject().getActions().onCleanupToolUsed).toHaveBeenCalledWith(entity, 1)
   })
   test("revive error entity with alt select", () => {
     const surface = ctx.getSurface()
@@ -41,7 +41,7 @@ describe("Cleanup tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onCleanupToolUsed).toHaveBeenCalledWith(entity, 1)
+    expect(ctx.getProject().getActions().onCleanupToolUsed).toHaveBeenCalledWith(entity, 1)
   })
   test("force delete", () => {
     const surface = ctx.getSurface()
@@ -60,7 +60,7 @@ describe("Cleanup tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
+    expect(ctx.getProject().getActions().onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
     ctx.assertUndoesRecords(1)
   })
@@ -79,7 +79,7 @@ describe("move to this stage", () => {
       player_index: player.index,
       cursor_position: player.position,
     })
-    expect(ctx.getProject().actions.onMoveEntityToStageCustomInput).toHaveBeenCalledWith(entity!, 1, 1)
+    expect(ctx.getProject().getActions().onMoveEntityToStageCustomInput).toHaveBeenCalledWith(entity!, 1, 1)
 
     ctx.assertUndoesRecords(1)
   }
@@ -115,7 +115,7 @@ test("force delete custom input", () => {
     player_index: player.index,
     cursor_position: player.position,
   })
-  expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity!, 1)
+  expect(ctx.getProject().getActions().onEntityForceDeleteUsed).toHaveBeenCalledWith(entity!, 1)
 
   ctx.assertUndoesRecords(1)
 })
@@ -149,8 +149,8 @@ describe("stage move tool", () => {
       entities: [entity, entity2],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
-    expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, true, 1)
+    expect(ctx.getProject().getActions().onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
+    expect(ctx.getProject().getActions().onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, true, 1)
 
     ctx.assertUndoesRecords(2)
 
@@ -171,8 +171,8 @@ describe("stage move tool", () => {
       tiles: [],
     })
 
-    expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, false, 1)
-    expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, false, 1)
+    expect(ctx.getProject().getActions().onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, false, 1)
+    expect(ctx.getProject().getActions().onSendToStageUsed).toHaveBeenCalledWith(entity2, 1, 2, false, 1)
 
     ctx.assertUndoesRecords(2)
 
@@ -190,7 +190,7 @@ describe("stage move tool", () => {
       entities: [entity, entity2],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onBringToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onBringToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
     ctx.assertUndoesRecords(2)
     ctx.setExpectedNumCalls(2)
@@ -209,7 +209,7 @@ describe("stage move tool", () => {
       tiles: [],
     })
 
-    expect(ctx.getProject().actions.onBringDownToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onBringDownToStageUsed).toHaveBeenCalledWith(entity, 1, 1)
 
     ctx.assertUndoesRecords(2)
     ctx.setExpectedNumCalls(2)
@@ -230,7 +230,7 @@ describe("stage move tool", () => {
       alt: false,
     })
 
-    expect(ctx.getProject().actions.onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
+    expect(ctx.getProject().getActions().onSendToStageUsed).toHaveBeenCalledWith(entity, 1, 2, true, 1)
 
     ctx.assertUndoesRecords(2)
 
@@ -311,7 +311,7 @@ describe("staged copy, delete, cut", () => {
       item: Prototypes.ForceDeleteTool,
       player_index: player.index,
     })
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
+    expect(ctx.getProject().getActions().onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
     ctx.assertUndoesRecords(1)
   })
@@ -335,7 +335,7 @@ describe("staged copy, delete, cut", () => {
       BBox.around(pos, 10),
     )
 
-    expect(ctx.getProject().actions.onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
+    expect(ctx.getProject().getActions().onEntityForceDeleteUsed).toHaveBeenCalledWith(entity, 1)
 
     expect(player.is_cursor_blueprint()).toBe(true)
     const entities = player.cursor_stack!.get_blueprint_entities()!
@@ -370,7 +370,7 @@ describe("exclude from blueprints tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, true)
+    expect(ctx.getProject().getActions().onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, true)
     ctx.assertUndoesRecords(1)
   })
   test("alt-select unmarks entities", () => {
@@ -384,7 +384,7 @@ describe("exclude from blueprints tool", () => {
       entities: [entity],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, false)
+    expect(ctx.getProject().getActions().onExcludeFromBlueprintsUsed).toHaveBeenCalledWith(entity, 1, false)
     ctx.assertUndoesRecords(1)
   })
 })
@@ -418,8 +418,8 @@ describe("stage delete tool", () => {
       entities: [entity, entity2],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onStageDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
-    expect(ctx.getProject().actions.onStageDeleteUsed).toHaveBeenCalledWith(entity2, 1, 1)
+    expect(ctx.getProject().getActions().onStageDeleteUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onStageDeleteUsed).toHaveBeenCalledWith(entity2, 1, 1)
     ctx.setExpectedNumCalls(2)
 
     ctx.assertUndoesRecords(2)
@@ -436,7 +436,7 @@ describe("stage delete tool", () => {
       entities: [entity, entity2],
       tiles: [],
     })
-    expect(ctx.getProject().actions.onStageDeleteCancelUsed).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getActions().onStageDeleteCancelUsed).toHaveBeenCalledWith(entity, 1, 1)
     ctx.setExpectedNumCalls(2)
 
     ctx.assertUndoesRecords(2)

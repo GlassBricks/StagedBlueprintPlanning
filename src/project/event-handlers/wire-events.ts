@@ -14,7 +14,7 @@ function markPlayerAffectedWires(player: LuaPlayer): void {
   const data = getPlayerData(player.index)
   const existingEntity = data.lastWireAffectedEntity
   if (existingEntity && existingEntity != entity) {
-    stage.actions.onWiresPossiblyUpdated(entity, stage.stageNumber, player.index)
+    stage.getActions().onWiresPossiblyUpdated(entity, stage.stageNumber, player.index)
   }
   data.lastWireAffectedEntity = entity
 }
@@ -25,7 +25,7 @@ function clearPlayerAffectedWires(index: PlayerIndex): void {
   if (entity) {
     data.lastWireAffectedEntity = nil
     const stage = getStageAtEntity(entity)
-    if (stage) stage.actions.onWiresPossiblyUpdated(entity, stage.stageNumber, index)
+    if (stage) stage.getActions().onWiresPossiblyUpdated(entity, stage.stageNumber, index)
   }
 }
 

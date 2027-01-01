@@ -4,8 +4,9 @@
 
 import { BlueprintEntity, LuaItemStack, TilePosition } from "factorio:runtime"
 import { updateBasicBlueprintSettings } from "../blueprints/edit-blueprint-settings"
+import { ContentMutator } from "../entity/ContentMutator"
 import { Entity, UndergroundBeltEntity } from "../entity/Entity"
-import { MutableProjectContent, newProjectContent } from "../entity/ProjectContent"
+import { newProjectContent } from "../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { isPersistentEntity, isSpacePlatformHub } from "../entity/prototype-info"
 import { normalizeBlueprintEntity } from "../entity/save-load"
@@ -25,8 +26,9 @@ export function convertBookToProjectDataOnly(stack: LuaItemStack): Project {
   const platformSettings = getPlatformSettings(entitiesByStage)
 
   const content = newProjectContent()
-  importEntities(content, entitiesByStage)
-  importTiles(content, getTilesByStage(blueprintStacks, platformSettings))
+  const mutator = new ContentMutator(content, nil)
+  importEntities(mutator, entitiesByStage)
+  importTiles(mutator, getTilesByStage(blueprintStacks, platformSettings))
 
   const project = createProject(stack.label ?? "", blueprintStacks.length, platformSettings, content)
   importStageSettings(project, blueprintStacks)
@@ -76,46 +78,46 @@ function getPlatformSettings(entitiesByStage: BlueprintEntity[][]): SpacePlatfor
   return nil
 }
 
-function importEntities(content: MutableProjectContent, entitiesByStage: BlueprintEntity[][]): void {
+function importEntities(mutator: ContentMutator, entitiesByStage: BlueprintEntity[][]): void {
   let previousStageEntities = new LuaSet<ProjectEntity>()
   for (const [stage, entities] of ipairs(entitiesByStage)) {
     const thisStageEntities = new LuaSet<ProjectEntity>()
     const entityNumToProjectEntity = new LuaMap<number, ProjectEntity>()
     for (const entity of entities) {
-      const projectEntity = importEntity(content, entity, stage)
+      const projectEntity = importEntity(mutator, entity, stage)
       thisStageEntities.add(projectEntity)
       entityNumToProjectEntity.set(entity.entity_number, projectEntity)
     }
-    importWires(content, entities, entityNumToProjectEntity)
+    importWires(mutator, entities, entityNumToProjectEntity)
 
     for (const entity of previousStageEntities) {
       if (!thisStageEntities.has(entity) && !entity.isPersistent()) {
-        content.setEntityLastStage(entity, stage - 1)
+        mutator.setEntityLastStage(entity, stage - 1)
       }
     }
     previousStageEntities = thisStageEntities
   }
 }
 
-function importEntity(content: MutableProjectContent, entity: BlueprintEntity, stage: StageNumber): ProjectEntity {
+function importEntity(mutator: ContentMutator, entity: BlueprintEntity, stage: StageNumber): ProjectEntity {
   const [value, unstagedValue] = normalizeBlueprintEntity(shallowCopy(entity))
   const direction = entity.direction ?? 0
-  const existing = content.findCompatibleEntity(entity.name, entity.position, direction, stage)
+  const existing = mutator.content.findCompatibleEntity(entity.name, entity.position, direction, stage)
   if (existing) {
-    updateEntityAtStage(content, existing, value, stage)
-    content.setEntityUnstagedValue(existing, stage, unstagedValue)
+    updateEntityAtStage(mutator, existing, value, stage)
+    mutator.setEntityUnstagedValue(existing, stage, unstagedValue)
     return existing
   }
 
   const firstStage = isPersistentEntity(entity.name) ? 1 : stage
   const newEntity = newProjectEntity(value, entity.position, direction, firstStage)
   newEntity.setUnstagedValue(stage, unstagedValue)
-  content.addEntity(newEntity)
+  mutator.addEntity(newEntity)
   return newEntity
 }
 
 function updateEntityAtStage(
-  content: MutableProjectContent,
+  mutator: ContentMutator,
   entity: ProjectEntity,
   value: Mutable<Entity>,
   stage: StageNumber,
@@ -125,11 +127,11 @@ function updateEntityAtStage(
     // input/output cannot vary by stage
     value.type = entity.firstValue.type
   }
-  content.adjustEntityValue(entity, stage, value)
+  mutator.adjustEntityValue(entity, stage, value)
 }
 
 function importWires(
-  content: MutableProjectContent,
+  mutator: ContentMutator,
   entities: BlueprintEntity[],
   entityNumToProjectEntity: ReadonlyLuaMap<number, ProjectEntity>,
 ): void {
@@ -139,7 +141,7 @@ function importWires(
       const fromEntity = entityNumToProjectEntity.get(fromNumber)
       const toEntity = entityNumToProjectEntity.get(toNumber)
       if (fromEntity && toEntity) {
-        content.addWireConnection({ fromEntity, toEntity, fromId, toId })
+        mutator.addWireConnection({ fromEntity, toEntity, fromId, toId })
       }
     }
   }
@@ -167,12 +169,12 @@ function getStarterPackTiles({ starterPack }: SpacePlatformSettings): ImportedTi
   return tiles.map(({ tile, position }) => ({ name: tile.name, position }))
 }
 
-function importTiles(content: MutableProjectContent, tilesByStage: LuaMap<StageNumber, ImportedTile[]>): void {
+function importTiles(mutator: ContentMutator, tilesByStage: LuaMap<StageNumber, ImportedTile[]>): void {
   let previousTiles = new LuaSet<ProjectTile>()
   for (const [stage, tiles] of tilesByStage) {
     const thisStageTiles = new LuaSet<ProjectTile>()
     for (const { name, position } of tiles) {
-      const tile = getOrCreateTile(content, position)
+      const tile = getOrCreateTile(mutator, position)
       tile.setTileAtStage(stage, name)
       thisStageTiles.add(tile)
     }
@@ -183,11 +185,11 @@ function importTiles(content: MutableProjectContent, tilesByStage: LuaMap<StageN
   }
 }
 
-function getOrCreateTile(content: MutableProjectContent, position: TilePosition): ProjectTile {
-  const existing = content.tiles.get(position.x, position.y)
+function getOrCreateTile(mutator: ContentMutator, position: TilePosition): ProjectTile {
+  const existing = mutator.content.tiles.get(position.x, position.y)
   if (existing) return existing
   const tile = createProjectTile()
-  content.setTile(position, tile)
+  mutator.setTile(position, tile)
   return tile
 }
 

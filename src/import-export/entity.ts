@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { BlueprintWire, MapPosition } from "factorio:runtime"
+import { ContentMutator } from "../entity/ContentMutator"
 import { Entity } from "../entity/Entity"
-import { MutableProjectContent } from "../entity/ProjectContent"
 import {
   EntityId,
   InternalProjectEntity,
@@ -161,12 +161,12 @@ export function serializeAllEntities(entities: readonly ProjectEntity[]): Entity
   return result
 }
 
-export function deserializeAllEntities(content: MutableProjectContent, entities: EntitiesExport): void {
+export function deserializeAllEntities(mutator: ContentMutator, entities: EntitiesExport): void {
   const entityNumberToResult = new LuaMap<number, ProjectEntity>()
   for (const entity of entities) {
     const newEntity = deserializeEntity(entity)
     entityNumberToResult.set(entity.entityNumber, newEntity)
-    content.addEntity(newEntity)
+    mutator.addEntity(newEntity)
   }
   for (const entity of entities) {
     if (!entity.wires) continue
@@ -174,7 +174,7 @@ export function deserializeAllEntities(content: MutableProjectContent, entities:
       const fromEntity = entityNumberToResult.get(fromEntityNumber)
       const toEntity = entityNumberToResult.get(toEntityNumber)
       if (!fromEntity || !toEntity) continue
-      content.addWireConnection({ fromEntity, toEntity, fromId, toId })
+      mutator.addWireConnection({ fromEntity, toEntity, fromId, toId })
     }
   }
 }

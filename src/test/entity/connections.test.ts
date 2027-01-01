@@ -4,14 +4,17 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { _assertCorrect, MutableProjectContent, newProjectContent } from "../../entity/ProjectContent"
+import { ContentMutator } from "../../entity/ContentMutator"
+import { _assertCorrect, newProjectContent, ProjectContent } from "../../entity/ProjectContent"
 import { newProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../entity/wire-connection"
 import { first } from "../../lib"
 
-let content: MutableProjectContent
+let content: ProjectContent
+let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()
+  mutator = new ContentMutator(content, nil)
 })
 after_each(() => {
   _assertCorrect(content)
@@ -25,8 +28,8 @@ describe("connections", () => {
   before_each(() => {
     entity1 = makeProjectEntity(1)
     entity2 = makeProjectEntity(2)
-    content.addEntity(entity1)
-    content.addEntity(entity2)
+    mutator.addEntity(entity1)
+    mutator.addEntity(entity2)
   })
   describe("circuit connections", () => {
     function createWireConnection(
@@ -63,11 +66,11 @@ describe("connections", () => {
 
     test("addwireConnection shows up in getwireConnections", () => {
       const connection = createWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
+      mutator.addWireConnection(connection)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection))
       const connection2 = createWireConnection(entity1, entity2, defines.wire_type.green)
-      content.addWireConnection(connection2)
+      mutator.addWireConnection(connection2)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection, connection2))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection, connection2))
     })
@@ -75,24 +78,24 @@ describe("connections", () => {
     test("does not add if identical connection is already present", () => {
       const connection = createWireConnection(entity1, entity2)
       const connection2 = createWireConnection(entity2, entity1)
-      content.addWireConnection(connection)
-      content.addWireConnection(connection2)
+      mutator.addWireConnection(connection)
+      mutator.addWireConnection(connection2)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection))
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection))
     })
 
     test("removeWireConnection removes connection", () => {
       const connection = createWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
-      content.removeWireConnection(connection)
+      mutator.addWireConnection(connection)
+      mutator.removeWireConnection(connection)
 
       expect(entity1.wireConnections).toBeNil()
       expect(entity2.wireConnections).toBeNil()
     })
 
     test("deleting entity moves its connections from both ends to the record", () => {
-      content.addWireConnection(createWireConnection(entity1, entity2))
-      const record = content.deleteEntity(entity1)!
+      mutator.addWireConnection(createWireConnection(entity1, entity2))
+      const record = mutator.deleteEntity(entity1)!
       expect(entity1.wireConnections).toBeNil()
       expect(entity2.wireConnections).toBeNil()
       const connectorId = defines.wire_connector_id.circuit_red
@@ -101,14 +104,14 @@ describe("connections", () => {
 
     test("adding back a deleted entity restores connections", () => {
       const connection = createWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
-      expect(content.undo(content.deleteEntity(entity1)!)).toBe(true)
+      mutator.addWireConnection(connection)
+      expect(mutator.undo(mutator.deleteEntity(entity1)!)).toBe(true)
       assertOnlyConnection(connection)
 
-      const record1 = content.deleteEntity(entity1)!
-      const record2 = content.deleteEntity(entity2)!
-      expect(content.undo(record2)).toBe(true)
-      expect(content.undo(record1)).toBe(true)
+      const record1 = mutator.deleteEntity(entity1)!
+      const record2 = mutator.deleteEntity(entity2)!
+      expect(mutator.undo(record2)).toBe(true)
+      expect(mutator.undo(record1)).toBe(true)
       assertOnlyConnection(connection)
     })
 
@@ -119,8 +122,8 @@ describe("connections", () => {
         fromId: defines.wire_connector_id.combinator_output_red,
         toId: defines.wire_connector_id.circuit_red,
       }
-      content.addWireConnection(connection)
-      content.undo(content.deleteEntity(entity2)!)
+      mutator.addWireConnection(connection)
+      mutator.undo(mutator.deleteEntity(entity2)!)
       assertOnlyConnection(connection)
     })
 
@@ -131,21 +134,21 @@ describe("connections", () => {
         fromId: defines.wire_connector_id.combinator_input_red,
         toId: defines.wire_connector_id.combinator_output_red,
       }
-      content.addWireConnection(connection)
-      const record = content.deleteEntity(entity1)!
+      mutator.addWireConnection(connection)
+      const record = mutator.deleteEntity(entity1)!
       expect(entity1.wireConnections).toBeNil()
       expect(record.wires).toHaveLength(1)
 
-      content.undo(record)
+      mutator.undo(record)
       assertOnlyConnection(connection)
     })
 
     test("won't restore connection to deleted entity", () => {
       const connection = createWireConnection(entity1, entity2)
-      content.addWireConnection(connection)
-      const record = content.deleteEntity(entity1)!
-      content.deleteEntity(entity2)
-      expect(content.undo(record)).toBe(true)
+      mutator.addWireConnection(connection)
+      const record = mutator.deleteEntity(entity1)!
+      mutator.deleteEntity(entity2)
+      expect(mutator.undo(record)).toBe(true)
       expect(content.hasEntity(entity1)).toBe(true)
       expect(entity1.wireConnections).toEqual(nil)
       expect(entity2.wireConnections).toEqual(nil)
