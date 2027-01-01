@@ -2,16 +2,12 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { Mutable, MutableProperty, property } from "../lib"
+import { MutableProperty, property } from "../lib"
 import { DiffValue } from "./diff-value"
 import { DiffedProperty } from "./DiffedProperty"
 
 export type PropertiesTable<T extends object> = {
   readonly [K in keyof T]: MutableProperty<T[K]>
-}
-
-export type NestedPropertiesTable<T extends Record<keyof T, object>> = {
-  readonly [K in keyof T]: PropertiesTable<T[K]>
 }
 
 export type PropertyOverrideTable<T extends object> = {
@@ -79,14 +75,4 @@ export function createdDiffedPropertyTableView<T extends object>(
     result[key] = new DiffedProperty(overrideValues[key], defaultValue)
   }
   return result as PropertiesTable<T>
-}
-
-export function copyKeys<T extends object>(
-  source: PropertiesTable<T>,
-  target: Mutable<PropertiesTable<T>>,
-  keys: Array<keyof T>,
-): void {
-  for (const key of keys) {
-    target[key] = source[key]
-  }
 }

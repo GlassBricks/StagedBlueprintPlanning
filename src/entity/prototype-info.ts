@@ -5,7 +5,7 @@
 
 import { EntityType, PrototypeMap } from "factorio:prototype"
 import { LuaEntity, LuaEntityPrototype } from "factorio:runtime"
-import { list_to_map, merge } from "util"
+import { merge } from "util"
 import { Prototypes } from "../constants"
 import { Events, LoadEvent, PRecord } from "../lib"
 import { BBox, Pos } from "../lib/geometry"
@@ -21,7 +21,6 @@ export interface PrototypeInfo {
 
   nameToType: ReadonlyLuaMap<string, EntityType>
 
-  twoDirectionTanks: ReadonlyLuaSet<string>
   blueprintableTiles: ReadonlyLuaSet<string>
 
   /** Entities that require rebuilding when updating; mainly for some modded entities. */
@@ -66,18 +65,6 @@ Events.on_load(() => {
     OnPrototypeInfoLoaded.raise(prototypeInfo)
   }
 })
-
-interface PassedPrototypeInfo {
-  twoDirectionOnlyTanks: string[]
-}
-
-function getPassedPrototypeInfo(): PassedPrototypeInfo {
-  const selectionTool = prototypes.item[Prototypes.PassedPrototypeInfo]
-  const filters = selectionTool.get_entity_filters(defines.selection_mode.select)!
-  return {
-    twoDirectionOnlyTanks: filters.map((filter) => filter.name),
-  }
-}
 
 function computeEntityPrototypeInfo(): PrototypeInfo {
   log("Processing blueprint-able entity prototypes")
@@ -189,7 +176,6 @@ function computeEntityPrototypeInfo(): PrototypeInfo {
     requiresRebuild: requiresRebuildNames,
     mayHaveModdedGui: requiresRebuildNames,
     excludedNames: newLuaSet("ee-linked-belt", "ee-infinity-cargo-wagon", "ee-infinity-fluid-wagon"),
-    twoDirectionTanks: list_to_map(getPassedPrototypeInfo().twoDirectionOnlyTanks),
     blueprintableTiles,
     maxUndergroundDistance,
   }

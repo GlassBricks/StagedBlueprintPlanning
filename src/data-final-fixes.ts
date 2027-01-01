@@ -234,32 +234,3 @@ setEntityFilters(forceDeleteTool, "alt_select", entityOrPreviewNames)
 const excludeFromBlueprintsTool = data.raw["selection-tool"][Prototypes.ExcludeFromBlueprintsTool]!
 setEntityFilters(excludeFromBlueprintsTool, "select", entityOrPreviewNames)
 setEntityFilters(excludeFromBlueprintsTool, "alt_select", entityOrPreviewNames)
-
-const twoDirectionOnlyTanks: string[] = []
-for (const [name, tank] of pairs(data.raw["storage-tank"])) {
-  if (tank.two_direction_only) {
-    twoDirectionOnlyTanks.push(name)
-  }
-}
-
-data.extend<SelectionToolPrototype>([
-  {
-    name: Prototypes.PassedPrototypeInfo,
-    type: "selection-tool",
-    hidden: true,
-    icon: empty_sprite().filename,
-    icon_size: 1,
-    stack_size: 1,
-    select: {
-      mode: ["any-entity"],
-      border_color: [0, 0, 0],
-      cursor_box_type: "entity",
-      entity_filters: twoDirectionOnlyTanks,
-    },
-    alt_select: {
-      mode: ["any-entity"],
-      border_color: [0, 0, 0],
-      cursor_box_type: "entity",
-    },
-  },
-])

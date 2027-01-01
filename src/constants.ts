@@ -37,8 +37,6 @@ export const enum Prototypes {
   StageReference = "bp100_blueprint-reference",
   StageReferenceData = "bp100_blueprint-reference-data",
 
-  PassedPrototypeInfo = "bp100_passed-prototype-info",
-
   PastePole = "bp100_paste-pole",
 
   BANANA = "bp100_banana",

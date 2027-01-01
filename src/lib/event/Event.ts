@@ -69,6 +69,5 @@ export interface SimpleObserver<T> {
   invoke(value: T): void
 }
 
-export type SimpleSubscribable<T> = Subscribable<SimpleObserver<T>>
 export type SimpleEvent<T> = Event<SimpleObserver<T>>
 export const SimpleEvent: new <T>() => SimpleEvent<T> = Event

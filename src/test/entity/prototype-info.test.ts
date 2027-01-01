@@ -27,9 +27,6 @@ describe("getCategoryName()", () => {
   test("transport belt has no fast-replace-group in category", () => {
     expect(getEntityCategory("fast-transport-belt")).not.toInclude("|transport-belt|")
   })
-  test("normal storage tanks are two-directional", () => {
-    expect(getPrototypeInfo().twoDirectionTanks).toHaveKey("storage-tank")
-  })
 
   test("blueprintableTiles includes concrete", () => {
     expect(getPrototypeInfo().blueprintableTiles).toHaveKey("concrete")
