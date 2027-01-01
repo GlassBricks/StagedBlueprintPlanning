@@ -49,8 +49,7 @@ test("rebuildStage", () => {
   expect(ctx.project.getActions().mutator.setEntityLastStage(entityPastLastStage, 1)[0]).toEqual(
     StageMoveResult.Updated,
   )
-  entityPresent._asMut()._applyDiffAtStage(4, { name: "bulk-inserter" })
-  ctx.wp.refreshAllEntities(entityPresent)
+  ctx.project.getActions().mutator.applyEntityUpgrade(entityPresent, 4, { name: "bulk-inserter" })
   ctx.assertEntityCorrect(entityPresent, false)
 
   for (const stage of $range(1, 6)) {
@@ -75,7 +74,7 @@ test("refreshing one stage does not change later stages", () => {
   ctx.project.getActions().mutator.setEntityLastStage(entity, 4)
   const laterEntity = ctx.wp.getWorldEntity(entity, 3)!
   laterEntity.inserter_stack_size_override = 3
-  ctx.wp.refreshEntity(entity, 2)
+  ctx.project.getActions().transactions.markDirty(entity, 2)
   expect(laterEntity.inserter_stack_size_override).toBe(3)
 })
 
@@ -159,8 +158,7 @@ describe("stage deletion", () => {
       name: "inserter",
       position: pos.add(0, 0),
     })
-    entityBeforeWithDiff._asMut()._applyDiffAtStage(3, { override_stack_size: 3 })
-    ctx.wp.updateWorldEntities(entityBeforeWithDiff, 3)
+    ctx.project.getActions().mutator.setEntityProp(entityBeforeWithDiff, 3, "override_stack_size", 3)
 
     return { entityBeforeWithDiff, ...createBaseEntities() }
   }
@@ -170,10 +168,8 @@ describe("stage deletion", () => {
       name: "inserter",
       position: pos.add(0, 0),
     })
-    entityBeforeWithDiff._asMut()._applyDiffAtStage(3, { override_stack_size: 3 })
-    entityBeforeWithDiff._asMut()._applyDiffAtStage(4, { override_stack_size: 4 })
-    ctx.wp.updateWorldEntities(entityBeforeWithDiff, 3)
-    ctx.wp.updateWorldEntities(entityBeforeWithDiff, 4)
+    ctx.project.getActions().mutator.setEntityProp(entityBeforeWithDiff, 3, "override_stack_size", 3)
+    ctx.project.getActions().mutator.setEntityProp(entityBeforeWithDiff, 4, "override_stack_size", 4)
 
     return { entityBeforeWithDiff, ...createBaseEntities() }
   }

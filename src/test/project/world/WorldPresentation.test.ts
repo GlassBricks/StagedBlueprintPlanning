@@ -7,7 +7,7 @@ import { BlueprintInsertPlan, EventData, LuaEntity, LuaSurface } from "factorio:
 import expect from "tstl-expect"
 import { Prototypes } from "../../../constants"
 import { Entity, UndergroundBeltEntity } from "../../../entity/Entity"
-import { createEntity, createPreviewEntity, forceFlipUnderground, saveEntity } from "../../../entity/save-load"
+import { createEntity, forceFlipUnderground, saveEntity } from "../../../entity/save-load"
 import { Events } from "../../../lib"
 import { BBox, Pos } from "../../../lib/geometry"
 import { ContentMutator } from "../../../project/content/ContentMutator"
@@ -99,99 +99,21 @@ function assertEntityCorrect(i: StageNumber): LuaEntity {
   return worldEntity
 }
 
-describe("updateWorldEntities()", () => {
-  describe.each([false, true])("with entity changes %s", (withChanges) => {
-    if (withChanges) {
-      before_each(() => {
-        const mut = entity._asMut()
-        mut._applyDiffAtStage(entity.firstStage, { override_stack_size: 2 })
-        mut._applyDiffAtStage(3, { override_stack_size: 1 })
-      })
+describe("building an entity", () => {
+  test.each([false, true])("builds its value at each stage, with stage diffs: %s", (withDiffs) => {
+    if (withDiffs) {
+      const mut = entity._asMut()
+      mut._applyDiffAtStage(entity.firstStage, { override_stack_size: 2 })
+      mut._applyDiffAtStage(3, { override_stack_size: 1 })
     }
-    test.each([1, 2, 3, 4])("can create one entity at stage %d", (stage) => {
-      wp().refreshEntity(entity, stage)
-      assertEntityCorrect(stage)
-    })
-    test("can create all entities", () => {
-      wp().updateWorldEntities(entity, 1)
-      for (let i = 1; i <= 4; i++) assertEntityCorrect(i)
-    })
-
-    test("does not create entities past lastStage", () => {
-      entity._asMut().setLastStage(3)
-      wp().updateWorldEntities(entity, 1)
-      for (let i = 1; i <= 3; i++) assertEntityCorrect(i)
-      assertNothingPresent(4)
-    })
-
-    test("if first stage passed is past last stage, does nothing", () => {
-      entity._asMut().setLastStage(3)
-      wp().updateWorldEntities(entity, 4)
-      for (let i = 1; i <= 4; i++) assertNothingPresent(i)
-    })
-
-    test("can refresh a single entity", () => {
-      const replaced = createEntity(
-        project.surfaces.getSurface(2)!,
-        entity.position,
-        entity.direction,
-        {
-          name: "inserter",
-          override_stack_size: 3,
-        } as TestEntity,
-        nil,
-      )!
-      wp().replaceWorldOrPreviewEntity(entity, 2, replaced)
-      wp().refreshEntity(entity, 2)
-      const val = assertEntityCorrect(2)
-      expect(replaced).toEqual(val)
-    })
-
-    test("attempting to refresh world entity past last stage deletes entity if it exists", () => {
-      entity._asMut().setLastStage(3)
-      wp().replaceWorldOrPreviewEntity(entity, 4, {} as any)
-      wp().refreshEntity(entity, 4)
-      assertNothingPresent(4)
-    })
-
-    test("replaces deleted entity", () => {
-      wp().refreshEntity(entity, 3)
-      wp().getWorldEntity(entity, 3)!.destroy()
-      assertNothingPresent(3)
-      wp().refreshEntity(entity, 3)
-      assertEntityCorrect(3)
-    })
-
-    test("can upgrade entities", () => {
-      wp().refreshEntity(entity, 1)
-      entity._asMut()._applyDiffAtStage(1, { name: "fast-inserter" })
-      wp().refreshEntity(entity, 1)
-      assertEntityCorrect(1)
-    })
+    project.mutator.addEntity(entity)
+    for (let i = 1; i <= 4; i++) assertEntityCorrect(i)
   })
 
-  test("does nothing if range is empty", () => {
-    wp().updateWorldEntities(entity, 5)
-    for (let i = 1; i <= 3; i++) assertNothingPresent(i)
-  })
-
-  test("creates preview entities in stages below first stage", () => {
-    entity._asMut().setFirstStage(3)
-    wp().updateWorldEntities(entity, 1)
-    assertHasPreview(1)
-    assertHasPreview(2)
-    assertEntityCorrect(3)
-  })
-
-  test("calls wireUpdater", () => {
-    wp().updateWorldEntities(entity, 1)
-    for (let i = 1; i <= 3; i++)
-      expect(wireUpdater.updateWireConnectionsAtStage).toHaveBeenCalledWith(
-        project.content,
-        entity,
-        i,
-        expect.anything(),
-      )
+  test("can upgrade entities", () => {
+    project.mutator.addEntity(entity)
+    project.mutator.applyEntityUpgrade(entity, 1, { name: "fast-inserter" })
+    for (let i = 1; i <= 4; i++) expect(assertEntityCorrect(i).name).toBe("fast-inserter")
   })
 
   function assertDestructible(luaEntity: LuaEntity, value: boolean) {
@@ -202,7 +124,9 @@ describe("updateWorldEntities()", () => {
 
   test.each([true, false])("entities not in first stage are indestructible, with existing: %s", (withExisting) => {
     entity._asMut().setFirstStage(2)
-    if (withExisting) {
+    project.transactions.transaction(() => {
+      project.mutator.addEntity(entity)
+      if (!withExisting) return
       const luaEntity = createEntity(
         project.surfaces.getSurface(3)!,
         entity.position,
@@ -213,9 +137,8 @@ describe("updateWorldEntities()", () => {
         } as TestEntity,
         nil,
       )!
-      wp().replaceWorldOrPreviewEntity(entity, 3, luaEntity)
-    }
-    wp().updateWorldEntities(entity, 1)
+      project.transactions.adopt(entity, 3, luaEntity)
+    })
 
     assertDestructible(assertEntityCorrect(2), true)
     assertDestructible(assertEntityCorrect(3), false)
@@ -223,9 +146,8 @@ describe("updateWorldEntities()", () => {
   })
 
   test("can handle entity moving up", () => {
-    wp().updateWorldEntities(entity, 1)
-    entity._asMut().setFirstStage(2)
-    wp().updateWorldEntities(entity, 1)
+    project.mutator.addEntity(entity)
+    project.mutator.setEntityFirstStage(entity, 2)
 
     expect(findMainEntity(1)).toBeNil()
     assertHasPreview(1)
@@ -234,22 +156,16 @@ describe("updateWorldEntities()", () => {
   })
 
   test("can rotate entities", () => {
-    wp().updateWorldEntities(entity, 1)
-    entity._asMut().direction = defines.direction.west
-    wp().updateWorldEntities(entity, 1)
+    project.mutator.addEntity(entity)
+    project.mutator.setEntityDirection(entity, defines.direction.west)
     for (let i = 1; i <= 3; i++) assertEntityCorrect(i)
   })
 
   test("can un-rotate entities", () => {
-    wp().updateWorldEntities(entity, 1)
+    project.mutator.addEntity(entity)
     wp().getWorldEntity(entity, 2)!.direction = defines.direction.west
-    wp().refreshEntity(entity, 2)
+    project.transactions.markDirty(entity, 2)
     for (let i = 1; i <= 3; i++) assertEntityCorrect(i)
-  })
-
-  test("updates highlights", () => {
-    wp().updateWorldEntities(entity, 1)
-    // highlights are updated - verified by integration tests
   })
 
   test("entity preview in all previous stages if is rolling stock", () => {
@@ -258,19 +174,13 @@ describe("updateWorldEntities()", () => {
     entity = newProjectEntity(value!, rollingStock.position, rollingStock.direction, 2) as any
     rollingStock.destroy()
 
-    wp().updateWorldEntities(entity, 1)
+    project.mutator.addEntity(entity)
 
     assertHasPreview(1)
     const worldEntity = expect(findMainEntity(2)).toBeAny().getValue()
     const [foundValue] = saveEntity(worldEntity)
     expect(foundValue).toEqual(value)
     assertNothingPresent(3)
-  })
-
-  test("refreshEntity also builds previews", () => {
-    entity._asMut().setFirstStage(2)
-    wp().refreshEntity(entity, 1)
-    assertHasPreview(1)
   })
 
   test("can insert modules", () => {
@@ -283,7 +193,7 @@ describe("updateWorldEntities()", () => {
       nil,
     )
 
-    wp().updateWorldEntities(entity, 2)
+    project.mutator.addEntity(entity)
     const luaEntity = expect(findMainEntity(2)).toBeAny().getValue()
 
     expect(luaEntity.get_module_inventory()?.get_item_count("productivity-module-3")).toBe(4)
@@ -305,7 +215,7 @@ describe("updateWorldEntities()", () => {
       items: [plateInsertPlan],
     })
 
-    wp().updateWorldEntities(entity, 2)
+    project.mutator.addEntity(entity)
     const luaEntity = expect(findMainEntity(2)).toBeAny().getValue()
 
     expect(luaEntity.get_module_inventory()?.get_item_count("productivity-module-3")).toBe(4)
@@ -313,7 +223,7 @@ describe("updateWorldEntities()", () => {
   })
 })
 
-test("updateWorldEntities recreates entity when position changes", () => {
+test("recreates an entity when its position changes", () => {
   project.mutator.addEntity(entity)
   const oldEntity = findMainEntity(1)
   expect(oldEntity).toBeAny()
@@ -802,29 +712,19 @@ describe("underground pair", () => {
     assert(leftWorldEntity)
     middleUg = newProjectEntity({ name: "underground-belt", type: "input" }, Pos(0.5, 0.5), defines.direction.east, 1)
     project.mutator.addEntity(middleUg)
-    wp().updateWorldEntities(middleUg, 1)
     const middleWorldEntity = wp().getWorldEntity(middleUg, 1)!
     assert(middleWorldEntity)
 
     rightUg = newProjectEntity({ name: "underground-belt", type: "output" }, Pos(1.5, 0.5), defines.direction.east, 1)
     project.mutator.addEntity(rightUg)
-    wp().updateWorldEntities(rightUg, 1)
 
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
       underground_belt_neighbour: middleWorldEntity,
     })
   })
-  test("deleteWorldEntities on underground belt calls update highlights on all pairs", () => {
-    wp().replaceWorldOrPreviewEntity(
-      middleUg,
-      1,
-      createPreviewEntity(
-        surfaces[0],
-        Pos(0.5, 0.5),
-        defines.direction.east,
-        Prototypes.PreviewEntityPrefix + "underground-belt",
-      ),
-    )
+  test("deleting an underground belt that is missing removes its preview", () => {
+    project.transactions.markMissing(middleUg, 1)
+    expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeAny()
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeNil()
   })
@@ -855,33 +755,6 @@ describe("underground pair", () => {
     })
     expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
     expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
-  })
-  test("refreshEntity does not flip a belt whose pair is already correct, and shows an error", () => {
-    const rightMut = rightUg._asMut()
-    rightMut.setTypeProperty("input")
-    rightMut.direction = defines.direction.west
-    expect(wp().hasErrorAt(rightUg, 1)).toBe(true)
-
-    wp().getWorldEntity(middleUg, 1)!.rotate()
-    wp().refreshEntity(middleUg, 1)
-
-    expect(rightUg).toMatchTable({
-      firstValue: { type: "input" },
-      direction: defines.direction.west,
-    })
-    expect(middleUg).toMatchTable({
-      firstValue: { type: "input" },
-      direction: defines.direction.east,
-    })
-    expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
-      belt_to_ground_type: "input",
-      direction: defines.direction.west,
-    })
-    expect(wp().getWorldEntity(middleUg, 1)).toMatchTable({
-      belt_to_ground_type: "output",
-      direction: defines.direction.west,
-    })
-    expect(wp().hasErrorAt(middleUg, 1)).toBe(true)
   })
 })
 
@@ -1105,12 +978,6 @@ describe("circuit wires", () => {
     project.mutator.addEntity(entity2)
   })
 
-  function doAdd() {
-    wp().updateWorldEntities(entity1, 1)
-    wp().updateWorldEntities(entity2, 1)
-    return getWorldEntities()
-  }
-
   function getWorldEntities() {
     const luaEntity1 = wp().getWorldEntity(entity1, 1)!
     const luaEntity2 = wp().getWorldEntity(entity2, 1)!
@@ -1151,21 +1018,21 @@ describe("circuit wires", () => {
   }
 
   test("can remove circuit wires", () => {
-    const { luaEntity1, luaEntity2 } = doAdd()
+    const { luaEntity1, luaEntity2 } = getWorldEntities()
     addExtraWires({ luaEntity1, luaEntity2 })
-    wp().refreshEntity(entity1, 1)
+    project.transactions.markDirty(entity1, 1)
     assertNoConnections(luaEntity1)
     assertNoConnections(luaEntity2)
   })
   test("can add circuit wires", () => {
     addWireToProject()
-    assertSingleWire(doAdd())
+    assertSingleWire(getWorldEntities())
   })
   test("can remove extra circuit wires", () => {
     addWireToProject()
-    const entities = doAdd()
+    const entities = getWorldEntities()
     addExtraWires(entities)
-    wp().refreshEntity(entity1, 1)
+    project.transactions.markDirty(entity1, 1)
     assertSingleWire(entities)
   })
   test("adding two wired entities in one transaction connects them", () => {
@@ -1226,7 +1093,7 @@ describe("tiles", () => {
     running = false
     events = []
   })
-  describe("updateTilesInRange", () => {
+  describe("updateTiles()", () => {
     const position = { x: 0, y: 0 }
 
     before_each(() => {
@@ -1236,12 +1103,12 @@ describe("tiles", () => {
       }
     })
 
-    test("updates tile value in range", () => {
+    test("updates the tile from the given stage", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
       project.mutator.setTile(position, tile)
 
-      wp().updateTilesInRange(position, 2, nil)
+      wp().updateTiles(position, 2)
 
       expect(project.surfaces.getSurface(1)!.get_tile(0, 0).name).toBe("lab-white")
       expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
@@ -1254,22 +1121,22 @@ describe("tiles", () => {
       tile.setTileAtStage(4, nil)
       project.mutator.setTile(position, tile)
 
-      wp().updateTilesInRange(position, 1, nil)
+      wp().updateTiles(position, 1)
 
       expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
       expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("concrete")
       expect(project.surfaces.getSurface(4)!.get_tile(0, 0).name).not.toBe("concrete")
     })
 
-    test("respects toStage parameter", () => {
+    test("rebuildStage updates the tile in only that stage", () => {
       const tile = createProjectTile()
       tile.setTileAtStage(2, "concrete")
       project.mutator.setTile(position, tile)
 
-      wp().updateTilesInRange(position, 2, 3)
+      wp().rebuildStage(2)
 
       expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
-      expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("concrete")
+      expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("lab-white")
       expect(project.surfaces.getSurface(4)!.get_tile(0, 0).name).toBe("lab-white")
     })
 
@@ -1290,7 +1157,7 @@ describe("tiles", () => {
 
       tile.setTileAtStage(1, "water")
 
-      const collision = wp().updateTilesInRange(position, 1, nil)
+      const collision = wp().updateTiles(position, 1)
 
       expect(collision).not.toBeNil()
       expect(collision!.stage).toBe(2)
@@ -1305,7 +1172,7 @@ describe("tiles", () => {
       tile.setTileAtStage(2, "concrete")
       project.mutator.setTile(position, tile)
 
-      const collision = wp().updateTilesInRange(position, 2, nil)
+      const collision = wp().updateTiles(position, 2)
 
       expect(collision).toBeNil()
     })

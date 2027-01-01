@@ -394,14 +394,14 @@ function fixLastStageBeforeFirstStage(project: Project): void {
     const { firstStage, lastStage } = entity
     if (!lastStage || lastStage >= firstStage) continue
     entity._asMut().setLastStage(firstStage)
-    project.getWorldPresentation().refreshAllEntities(entity)
+    getProjectServices(project).transactions.markDirty(entity)
   }
 }
 
 function normalizeAllStagedData(project: Project): void {
   for (const entity of project.content.allEntities()) {
     if (!project.content.hasEntity(entity)) continue
-    if (normalizeStagedData(entity._asMut())) project.getWorldPresentation().refreshAllEntities(entity)
+    if (normalizeStagedData(entity._asMut())) getProjectServices(project).transactions.markDirty(entity)
   }
 }
 

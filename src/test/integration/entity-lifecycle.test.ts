@@ -97,11 +97,11 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("refreshWorldEntityAtStage will fix incorrect direction", () => {
+  test("marking a stage dirty fixes an incorrect direction", () => {
     const entity = buildEntity(3)
     ctx.wp.getWorldOrPreviewEntity(entity, 4)!.direction = direction.north
 
-    ctx.wp.refreshEntity(entity, 4)
+    ctx.project.getActions().transactions.markDirty(entity, 4)
     ctx.assertEntityCorrect(entity, false)
   })
 
@@ -321,9 +321,9 @@ describe.each([
       const entity = buildEntity(2)
       entity._asMut()._applyDiffAtStage(5, { name: upgradeName })
       entity._asMut()._applyDiffAtStage(3, diff)
-      ctx.wp.refreshAllEntities(entity)
+      ctx.project.getActions().transactions.markDirty(entity)
       for (const stage of $range(1, 6)) {
-        ctx.wp.refreshEntity(entity, stage)
+        ctx.project.getActions().transactions.markDirty(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {

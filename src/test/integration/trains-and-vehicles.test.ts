@@ -37,7 +37,7 @@ describe("train entities", () => {
     train.destroy()
     ctx.surfaces[3 - 1].find_entities().forEach((e) => e.destroy())
 
-    ctx.wp.refreshAllEntities(entity)
+    ctx.project.getActions().transactions.markDirty(entity)
     assertTrainEntityCorrect(entity, 3)
   })
   test("inserting a stage keeps train in same stage", () => {
@@ -208,7 +208,7 @@ describe("movable entities are not teleported on update", () => {
     worldEntity.teleport([originalPos.x + 5, originalPos.y + 5])
     const movedPos = worldEntity.position
 
-    ctx.wp.refreshAllEntities(carEntity)
+    ctx.project.getActions().transactions.markDirty(carEntity)
 
     const afterRefresh = ctx.wp.getWorldEntity(carEntity, 1)!
     expect(afterRefresh).toBeAny()
@@ -225,7 +225,7 @@ describe("movable entities are not teleported on update", () => {
     expect(worldEntity).toBeAny()
     const originalPos = worldEntity.position
 
-    ctx.wp.refreshAllEntities(entity)
+    ctx.project.getActions().transactions.markDirty(entity)
 
     const afterRefresh = ctx.wp.getWorldEntity(entity, 3)!
     expect(afterRefresh).toBeAny()

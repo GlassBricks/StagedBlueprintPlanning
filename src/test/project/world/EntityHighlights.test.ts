@@ -73,10 +73,10 @@ function createPreview(stage: StageNumber, params: Partial<SurfaceCreateEntity> 
 }
 
 function removeInStage(stage: StageNumber) {
-  wp().replaceWorldOrPreviewEntity(entity, stage, createPreview(stage))
+  wp().adopt(entity, stage, createPreview(stage))
 }
 function addInStage(stage: StageNumber) {
-  wp().replaceWorldOrPreviewEntity(entity, stage, createEntity(stage))
+  wp().adopt(entity, stage, createEntity(stage))
 }
 describe("error highlights", () => {
   before_each(() => {
@@ -151,7 +151,7 @@ describe("undergrounds", () => {
       defines.direction.east,
       2,
     )
-    wp().replaceWorldOrPreviewEntity(
+    wp().adopt(
       undergroundEntity,
       1,
       createPreview(1, {
@@ -160,7 +160,7 @@ describe("undergrounds", () => {
       }),
     )
     for (const i of $range(2, 5)) {
-      wp().replaceWorldOrPreviewEntity(
+      wp().adopt(
         undergroundEntity,
         i,
         createEntity(i, {
@@ -179,7 +179,7 @@ describe("undergrounds", () => {
 
 describe("config changed highlight", () => {
   before_each(() => {
-    for (const i of $range(1, 5)) wp().replaceWorldOrPreviewEntity(entity, i, createEntity(i))
+    for (const i of $range(1, 5)) wp().adopt(entity, i, createEntity(i))
   })
   function setAt(stage: StageNumber) {
     assert(stage >= 2)

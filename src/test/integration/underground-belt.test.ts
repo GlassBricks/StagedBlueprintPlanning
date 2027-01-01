@@ -238,8 +238,7 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(middleUnderground, false)
     })
     test("when deleting an underground causing old pair to flip, project.updates highlights on old pair", () => {
-      middleUnderground._asMut().setFirstStage(1)
-      ctx.wp.updateWorldEntities(middleUnderground, 1)
+      ctx.project.getActions().mutator.setEntityFirstStage(middleUnderground, 1)
 
       ctx.wp.getWorldEntity(middleUnderground, 1)!.rotate({ by_player: ctx.player })
       expect(middleUnderground).toMatchTable({
@@ -368,14 +367,14 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
   })
-  test("calling refresh entity on an broken underground fixes it", () => {
+  test("marking a broken underground dirty fixes it", () => {
     const underground = ctx.buildEntity(1, {
       name: "underground-belt",
       type: "input",
       direction: defines.direction.east,
     })
     assert(ctx.wp.getWorldEntity(underground, 1)!.rotate())
-    ctx.wp.refreshEntity(underground, 1)
+    ctx.project.getActions().transactions.markDirty(underground, 1)
     expect(underground).toMatchTable({
       firstValue: { type: "input" },
       direction: defines.direction.east,
@@ -551,8 +550,7 @@ describe("underground belt inconsistencies", () => {
       })
     })
     test("does not upgrade underground belt in wrong direction", () => {
-      underground._asMut().setTypeProperty("output")
-      ctx.wp.refreshAllEntities(underground)
+      ctx.project.getActions().mutator.setTypeProperty(underground, "output")
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
 
       expect(underground).toMatchTable({

@@ -155,7 +155,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
 
   // === World entities ===
 
-  replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void {
+  private replaceWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity | nil): void {
     if (this.getWorldOrPreviewEntity(entity, stage) != luaEntity) this.destroyIfOccupiedRail(entity, stage)
     this.entityStorage.set(entity, "worldOrPreviewEntity", stage, luaEntity)
     if (luaEntity && movableTypes.has(luaEntity.type)) {
@@ -260,27 +260,17 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     }
   }
 
-  // === General update methods ===
-
-  refreshEntity(entity: ProjectEntity, stage: StageNumber): void {
+  private refreshEntity(entity: ProjectEntity, stage: StageNumber): void {
     this.updateStage(entity, stage)
     if (entity.isInStage(stage)) updateWireConnectionsAtStage(this.content, entity, stage, this)
     this.highlights.updateAllHighlights(entity)
   }
 
-  refreshAllEntities(entity: ProjectEntity): void {
-    this.updateWorldEntities(entity, 1)
-  }
-
-  updateWorldEntities(entity: ProjectEntity, startStage: StageNumber): void {
-    const lastStage = entity.lastStageWith(this.settings)
-    if (lastStage < startStage) return
-    this.updateWorldEntitiesInRange(entity, startStage, lastStage)
-    this.updateWires(entity, startStage)
-    this.highlights.updateAllHighlights(entity)
-  }
-
-  updateTilesInRange(position: Position, fromStage: StageNumber, endStage: StageNumber | nil): TileCollision | nil {
+  private updateTilesInRange(
+    position: Position,
+    fromStage: StageNumber,
+    endStage: StageNumber | nil,
+  ): TileCollision | nil {
     const resolvedEndStage = endStage ?? this.settings.stageCount()
     const tile = this.content.tiles.get(position.x, position.y)
 

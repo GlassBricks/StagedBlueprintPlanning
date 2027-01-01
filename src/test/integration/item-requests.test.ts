@@ -188,8 +188,7 @@ describe("item-requests", () => {
 
   test("rebuilding an entity with item requests", () => {
     const projectChest = buildChest()
-    projectChest._asMut().setUnstagedValue(2, { items: [chestPlateInsertPlan] })
-    ctx.wp.updateWorldEntities(projectChest, 2)
+    ctx.project.getActions().mutator.setEntityUnstagedValue(projectChest, 2, { items: [chestPlateInsertPlan] })
 
     const chest = ctx.wp.getWorldEntity(projectChest, 2)!
     expect(chest.item_request_proxy?.insert_plan).toEqual([chestPlateInsertPlan])
