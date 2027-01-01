@@ -59,6 +59,7 @@ interface FixtureProject {
 
 interface FixturePlayerData {
   undoEntries: Record<number, { handlerName?: string }>
+  entityToReopen?: LuaEntity
 }
 
 declare const storage: {
@@ -245,7 +246,10 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     highlights[0].destroy()
   },
 
-  /** A move that is not in an undo item yet, as the event for the selected area is missing. */
+  /**
+   * A move that is not in an undo item yet, as the event for the selected area is missing. Also an entity whose window
+   * is about to be opened again.
+   */
   filteredMove(player) {
     const project = createProject("filteredMove", 3)
     const chest = build(project.getStage(1)!.getSurface(), { name: "iron-chest", position: { x: 0.5, y: 0.5 } })
@@ -253,6 +257,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     player.cursor_stack!.set_stack("bp100_filtered-stage-move-tool")
     Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity: chest, player_index: player.index })
     player.cursor_stack!.clear()
+    storage.players[player.index].entityToReopen = chest
     if (storage.worldListenerState.accumulatedUndoActions?.length != 1) error("Expected 1 accumulated undo action")
   },
 

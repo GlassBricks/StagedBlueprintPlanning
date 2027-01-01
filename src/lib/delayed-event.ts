@@ -1,4 +1,5 @@
 import { Events } from "./Events"
+import { runIsolated } from "./protected-action"
 
 declare const storage: {
   delayedEvents?: Record<number, DelayedEventData<unknown>>
@@ -40,5 +41,5 @@ Events.on_object_destroyed((event) => {
   if (!data) return
   delete storage.delayedEvents![id]
   const handler = GlobalEventHandlers[data.name]
-  handler?.(data.args as never)
+  if (handler != nil) runIsolated(handler, data.args as never)
 })

@@ -19,6 +19,7 @@ import { ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { StageDiff } from "../entity/stage-diff"
 import { UndoRecord } from "../entity/undo-record"
 import { bind, getPlayerData, ibind, ProtectedEvents, RegisterClass } from "../lib"
+import { DelayedEvent } from "../lib/delayed-event"
 import { Component, destroy, Element, ElemProps, FactorioJsx, RenderContext, renderNamed } from "../lib/factoriojsx"
 import { DraggableSpace, HorizontalPusher, RefreshButton, TitleBar } from "../lib/factoriojsx/components"
 import { Migrations } from "../lib/migration"
@@ -373,32 +374,21 @@ function tryRenderExtraStageInfo(player: LuaPlayer, entity: LuaEntity): boolean 
 
 const Events = ProtectedEvents
 
-declare global {
-  interface PlayerData {
-    entityToReopen?: LuaEntity
-  }
-}
-
-const fakeRerenderTranslationId = script.mod_name + ":rerender-fake-translation"
+const ReopenEntityEvent = DelayedEvent<{ player: PlayerIndex; entity: LuaEntity }>(
+  "reopenEntity",
+  ({ player: playerIndex, entity }) => {
+    const player = game.get_player(playerIndex)
+    if (player && entity.valid && player.opened == nil) player.opened = entity
+  },
+)
+/** Refreshes the entity's own window, by closing it and opening it again shortly after. */
 function reopenEntity(player: LuaPlayer) {
   const opened = player.opened
   if (opened && opened.object_name == "LuaEntity") {
-    getPlayerData(player.index).entityToReopen = opened
     player.opened = nil
-    player.request_translation([fakeRerenderTranslationId])
+    ReopenEntityEvent({ player: player.index, entity: opened })
   }
 }
-Events.on_string_translated((event) => {
-  const str = event.localised_string
-  if (!Array.isArray(str) || str[0] != fakeRerenderTranslationId) return
-  const playerData = getPlayerData(event.player_index)
-  const entity = playerData.entityToReopen
-  delete playerData.entityToReopen
-  if (entity && entity.valid) {
-    const player = game.get_player(event.player_index)!
-    player.opened = entity
-  }
-})
 
 Events.on_gui_opened((e) => {
   if (e.entity) tryRenderExtraStageInfo(game.get_player(e.player_index)!, e.entity)
@@ -415,6 +405,13 @@ worldUpdated.addListener((updates) => {
 
 Events.on_gui_closed((e) => {
   if (e.entity) destroyEntityStageInfo(game.get_player(e.player_index)!)
+})
+
+Migrations.to($CURRENT_VERSION, () => {
+  interface OldPlayerData {
+    entityToReopen?: unknown
+  }
+  for (const [index] of game.players) delete (getPlayerData(index) as OldPlayerData).entityToReopen
 })
 
 Migrations.fromAny(() => {

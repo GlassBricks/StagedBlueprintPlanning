@@ -65,9 +65,10 @@ test("is updated when a tool changes the opened entity", () => {
 test("is updated when moving to this stage is undone", () => {
   open(3)
   new ElementWrapper(findButton(L_GuiEntityInfo.MoveToThisStage)!).click()
-  // The window is opened again once the player's translation arrives.
-  after_ticks(5, () => {
-    const worldEntity = open(3)
+  expect(ctx.player.opened).toBeNil()
+  after_ticks(2, () => {
+    const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
+    expect(ctx.player.opened).toEqual(worldEntity)
     expect(entity.firstStage).toBe(3)
     expect(findButton(L_GuiEntityInfo.MoveToThisStage)!.enabled).toBe(false)
 
@@ -75,6 +76,17 @@ test("is updated when moving to this stage is undone", () => {
     expect(entity.firstStage).toBe(1)
     expect(ctx.player.opened).toEqual(worldEntity)
     expect(findButton(L_GuiEntityInfo.MoveToThisStage)!.enabled).toBe(true)
+  })
+})
+
+test("does not reopen the entity if the player opened something else", () => {
+  const other = ctx.buildEntity(1, { position: pos.add(2, 0) })
+  open(3)
+  new ElementWrapper(findButton(L_GuiEntityInfo.MoveToThisStage)!).click()
+  const otherWorldEntity = ctx.wp.getWorldEntity(other, 3)!
+  ctx.player.opened = otherWorldEntity
+  after_ticks(2, () => {
+    expect(ctx.player.opened).toEqual(otherWorldEntity)
   })
 })
 

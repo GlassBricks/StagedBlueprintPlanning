@@ -200,6 +200,11 @@ describe("migrated save", () => {
     expect(storage.worldListenerState.accumulatedUndoActions).toBeNil()
   })
 
+  testPart("filteredMove", "an entity to reopen is no longer in player data", () => {
+    const playerData = getPlayerData(getPlayer().index) as { entityToReopen?: unknown }
+    expect(playerData.entityToReopen).toBeNil()
+  })
+
   testPart("nilValues", "nil in a stage diff, a tile and a blueprint setting is kept", (project) => {
     const nilValue = { __nil: true }
     const assembler = getAssembler(project)
