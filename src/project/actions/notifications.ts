@@ -5,11 +5,11 @@
 
 import { Color, ColorArray, LocalisedString, LuaSurface, PlayerIndex } from "factorio:runtime"
 import { L_Game } from "../../constants"
-import { StageMoveResult } from "../../entity/ContentMutator"
-import { ProjectEntity } from "../../entity/ProjectEntity"
 import { assertNever } from "../../lib"
 import { Position } from "../../lib/geometry"
 import { L_Interaction } from "../../locale"
+import { StageMoveResult } from "../content/ContentMutator"
+import { ProjectEntity } from "../content/ProjectEntity"
 import { EntityUpdateResult } from "./ProjectActions"
 
 export function createNotification(

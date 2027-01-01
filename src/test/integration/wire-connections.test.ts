@@ -5,13 +5,13 @@
 
 import { BlueprintEntity, InserterBlueprintEntity, LuaEntity, SurfaceCreateEntity } from "factorio:runtime"
 import expect from "tstl-expect"
-import { newProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { saveEntity } from "../../entity/save-load"
-import { UndoRecord } from "../../entity/undo-record"
-import { ProjectWireConnection, wireConnectionEquals } from "../../entity/wire-connection"
 import { Mutable } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { debugPrint } from "../../lib/test/misc"
+import { newProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
+import { UndoRecord } from "../../project/content/undo-record"
+import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
 import { checkForCircuitWireUpdates } from "../../project/event-handlers"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 

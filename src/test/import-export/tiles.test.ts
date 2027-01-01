@@ -3,15 +3,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { ContentMutator } from "../../entity/ContentMutator"
-import { newProjectContent } from "../../entity/ProjectContent"
-import { StageNumber } from "../../entity/ProjectEntity"
 import { importProject } from "../../import-export"
 import { exportProject, importProjectDataOnly, ProjectExport } from "../../import-export/project"
 import { deserializeTiles, TilesExport } from "../../import-export/tiles"
 import { Position } from "../../lib/geometry"
+import { ContentMutator } from "../../project/content/ContentMutator"
+import { newProjectContent } from "../../project/content/ProjectContent"
+import { StageNumber } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
-import { SpacePlatformSettings } from "../../project/surfaces"
+import { SpacePlatformSettings } from "../../project/world/surfaces"
 
 const foundation = "space-platform-foundation"
 const platformSettings: SpacePlatformSettings = {

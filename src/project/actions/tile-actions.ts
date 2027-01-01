@@ -1,12 +1,12 @@
-import { ContentMutator } from "../../entity/ContentMutator"
-import { ProjectContent } from "../../entity/ProjectContent"
-import { StageNumber } from "../../entity/ProjectEntity"
 import { getPrototypeInfo } from "../../entity/prototype-info"
 import { Position } from "../../lib/geometry"
-import { createProjectTile, ProjectTile } from "../../tiles/ProjectTile"
-import { SurfaceProvider } from "../EntityHighlights"
+import { ContentMutator } from "../content/ContentMutator"
+import { ProjectContent } from "../content/ProjectContent"
+import { StageNumber } from "../content/ProjectEntity"
+import { createProjectTile, ProjectTile } from "../content/ProjectTile"
 import { ProjectSettings } from "../ProjectSettings"
-import { WorldPresenter } from "../WorldPresentation"
+import { SurfaceProvider } from "../world/EntityHighlights"
+import { WorldPresenter } from "../world/WorldPresentation"
 
 interface ActionContext {
   readonly content: ProjectContent

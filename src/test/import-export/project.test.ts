@@ -5,14 +5,14 @@
 
 import { MapGenSettings } from "factorio:runtime"
 import expect from "tstl-expect"
-import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
-import { newProjectContent } from "../../entity/ProjectContent"
-import { newProjectEntity } from "../../entity/ProjectEntity"
 import { exportProject, exportStage, importProjectDataOnly, ProjectExport } from "../../import-export/project"
 import { asMutable, deepCopy, Mutable } from "../../lib"
+import { ContentMutator } from "../../project/content/ContentMutator"
+import { newProjectContent } from "../../project/content/ProjectContent"
+import { newProjectEntity } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, createProject } from "../../project/Project"
-import { getDefaultSurfaceSettings, NormalSurfaceSettings } from "../../project/surfaces"
+import { getDefaultSurfaceSettings, NormalSurfaceSettings } from "../../project/world/surfaces"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 

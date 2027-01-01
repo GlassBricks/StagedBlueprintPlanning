@@ -6,10 +6,10 @@
 import { BlueprintEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { AssemblingMachineEntity } from "../../entity/Entity"
-import { ProjectEntity } from "../../entity/ProjectEntity"
 import { StageInfoExport } from "../../import-export/entity"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
+import { ProjectEntity } from "../../project/content/ProjectEntity"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 

@@ -7,15 +7,15 @@ import { InserterBlueprintEntity, LuaWireConnector } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { submitProjectBlueprintBookTask } from "../../blueprints/blueprint-creation"
 import { Prototypes } from "../../constants"
-import { StageMoveResult } from "../../entity/ContentMutator"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
+import { StageMoveResult } from "../../project/content/ContentMutator"
+import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
-import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/surfaces"
+import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
@@ -284,8 +284,8 @@ describe("stage insertion", () => {
   }
 
   function setLastStageViaDeconstructTool(
-    entity: import("../../entity/ProjectEntity").ProjectEntity,
-    atStage: import("../../entity/ProjectEntity").StageNumber,
+    entity: import("../../project/content/ProjectEntity").ProjectEntity,
+    atStage: import("../../project/content/ProjectEntity").StageNumber,
   ) {
     Events.raiseFakeEventNamed("on_player_selected_area", {
       player_index: ctx.player.index,

@@ -4,10 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { ContentMutator } from "../../entity/ContentMutator"
 import { Entity } from "../../entity/Entity"
-import { newProjectContent } from "../../entity/ProjectContent"
-import { newProjectEntity, StageDiffs } from "../../entity/ProjectEntity"
 import {
   deserializeAllEntities,
   deserializeEntity,
@@ -18,6 +15,9 @@ import {
   StageDiffsExport,
   toExportStageDiffs,
 } from "../../import-export/entity"
+import { ContentMutator } from "../../project/content/ContentMutator"
+import { newProjectContent } from "../../project/content/ProjectContent"
+import { newProjectEntity, StageDiffs } from "../../project/content/ProjectEntity"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 

@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { ContentMutator } from "../entity/ContentMutator"
-import { ReadonlyMap2D } from "../entity/map2d"
-import { StageNumber } from "../entity/ProjectEntity"
 import { PRecord, PRRecord, shallowCopy } from "../lib"
-import { createProjectTile, ProjectTile } from "../tiles/ProjectTile"
+import { ContentMutator } from "../project/content/ContentMutator"
+import { ReadonlyMap2D } from "../project/content/map2d"
+import { StageNumber } from "../project/content/ProjectEntity"
+import { createProjectTile, ProjectTile } from "../project/content/ProjectTile"
 import { isNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
 
 /** Stood for the nil placeholder in tiles and blueprint settings, in exports from before 2.16.2. */

@@ -57,8 +57,11 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 src/
 ├── project/            # Main backend: project state & logic
 │   ├── event-handlers/ # "Parses" and handles Factorio events
-│   └── actions/        # ProjectActions
-├── entity/             # ProjectEntity (data), ProjectContent (collection), ContentMutator (changes it), per-entity handlers
+│   ├── actions/        # ProjectActions
+│   ├── content/        # ProjectEntity (data), ProjectContent (collection), ContentMutator (changes it), staged values, tiles
+│   ├── undo/           # Undo data kept on Factorio's undo stack
+│   └── world/          # Updates and reads the world: transactions, WorldPresentation, highlights, wires, surfaces
+├── entity/             # Creates, reads and updates Factorio entities. No runtime imports from project/
 ├── blueprints/         # Blueprint-specific logic
 ├── ui/                 # Frontend UI
 ├── lib/                # event/, factoriojsx/, geometry/, references.ts, migration.ts

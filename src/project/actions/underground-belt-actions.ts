@@ -1,15 +1,15 @@
 import { LuaEntity } from "factorio:runtime"
-import { ContentMutator } from "../../entity/ContentMutator"
-import { ProjectContent } from "../../entity/ProjectContent"
+import { NameAndQuality } from "../../entity/Entity"
+import { ContentMutator } from "../content/ContentMutator"
+import { ProjectContent } from "../content/ProjectContent"
 import {
   InternalProjectEntity,
   InternalUndergroundBeltProjectEntity,
-  NameAndQuality,
   StageNumber,
   UndergroundBeltProjectEntity,
-} from "../../entity/ProjectEntity"
-import { findUndergroundPair, undergroundCanReach } from "../../entity/underground-belt"
-import { ProjectTransactions } from "../ProjectTransactions"
+} from "../content/ProjectEntity"
+import { findUndergroundPair, undergroundCanReach } from "../content/underground-belt"
+import { ProjectTransactions } from "../world/ProjectTransactions"
 import { EntityUpdateResult } from "./ProjectActions"
 
 interface UndergroundBeltContext {

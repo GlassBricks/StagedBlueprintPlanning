@@ -7,11 +7,11 @@ import { BlueprintEntity, LuaEntity, PlayerIndex, UndergroundBeltBlueprintEntity
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { UndergroundBeltEntity } from "../../entity/Entity"
-import { ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../entity/ProjectEntity"
-import { checkUndergroundPairFlippable } from "../../entity/save-load"
-import { findUndergroundPair } from "../../entity/underground-belt"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
+import { ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../project/content/ProjectEntity"
+import { findUndergroundPair } from "../../project/content/underground-belt"
+import { checkUndergroundPairFlippable } from "../../project/world/underground-flip"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -122,7 +122,10 @@ describe("underground belt inconsistencies", () => {
       assert(middleStage2)
 
       expect(leftStage2.underground_belt_neighbour).toEqual(middleStage2)
-      expect(checkUndergroundPairFlippable(middleStage2)).toMatchTable([middleUnderground, false])
+      expect(checkUndergroundPairFlippable(ctx.project.content, middleStage2, 2)).toMatchTable([
+        middleUnderground,
+        false,
+      ])
 
       expect(findUndergroundPair(ctx.project.content, leftUnderground, 1)).toBe(rightUnderground)
     })

@@ -4,11 +4,11 @@
 
 import { LuaEntity, LuaRandomGenerator, LuaSurface, SurfaceCreateEntity, UnitNumber } from "factorio:runtime"
 import { CustomInputs, Prototypes } from "../../constants"
-import { _assertCorrect } from "../../entity/ProjectContent"
-import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
+import { _assertCorrect } from "../../project/content/ProjectContent"
+import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { clearUndoStacks } from "../undo-util"

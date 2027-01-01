@@ -13,13 +13,13 @@ import {
   Tags,
   UndoRedoAction,
 } from "factorio:runtime"
-import { EntityId, isEntityIdTaken } from "../../entity/ProjectEntity"
 import { allowOverlapDifferentDirection } from "../../entity/prototype-info"
-import { DeleteRecord, SavedWire } from "../../entity/undo-record"
 import { deserializeEntity, EntityExport, serializeEntity } from "../../import-export/entity"
 import { isEmpty } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
 import { Pos } from "../../lib/geometry"
+import { EntityId, isEntityIdTaken } from "../content/ProjectEntity"
+import { DeleteRecord, SavedWire } from "../content/undo-record"
 import type { Project, ProjectId } from "../Project"
 
 export const DeletionTagName = "bp100Deleted"

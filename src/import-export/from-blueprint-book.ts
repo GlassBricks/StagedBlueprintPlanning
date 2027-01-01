@@ -4,16 +4,16 @@
 
 import { BlueprintEntity, LuaItemStack, TilePosition } from "factorio:runtime"
 import { updateBasicBlueprintSettings } from "../blueprints/edit-blueprint-settings"
-import { ContentMutator } from "../entity/ContentMutator"
 import { Entity, UndergroundBeltEntity } from "../entity/Entity"
-import { newProjectContent } from "../entity/ProjectContent"
-import { newProjectEntity, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
 import { isPersistentEntity, isSpacePlatformHub } from "../entity/prototype-info"
 import { normalizeBlueprintEntity } from "../entity/save-load"
 import { Mutable, shallowCopy } from "../lib"
+import { ContentMutator } from "../project/content/ContentMutator"
+import { newProjectContent } from "../project/content/ProjectContent"
+import { newProjectEntity, ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
+import { createProjectTile, ProjectTile } from "../project/content/ProjectTile"
 import { createProject, Project } from "../project/Project"
-import { getFirstStarterPack, SpacePlatformSettings } from "../project/surfaces"
-import { createProjectTile, ProjectTile } from "../tiles/ProjectTile"
+import { getFirstStarterPack, SpacePlatformSettings } from "../project/world/surfaces"
 
 interface ImportedTile {
   readonly name: string

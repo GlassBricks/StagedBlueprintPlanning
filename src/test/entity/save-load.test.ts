@@ -16,16 +16,8 @@ import {
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Entity } from "../../entity/Entity"
-import { newProjectEntity } from "../../entity/ProjectEntity"
 import { elevatedRailTypes, isPreviewEntity } from "../../entity/prototype-info"
-import {
-  canBeAnyDirection,
-  checkUndergroundPairFlippable,
-  createEntity,
-  createPreviewEntity,
-  saveEntity,
-  updateEntity,
-} from "../../entity/save-load"
+import { canBeAnyDirection, createEntity, createPreviewEntity, saveEntity, updateEntity } from "../../entity/save-load"
 import { assert, crossProduct, Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
@@ -721,7 +713,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
 
     expect(westUnderground.underground_belt_neighbour).toEqual(eastUnderground)
 
-    const updated = updateEntity(
+    const [updated, flippedNeighbor] = updateEntity(
       westUnderground,
       {
         name: "underground-belt",
@@ -729,74 +721,16 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
       } as Entity,
       nil,
       flipped ? defines.direction.east : defines.direction.west,
-    )[0]
+    )
     assert(updated)
+    expect(flippedNeighbor).toEqual(eastUnderground)
 
     expect(updated).toBeAny()
     expect(updated.name).toBe("underground-belt")
     expect(updated.direction).toBe(flipped ? defines.direction.east : defines.direction.west)
   })
 
-  describe("canFlipUnderground", () => {
-    const pos = { x: 12.5, y: 12.5 }
-    test("returns true if entity not in project", () => {
-      const entity = surface.create_entity({
-        name: "underground-belt",
-        position: pos,
-        force: "player",
-        direction: defines.direction.south,
-        type,
-      })
-      assert(entity)
-      expect(checkUndergroundPairFlippable(entity)).toEqual([nil, true])
-    })
-    test("returns false if entity in correct direction", () => {
-      const entity = surface.create_entity({
-        name: "underground-belt",
-        position: pos,
-        force: "player",
-        direction: defines.direction.south,
-        type,
-      })
-      assert(entity)
-      const projectEntity = newProjectEntity(
-        {
-          name: "underground-belt",
-          type,
-        },
-        pos,
-        defines.direction.south,
-        1,
-      )
-      project.getActions().mutator.addEntity(projectEntity)
-
-      expect(checkUndergroundPairFlippable(entity)).toEqual([projectEntity, false])
-    })
-    test("returns true if entity in wrong direction", () => {
-      const entity = surface.create_entity({
-        name: "underground-belt",
-        position: pos,
-        force: "player",
-        direction: defines.direction.north,
-        type: otherType,
-      })
-      assert(entity)
-      const projectEntity = newProjectEntity(
-        {
-          name: "underground-belt",
-          type,
-        },
-        pos,
-        defines.direction.south,
-        1,
-      )
-      project.getActions().mutator.addEntity(projectEntity)
-
-      expect(checkUndergroundPairFlippable(entity)).toEqual([projectEntity, true])
-    })
-  })
-
-  test("won't flip underground if checkUndergroundPairFlippable on pair is false", () => {
+  test("won't flip underground if canFlipNeighbor is false", () => {
     const leftUnderground = surface.create_entity({
       name: "underground-belt",
       position: { x: 0.5, y: 0.5 },
@@ -814,20 +748,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     })
     assert(rightUnderground)
     expect(leftUnderground.underground_belt_neighbour).toEqual(rightUnderground)
-    const rightEntity = newProjectEntity(
-      {
-        name: "underground-belt",
-        type: rightUnderground.belt_to_ground_type,
-      },
-      rightUnderground.position,
-      rightUnderground.direction,
-      1,
-    )
-    project.getActions().mutator.addEntity(rightEntity)
-
-    expect(checkUndergroundPairFlippable(rightUnderground)).toMatchTable([expect.anything(), false])
-
-    const [updated, updatedNeighbor] = updateEntity(
+    const [updated, flippedNeighbor] = updateEntity(
       leftUnderground,
       {
         name: "underground-belt",
@@ -835,9 +756,14 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
       } as Entity,
       nil,
       flipped ? defines.direction.east : defines.direction.west,
+      true,
+      (neighbor) => {
+        expect(neighbor).toEqual(rightUnderground)
+        return false
+      },
     )
     expect(updated).toBe(leftUnderground)
-    expect(updatedNeighbor).toBeNil()
+    expect(flippedNeighbor).toBeNil()
 
     // not flipped
     expect(leftUnderground).toMatchTable({

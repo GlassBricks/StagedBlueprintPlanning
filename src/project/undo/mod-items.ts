@@ -5,10 +5,10 @@
 
 import { LuaEntity, PlayerIndex } from "factorio:runtime"
 import { Constants, Prototypes } from "../../constants"
-import { UndoRecord } from "../../entity/undo-record"
 import { getPlayerData, onPlayerDataInitSince } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
 import { Migrations } from "../../lib/migration"
+import { UndoRecord } from "../content/undo-record"
 import type { Project, ProjectId } from "../Project"
 
 /** What undoing a mod item needs. The project may have been deleted since. */

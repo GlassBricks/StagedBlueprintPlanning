@@ -4,16 +4,16 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaSurface } from "factorio:runtime"
-import { ContentMutator } from "../../entity/ContentMutator"
-import { ProjectContent, newProjectContent } from "../../entity/ProjectContent"
-import { StageNumber } from "../../entity/ProjectEntity"
 import { getPlayer } from "../../lib/test/misc"
-import { SurfaceProvider } from "../../project/EntityHighlights"
-import { EntityStorage } from "../../project/EntityStorage"
+import { ContentMutator } from "../../project/content/ContentMutator"
+import { ProjectContent, newProjectContent } from "../../project/content/ProjectContent"
+import { StageNumber } from "../../project/content/ProjectEntity"
 import { ProjectSettings } from "../../project/ProjectSettings"
-import { ProjectTransactions } from "../../project/ProjectTransactions"
-import { createStageSurface, destroySurface, getDefaultSurfaceSettings } from "../../project/surfaces"
-import { WorldPresentation } from "../../project/WorldPresentation"
+import { SurfaceProvider } from "../../project/world/EntityHighlights"
+import { EntityStorage } from "../../project/world/EntityStorage"
+import { ProjectTransactions } from "../../project/world/ProjectTransactions"
+import { createStageSurface, destroySurface, getDefaultSurfaceSettings } from "../../project/world/surfaces"
+import { WorldPresentation } from "../../project/world/WorldPresentation"
 
 export interface MockProject {
   surfaces: SurfaceProvider

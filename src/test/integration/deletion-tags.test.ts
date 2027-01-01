@@ -4,9 +4,9 @@
 
 import { LuaEntity, MapPositionArray } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
-import { EntityId, ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
+import { EntityId, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { ProjectId } from "../../project/Project"
 import { DeletedEntityTag, DeletionTagName } from "../../project/undo/deletion-tags"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"

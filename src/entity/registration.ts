@@ -5,7 +5,7 @@
 
 import { LuaEntity, SurfaceIndex, UnitNumber } from "factorio:runtime"
 import { Events } from "../lib"
-import type { ProjectEntity } from "./ProjectEntity"
+import type { ProjectEntity } from "../project/content/ProjectEntity"
 
 declare const storage: {
   entityByUnitNumber: LuaMap<UnitNumber, ProjectEntity>

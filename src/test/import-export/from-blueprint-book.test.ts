@@ -11,11 +11,11 @@ import {
 } from "factorio:runtime"
 import expect from "tstl-expect"
 import { AssemblingMachineEntity } from "../../entity/Entity"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { convertBookToProjectDataOnly } from "../../import-export/from-blueprint-book"
 import { Pos, Position } from "../../lib/geometry"
+import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, Project } from "../../project/Project"
-import { SpacePlatformSettings } from "../../project/surfaces"
+import { SpacePlatformSettings } from "../../project/world/surfaces"
 import { simpleInsertPlan } from "../entity/entity-util"
 import { assertEntityCorrect } from "../integration/integration-test-util"
 

@@ -3,11 +3,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { OverrideableBlueprintSettings, StageBlueprintSettings } from "../blueprints/blueprint-settings"
-import { ContentMutator } from "../entity/ContentMutator"
-import { newProjectContent } from "../entity/ProjectContent"
 import { isEmpty } from "../lib"
+import { ContentMutator } from "../project/content/ContentMutator"
+import { newProjectContent } from "../project/content/ProjectContent"
 import { createProject, Project, Stage, StageSettings } from "../project/Project"
-import { type SurfaceSettings } from "../project/surfaces"
+import { type SurfaceSettings } from "../project/world/surfaces"
 import { isNilPlaceholder, newNilPlaceholder } from "../utils/diff-value"
 import {
   getCurrentValues,

@@ -27,17 +27,15 @@ import {
 } from "factorio:runtime"
 import { deepCompare, Events, getName, getQuality, Mutable } from "../lib"
 import { BBox, Pos, Position } from "../lib/geometry"
-import { getStageAtSurface } from "../project/project-refs"
 
 import { Prototypes } from "../constants"
-import { Entity, UnstagedEntityProps } from "./Entity"
+import { Entity, NameAndQuality, UnstagedEntityProps } from "./Entity"
 import {
   addItemRequests,
   getNonModuleRequests,
   partitionInventoryFromRequests,
   partitionModulesAndRemoveGridRequests,
 } from "./item-requests"
-import { NameAndQuality, ProjectEntity, UndergroundBeltProjectEntity } from "./ProjectEntity"
 import {
   elevatedRailTypes,
   getPrototypeRotationType,
@@ -49,8 +47,7 @@ import {
   trainTypes,
   tranSignalTypes,
 } from "./prototype-info"
-import { removeTrainCoupling } from "./staged-data-normalize"
-import { getUndergroundDirection } from "./underground-belt"
+import { getUndergroundDirection } from "./underground-direction"
 import build_check_manual_ghost = defines.build_check_type.manual_ghost
 import floor = math.floor
 
@@ -421,23 +418,15 @@ function removeItemsMatchingItemRequests(luaEntity: LuaEntity, requests: Bluepri
   }
 }
 
-export function checkUndergroundPairFlippable(
-  luaEntity: LuaEntity | nil,
-): LuaMultiReturn<[neighbor: UndergroundBeltProjectEntity | nil, neighborIsFlippable: boolean]> {
-  if (!luaEntity) return $multi(nil, true)
-  const stage = getStageAtSurface(luaEntity.surface_index)
-  if (!stage) return $multi(nil, true)
-  const content = stage.project.content
-  const existing = content.findCompatibleWithLuaEntity(luaEntity, nil, stage.stageNumber)
-  if (!existing) return $multi(nil, true)
-  assume<UndergroundBeltProjectEntity>(existing)
-  return $multi(existing, existing.firstValue.type != luaEntity.belt_to_ground_type)
-}
+/** Whether the pair of a flipped underground belt may be flipped with it. */
+export type CanFlipNeighbor = (this: void, neighbor: LuaEntity) => boolean
+
 function updateUndergroundRotation(
   luaEntity: LuaEntity,
   value: UndergroundBeltBlueprintEntity,
   direction: defines.direction,
-): LuaMultiReturn<[updated: LuaEntity | nil, updatedNeighbors?: ProjectEntity]> {
+  canFlipNeighbor: CanFlipNeighbor | nil,
+): LuaMultiReturn<[updated: LuaEntity | nil, flippedNeighbor?: LuaEntity]> {
   if (
     getUndergroundDirection(direction, value.type) !=
     getUndergroundDirection(luaEntity.direction, luaEntity.belt_to_ground_type)
@@ -450,12 +439,9 @@ function updateUndergroundRotation(
   const mode = value.type ?? "input"
   if (luaEntity.belt_to_ground_type != mode) {
     const neighbor = luaEntity.underground_belt_neighbour
-    const [neighborProjEntity, flippable] = checkUndergroundPairFlippable(neighbor)
-    if (!flippable) {
-      return $multi(luaEntity)
-    }
+    if (neighbor && canFlipNeighbor && !canFlipNeighbor(neighbor)) return $multi(luaEntity)
     const rotated = forceFlipUnderground(luaEntity)
-    return $multi(luaEntity, rotated ? neighborProjEntity : nil)
+    return $multi(luaEntity, rotated ? neighbor : nil)
   }
   return $multi(luaEntity)
 }
@@ -465,6 +451,17 @@ export function forceFlipUnderground(luaEntity: LuaEntity): boolean {
   const rotated = luaEntity.rotate()
   luaEntity.rotatable = wasRotatable
   return rotated
+}
+
+/**
+ * The entity numbers of coupled carriages in a blueprint, which mean nothing outside it. Without them, a carriage is
+ * coupled to those that it touches when it is built.
+ */
+export function removeTrainCoupling(value: object): boolean {
+  assume<{ stock_connections?: unknown }>(value)
+  if (value.stock_connections == nil) return false
+  delete value.stock_connections
+  return true
 }
 
 function removeExtraProperties(entity: Mutable<BlueprintEntity>): Mutable<EntityResult> {
@@ -550,7 +547,8 @@ export function updateEntity(
   unstagedValue: UnstagedEntityProps | nil,
   direction: defines.direction,
   changed: boolean = true,
-): LuaMultiReturn<[updated: LuaEntity | nil, updatedNeighbors?: ProjectEntity]> {
+  canFlipNeighbor?: CanFlipNeighbor,
+): LuaMultiReturn<[updated: LuaEntity | nil, flippedNeighbor?: LuaEntity]> {
   assume<BlueprintEntity>(value)
   const type = luaEntity.type
   if (movableTypes.has(type)) {
@@ -584,7 +582,7 @@ export function updateEntity(
 
   if (type == "underground-belt") {
     assume<UndergroundBeltBlueprintEntity>(value)
-    return updateUndergroundRotation(luaEntity, value, direction)
+    return updateUndergroundRotation(luaEntity, value, direction, canFlipNeighbor)
   } else if (type == "loader" || type == "loader-1x1") {
     assume<LoaderBlueprintEntity>(value)
     luaEntity.loader_type = value.type ?? "output"

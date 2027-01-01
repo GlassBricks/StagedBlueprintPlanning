@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { PlayerIndex } from "factorio:runtime"
-import { StageNumber } from "../entity/ProjectEntity"
 import { getPlayerData, onPlayerDataInit } from "../lib"
 import { Position } from "../lib/geometry"
+import { StageNumber } from "./content/ProjectEntity"
 import { Project, ProjectId } from "./Project"
 import { projectDeleted } from "./ProjectList"
 

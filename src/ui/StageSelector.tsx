@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { DropDownGuiElement, ListBoxGuiElement, LocalisedString, PlayerIndex } from "factorio:runtime"
-import { StageNumber } from "../entity/ProjectEntity"
 import { bind, ibind, MutableProperty, RegisterClass, Subscription } from "../lib"
 import { Component, Element, ElemProps, FactorioJsx, RenderContext } from "../lib/factoriojsx"
+import { StageNumber } from "../project/content/ProjectEntity"
 import { Project, Stage } from "../project/Project"
 import { stageAdded, stageDeleted } from "../project/ProjectList"
 import { playerCurrentStage, teleportToStage } from "./player-current-stage"

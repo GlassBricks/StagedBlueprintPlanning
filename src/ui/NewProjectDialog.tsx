@@ -18,7 +18,7 @@ import { Component, destroy, Element, FactorioJsx, renderOpened } from "../lib/f
 import { Confirmable, HorizontalPusher, SimpleTitleBar } from "../lib/factoriojsx/components"
 import { L_GuiProjectSelector } from "../locale"
 import { createProject } from "../project/Project"
-import { getFirstStarterPack, SpacePlatformSettings, SurfaceSettings } from "../project/surfaces"
+import { getFirstStarterPack, SpacePlatformSettings, SurfaceSettings } from "../project/world/surfaces"
 import { closeAllProjects } from "./AllProjectsDec"
 import { MapGenSettingsForm, PlanetSelect } from "./MapGenSettings"
 import { teleportToProject } from "./player-current-stage"

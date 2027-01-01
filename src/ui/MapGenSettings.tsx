@@ -16,7 +16,7 @@ import { Component, destroy, Element, FactorioJsx, renderNamed } from "../lib/fa
 import { HorizontalPusher, SimpleTitleBar } from "../lib/factoriojsx/components"
 import { L_GuiMapGenSettings } from "../locale"
 import { Stage } from "../project/Project"
-import { applySurfaceSettingsAndClear, NormalSurfaceSettings, type SurfaceSettings } from "../project/surfaces"
+import { applySurfaceSettingsAndClear, NormalSurfaceSettings, type SurfaceSettings } from "../project/world/surfaces"
 import { createPropertiesTable, PropertiesTable } from "../utils/properties-obj"
 
 interface PlanetSelectProps {

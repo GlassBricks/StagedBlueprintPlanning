@@ -4,10 +4,10 @@
 
 import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
-import { EntityId, newProjectEntity } from "../../../entity/ProjectEntity"
-import { UndoRecord } from "../../../entity/undo-record"
 import { Events } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
+import { EntityId, newProjectEntity } from "../../../project/content/ProjectEntity"
+import { UndoRecord } from "../../../project/content/undo-record"
 import { ProjectId } from "../../../project/Project"
 import { DeletionTagName, encodeDeletionTag } from "../../../project/undo/deletion-tags"
 import { pushModItem } from "../../../project/undo/mod-items"

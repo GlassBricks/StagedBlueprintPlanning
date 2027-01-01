@@ -5,9 +5,9 @@
 
 import { BlueprintInsertPlan, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
-import { ProjectEntity } from "../../entity/ProjectEntity"
 import { updateEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
+import { ProjectEntity } from "../../project/content/ProjectEntity"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { simpleInsertPlan } from "../entity/entity-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"

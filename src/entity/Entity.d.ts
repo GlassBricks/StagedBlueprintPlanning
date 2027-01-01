@@ -20,6 +20,11 @@ export interface UnstagedEntityProps {
   readonly _forTest?: unknown
 }
 
+export interface NameAndQuality {
+  name: string
+  quality?: string
+}
+
 export interface EntityIdentification {
   readonly name: string
   readonly type: EntityType

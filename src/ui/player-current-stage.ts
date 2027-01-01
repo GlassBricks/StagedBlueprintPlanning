@@ -4,9 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaPlayer, LuaSurface, PlayerIndex, SurfaceIndex } from "factorio:runtime"
-import { StageNumber } from "../entity/ProjectEntity"
 import { Events, getPlayerData, globalEvent, MutableProperty, onPlayerDataInit, Property, property } from "../lib"
 import { Position } from "../lib/geometry"
+import { StageNumber } from "../project/content/ProjectEntity"
 import { getProjectPlayerData } from "../project/player-project-data"
 import { Project, Stage } from "../project/Project"
 import { getStageAtSurface } from "../project/project-refs"

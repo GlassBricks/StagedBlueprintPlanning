@@ -13,8 +13,8 @@ import {
   WireAddedUndoRedoAction,
   WireRemovedUndoRedoAction,
 } from "factorio:runtime"
-import { isWorldEntityProjectEntity } from "../../entity/ProjectEntity"
 import { getCompatibleNames } from "../../entity/prototype-info"
+import { isWorldEntityProjectEntity } from "../content/ProjectEntity"
 import type { Project, Stage } from "../Project"
 import { getStageAtSurface } from "../project-refs"
 

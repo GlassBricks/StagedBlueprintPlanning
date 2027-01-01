@@ -4,8 +4,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { BlueprintWire, MapPosition } from "factorio:runtime"
-import { ContentMutator } from "../entity/ContentMutator"
 import { Entity } from "../entity/Entity"
+import { deepCopy, Mutable, PRRecord, shallowCopy } from "../lib"
+import { ContentMutator } from "../project/content/ContentMutator"
 import {
   EntityId,
   InternalProjectEntity,
@@ -15,10 +16,9 @@ import {
   StageNumber,
   StageProperties,
   StagePropertiesData,
-} from "../entity/ProjectEntity"
-import { StageDiff } from "../entity/stage-diff"
-import { getDirectionalInfo } from "../entity/wire-connection"
-import { deepCopy, Mutable, PRRecord, shallowCopy } from "../lib"
+} from "../project/content/ProjectEntity"
+import { StageDiff } from "../project/content/stage-diff"
+import { getDirectionalInfo } from "../project/content/wire-connection"
 import { EntitiesExport } from "./project"
 
 export type StagePropertiesExport = {

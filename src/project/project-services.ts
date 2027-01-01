@@ -2,11 +2,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { ContentMutator } from "../entity/ContentMutator"
 import { ProjectActions } from "./actions"
+import { ContentMutator } from "./content/ContentMutator"
 import type { Project } from "./Project"
-import { ProjectTransactions } from "./ProjectTransactions"
-import { WorldPresentation } from "./WorldPresentation"
+import { ProjectTransactions } from "./world/ProjectTransactions"
+import { WorldPresentation } from "./world/WorldPresentation"
 
 export interface ProjectServices {
   readonly actions: ProjectActions

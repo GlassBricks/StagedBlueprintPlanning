@@ -15,7 +15,7 @@ import {
   setTilesAndCheckerboardForStage,
   setTilesAndWaterForStage,
   setTilesForStage,
-} from "../../tiles/set-tiles"
+} from "../../project/world/set-tiles"
 import { playerCurrentStage } from "../player-current-stage"
 import { LandfillButtonWidth, StageSettingsButtonWidth } from "./shared-constants"
 

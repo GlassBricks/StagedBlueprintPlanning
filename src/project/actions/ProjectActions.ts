@@ -1,24 +1,8 @@
 import { BlueprintInsertPlan, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
 import { Colors, Settings } from "../../constants"
-import { ContentMutator, StageMoveResult } from "../../entity/ContentMutator"
-import { Entity, LuaEntityInfo, TrainEntity } from "../../entity/Entity"
-import { ProjectContent } from "../../entity/ProjectContent"
-import {
-  getNameAndQuality,
-  InserterProjectEntity,
-  InternalProjectEntity,
-  isWorldEntityProjectEntity,
-  LoaderProjectEntity,
-  MovableProjectEntity,
-  NameAndQuality,
-  newProjectEntity,
-  ProjectEntity,
-  StageNumber,
-} from "../../entity/ProjectEntity"
+import { Entity, LuaEntityInfo, NameAndQuality, TrainEntity } from "../../entity/Entity"
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
-import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../entity/undo-record"
-import { saveWireConnections, saveWiresOfAllStages } from "../../entity/wires"
 import {
   applyStageInfoExport,
   fromExportStageDiffs,
@@ -29,12 +13,27 @@ import { assertNever } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { submitTask } from "../../lib/task"
 import { L_Interaction } from "../../locale"
-import { SurfaceProvider } from "../EntityHighlights"
+import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
+import { ProjectContent } from "../content/ProjectContent"
+import {
+  getNameAndQuality,
+  InserterProjectEntity,
+  InternalProjectEntity,
+  isWorldEntityProjectEntity,
+  LoaderProjectEntity,
+  MovableProjectEntity,
+  newProjectEntity,
+  ProjectEntity,
+  StageNumber,
+} from "../content/ProjectEntity"
+import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
 import { ProjectSettings } from "../ProjectSettings"
-import { ProjectTransactions } from "../ProjectTransactions"
-import { ResyncWithWorldTask } from "../stage-tasks"
-import { prepareArea } from "../surfaces"
-import { WorldPresenter } from "../WorldPresentation"
+import { SurfaceProvider } from "../world/EntityHighlights"
+import { ProjectTransactions } from "../world/ProjectTransactions"
+import { ResyncWithWorldTask } from "../world/stage-tasks"
+import { prepareArea } from "../world/surfaces"
+import { saveWireConnections, saveWiresOfAllStages } from "../world/wires"
+import { WorldPresenter } from "../world/WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
 import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"

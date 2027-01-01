@@ -1,10 +1,10 @@
 import { LuaPlayer, UnitNumber } from "factorio:runtime"
 import { BobInserterChangedPositionEvent } from "../../declarations/mods"
-import { isWorldEntityProjectEntity, ProjectEntity } from "../../entity/ProjectEntity"
 import { hasMayHaveModdedGui } from "../../entity/prototype-info"
 import { getPlayerData, ProtectedEvents } from "../../lib"
-import { withTileEventsDisabled } from "../../tiles/tile-events"
+import { isWorldEntityProjectEntity, ProjectEntity } from "../content/ProjectEntity"
 import { getStageAtSurface } from "../project-refs"
+import { withTileEventsDisabled } from "../world/disable-tile-events"
 import { getState, luaEntityPossiblyUpdated } from "./shared-state"
 
 const Events = ProtectedEvents

@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaEntity } from "factorio:runtime"
-import { ProjectEntity } from "../entity/ProjectEntity"
+import { ProjectEntity } from "../project/content/ProjectEntity"
 import { Stage } from "../project/Project"
 import { getStageAtSurface } from "../project/project-refs"
 

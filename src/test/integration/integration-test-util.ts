@@ -7,22 +7,22 @@ import expect from "tstl-expect"
 import { oppositedirection } from "util"
 import { Prototypes } from "../../constants"
 import { LuaEntityInfo } from "../../entity/Entity"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
-import { HighlightTypes } from "../../project/EntityHighlights"
+import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { checkForEntityUpdates } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
-import { WorldPresentation } from "../../project/WorldPresentation"
+import { HighlightTypes } from "../../project/world/EntityHighlights"
+import { WorldPresentation } from "../../project/world/WorldPresentation"
 import {
   assertConfigChangedHighlightsCorrect,
   assertErrorHighlightsCorrect,
   assertItemRequestHighlightsCorrect,
   assertLastStageHighlightCorrect,
   assertNoHighlightsAfterLastStage,
-} from "../project/entity-highlight-test-util"
+} from "../project/world/entity-highlight-test-util"
 
 function iterateTypeIsEmpty(wp: WorldPresentation, entity: ProjectEntity, type: keyof HighlightTypes): boolean {
   for (const [,] of wp.entityStorage.iterateType(entity, type)) return false

@@ -1,8 +1,8 @@
 import { LuaInventory, LuaItemStack } from "factorio:runtime"
 import { createStageReference, getReferencedStage } from "../blueprints/stage-reference"
 import { Prototypes } from "../constants"
-import { StageNumber } from "../entity/ProjectEntity"
 import { RegisterClass } from "../lib"
+import { StageNumber } from "./content/ProjectEntity"
 import { Stage } from "./Project"
 
 export interface StageProvider {

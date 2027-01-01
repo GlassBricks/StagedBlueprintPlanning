@@ -1,6 +1,5 @@
 import { LuaEntity, Tags, UnitNumber } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
-import { handleTileMined } from "../../tiles/tile-events"
 import { attachDeletionTags } from "../undo/deletion-tags"
 import { rereadUndone } from "../undo/reread-undone"
 import { clearToBeFastReplaced } from "./blueprint-paste"
@@ -17,8 +16,9 @@ import {
   maybeDestroyObjectForStage,
   trackIfPendingAutomatic,
 } from "./shared-state"
+import { handleTileMined } from "./tile-events"
 
-import "../../tiles/tile-events"
+import "./tile-events"
 
 const Events = ProtectedEvents
 const modName = script.mod_name

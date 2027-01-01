@@ -7,7 +7,6 @@ import {
   OverrideableBlueprintSettings,
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
-import { StageNumber } from "../entity/ProjectEntity"
 import { bind, Mutable, MutableProperty, property, Property, RegisterClass } from "../lib"
 import { L_Bp100 } from "../locale"
 import {
@@ -16,7 +15,8 @@ import {
   PropertiesTable,
 } from "../utils/properties-obj"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
-import { SurfaceSettings } from "./surfaces"
+import { StageNumber } from "./content/ProjectEntity"
+import { SurfaceSettings } from "./world/surfaces"
 
 export interface StageSettingsData {
   readonly name: MutableProperty<string>

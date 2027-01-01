@@ -1,6 +1,6 @@
 import expect from "tstl-expect"
 import { ProjectSettings } from "../../project/ProjectSettings"
-import { getDefaultSurfaceSettings, SpacePlatformSettings } from "../../project/surfaces"
+import { getDefaultSurfaceSettings, SpacePlatformSettings } from "../../project/world/surfaces"
 
 let settings: ProjectSettings
 before_each(() => {

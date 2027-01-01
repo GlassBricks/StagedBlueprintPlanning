@@ -4,20 +4,20 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 import { LuaSurface, SurfaceIndex } from "factorio:runtime"
 import { BlueprintSettingsTable } from "../blueprints/blueprint-settings"
-import { newProjectContent, ProjectContent } from "../entity/ProjectContent"
-import { StageNumber } from "../entity/ProjectEntity"
 import { Events, isEmpty, Mutable, RegisterClass } from "../lib"
 import { BBox } from "../lib/geometry"
+import { newProjectContent, ProjectContent } from "./content/ProjectContent"
+import { StageNumber } from "./content/ProjectEntity"
 
 import type { ProjectActions } from "./actions"
-import { EntityStorage } from "./EntityStorage"
 import { getStageAtSurface } from "./project-refs"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
-import { ProjectSurfaces } from "./ProjectSurfaces"
-import { getDefaultSurfaceSettings, SurfaceSettings } from "./surfaces"
-import type { WorldEntityTypes, WorldPresentation } from "./WorldPresentation"
+import { EntityStorage } from "./world/EntityStorage"
+import { ProjectSurfaces } from "./world/ProjectSurfaces"
+import { getDefaultSurfaceSettings, SurfaceSettings } from "./world/surfaces"
+import type { WorldEntityTypes, WorldPresentation } from "./world/WorldPresentation"
 
 export type ProjectId = number & {
   _projectIdBrand: never

@@ -4,11 +4,11 @@
 
 import { LuaEntity, TilePosition } from "factorio:runtime"
 import expect from "tstl-expect"
-import { ProjectEntity, StageNumber } from "../../entity/ProjectEntity"
 import { assert } from "../../lib"
 import { BBox } from "../../lib/geometry"
+import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
-import { SpacePlatformSettings } from "../../project/surfaces"
+import { SpacePlatformSettings } from "../../project/world/surfaces"
 import { assertEntityCorrect } from "./integration-test-util"
 
 before_each(() => {

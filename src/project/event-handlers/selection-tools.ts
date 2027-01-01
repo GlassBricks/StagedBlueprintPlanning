@@ -7,12 +7,12 @@ import {
   PlayerIndex,
 } from "factorio:runtime"
 import { CustomInputs, Prototypes } from "../../constants"
-import { UndoRecord } from "../../entity/undo-record"
 import { getPlayerData, ProtectedEvents } from "../../lib"
 import { addSelectionToolHandlers } from "../../lib/selection-tool"
 import { L_Interaction } from "../../locale"
 import { createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
 import type { ProjectActions } from "../actions/ProjectActions"
+import { UndoRecord } from "../content/undo-record"
 import { getProjectPlayerData } from "../player-project-data"
 import { Project } from "../Project"
 import { getStageAtSurface } from "../project-refs"

@@ -13,30 +13,35 @@ import {
   OverrideableBlueprintSettings,
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
-import { newMap2d } from "../entity/map2d"
-import { removeOldHighlights } from "../entity/old-stage-properties"
-import { newEpoch } from "../entity/ProjectContent"
-import { EntityId, ProjectEntity, StageNumber } from "../entity/ProjectEntity"
-import { normalizeStagedData } from "../entity/staged-data-normalize"
 import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
 import { cancelCurrentTask, getCurrentTask } from "../lib/task"
-import { createProjectTile } from "../tiles/ProjectTile"
 import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
-import { EntityStorage } from "./EntityStorage"
+import { newMap2d } from "./content/map2d"
+import { removeOldHighlights } from "./content/old-stage-properties"
+import { newEpoch } from "./content/ProjectContent"
+import { EntityId, ProjectEntity, StageNumber } from "./content/ProjectEntity"
+import { createProjectTile } from "./content/ProjectTile"
+import { normalizeStagedData } from "./content/staged-data-normalize"
 import "./event-handlers"
 import "./Project"
 import { Project } from "./Project"
 import { getProjectServices } from "./project-services"
 import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
-import { ProjectSurfaces } from "./ProjectSurfaces"
-import { RebuildAllStagesTask, ResyncWithWorldTask } from "./stage-tasks"
-import { getDefaultSurfaceSettings, readSurfaceSettings, SurfaceSettings, updateStageSurfaceName } from "./surfaces"
-import type { WorldEntityTypes } from "./WorldPresentation"
+import { EntityStorage } from "./world/EntityStorage"
+import { ProjectSurfaces } from "./world/ProjectSurfaces"
+import { RebuildAllStagesTask, ResyncWithWorldTask } from "./world/stage-tasks"
+import {
+  getDefaultSurfaceSettings,
+  readSurfaceSettings,
+  SurfaceSettings,
+  updateStageSurfaceName,
+} from "./world/surfaces"
+import type { WorldEntityTypes } from "./world/WorldPresentation"
 
 declare const storage: {
   nextEntityId?: EntityId
