@@ -114,7 +114,7 @@ describe("space platform tiles", () => {
       }
     }
     for (const position of positionsToRemove) {
-      project.getActions().setTileAtStage(position, 1, nil)
+      project.getTileActions().setTileAtStage(position, 1, nil)
     }
 
     const newStage = project.insertStage(project.settings.stageCount())

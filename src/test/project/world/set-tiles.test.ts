@@ -124,7 +124,7 @@ test("setTilesAndCheckerboard", () => {
 
 test("setTilesAndWater with staged tiles enabled", () => {
   const project = createProject("test", 2)
-  const actions = fStubClass(project.getActions())
+  const actions = fStubClass(project.getTileActions())
   project.settings.stagedTilesEnabled.set(true)
 
   setTilesAndWaterForStage(project.getStage(1)!)

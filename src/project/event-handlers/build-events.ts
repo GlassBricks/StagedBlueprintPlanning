@@ -36,7 +36,7 @@ function applyPastedEntity(
   const { stageNumber } = stage
   const actions = stage.getActions()
   // One transaction, as updating the entity in the world would remove the wires that are not saved yet.
-  actions.transactions.transaction(() => {
+  actions.transaction(() => {
     const projectEntity = actions.onEntityPossiblyUpdated(
       entity,
       stageNumber,

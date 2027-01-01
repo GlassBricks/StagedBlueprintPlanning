@@ -136,7 +136,7 @@ function setTilesUnderEntities(
 
   if (freeTiles && project.settings.stagedTilesEnabled.get()) {
     for (const { position } of freeTiles) {
-      project.getActions().setTileAtStage(position, stage.stageNumber, nil)
+      project.getTileActions().setTileAtStage(position, stage.stageNumber, nil)
     }
   }
 
@@ -173,7 +173,7 @@ function syncStagedTiles(stage: Stage, bbox: BBox, optimized: LuaSet<string>, ti
     const k = posToKey([gridX, gridY])
 
     const tileValue = optimized.has(k) ? tileName : nil
-    project.getActions().setTileAtStage({ x, y }, stage.stageNumber, tileValue)
+    project.getTileActions().setTileAtStage({ x, y }, stage.stageNumber, tileValue)
   }
 }
 

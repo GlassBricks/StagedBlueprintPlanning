@@ -47,8 +47,8 @@ function deserializeTileValues(tiles: TilesExport, { x, y }: Position) {
 
 test("exports tiles by position and stage", () => {
   const project = createProjectWithStagedTiles(3)
-  project.getActions().setTileAtStage({ x: -3, y: 7 }, 1, "landfill")
-  project.getActions().setTileAtStage({ x: -3, y: 7 }, 3, nil)
+  project.getTileActions().setTileAtStage({ x: -3, y: 7 }, 1, "landfill")
+  project.getTileActions().setTileAtStage({ x: -3, y: 7 }, 3, nil)
 
   expect(exportProject(project).tiles).toEqual({ [-3]: { 7: { 1: "landfill", 3: { __nil: true } } } })
 })
@@ -72,7 +72,7 @@ test("round trips tiles through JSON", () => {
     [{ x: 5, y: 1 }, 1, "concrete"],
   ]
   for (const [position, stage, name] of tiles) {
-    project.getActions().setTileAtStage(position, stage, name)
+    project.getTileActions().setTileAtStage(position, stage, name)
   }
 
   const exported = exportProject(project)
@@ -86,7 +86,7 @@ test("round trips tiles through JSON", () => {
 
 test("does not export tiles if staged tiles are disabled", () => {
   const project = createProjectWithStagedTiles(1)
-  project.getActions().setTileAtStage({ x: 0, y: 0 }, 1, "landfill")
+  project.getTileActions().setTileAtStage({ x: 0, y: 0 }, 1, "landfill")
   project.settings.stagedTilesEnabled.set(false)
 
   expect(exportProject(project).tiles).toBeNil()
@@ -114,7 +114,7 @@ describe("unknown tile names", () => {
 
 test("places imported tiles in the world", () => {
   const project = createProjectWithStagedTiles(3)
-  project.getActions().setTileAtStage({ x: 2, y: 3 }, 2, "concrete")
+  project.getTileActions().setTileAtStage({ x: 2, y: 3 }, 2, "concrete")
 
   const imported = importProject(throughJson(exportProject(project)))
   if (typeof imported == "string") error(imported)
@@ -131,7 +131,7 @@ test("space platform keeps exported tiles instead of adding starter tiles", () =
   const starterTile = { x: 0, y: 0 }
   const addedTile = { x: 20, y: 20 }
   expect(tileNames(project, starterTile)).toEqual([foundation, foundation])
-  project.getActions().setTileAtStage(addedTile, 2, foundation)
+  project.getTileActions().setTileAtStage(addedTile, 2, foundation)
 
   const exported = exportProject(project)
   const imported = importProjectDataOnly(throughJson(exported))

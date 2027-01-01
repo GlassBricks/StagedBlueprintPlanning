@@ -9,7 +9,7 @@ import { BBox } from "../lib/geometry"
 import { newProjectContent, ProjectContent } from "./content/ProjectContent"
 import { StageNumber } from "./content/ProjectEntity"
 
-import type { ProjectActions } from "./actions"
+import type { ProjectActions, TileActions } from "./actions"
 import { getStageAtSurface } from "./project-refs"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
@@ -37,6 +37,7 @@ export interface Project {
   readonly valid: boolean
 
   getActions(): ProjectActions
+  getTileActions(): TileActions
   getWorldPresentation(): WorldPresentation
 
   getStage(stageNumber: StageNumber): Stage | nil
@@ -142,6 +143,10 @@ class ProjectImpl implements Project {
 
   getActions(): ProjectActions {
     return getProjectServices(this).actions
+  }
+
+  getTileActions(): TileActions {
+    return getProjectServices(this).tileActions
   }
 
   getWorldPresentation(): WorldPresentation {
@@ -288,7 +293,7 @@ function initSpacePlatform(project: ProjectImpl): void {
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
   for (const tile of tiles) {
-    project.getActions().onTileBuilt(tile.position, tile.name, 1)
+    project.getTileActions().onTileBuilt(tile.position, tile.name, 1)
   }
 }
 

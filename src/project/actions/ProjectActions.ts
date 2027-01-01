@@ -9,7 +9,7 @@ import {
   parseStageProperties,
   StageInfoExport,
 } from "../../import-export/entity"
-import { Pos, Position } from "../../lib/geometry"
+import { Pos } from "../../lib/geometry"
 import { L_Interaction } from "../../locale"
 import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
 import { ProjectContent } from "../content/ProjectContent"
@@ -32,7 +32,6 @@ import { prepareArea } from "../world/surfaces"
 import { saveWireConnections, saveWiresOfAllStages } from "../world/wires"
 import { WorldPresentation } from "../world/WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
-import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"
 
 export declare const enum EntityUpdateResult {
@@ -53,6 +52,10 @@ export class ProjectActions {
     readonly surfaces: SurfaceProvider,
   ) {
     this.content = mutator.content
+  }
+
+  transaction<T>(fn: () => T): T {
+    return this.transactions.transaction(fn)
   }
 
   // === Entity creation ===
@@ -563,24 +566,6 @@ export class ProjectActions {
         this.addNewEntity(luaEntity, stage)
       }
     }
-  }
-
-  // === Tiles ===
-
-  setTileAtStage(position: Position, stage: StageNumber, value: string | nil): void {
-    TileActions.setTileAtStage(this, position, stage, value)
-  }
-
-  scanProjectForExistingTiles(): void {
-    TileActions.scanProjectForExistingTiles(this)
-  }
-
-  onTileBuilt(position: Position, name: string, stage: StageNumber): void {
-    TileActions.onTileBuilt(this, position, name, stage)
-  }
-
-  onTileMined(position: Position, stage: StageNumber): void {
-    TileActions.onTileMined(this, position, stage)
   }
 
   // === Selection tools ===

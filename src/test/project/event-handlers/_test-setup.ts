@@ -1,7 +1,7 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Pos } from "../../../lib/geometry"
-import { ProjectActions } from "../../../project/actions/ProjectActions"
+import { ProjectActions, TileActions } from "../../../project/actions"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { _assertInValidState, _resetState } from "../../../project/event-handlers"
@@ -15,8 +15,9 @@ type RecordingAction = {
   [K in keyof ProjectActions]: ProjectActions[K] extends (...args: never) => UndoRecord | nil ? K : never
 }[keyof ProjectActions]
 
-export type MockedActionsProject = Omit<Project, "getActions"> & {
+export type MockedActionsProject = Omit<Project, "getActions" | "getTileActions"> & {
   getActions(): ProjectActions & mock.MockedObject<ProjectActions>
+  getTileActions(): TileActions & mock.MockedObject<TileActions>
 }
 
 export interface EventHandlerTestContext {
@@ -45,13 +46,19 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
   before_all(() => {
     player = game.players[1]
-    project = createProject("Test", 2) as any
-    fStubClass(project.getActions())
+    const realProject = createProject("Test", 2)
+    const actions = realProject.getActions()
+    fStubClass(actions)
+    fStubClass(realProject.getTileActions())
+    // Actions inside a transaction must still be called.
+    actions.transaction = (fn) => actions.transactions.transaction(fn)
+    project = realProject as any
     surface = project.getStage(1)!.getSurface()
     player.teleport(pos, surface)
   })
   before_each(() => {
     mock.clear(project.getActions())
+    mock.clear(project.getTileActions())
     player.teleport(pos, surface)
   })
   after_all(() => {
@@ -64,6 +71,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     surface.find_entities().forEach((e) => e.destroy())
     project.getActions().onEntityPossiblyUpdated.returns({} as any)
     mock.clear(project.getActions())
+    mock.clear(project.getTileActions())
   })
   after_each(() => {
     _assertInValidState()
@@ -71,15 +79,12 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
     let totalCalls = 0
     const calls = new LuaMap<string, number>()
-    for (const [key, value] of pairs(project.getActions())) {
-      if (!mock.isMock(value)) continue
-      totalCalls += value.calls.length
-      calls.set(key, value.calls.length)
-    }
-    for (const [key, value] of pairs(CreateBpWithStageInfo)) {
-      if (!mock.isMock(value)) continue
-      totalCalls += value.calls.length
-      calls.set(key, value.calls.length)
+    for (const mocked of [project.getActions(), project.getTileActions(), CreateBpWithStageInfo]) {
+      for (const [key, value] of pairs(mocked as Record<string, unknown>)) {
+        if (!mock.isMock(value)) continue
+        totalCalls += value.calls.length
+        calls.set(key, value.calls.length)
+      }
     }
     if (totalCalls != expectedNumCalls) {
       error(

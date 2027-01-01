@@ -297,7 +297,7 @@ describe("underground belt inconsistencies", () => {
       })
       const { mutator } = ctx.project.getActions()
       const actions = ctx.project.getActions()
-      actions.transactions.transaction(() => {
+      actions.transaction(() => {
         mutator.setEntityDirection(rightUnderground, defines.direction.west)
         mutator.setTypeProperty(rightUnderground, "input")
       })

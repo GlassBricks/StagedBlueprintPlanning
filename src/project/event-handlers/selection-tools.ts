@@ -22,12 +22,12 @@ import { getStageAtEntityOrPreview, getState } from "./shared-state"
 const Events = ProtectedEvents
 
 function collectRecords(
-  { transactions }: ProjectActions,
+  actions: ProjectActions,
   entities: readonly LuaEntity[],
   action: (entity: LuaEntity) => UndoRecord | nil,
 ): UndoRecord[] {
   const records: UndoRecord[] = []
-  transactions.transaction(() => {
+  actions.transaction(() => {
     for (const entity of entities) {
       const record = action(entity)
       if (record) records.push(record)
@@ -48,7 +48,7 @@ function onCleanupToolSelected(e: OnPlayerSelectedAreaEvent): void {
   const updateLater: LuaEntity[] = []
   const { stageNumber } = stage
   const actions = stage.getActions()
-  actions.transactions.transaction(() => {
+  actions.transaction(() => {
     for (const entity of e.entities) {
       if (entity.train) {
         updateLater.push(entity)
@@ -234,7 +234,7 @@ Events.on_marked_for_deconstruction((e) => {
   if (!targetStage) return
   const { stageNumber } = stage
   const actions = stage.getActions()
-  const record = actions.transactions.transaction(() =>
+  const record = actions.transaction(() =>
     actions.onSendToStageUsed(entity, stageNumber, targetStage, true, playerIndex),
   )
   if (record) addFilteredStageMove(stage.project, playerIndex, record)

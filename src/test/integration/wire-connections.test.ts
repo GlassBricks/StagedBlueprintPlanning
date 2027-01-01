@@ -154,10 +154,7 @@ describe("poles and wire connections", () => {
     test("deleting several poles in a row together saves one wire past them, and undoing it keeps that wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
       const actions = ctx.project.getActions()
-      const records = actions.transactions.transaction(() => [
-        actions.forceDeleteEntity(b1)!,
-        actions.forceDeleteEntity(b2)!,
-      ])
+      const records = actions.transaction(() => [actions.forceDeleteEntity(b1)!, actions.forceDeleteEntity(b2)!])
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
 
@@ -185,7 +182,7 @@ describe("poles and wire connections", () => {
     })
 
     function changeTogether<T extends AnyNotNil>(...actions: (() => T | nil)[]): T[] {
-      return ctx.project.getActions().transactions.transaction(() => actions.map((action) => action()!))
+      return ctx.project.getActions().transaction(() => actions.map((action) => action()!))
     }
     const moveTo = (pole: ProjectEntity, stage: StageNumber) =>
       ctx.project.getActions().mutator.setEntityFirstStage(pole, stage)[1]
@@ -226,7 +223,7 @@ describe("poles and wire connections", () => {
     test("rebuilding poles does not save the new wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
       const actions = ctx.project.getActions()
-      actions.transactions.transaction(() => {
+      actions.transaction(() => {
         for (const pole of [b1, b2]) actions.rebuildEntity(ctx.wp.getWorldEntity(pole, 2)!, 2)
       })
       expect(getNeighbors(a)).toEqual([b1])
@@ -251,7 +248,7 @@ describe("poles and wire connections", () => {
       const actions = ctx.project.getActions()
       const [a, deleted, c, rebuilt] = setupPoleRow(4)
       mutator.addWireConnection({ fromEntity: a, fromId: pole_copper, toEntity: rebuilt, toId: pole_copper })
-      actions.transactions.transaction(() => {
+      actions.transaction(() => {
         actions.rebuildEntity(ctx.wp.getWorldEntity(rebuilt, 2)!, 2)
         actions.forceDeleteEntity(deleted)
       })
