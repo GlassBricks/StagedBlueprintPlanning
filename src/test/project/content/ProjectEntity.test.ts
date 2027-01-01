@@ -125,22 +125,6 @@ test("getStageDiff", () => {
   projectEntity._applyDiffAtStage(3, { override_stack_size: 3 })
   expect(projectEntity.getStageDiff(3)).toEqual({ override_stack_size: 3 })
 })
-test("getNextStageDiffForProp", () => {
-  const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
-  expect(projectEntity.getFirstStageDiffForProp("override_stack_size")).toEqual([])
-  projectEntity._applyDiffAtStage(4, { override_stack_size: 3 })
-  expect(projectEntity.getFirstStageDiffForProp("override_stack_size")).toEqual([4, 3])
-})
-
-test("nextStageWithDiff", () => {
-  const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
-  projectEntity._applyDiffAtStage(3, { override_stack_size: 3 })
-  projectEntity._applyDiffAtStage(5, { override_stack_size: 5 })
-  expect(projectEntity.nextStageWithDiff(2)).toBe(3)
-  expect(projectEntity.nextStageWithDiff(3)).toBe(5)
-  expect(projectEntity.nextStageWithDiff(4)).toBe(5)
-  expect(projectEntity.nextStageWithDiff(5)).toBe(nil)
-})
 
 test("prevStageWithDiff", () => {
   const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
@@ -608,22 +592,15 @@ describe("get/set properties", () => {
     projectEntity.setProperty("foo", 2, "bar")
     expect(projectEntity.getProperty("foo", 2)).toBe("bar")
   })
-  test("propertyIsSetAnywhere", () => {
-    expect(projectEntity.propertySetInAnyStage("foo")).toBe(false)
+  test("no data is left once a property is unset in every stage", () => {
+    expect(projectEntity.getPropertyAllStages("foo")).toBeNil()
     projectEntity.setProperty("foo", 2, "bar")
-    expect(projectEntity.propertySetInAnyStage("foo")).toBe(true)
+    expect(projectEntity.getPropertyAllStages("foo")).not.toBeNil()
     projectEntity.setProperty("foo", 3, "bar")
     projectEntity.setProperty("foo", 2, nil)
-    expect(projectEntity.propertySetInAnyStage("foo")).toBe(true)
+    expect(projectEntity.getPropertyAllStages("foo")).not.toBeNil()
     projectEntity.setProperty("foo", 3, nil)
-    expect(projectEntity.propertySetInAnyStage("foo")).toBe(false)
-  })
-  test("clear property", () => {
-    projectEntity.setProperty("foo", 2, "bar")
-    projectEntity.setProperty("foo", 3, "bar")
-    projectEntity.clearPropertyInAllStages("foo")
-    expect(projectEntity.getProperty("foo", 2)).toBeNil()
-    expect(projectEntity.getProperty("foo", 3)).toBeNil()
+    expect(projectEntity.getPropertyAllStages("foo")).toBeNil()
   })
 })
 

@@ -439,16 +439,6 @@ describe("ContentMutator", () => {
     })
   })
 
-  describe("clearEntityUnstagedValues()", () => {
-    test("fires onEntityChanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.clearEntityUnstagedValues(entity)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
-    })
-  })
-
   describe("addWireConnection()", () => {
     test("fires onWiresChanged for both entities", () => {
       const entity1 = makeEntity(0)

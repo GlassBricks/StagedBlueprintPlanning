@@ -50,13 +50,6 @@ test("surfaceCount() returns correct count", () => {
   expect(surfaces.surfaceCount()).toBe(3)
 })
 
-test("getAllSurfaces() returns ordered list", () => {
-  const all = surfaces.getAllSurfaces()
-  expect(all[0]).toBe(surfaces.getSurface(1))
-  expect(all[1]).toBe(surfaces.getSurface(2))
-  expect(all[2]).toBe(surfaces.getSurface(3))
-})
-
 describe("insertSurface()", () => {
   test("creates surface and shifts existing surfaces", () => {
     const originalS2 = surfaces.getSurface(2)!

@@ -16,10 +16,6 @@ export function getAllProjects(): readonly Project[] {
   return storage.projects
 }
 
-export function getProjectCount(): number {
-  return storage.projects.length
-}
-
 export function getProjectById(id: ProjectId): Project | nil {
   for (const [, project] of pairs(storage.projects as Record<number, Project>)) {
     if (project.id == id) return project

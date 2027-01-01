@@ -12,7 +12,6 @@ import { debugPrint } from "../../lib/test/misc"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { UndoRecord } from "../../project/content/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
-import { checkForCircuitWireUpdates } from "../../project/event-handlers"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -86,7 +85,7 @@ describe("poles and wire connections", () => {
     const pole1 = setupPole(3)
     const pole2 = setupPole2(3)
     disconnectPole(ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
-    checkForCircuitWireUpdates(ctx.wp.getWorldEntity(pole1, 3)!, nil)
+    ctx.project.getActions().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole1, 3)!, 3, nil)
 
     expect(pole1.wireConnections?.get(pole2)).toBeNil()
     expect(pole2.wireConnections?.get(pole1)).toBeNil()
@@ -94,7 +93,7 @@ describe("poles and wire connections", () => {
     ctx.assertEntityCorrect(pole2, false)
 
     connectPole(ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
-    checkForCircuitWireUpdates(ctx.wp.getWorldEntity(pole1, 3)!, nil)
+    ctx.project.getActions().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole1, 3)!, 3, nil)
 
     expect(pole1.wireConnections?.get(pole2)).toBeAny()
     expect(pole2.wireConnections?.get(pole1)).toBeAny()
@@ -272,7 +271,7 @@ describe("poles and wire connections", () => {
       .getWorldEntity(inserter, 3)!
       .get_wire_connector(defines.wire_connector_id.circuit_red, true)
     poleConnector.connect_to(inserterConnector)
-    checkForCircuitWireUpdates(ctx.wp.getWorldEntity(pole, 3)!, nil)
+    ctx.project.getActions().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole, 3)!, 3, nil)
 
     const expectedConnection = next(inserter.wireConnections!.get(pole)!)[0] as ProjectWireConnection
     expect(expectedConnection).toBeAny()

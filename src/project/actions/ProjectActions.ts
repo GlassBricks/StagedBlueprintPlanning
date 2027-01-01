@@ -599,10 +599,6 @@ export class ProjectActions {
     TileActions.setTileAtStage(this, position, stage, value)
   }
 
-  deleteTile(position: Position): boolean {
-    return TileActions.deleteTile(this, position)
-  }
-
   scanProjectForExistingTiles(): void {
     TileActions.scanProjectForExistingTiles(this)
   }

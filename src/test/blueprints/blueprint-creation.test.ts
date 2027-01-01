@@ -15,7 +15,7 @@ import { createStageReference, getReferencedStage } from "../../blueprints/stage
 import { StagedBlueprintSetupEvent } from "../../declarations/bp100-events"
 import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
-import { checkForCircuitWireUpdates, checkForEntityUpdates } from "../../project/event-handlers"
+import { checkForEntityUpdates } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
 import { simpleInsertPlan } from "../entity/entity-util"
 
@@ -202,7 +202,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   e5stage3
     .get_wire_connector(defines.wire_connector_id.circuit_red, true)
     .connect_to(e3.get_wire_connector(defines.wire_connector_id.circuit_red, true))
-  checkForCircuitWireUpdates(e5stage3, nil)
+  project.getActions().onWiresPossiblyUpdated(e5stage3, 3, nil)
 
   const pole1 = createEntity(stage3, [7.5, 7.5], "small-electric-pole") // included, is in stage 3
   const pole2 = createEntity(stage1, [8.5, 8.5], "small-electric-pole") // included, has connection with pole1

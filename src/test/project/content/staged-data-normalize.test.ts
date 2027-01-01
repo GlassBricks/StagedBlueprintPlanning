@@ -165,7 +165,7 @@ test("an empty table of stage properties is removed", () => {
   delete entity.stageDiffs
   entity.stageProperties = { excludedFromBlueprints: {} }
   expect(normalizeStagedData(entity)).toBe(true)
-  expect(entity.propertySetInAnyStage("excludedFromBlueprints")).toBe(false)
+  expect(entity.getPropertyAllStages("excludedFromBlueprints")).toBeNil()
   expect(normalizeStagedData(entity)).toBe(false)
 })
 

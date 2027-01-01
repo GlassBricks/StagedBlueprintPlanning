@@ -79,14 +79,12 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
   readonly wireConnections?: WireConnections
 
   isUndergroundBelt(): this is UndergroundBeltProjectEntity
-  isInserter(): this is InserterProjectEntity
   getType(): EntityType | nil
   isMovable(): this is MovableProjectEntity
   isPersistent(): boolean
   getPreviewDirection(): defines.direction
 
   // values and diffs
-  getFirstStageDiffForProp<K extends keyof T>(prop: K): LuaMultiReturn<[] | [StageNumber | nil, T[K]]>
   getUnstagedValue(stage: StageNumber): UnstagedEntityProps | nil
 
   // first/last stage
@@ -100,7 +98,6 @@ export interface ProjectEntity<out T extends Entity = Entity> extends ReadonlySt
 
   getProperty<T extends keyof StageProperties>(key: T, stage: StageNumber): StageProperties[T] | nil
   getPropertyAllStages<T extends keyof StageProperties>(key: T): Record<StageNumber, StageProperties[T]> | nil
-  propertySetInAnyStage(key: keyof StageProperties): boolean
 
   // internal
   _asMut(): InternalProjectEntity<T>
@@ -147,7 +144,6 @@ export interface InternalProjectEntity<T extends Entity = Entity>
 
   // properties
   setProperty<T extends keyof StageProperties>(key: T, stage: StageNumber, value: StageProperties[T] | nil): boolean
-  clearPropertyInAllStages<T extends keyof StageProperties>(key: T): void
 
   setUnstagedValue(stage: StageNumber, value: UnstagedEntityProps | nil): boolean
   setExcludedFromBlueprints(stage: StageNumber, excluded: boolean): boolean
@@ -177,7 +173,6 @@ export type UndergroundBeltProjectEntity = ProjectEntity<UndergroundBeltEntity>
 export type InternalUndergroundBeltProjectEntity = InternalProjectEntity<UndergroundBeltEntity>
 export type LoaderProjectEntity = ProjectEntity<LoaderEntity>
 export type InserterProjectEntity = ProjectEntity<InserterEntity>
-export type InternalInserterProjectEntity = InternalProjectEntity<InserterEntity>
 export type MovableProjectEntity = ProjectEntity<MovableEntity>
 export type TrainProjectEntity = ProjectEntity<TrainEntity>
 
@@ -246,9 +241,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   isUndergroundBelt(): this is UndergroundBeltProjectEntity {
     return nameToType.get(this.firstValue.name) == "underground-belt"
-  }
-  isInserter(): this is InserterProjectEntity {
-    return nameToType.get(this.firstValue.name) == "inserter"
   }
   isMovable(): this is MovableProjectEntity {
     return isMovableEntity(this.firstValue.name)
@@ -342,17 +334,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
     const val = stageDiff[prop]
     if (val == nil) return $multi(false)
     return $multi(true, fromDiffValue<T[K]>(val))
-  }
-
-  getFirstStageDiffForProp<K extends keyof T>(prop: K): LuaMultiReturn<[] | [StageNumber, T[K]]> {
-    const stageDiffs = this.stageDiffs
-    if (stageDiffs) {
-      for (const [stage, diff] of pairs(stageDiffs)) {
-        const value = diff[prop]
-        if (value != nil) return $multi(stage, fromDiffValue<T[K]>(value))
-      }
-    }
-    return $multi()
   }
 
   _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void {
@@ -558,15 +539,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
   getPropertyAllStages<T extends keyof StageProperties>(key: T): Record<StageNumber, StageProperties[T]> | nil {
     return this.stageProperties?.[key]
-  }
-  propertySetInAnyStage(key: keyof StageProperties): boolean {
-    const stageProperties = this.stageProperties
-    return stageProperties != nil && stageProperties[key] != nil
-  }
-  clearPropertyInAllStages<T extends keyof StageProperties>(key: T): void {
-    const stageProperties = this.stageProperties
-    if (!stageProperties) return
-    delete stageProperties[key]
   }
 
   override insertStage(stageNumber: StageNumber): void {

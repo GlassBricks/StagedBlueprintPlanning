@@ -417,11 +417,6 @@ export class ContentMutator {
     return changed
   }
 
-  clearEntityUnstagedValues(entity: ProjectEntity): void {
-    entity._asMut().clearPropertyInAllStages("unstagedValue")
-    this.observer?.onEntityChanged(entity, entity.firstStage)
-  }
-
   /** Nil if nothing changed, or if the entity is not in that stage. */
   setEntityExcludedFromBlueprints(entity: ProjectEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
     if (!entity.isInStage(stage)) return nil

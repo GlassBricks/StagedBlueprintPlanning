@@ -88,14 +88,4 @@ export namespace Migrations {
       migration.func()
     }
   }
-
-  // noinspection JSUnusedGlobalSymbols
-  export function setMigrationsHook(): void {
-    Events.on_configuration_changed((data) => {
-      const thisChange = data.mod_changes[script.mod_name]
-      if (!thisChange) return
-      const oldVersion = thisChange.old_version
-      if (oldVersion) doMigrations(oldVersion)
-    })
-  }
 }

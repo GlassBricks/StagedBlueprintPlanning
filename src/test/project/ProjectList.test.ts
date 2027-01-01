@@ -3,7 +3,6 @@ import { _deleteAllProjects, createProject, Project } from "../../project/Projec
 import {
   getAllProjects,
   getProjectById,
-  getProjectCount,
   moveProjectDown,
   moveProjectUp,
   projectCreated,
@@ -54,16 +53,6 @@ describe("getAllProjects()", () => {
     expect(all[0]).toBe(p1)
     expect(all[1]).toBe(p2)
     expect(all[2]).toBe(p3)
-  })
-})
-
-describe("getProjectCount()", () => {
-  test("returns correct count", () => {
-    expect(getProjectCount()).toBe(0)
-    createProject("A", 1)
-    expect(getProjectCount()).toBe(1)
-    createProject("B", 1)
-    expect(getProjectCount()).toBe(2)
   })
 })
 

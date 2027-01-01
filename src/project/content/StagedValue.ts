@@ -28,7 +28,6 @@ export interface ReadonlyStagedValue<T, D> {
   hasStageDiff(stage?: StageNumber): boolean
   getStageDiff(stage: StageNumber): D | nil
 
-  nextStageWithDiff(stage: StageNumber): StageNumber | nil
   prevStageWithDiff(stage: StageNumber): StageNumber | nil
 
   getValueAtStage(stage: StageNumber): Readonly<T> | nil
@@ -134,16 +133,6 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
   }
   getStageDiff(stage: StageNumber): D | nil {
     return this.stageDiffs?.[stage]
-  }
-
-  nextStageWithDiff(stage: StageNumber): StageNumber | nil {
-    if (stage < this.firstStage) return nil
-    const { stageDiffs } = this
-    if (!stageDiffs) return nil
-    for (const [curStage] of pairs(stageDiffs)) {
-      if (curStage > stage) return curStage
-    }
-    return nil
   }
 
   prevStageWithDiff(stage: StageNumber): StageNumber | nil {

@@ -144,21 +144,6 @@ describe("ProjectTile", () => {
     })
   })
 
-  describe("getLastStage()", () => {
-    test("returns nil when no explicit nil entry", () => {
-      const tile = createProjectTile()
-      tile.values[2] = "concrete"
-      expect(tile.getLastStage()).toBeNil()
-    })
-
-    test("returns stage with a nil placeholder", () => {
-      const tile = createProjectTile()
-      tile.values[2] = "concrete"
-      tile.values[5] = newNilPlaceholder()
-      expect(tile.getLastStage()).toBe(5)
-    })
-  })
-
   describe("insertStage()", () => {
     test("shifts all stages at or after insertion point", () => {
       const tile = createProjectTile()

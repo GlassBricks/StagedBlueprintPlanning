@@ -11,7 +11,6 @@ import {
   partitionInventoryFromRequest,
   partitionInventoryFromRequests,
   partitionModulesAndRemoveGridRequests,
-  removeGridRequests,
 } from "../../entity/item-requests"
 
 test("partitionInventoryFromRequest() with mixed items", () => {
@@ -205,56 +204,6 @@ test("mergeRequestPlans with non-overlapping requests", () => {
 
   expect(merged).toHaveLength(2)
   expect(merged).toEqual([plan1, plan2])
-})
-
-test("removeGridRequests removes grid_count but keeps in_inventory", () => {
-  const requests: BlueprintInsertPlan[] = [
-    {
-      id: { name: "iron-plate" },
-      items: {
-        grid_count: 5,
-        in_inventory: [{ inventory: defines.inventory.crafter_input, stack: 0 }],
-      },
-    },
-    {
-      id: { name: "copper-plate" },
-      items: {
-        in_inventory: [{ inventory: defines.inventory.crafter_input, stack: 1 }],
-      },
-    },
-    {
-      id: { name: "steel-plate" },
-      items: {
-        grid_count: 3,
-      },
-    },
-  ]
-
-  const result = removeGridRequests(requests)!
-
-  expect(result).toHaveLength(2)
-  expect(result[0]).toEqual({
-    id: { name: "iron-plate" },
-    items: {
-      in_inventory: [{ inventory: defines.inventory.crafter_input, stack: 0 }],
-    },
-  })
-  expect(result[1]).toBe(requests[1])
-})
-
-test("removeGridRequests returns nil when all requests have only grid_count", () => {
-  const requests: BlueprintInsertPlan[] = [
-    {
-      id: { name: "iron-plate" },
-      items: {
-        grid_count: 5,
-      },
-    },
-  ]
-
-  const result = removeGridRequests(requests)
-
-  expect(result).toBeNil()
 })
 
 test("getInventoriesFromRequests extracts all unique inventories", () => {

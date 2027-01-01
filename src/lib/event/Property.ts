@@ -63,12 +63,6 @@ export abstract class Property<T> implements Subscribable<ChangeObserver<T>> {
   notNil(): Property<boolean> {
     return this.map(funcRef(Property.notNilFn))
   }
-  static andFn<V>(this: void, outValue: V, thisValue: unknown): V | nil {
-    return thisValue ? outValue : nil
-  }
-  and<V>(other: MaybeProperty<V>): Property<V | nil> {
-    return this.flatMap(bind(Property.andFn<MaybeProperty<V>>, other))
-  }
   static selectFn<V>(this: void, ifTrue: V, ifFalse: V, value: unknown): V {
     return value ? ifTrue : ifFalse
   }
@@ -261,10 +255,6 @@ class CustomProperty<U> extends BasicProperty<U> {
   }
 }
 
-// noinspection JSUnusedGlobalSymbols
-export function customMap<U>(func: Func<() => U>, ...sources: Property<unknown>[]): Property<U> {
-  return new CustomProperty<U>(sources, func)
-}
 function unwrapValuesAndCall(sources: Property<any>[], func: Func): any {
   const values = []
   for (const i of $range(1, sources.length)) {

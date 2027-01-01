@@ -414,19 +414,6 @@ class BlueprintingTaskBuilder {
     return plan
   }
 
-  private ensureTilesTaken(projectInfo: ProjectBlueprintPlan, stage: Stage) {
-    const stagePlan = projectInfo.stagePlans.get(stage.stageNumber)
-    if (!stagePlan) {
-      this.addNewStagePlan(
-        projectInfo,
-        nil,
-        stage,
-        getCurrentOverridableBpSettings(stage),
-        getCurrentBpStageSettings(stage),
-      )
-    }
-  }
-
   queueBlueprintTask(
     stage: Stage,
     stack: LuaItemStack,
@@ -535,10 +522,6 @@ class BlueprintingTaskBuilder {
     }
     stack.set_stack("blueprint")
     return stack
-  }
-
-  cleanup(): void {
-    if (this.inventory && this.inventory.valid) this.inventory.destroy()
   }
 }
 

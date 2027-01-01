@@ -66,16 +66,6 @@ Events.on_player_created((e) => {
   getPlayerData(e.player_index)
 })
 
-const playerRemovedHandlers: Array<(playerIndex: PlayerIndex) => void> = []
-// noinspection JSUnusedGlobalSymbols
-export function onPlayerRemoved(action: (playerIndex: PlayerIndex) => void): void {
-  playerRemovedHandlers.push(action)
-}
-
 Events.on_player_removed((e) => {
-  const index = e.player_index
-  for (const handler of playerRemovedHandlers) {
-    handler(index)
-  }
-  if (storage.players) delete storage.players[index]
+  if (storage.players) delete storage.players[e.player_index]
 })

@@ -41,27 +41,6 @@ export type OverrideableBlueprintSettings = BlueprintTakeSettings
 export type IconNumber = 1 | 2 | 3 | 4
 export const iconNumbers = [1, 2, 3, 4] as const
 
-export function setIconsInSettings(settings: BlueprintSettingsTable, icons: BlueprintSignalIcon[] | nil): void {
-  const toSet: Record<number, SignalID> = {}
-  if (icons) {
-    for (const icon of icons) {
-      toSet[icon.index] = icon.signal
-    }
-  }
-  for (const number of iconNumbers) {
-    settings[`icon${number}`].set(toSet[number])
-  }
-}
-
-export function getIconsAsCompactArray(settings: BlueprintSettingsTable): SignalID[] {
-  const result: SignalID[] = []
-  for (const number of iconNumbers) {
-    const signal = settings[`icon${number}`].get()
-    if (signal) result.push(signal)
-  }
-  return result
-}
-
 /**
  * Stage name is used for the "append numbers to icons" feature.
  */

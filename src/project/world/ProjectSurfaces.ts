@@ -61,10 +61,6 @@ export class ProjectSurfaces {
     return this.surfaces[stage]
   }
 
-  getAllSurfaces(): readonly LuaSurface[] {
-    return this.surfaces as unknown as readonly LuaSurface[]
-  }
-
   createSurface(stage: StageNumber, area: BBox | nil): [LuaSurface, hub?: LuaEntity] {
     const stageName = this.settings.getStageName(stage) as string
     const projectName = this.settings.projectName.get()

@@ -231,18 +231,6 @@ class KeyFunc implements Func {
   }
 }
 
-@RegisterClass("NoSelfKeyFunc")
-class NoSelfKeyFunc implements Func {
-  constructor(
-    private readonly instance: Record<keyof any, SelflessFun>,
-    private readonly key: keyof any,
-  ) {}
-
-  invoke(...args: unknown[]) {
-    return this.instance[this.key](...args)
-  }
-}
-
 /**
  * Instance bind. The single parameter passed must be a property/element access call, and a registered func that calls the instance/key will be returned.
  *
@@ -253,7 +241,3 @@ class NoSelfKeyFunc implements Func {
  */
 export const ibind: AccessSplit<<F extends ContextualFun>(func: F) => Func<F>> = ((obj: any, key: keyof any) =>
   new KeyFunc(obj, key)) as any
-
-// noinspection JSUnusedGlobalSymbols
-export const ibindNoSelf: AccessSplit<<F extends SelflessFun>(func: F) => Func<F>> = ((obj: any, key: keyof any) =>
-  new NoSelfKeyFunc(obj, key)) as any

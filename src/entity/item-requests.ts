@@ -161,41 +161,6 @@ export function addItemRequests(entity: Mutable<BlueprintEntity>, items: Bluepri
   entity.items = concat && mergeItemRequests(concat)
 }
 
-export function removeGridRequests(requests: BlueprintInsertPlan[]): BlueprintInsertPlan[] | nil {
-  const result: BlueprintInsertPlan[] = []
-  for (const request of requests) {
-    if (request.items.grid_count == nil) {
-      result.push(request)
-    } else if (request.items.in_inventory) {
-      result.push({
-        id: request.id,
-        items: {
-          in_inventory: request.items.in_inventory,
-        },
-      })
-    }
-  }
-  return result[0] && result
-}
-
-export function mergeInventoryPositions(positions: readonly InventoryPosition[]): InventoryPosition[] {
-  const result: Mutable<InventoryPosition>[] = []
-  const inventoryMap = new LuaMap<defines.inventory, number>()
-
-  for (const position of positions) {
-    const existingIndex = inventoryMap.get(position.inventory)
-    if (existingIndex != nil) {
-      const existing = result[existingIndex]
-      existing.stack += position.stack
-    } else {
-      inventoryMap.set(position.inventory, result.length)
-      result.push(position)
-    }
-  }
-
-  return result
-}
-
 export function getInventoriesFromRequests(requests: BlueprintInsertPlan[]): ReadonlyLuaSet<defines.inventory> {
   const inventories = new LuaSet<defines.inventory>()
   for (const request of requests) {

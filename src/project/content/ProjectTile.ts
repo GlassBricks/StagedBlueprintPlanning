@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { PRecord, RegisterClass, shiftNumberKeysDown, shiftNumberKeysUp } from "../../lib"
-import { fromDiffValue, isNilPlaceholder, NilPlaceholder, toDiffValue } from "../../utils/diff-value"
+import { fromDiffValue, NilPlaceholder, toDiffValue } from "../../utils/diff-value"
 import { StageNumber } from "./ProjectEntity"
 
 export interface ProjectTile {
@@ -15,7 +15,6 @@ export interface ProjectTile {
   isEmpty(): boolean
 
   getFirstStage(): StageNumber
-  getLastStage(): StageNumber | nil
   insertStage(stageNumber: StageNumber): void
   mergeStage(stageNumber: StageNumber): void
   discardStage(stageNumber: StageNumber): boolean
@@ -69,19 +68,6 @@ class ProjectTileImpl implements ProjectTile {
       return stage
     }
     error("Empty tile has no first stage")
-  }
-
-  getLastStage(): StageNumber | nil {
-    let highest: StageNumber | nil = nil
-    for (const [stage] of pairs(this.values)) {
-      if (highest == nil || stage > highest) {
-        highest = stage
-      }
-    }
-    if (highest != nil && isNilPlaceholder(this.values[highest])) {
-      return highest
-    }
-    return nil
   }
 
   insertStage(stageNumber: StageNumber): void {

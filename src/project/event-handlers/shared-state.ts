@@ -153,13 +153,6 @@ export function luaEntityRotated(
 
 export const checkForEntityUpdates = luaEntityPossiblyUpdated
 
-export function checkForCircuitWireUpdates(entity: LuaEntity, byPlayer: PlayerIndex | nil): void {
-  const stage = getStageAtEntity(entity)
-  if (stage) {
-    stage.getActions().onWiresPossiblyUpdated(entity, stage.stageNumber, byPlayer)
-  }
-}
-
 export function _resetState(): void {
   for (const [k] of pairs(state)) {
     state[k] = nil!

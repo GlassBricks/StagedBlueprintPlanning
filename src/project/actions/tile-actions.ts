@@ -44,14 +44,6 @@ export function setTileAtStage(ctx: ActionContext, position: Position, stage: St
   }
 }
 
-export function deleteTile(ctx: ActionContext, position: Position): boolean {
-  const result = ctx.mutator.deleteTile(position)
-  if (result) {
-    ctx.worldPresenter.updateTiles(position, 1)
-  }
-  return result
-}
-
 export function scanProjectForExistingTiles(ctx: ActionContext): void {
   const bbox = ctx.content.computeBoundingBox()
   const tilesToUpdateArray: Array<[Position, ProjectTile]> = []
