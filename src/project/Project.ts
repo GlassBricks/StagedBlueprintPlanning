@@ -252,7 +252,7 @@ class ProjectImpl implements Project {
   }
 
   private registerStageInSurfaceMap(stage: StageImpl, surface: LuaSurface): void {
-    if (this.id != 0) storage.surfaceIndexToStage.set(surface.index, stage)
+    storage.surfaceIndexToStage.set(surface.index, stage)
   }
 
   private unregisterStageFromSurfaceMap(stage: StageImpl): void {
@@ -261,7 +261,6 @@ class ProjectImpl implements Project {
   }
 
   private rebuildSurfaceMap(): void {
-    if (this.id == 0) return
     for (const [, stage] of pairs(this.stages)) {
       const surface = this.surfaces.getSurface(stage.stageNumber)
       if (surface) storage.surfaceIndexToStage.set(surface.index, stage)

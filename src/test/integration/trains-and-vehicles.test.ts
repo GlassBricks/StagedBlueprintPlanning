@@ -10,7 +10,7 @@ import { isPreviewEntity } from "../../entity/prototype-info"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { MovableProjectEntity, ProjectEntity } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -172,7 +172,7 @@ describe("vehicles", () => {
 
     worldEntity.grid!.put({ name: "solar-panel-equipment" })
 
-    checkForEntityUpdates(worldEntity, nil)
+    luaEntityPossiblyUpdated(worldEntity, nil)
     checkProjectEntityCorrect(projectEntity)
 
     ctx.wp.rebuildStage(1)
@@ -180,7 +180,7 @@ describe("vehicles", () => {
     checkProjectEntityCorrect(projectEntity)
 
     const newWorldEntity = ctx.wp.getWorldEntity(projectEntity, 1)!
-    checkForEntityUpdates(newWorldEntity, nil)
+    luaEntityPossiblyUpdated(newWorldEntity, nil)
     checkProjectEntityCorrect(projectEntity)
 
     function checkProjectEntityCorrect(projectEntity: ProjectEntity<CarBlueprintEntity>) {

@@ -9,7 +9,7 @@ import { Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { _assertCorrect } from "../../project/content/ProjectContent"
 import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { clearUndoStacks } from "../undo-util"
 import { assertEntityCorrect, EntityTestContext } from "./integration-test-util"
@@ -230,7 +230,7 @@ export class RandomChanges {
       worldEntity.set_recipe(value)
     }
     const description = `${describeEntity(worldEntity)} to ${value} in stage ${stage}`
-    checkForEntityUpdates(worldEntity, this.ctx.player.index)
+    luaEntityPossiblyUpdated(worldEntity, this.ctx.player.index)
     return description
   }
 

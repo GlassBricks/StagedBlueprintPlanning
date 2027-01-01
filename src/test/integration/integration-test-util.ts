@@ -12,7 +12,7 @@ import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { HighlightTypes } from "../../project/world/EntityHighlights"
 import { WorldPresentation } from "../../project/world/WorldPresentation"
@@ -38,7 +38,7 @@ export function applyDiffViaWorld(
   const worldEntity = wp.getWorldEntity(entity, stage)
   assert(worldEntity, "world entity must exist at stage")
   applyFn(worldEntity)
-  checkForEntityUpdates(worldEntity, nil)
+  luaEntityPossiblyUpdated(worldEntity, nil)
 }
 
 /** `expectError` is the first stage with an error. */

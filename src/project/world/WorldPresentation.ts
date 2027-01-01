@@ -445,7 +445,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     startStage: StageNumber,
     endStage: StageNumber,
     marks?: ReadonlyLuaMap<StageNumber, StageMark>,
-  ): boolean {
+  ): void {
     assert(startStage >= 1)
     const { firstStage, direction } = entity
     const previewDirection = entity.getPreviewDirection()
@@ -455,8 +455,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
     let lastEntityName: string | nil = nil
     let lastPreviewName: string
-
-    let hasOrResolvedError = false
 
     let updatedNeighbors: LuaSet<ProjectEntity> | nil
 
@@ -504,12 +502,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
         if (luaEntity) {
           WorldPresentation.setEntityUpdateable(luaEntity, stage == firstStage)
           this.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
-          if (wasPreviewEntity) hasOrResolvedError = true
-
           continue
         }
-
-        hasOrResolvedError = true
       }
 
       const entityName = (value ?? entity.firstValue).name
@@ -525,8 +519,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
         this.highlights.updateAllHighlights(neighbor)
       }
     }
-
-    return hasOrResolvedError
   }
 
   private updateWires(entity: ProjectEntity, startStage: StageNumber): void {

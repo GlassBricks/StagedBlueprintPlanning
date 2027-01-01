@@ -4,12 +4,12 @@ A migration transforms data in existing saves when the shape of anything in `sto
 
 ## Writing a migration
 
-The API is in `src/lib/migration.ts`; `src/project/index.ts` has many examples.
+The API is in `src/lib/migration.ts`; `src/project/migrations.ts` has many examples.
 
 - For the version, write `$CURRENT_VERSION` (global variable declared in index.ts) literally. `scripts/substitute-current-version.ts` replaces it with the real version at release.
 - To access old fields, declare an interface with the old data shape, and cast stored objects to it.
 - Placement:
-  - Project data: `src/project/index.ts`
+  - Project data: `src/project/migrations.ts`
   - GUI cleanup or refresh: the relevant file in `src/ui/`, using `Migrations.fromAny`
   - Otherwise: next to the related code
 

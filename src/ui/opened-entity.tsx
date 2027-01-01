@@ -24,7 +24,7 @@ import { L_GuiEntityInfo } from "../locale"
 import { ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
 import { StageDiff } from "../project/content/stage-diff"
 import { UndoRecord } from "../project/content/undo-record"
-import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
+import { getCurrentlyOpenedModdedGui, luaEntityPossiblyUpdated } from "../project/event-handlers"
 import { Project, Stage } from "../project/Project"
 import { stageDeleted } from "../project/ProjectList"
 import { pushModItem } from "../project/undo/mod-items"
@@ -301,7 +301,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     if (!player) return
     const opened = player.opened
     if (opened && opened.object_name == "LuaEntity") {
-      checkForEntityUpdates(opened, this.playerIndex)
+      luaEntityPossiblyUpdated(opened, this.playerIndex)
       tryRenderExtraStageInfo(player, opened)
     }
   }

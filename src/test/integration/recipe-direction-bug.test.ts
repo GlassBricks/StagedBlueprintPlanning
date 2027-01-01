@@ -5,7 +5,7 @@
 import { AssemblingMachineBlueprintEntity, LuaAssemblingMachineControlBehavior } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Pos } from "../../lib/geometry"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
@@ -39,7 +39,7 @@ test("rotated assembler keeps direction after recipe is cleared by 'set recipe f
   after_ticks(1, () => {
     expect(worldEntity2.get_recipe()[0]).toBeNil()
 
-    checkForEntityUpdates(worldEntity2, nil)
+    luaEntityPossiblyUpdated(worldEntity2, nil)
 
     // the recipe is cleared only at stage 2; stage 1 still has it
     expect(entity.firstValue.recipe).toBe("rocket-fuel")

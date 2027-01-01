@@ -15,7 +15,7 @@ import { createStageReference, getReferencedStage } from "../../blueprints/stage
 import { StagedBlueprintSetupEvent } from "../../declarations/bp100-events"
 import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
 import { simpleInsertPlan } from "../entity/entity-util"
 
@@ -188,7 +188,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const e1Proj = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
   const e1Stage2 = project.getWorldPresentation().getWorldEntity(e1Proj, 2)!
   e1Stage2.get_inventory(defines.inventory.chest)!.set_bar(3)
-  checkForEntityUpdates(e1Stage2, nil)
+  luaEntityPossiblyUpdated(e1Stage2, nil)
   const e2 = createEntity(stage2, [2.5, 2.5]) // included
   const e3 = createEntity(stage3, [3.5, 3.5]) // included
   createEntity(stage4, [4.5, 4.5]) // not included

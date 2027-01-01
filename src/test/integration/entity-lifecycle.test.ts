@@ -12,7 +12,7 @@ import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -299,7 +299,7 @@ describe.each([
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
       applyToEntity(worldEntity)
-      checkForEntityUpdates(worldEntity, nil)
+      luaEntityPossiblyUpdated(worldEntity, nil)
       expect(entity.firstValue).toMatchTable(diff)
       ctx.assertEntityCorrect(entity, false)
     })
@@ -308,7 +308,7 @@ describe.each([
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
       applyToEntity(worldEntity)
-      checkForEntityUpdates(worldEntity, nil)
+      luaEntityPossiblyUpdated(worldEntity, nil)
       expect(entity.firstValue).not.toMatchTable(diff)
       expect(entity.hasStageDiff(4)).toBe(true)
       expect(entity.getStageDiff(4)).toEqual(diff)
@@ -446,7 +446,7 @@ describe("multi-stage propagation", () => {
 
     const worldEntity3 = ctx.wp.getWorldEntity(entity, 3)!
     worldEntity3.inserter_stack_size_override = 2
-    checkForEntityUpdates(worldEntity3, nil)
+    luaEntityPossiblyUpdated(worldEntity3, nil)
 
     for (const stage of $range(1, 2)) {
       const [savedValue] = saveEntity(ctx.wp.getWorldEntity(entity, stage)!)

@@ -8,7 +8,7 @@ import expect from "tstl-expect"
 import { updateEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { simpleInsertPlan } from "../entity/entity-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -71,7 +71,7 @@ describe("item-requests", () => {
     )
     assert(chest.item_request_proxy)
 
-    checkForEntityUpdates(chest, nil)
+    luaEntityPossiblyUpdated(chest, nil)
 
     expect(projectChest.getPropertyAllStages("unstagedValue")).toEqual({ 2: { items: [chestPlateInsertPlan] } })
     expect(chest.item_request_proxy?.insert_plan).toEqual([chestPlateInsertPlan])
@@ -175,7 +175,7 @@ describe("item-requests", () => {
       ctx.player.teleport([5, 5], ctx.surfaces[0])
       ctx.player.build_from_cursor({ position: [0.5, 0.5], build_mode: defines.build_mode.forced })
 
-      checkForEntityUpdates(worldEntity, nil)
+      luaEntityPossiblyUpdated(worldEntity, nil)
 
       expect(projectEntity.getUnstagedValue(1)).toEqual({
         items: [insertPlan],
@@ -207,7 +207,7 @@ describe("item-requests", () => {
     const [projectEntity, insertPlan] = buildFurnaceWithBlueprintEntity()
     const worldEntity = ctx.wp.getWorldEntity(projectEntity, 1)!
 
-    checkForEntityUpdates(worldEntity, nil)
+    luaEntityPossiblyUpdated(worldEntity, nil)
     expect(projectEntity.getUnstagedValue(1)).toEqual({
       items: [insertPlan],
     })
@@ -216,7 +216,7 @@ describe("item-requests", () => {
     ctx.assertEntityCorrect(projectEntity, false)
 
     worldEntity.item_request_proxy!.destroy()
-    checkForEntityUpdates(worldEntity, nil)
+    luaEntityPossiblyUpdated(worldEntity, nil)
 
     expect(projectEntity.getUnstagedValue(1)).toBeNil()
     expect(projectEntity.firstValue.items).toBeNil()

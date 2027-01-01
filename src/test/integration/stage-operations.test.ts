@@ -13,7 +13,7 @@ import { Pos } from "../../lib/geometry"
 import { getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { StageMoveResult } from "../../project/content/ContentMutator"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
-import { checkForEntityUpdates } from "../../project/event-handlers"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
@@ -88,7 +88,7 @@ test("can update an infinity accumulator", () => {
     position: pos,
   })
   oldLuaEntity.destroy()
-  checkForEntityUpdates(newLuaEntity, nil)
+  luaEntityPossiblyUpdated(newLuaEntity, nil)
 
   expect(entity).toMatchTable({
     firstValue: { name: "ee-infinity-accumulator-primary-output" },

@@ -9,7 +9,6 @@ import {
   parseStageProperties,
   StageInfoExport,
 } from "../../import-export/entity"
-import { assertNever } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { submitTask } from "../../lib/task"
 import { L_Interaction } from "../../locale"
@@ -43,11 +42,6 @@ export declare const enum EntityUpdateResult {
   NoChange = "no-change",
   CannotRotate = "cannot-rotate",
   CannotUpgradeChangedPair = "cannot-upgrade-changed-pair",
-}
-
-export declare const enum WireUpdateResult {
-  Updated = "updated",
-  NoChange = "no-change",
 }
 
 export class ProjectActions {
@@ -212,14 +206,7 @@ export class ProjectActions {
     }
 
     return this.transactions.transaction(() => {
-      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(
-        entity,
-        stage,
-        previousDirection,
-        byPlayer,
-        stagedInfo,
-        items,
-      )
+      const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, previousDirection, byPlayer, items)
       if (!projectEntity) return
 
       const result = this.tryUpdateEntityFromWorld(projectEntity, stage, items)
@@ -257,14 +244,13 @@ export class ProjectActions {
     stage: StageNumber,
     previousDirection: defines.direction | nil,
     byPlayer: PlayerIndex | nil,
-    stagedInfo?: StageInfoExport,
     items?: BlueprintInsertPlan[],
   ): ProjectEntity | nil {
     const compatible = this.content.findCompatibleWithLuaEntity(worldEntity, previousDirection, stage)
 
     if (!compatible) {
       if (this.hasLeftStage(worldEntity, stage)) return nil
-      this.tryAddNewEntity(worldEntity, stage, byPlayer, stagedInfo, items)
+      this.tryAddNewEntity(worldEntity, stage, byPlayer, nil, items)
       return nil
     }
     if (stage < compatible.firstStage) {
@@ -392,8 +378,6 @@ export class ProjectActions {
       error(` incompatible upgrade from ${existing.firstValue.name} to ${upgradeType}`)
   }
 
-  // === Underground belt handling ===
-
   // === Rotation ===
 
   onEntityRotated(
@@ -425,18 +409,8 @@ export class ProjectActions {
   onWiresPossiblyUpdated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
     this.transactions.transaction(() => {
       const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
-      if (!projectEntity) return
-      const result = this.updateWiresFromWorld(projectEntity, stage)
-      if (result != "updated" && result != "no-change") {
-        assertNever(result)
-      }
+      if (projectEntity) saveWireConnections(this.mutator, projectEntity, stage, this.worldPresenter)
     })
-  }
-
-  private updateWiresFromWorld(entity: ProjectEntity, stage: StageNumber): WireUpdateResult {
-    const connectionsChanged = saveWireConnections(this.mutator, entity, stage, this.worldPresenter)
-    if (!connectionsChanged) return WireUpdateResult.NoChange
-    return WireUpdateResult.Updated
   }
 
   // === Upgrade ===

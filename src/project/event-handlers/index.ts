@@ -9,7 +9,7 @@ import { _assertBlueprintPasteInValidState, _resetBlueprintPasteState } from "./
 import { _assertInValidState as _assertSharedInValidState, _resetState as _resetSharedState } from "./shared-state"
 
 export { getCurrentlyOpenedModdedGui } from "./misc-events"
-export { checkForEntityUpdates } from "./shared-state"
+export { luaEntityPossiblyUpdated } from "./shared-state"
 
 export function _resetState(): void {
   _resetSharedState()

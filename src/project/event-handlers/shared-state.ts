@@ -151,8 +151,6 @@ export function luaEntityRotated(
   }
 }
 
-export const checkForEntityUpdates = luaEntityPossiblyUpdated
-
 export function _resetState(): void {
   for (const [k] of pairs(state)) {
     state[k] = nil!

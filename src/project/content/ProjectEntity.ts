@@ -185,7 +185,7 @@ declare const storage: {
   nextEntityId?: EntityId
 }
 
-function takeNewEntityId(): EntityId {
+export function takeNewEntityId(): EntityId {
   const id = storage.nextEntityId ?? (1 as EntityId)
   storage.nextEntityId = (id + 1) as EntityId
   return id
