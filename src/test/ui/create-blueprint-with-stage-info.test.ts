@@ -89,7 +89,9 @@ test("create blueprint of entity with stage diff and unstaged value", () => {
     stageDiffs: {
       "3": {
         name: "assembling-machine-2",
+        quality: { __nil: true },
         recipe: { __nil: true },
+        recipe_quality: { __nil: true },
       },
     },
     stageProperties: {

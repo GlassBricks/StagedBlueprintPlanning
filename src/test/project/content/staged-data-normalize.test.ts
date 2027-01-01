@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { Entity } from "../../../entity/Entity"
+import { AssemblingMachineEntity } from "../../../entity/Entity"
 import { ContentMutator } from "../../../project/content/ContentMutator"
 import { newProjectContent } from "../../../project/content/ProjectContent"
 import {
@@ -15,7 +15,7 @@ import {
 import { normalizeStagedData } from "../../../project/content/staged-data-normalize"
 import { isNilPlaceholder, newNilPlaceholder } from "../../../utils/diff-value"
 
-interface TestEntity extends Entity {
+interface TestEntity extends AssemblingMachineEntity {
   a?: unknown
   b?: unknown
 }
@@ -53,6 +53,63 @@ test("train couplings are removed", () => {
   firstValue.stock_connections = { stock: 2 }
   expect(normalizeStagedData(entity)).toBe(true)
   expect(firstValue).toEqual({ name: "foo", a: 1 })
+  expect(normalizeStagedData(entity)).toBe(false)
+})
+
+describe("recipe and its quality", () => {
+  const noRecipe = { recipe: newNilPlaceholder(), recipe_quality: newNilPlaceholder() }
+
+  test("a first value with only a recipe gets normal quality", () => {
+    const entity = makeEntity(1, nil, {}, {})
+    entity.firstValue.recipe = "a"
+    expect(normalizeStagedData(entity)).toBe(true)
+    expect(entity.firstValue).toEqual({ name: "foo", recipe: "a", recipe_quality: "normal" })
+    expect(normalizeStagedData(entity)).toBe(false)
+  })
+
+  test("a diff with only a recipe gets the quality below, or else normal", () => {
+    const entity = makeEntity(1, nil, { recipe: "a", recipe_quality: "legendary" }, { 2: { recipe: "b" } })
+    expect(normalizeAndCheckValues(entity)).toBe(true)
+    expect(entity.stageDiffs).toEqual({ 2: { recipe: "b", recipe_quality: "legendary" } })
+    expect(normalizeStagedData(entity)).toBe(false)
+
+    const withoutBelow = makeEntity(1, nil, {}, { 2: { recipe: "b" } })
+    expect(normalizeStagedData(withoutBelow)).toBe(true)
+    expect(withoutBelow.stageDiffs).toEqual({ 2: { recipe: "b", recipe_quality: "normal" } })
+    expect(normalizeStagedData(withoutBelow)).toBe(false)
+  })
+
+  test("a diff with only a quality gets the recipe below", () => {
+    const firstValue = { recipe: "a", recipe_quality: "normal" }
+    const entity = makeEntity(1, nil, firstValue, { 2: { recipe_quality: "legendary" } })
+    expect(normalizeAndCheckValues(entity)).toBe(true)
+    expect(entity.stageDiffs).toEqual({ 2: { recipe: "a", recipe_quality: "legendary" } })
+  })
+
+  test("a quality without a recipe is removed", () => {
+    const entity = makeEntity(1, nil, {}, { 2: { recipe_quality: "legendary" } })
+    expect(normalizeStagedData(entity)).toBe(true)
+    expect(entity.stageDiffs).toBeNil()
+  })
+
+  test("a diff is removed only if both are the same as below", () => {
+    const entity = makeEntity(
+      1,
+      nil,
+      { recipe: "a", recipe_quality: "normal" },
+      { 2: { recipe: "a", recipe_quality: "normal" }, 3: { recipe: "b", recipe_quality: "normal" }, 4: noRecipe },
+    )
+    expect(normalizeAndCheckValues(entity)).toBe(true)
+    expect(entity.stageDiffs).toEqual({ 3: { recipe: "b", recipe_quality: "normal" }, 4: noRecipe })
+    expect(normalizeStagedData(entity)).toBe(false)
+  })
+})
+
+test("redundant properties after a redundant pair are also removed", () => {
+  const props = { quality: "rare", recipe: "a", recipe_quality: "normal", a: 1, b: 2 }
+  const entity = makeEntity(1, nil, props, { 2: { name: "foo", ...props }, 3: { name: "foo", ...props, b: 3 } })
+  expect(normalizeAndCheckValues(entity)).toBe(true)
+  expect(entity.stageDiffs).toEqual({ 3: { b: 3 } })
   expect(normalizeStagedData(entity)).toBe(false)
 })
 

@@ -154,7 +154,7 @@ describe("migrated save", () => {
       "iron-stick",
       "none",
     ])
-    expect(assembler.stageDiffs).toEqual({ 4: { recipe: "iron-stick" } })
+    expect(assembler.stageDiffs).toEqual({ 4: { recipe: "iron-stick", recipe_quality: "normal" } })
     expect(assembler.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
     expect(stagesWithHighlight(assembler, "configChangedHighlight")).toEqual([4])
     expect(stagesWithHighlight(assembler, "configChangedLaterHighlight")).toEqual([2, 3])

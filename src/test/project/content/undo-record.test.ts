@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { Entity } from "../../../entity/Entity"
+import { AssemblingMachineEntity, Entity } from "../../../entity/Entity"
 import { visitAll } from "../../../lib"
 import { ContentMutator, ContentObserver } from "../../../project/content/ContentMutator"
 import { _assertCorrect, newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
@@ -14,11 +14,12 @@ import {
   StageNumber,
   StagePropertiesData,
 } from "../../../project/content/ProjectEntity"
+import { StageDiff } from "../../../project/content/stage-diff"
 import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../../project/content/undo-record"
 import { isNilPlaceholder, newNilPlaceholder } from "../../../utils/diff-value"
 
 interface TestEntity extends Entity {
-  recipe?: string
+  label?: string
   bar?: number
   filter?: unknown
   condition?: unknown
@@ -139,13 +140,13 @@ describe("undoing a first stage move", () => {
     before_each(() => {
       entity = addEntity(
         2,
-        { recipe: "gear", bar: 1 },
+        { label: "gear", bar: 1 },
         {
           stageDiffs: {
-            3: { recipe: "pipe", filter: [{ index: 1 }] },
-            4: { recipe: "belt", condition: { count: 4 } },
+            3: { label: "pipe", filter: [{ index: 1 }] },
+            4: { label: "belt", condition: { count: 4 } },
             5: { filter: newNilPlaceholder() },
-            7: { recipe: "gear", bar: 7 },
+            7: { label: "gear", bar: 7 },
           },
           stageProperties: {
             unstagedValue: { 3: { _forTest: [3] }, 5: { _forTest: [5] } },
@@ -165,10 +166,10 @@ describe("undoing a first stage move", () => {
         oldStage: 2,
         newStage: 5,
         fold: {
-          firstValue: { recipe: "gear", filter: newNilPlaceholder(), condition: newNilPlaceholder() },
+          firstValue: { label: "gear", filter: newNilPlaceholder(), condition: newNilPlaceholder() },
           stageDiffs: {
-            3: { recipe: "pipe", filter: [{ index: 1 }] },
-            4: { recipe: "belt", condition: { count: 4 } },
+            3: { label: "pipe", filter: [{ index: 1 }] },
+            4: { label: "belt", condition: { count: 4 } },
             5: { filter: newNilPlaceholder() },
           },
           stageProperties: { unstagedValue: { 3: { _forTest: [3] } }, excludedFromBlueprints: { 2: true } },
@@ -185,16 +186,16 @@ describe("undoing a first stage move", () => {
     })
 
     test("a folded property edited: moves back with the edit, without the fold", () => {
-      mutator.setEntityProp(entity, 5, "recipe", "inserter")
+      mutator.setEntityProp(entity, 5, "label", "inserter")
       expectUndone(record, entity, ["changed from 2"])
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({
         name: "assembling-machine-1",
-        recipe: "inserter",
+        label: "inserter",
         bar: 1,
         condition: { count: 4 },
       })
-      expect(entity.stageDiffs).toEqual({ 7: { recipe: "gear", bar: 7 } })
+      expect(entity.stageDiffs).toEqual({ 7: { label: "gear", bar: 7 } })
       expect(entity.getUnstagedValue(3)).toBeNil()
       expect(entity.isExcludedFromBlueprints(2)).toBe(false)
     })
@@ -203,12 +204,12 @@ describe("undoing a first stage move", () => {
       mutator.setEntityProp(entity, 5, "bar", 2)
       expectUndone(record, entity, foldRestored)
       expect(entity.firstStage).toBe(2)
-      expect(entity.firstValue).toEqual({ name: "assembling-machine-1", recipe: "gear", bar: 2 })
+      expect(entity.firstValue).toEqual({ name: "assembling-machine-1", label: "gear", bar: 2 })
       expect(entity.stageDiffs).toEqual({
-        3: { recipe: "pipe", filter: [{ index: 1 }] },
-        4: { recipe: "belt", condition: { count: 4 } },
+        3: { label: "pipe", filter: [{ index: 1 }] },
+        4: { label: "belt", condition: { count: 4 } },
         5: { filter: newNilPlaceholder() },
-        7: { recipe: "gear", bar: 7 },
+        7: { label: "gear", bar: 7 },
       })
       expect(entity.isExcludedFromBlueprints(2)).toBe(true)
     })
@@ -219,19 +220,19 @@ describe("undoing a first stage move", () => {
       expect(entity.firstStage).toBe(2)
       expect(entity.firstValue).toEqual({
         name: "assembling-machine-1",
-        recipe: "belt",
+        label: "belt",
         bar: 1,
         condition: { count: 4 },
       })
-      expect(entity.stageDiffs).toEqual({ 7: { recipe: "gear", bar: 7 } })
+      expect(entity.stageDiffs).toEqual({ 7: { label: "gear", bar: 7 } })
       expect(entity.isExcludedFromBlueprints(2)).toBe(false)
     })
 
     test("an edit in a later stage is not an edit of the fold", () => {
-      mutator.setEntityProp(entity, 6, "recipe", "inserter")
+      mutator.setEntityProp(entity, 6, "label", "inserter")
       expectUndone(record, entity, foldRestored)
-      expect(entity.getPropAtStage(3, "recipe")[0]).toBe("pipe")
-      expect(entity.getPropAtStage(6, "recipe")[0]).toBe("inserter")
+      expect(entity.getPropAtStage(3, "label")[0]).toBe("pipe")
+      expect(entity.getPropAtStage(6, "label")[0]).toBe("inserter")
     })
 
     test("already back at the old stage: not refused, and changes nothing", () => {
@@ -254,7 +255,7 @@ describe("undoing a first stage move", () => {
       expectUndone(record, entity, foldRestored)
       expectNoSharedTables(record, entity)
 
-      mutator.setEntityProp(entity, 3, "recipe", "inserter")
+      mutator.setEntityProp(entity, 3, "label", "inserter")
       mutator.setEntityUnstagedValue(entity, 3, nil)
       expect(serpent.block(record)).toBe(recordBefore)
     })
@@ -284,11 +285,25 @@ describe("undoing a first stage move", () => {
   })
 
   test("after lowering 5 -> 2: moves back up, with no fold to restore", () => {
-    const entity = addEntity(5, { recipe: "gear" }, { stageDiffs: { 6: { recipe: "pipe" } } })
+    const entity = addEntity(5, { label: "gear" }, { stageDiffs: { 6: { label: "pipe" } } })
     const before = getStagedData(entity)
     const record = moveFirstStage(entity, 2)
     expect(record.fold).toBeNil()
     expectUndone(record, entity, ["changed from 2"])
+    expect(getStagedData(entity)).toBe(before)
+  })
+
+  test.each<[string, AssemblingMachineEntity]>([
+    ["no recipe", { name: "assembling-machine-2" }],
+    ["another recipe", { name: "assembling-machine-2", recipe: "iron-stick", recipe_quality: "normal" }],
+  ])("after folding a recipe and its quality over %s: restores both", (_, firstValue) => {
+    const entity = addEntity(2, firstValue, {
+      stageDiffs: { 3: { recipe: "copper-cable", recipe_quality: "legendary" } as StageDiff<Entity> },
+    })
+    const before = getStagedData(entity)
+    const record = moveFirstStage(entity, 3)
+    expect(entity.stageDiffs).toBeNil()
+    expectUndone(record, entity, foldRestored)
     expect(getStagedData(entity)).toBe(before)
   })
 
@@ -343,12 +358,12 @@ describe("undoing a last stage change", () => {
     before_each(() => {
       entity = addEntity(
         2,
-        { recipe: "gear", filter: 1 },
+        { label: "gear", filter: 1 },
         {
           lastStage: oldLastStage,
           stageDiffs: {
-            3: { recipe: "pipe" },
-            5: { recipe: "belt", condition: { count: 5 } },
+            3: { label: "pipe" },
+            5: { label: "belt", condition: { count: 5 } },
             6: { filter: newNilPlaceholder() },
           },
           stageProperties: {
@@ -369,7 +384,7 @@ describe("undoing a last stage change", () => {
         oldLastStage,
         newLastStage: 4,
         dropped: {
-          stageDiffs: { 5: { recipe: "belt", condition: { count: 5 } }, 6: { filter: newNilPlaceholder() } },
+          stageDiffs: { 5: { label: "belt", condition: { count: 5 } }, 6: { filter: newNilPlaceholder() } },
           stageProperties: { unstagedValue: { 5: { _forTest: [5] } }, excludedFromBlueprints: { 6: true } },
         },
       })
@@ -382,23 +397,23 @@ describe("undoing a last stage change", () => {
     })
 
     test("a dropped property edited in a lower stage: restores the later stages and keeps the edit", () => {
-      mutator.setEntityProp(entity, 4, "recipe", "inserter")
+      mutator.setEntityProp(entity, 4, "label", "inserter")
       expectUndone(record, entity, expectedNotifications)
       expect(entity.stageDiffs).toEqual({
-        3: { recipe: "pipe" },
-        4: { recipe: "inserter" },
-        5: { recipe: "belt", condition: { count: 5 } },
+        3: { label: "pipe" },
+        4: { label: "inserter" },
+        5: { label: "belt", condition: { count: 5 } },
         6: { filter: newNilPlaceholder() },
       })
     })
 
     test("a dropped diff made redundant by an edit is not restored", () => {
-      mutator.setEntityProp(entity, 3, "recipe", "belt")
+      mutator.setEntityProp(entity, 3, "label", "belt")
       mutator.setEntityProp(entity, 4, "filter", nil)
       expectUndone(record, entity, expectedNotifications)
       expect(entity.lastStage).toBe(oldLastStage)
       expect(entity.stageDiffs).toEqual({
-        3: { recipe: "belt" },
+        3: { label: "belt" },
         4: { filter: newNilPlaceholder() },
         5: { condition: { count: 5 } },
       })
@@ -417,7 +432,7 @@ describe("undoing a last stage change", () => {
       mutator.setEntityLastStage(entity, 5)
       expectUndone(record, entity, ["last stage was 5"])
       expect(entity.lastStage).toBe(oldLastStage)
-      expect(entity.stageDiffs).toEqual({ 3: { recipe: "pipe" } })
+      expect(entity.stageDiffs).toEqual({ 3: { label: "pipe" } })
       expect(entity.isExcludedFromBlueprints(6)).toBe(false)
     })
 
@@ -431,7 +446,7 @@ describe("undoing a last stage change", () => {
     test("the entity and the record share no tables, before or after undo", () => {
       expectNoSharedTables(record, entity)
       const recordBefore = serpent.block(record)
-      mutator.setEntityProp(entity, 3, "recipe", "belt")
+      mutator.setEntityProp(entity, 3, "label", "belt")
       expectUndone(record, entity, expectedNotifications)
       expectNoSharedTables(record, entity)
 
@@ -458,7 +473,7 @@ describe("undoing a last stage change", () => {
   })
 
   test("after raising 3 -> 6: moves back down, with nothing dropped to restore", () => {
-    const entity = addEntity(2, { recipe: "gear" }, { lastStage: 3, stageDiffs: { 3: { recipe: "pipe" } } })
+    const entity = addEntity(2, { label: "gear" }, { lastStage: 3, stageDiffs: { 3: { label: "pipe" } } })
     const before = getStagedData(entity)
     const record = moveLastStage(entity, 6)
     expect(record.dropped).toBeNil()
@@ -571,9 +586,9 @@ describe("undoing an exclusion from blueprints", () => {
 test("undoing a first and a last stage change of the same entity, in reverse order, restores everything", () => {
   const entity = addEntity(
     2,
-    { recipe: "gear" },
+    { label: "gear" },
     {
-      stageDiffs: { 3: { recipe: "pipe" }, 5: { recipe: "belt" }, 7: { recipe: "gear" } },
+      stageDiffs: { 3: { label: "pipe" }, 5: { label: "belt" }, 7: { label: "gear" } },
       stageProperties: { excludedFromBlueprints: { 2: true, 5: true, 7: true } },
     },
   )

@@ -10,6 +10,7 @@ import { Pos } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { L_GuiEntityInfo } from "../../locale"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { playerCurrentStage } from "../../ui/player-current-stage"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
 import { pressUndo } from "../undo-util"
@@ -122,4 +123,17 @@ test("is gone after closing the window, also if that saves changes", () => {
   ctx.player.opened = nil
   expect(entity.hasStageDiff(2)).toBe(true)
   expect(getPanel()).toBeNil()
+})
+
+test("shows a recipe and its quality as one setting", () => {
+  entity = ctx.buildEntity(1, { name: "assembling-machine-2", position: pos.add(5, 0) })
+  const worldEntity = ctx.wp.getWorldEntity(entity, 2)!
+  worldEntity.set_recipe("iron-stick", "legendary")
+  luaEntityPossiblyUpdated(worldEntity, nil)
+  expect(entity.stageDiffs).toEqual({ 2: { recipe: "iron-stick", recipe_quality: "legendary" } })
+
+  open(2)
+  const getRows = (caption: string) => getPanel()!.findAll("label", (label) => label.caption == caption)
+  expect(getRows("recipe")).toHaveLength(1)
+  expect(getRows("recipe_quality")).toHaveLength(0)
 })

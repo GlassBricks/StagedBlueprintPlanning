@@ -4,6 +4,8 @@ Date: ????
   Changes:
     - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
     - Improved undo for many other operations.
+    - An entity's type and quality, and an assembling machine's recipe and recipe quality, are now treated as one combined entity setting.
+    - Stages where only an entity's quality changes are now highlighted as upgrades.
   Minor features:
     - Excluding entities from blueprints, and deleting from the entity info GUI, can now also be undone.
   Bugfixes:

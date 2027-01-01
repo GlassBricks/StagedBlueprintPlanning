@@ -34,8 +34,8 @@ import {
   shiftNumberKeysUp,
 } from "../../lib"
 import { Position } from "../../lib/geometry"
-import { fromDiffValue, toDiffValue } from "../../utils/diff-value"
-import { applyDiffToEntity, getEntityDiff, StageDiff, StageDiffInternal } from "./stage-diff"
+import { fromDiffValue, isSameAsDiffValue, toDiffValue } from "../../utils/diff-value"
+import { applyDiffToEntity, getEntityDiff, getPartnerProp, StageDiff, StageDiffInternal } from "./stage-diff"
 import { normalizeStagedData } from "./staged-data-normalize"
 import { BaseStagedValue, copyStages, ReadonlyStagedValue, StagedValue } from "./StagedValue"
 import type { DroppedData, Fold } from "./undo-record"
@@ -323,18 +323,6 @@ class ProjectEntityImpl<T extends Entity = Entity>
     this.firstValue.pickup_position = position
     this.normalize()
   }
-  private getStageDiffProp<K extends keyof T>(
-    stage: StageNumber,
-    prop: K,
-  ): LuaMultiReturn<[found: boolean, value?: T[K]]> {
-    const { stageDiffs } = this
-    if (!stageDiffs) return $multi(false)
-    const stageDiff = stageDiffs[stage]
-    if (!stageDiff) return $multi(false)
-    const val = stageDiff[prop]
-    if (val == nil) return $multi(false)
-    return $multi(true, fromDiffValue<T[K]>(val))
-  }
 
   _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void {
     assert(this.isInStage(stage))
@@ -467,17 +455,32 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   setPropAtStage<K extends keyof T>(stage: StageNumber, prop: K, value: T[K]): boolean {
+    return this.setPropsAtStage(stage, { [prop]: toDiffValue(value) } as StageDiffInternal<T>)
+  }
+
+  private setPropsAtStage(stage: StageNumber, props: StageDiffInternal<T>): boolean {
     assert(stage >= this.firstStage, "stage must be >= first stage")
-    const [oldValue] = this.getPropAtStage(stage, prop)
-    if (deepCompare(oldValue, value)) return false
-    this._applyDiffAtStage(stage, { [prop]: toDiffValue(value) } as StageDiffInternal<T>)
-    return true
+    let changed = false
+    for (const [prop, value] of pairs(props)) {
+      const [oldValue] = this.getPropAtStage(stage, prop)
+      if (!isSameAsDiffValue<unknown>(oldValue, value)) changed = true
+    }
+    if (changed) this._applyDiffAtStage(stage, props)
+    return changed
+  }
+
+  /** The value of `prop` at the stage, and of its partner. */
+  private getSettingAtStage(stage: StageNumber, prop: keyof T): StageDiffInternal<T> {
+    const partner = getPartnerProp(prop as string) as keyof T | nil
+    const result: Partial<Record<keyof T, unknown>> = {}
+    result[prop] = toDiffValue(this.getPropAtStage(stage, prop)[0])
+    if (partner != nil) result[partner] = toDiffValue(this.getPropAtStage(stage, partner)[0])
+    return result as StageDiffInternal<T>
   }
 
   applyUpgradeAtStage(stage: StageNumber, newValue: NameAndQuality): boolean {
-    const nameChanged = this.setPropAtStage(stage, "name", newValue.name)
-    const qualityChanged = this.setPropAtStage(stage, "quality", newValue.quality)
-    return nameChanged || qualityChanged
+    const { name, quality } = newValue
+    return this.setPropsAtStage(stage, { name, quality: toDiffValue(quality) } as StageDiffInternal<T>)
   }
 
   resetValue(stage: StageNumber): boolean {
@@ -487,16 +490,14 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   resetProp<K extends keyof T>(stage: StageNumber, prop: K): boolean {
     if (stage <= this.firstStage) return false
-    const [valueBelow] = this.getPropAtStage(stage - 1, prop)
-    return this.setPropAtStage(stage, prop, valueBelow)
+    return this.setPropsAtStage(stage, this.getSettingAtStage(stage - 1, prop))
   }
 
   movePropDown<K extends keyof T>(stage: StageNumber, prop: K): StageNumber | nil {
-    const [hasDiff, curStageValue] = this.getStageDiffProp(stage, prop)
-    if (!hasDiff) return nil
+    if (this.getStageDiff(stage)?.[prop] == nil) return nil
 
     const stageToApply = this.prevStageWithDiff(stage) ?? this.firstStage
-    if (this.setPropAtStage(stageToApply, prop, curStageValue!)) return stageToApply
+    if (this.setPropsAtStage(stageToApply, this.getSettingAtStage(stage, prop))) return stageToApply
     return nil
   }
 

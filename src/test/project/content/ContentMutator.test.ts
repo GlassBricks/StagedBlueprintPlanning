@@ -9,6 +9,7 @@ import {
 } from "../../../project/content/ProjectEntity"
 import { createProjectTile } from "../../../project/content/ProjectTile"
 import { ProjectWireConnection } from "../../../project/content/wire-connection"
+import { newNilPlaceholder } from "../../../utils/diff-value"
 
 function createMockObserver(): mock.MockedObject<ContentObserver> {
   return mock.all<ContentObserver>(
@@ -396,7 +397,7 @@ describe("ContentMutator", () => {
 
       mutator.setStagedData(entity, { name: "transport-belt" }, { 4: { name: "fast-transport-belt" } }, nil)
       expect(entity.firstValue).toEqual({ name: "transport-belt" })
-      expect(entity.stageDiffs).toEqual({ 4: { name: "fast-transport-belt" } })
+      expect(entity.stageDiffs).toEqual({ 4: { name: "fast-transport-belt", quality: newNilPlaceholder() } })
       expect(entity.isExcludedFromBlueprints(3)).toBe(false)
       expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)

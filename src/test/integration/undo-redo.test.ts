@@ -170,7 +170,7 @@ describe("undo-redo", () => {
 
       pressUndo(ctx.player)
       expect(entity.id).toBe(id)
-      expect(entity.stageDiffs).toEqual({ 4: { quality: "legendary" } })
+      expect(entity.stageDiffs).toEqual({ 4: { name: "medium-electric-pole", quality: "legendary" } })
       expect(entity.wireConnections?.get(pole)).toBeAny()
       ctx.assertEntityCorrect(entity, 5)
       ctx.assertEntityCorrect(pole, false)

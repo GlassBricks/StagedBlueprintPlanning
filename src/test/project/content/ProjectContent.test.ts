@@ -20,6 +20,7 @@ import {
 import { createProjectTile } from "../../../project/content/ProjectTile"
 import { DeleteRecord } from "../../../project/content/undo-record"
 import { WorldEntityLookup } from "../../../project/content/WorldEntityLookup"
+import { newNilPlaceholder } from "../../../utils/diff-value"
 import { createRollingStocks } from "../../entity/createRollingStock"
 import { setupTestSurfaces } from "../Project-mock"
 
@@ -138,7 +139,7 @@ describe("undoing a delete", () => {
     expect(content.hasEntity(entity)).toBe(true)
     expect(content.findCompatibleEntity("inserter", entity.position, 0, 2)).toBe(entity)
     expect(entity.id).toBe(id)
-    expect(entity.stageDiffs).toEqual({ 3: { name: "fast-inserter" } })
+    expect(entity.stageDiffs).toEqual({ 3: { name: "fast-inserter", quality: newNilPlaceholder() } })
   })
 
   test("restores a wire between its own connectors", () => {

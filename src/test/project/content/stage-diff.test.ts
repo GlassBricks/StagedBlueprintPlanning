@@ -24,6 +24,7 @@ test("returns diff with only changed and removed properties", () => {
   const diff = getEntityDiff(entity1, entity2)
   expect(diff).toEqual({
     name: "2",
+    quality: newNilPlaceholder(),
     changedProp: { x: 2, y: 2 },
     setToNil: newNilPlaceholder(),
   })

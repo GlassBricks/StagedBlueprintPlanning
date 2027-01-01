@@ -10,6 +10,7 @@ import { StageInfoExport } from "../../import-export/entity"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
+import { newNilPlaceholder } from "../../utils/diff-value"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
@@ -111,7 +112,7 @@ describe("blueprinting", () => {
 
     expect(entity.firstValue).toEqual({ name: "iron-chest" })
     expect(entity.stageDiffs).toEqual({
-      2: { quality: "legendary" },
+      2: { name: "iron-chest", quality: "legendary" },
     })
     expect(entity.getValueAtStage(2)).toEqual({ name: "iron-chest", quality: "legendary" })
     expect(ctx.wp.getWorldEntity(entity, 2)).toMatchTable({
@@ -240,7 +241,7 @@ describe("blueprinting", () => {
       assertWiredInAllStages(entities)
       for (const entity of entities) {
         expect(entity).toMatchTable({ firstStage: 1, firstValue: { name: "iron-chest" } })
-        expect(entity.stageDiffs).toEqual({ 3: { name: "steel-chest" } })
+        expect(entity.stageDiffs).toEqual({ 3: { name: "steel-chest", quality: newNilPlaceholder() } })
       }
     })
   })
@@ -518,7 +519,7 @@ describe("pasting staged data that needs to be normalized", () => {
       "iron-stick",
       "iron-stick",
     ])
-    expect(entity.stageDiffs).toEqual({ 4: { recipe: "iron-stick" } })
+    expect(entity.stageDiffs).toEqual({ 4: { recipe: "iron-stick", recipe_quality: "normal" } })
     expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 3: true })
     ctx.assertEntityCorrect(entity, false)
     for (const stage of $range(1, 6)) {

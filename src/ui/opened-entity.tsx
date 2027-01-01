@@ -22,7 +22,7 @@ import { DraggableSpace, HorizontalPusher, RefreshButton, TitleBar } from "../li
 import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
 import { ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
-import { StageDiff } from "../project/content/stage-diff"
+import { pairedProps, StageDiff } from "../project/content/stage-diff"
 import { UndoRecord } from "../project/content/undo-record"
 import { getCurrentlyOpenedModdedGui, luaEntityPossiblyUpdated } from "../project/event-handlers"
 import { Project, Stage } from "../project/Project"
@@ -222,7 +222,9 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   }
 
   private renderStageDiffSettings(stageDiff: StageDiff<BlueprintEntity>): Element {
-    const diffEntries = Object.keys(stageDiff).sort() as Array<keyof BlueprintEntity>
+    const diffEntries = (Object.keys(stageDiff) as Array<keyof BlueprintEntity>)
+      .filter((prop) => !pairedProps.some(([, second]) => second == prop))
+      .sort()
     const nextLowerStageNum = this.entity.prevStageWithDiff(this.stage.stageNumber) ?? this.entity.firstStage
     const nextLowerStageName = this.stage.project.getStage(nextLowerStageNum)!.getSettings().name.get()
     return (

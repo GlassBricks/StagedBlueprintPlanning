@@ -5,7 +5,7 @@
 
 import { LuaEntity, ScriptRaisedBuiltEvent, ScriptRaisedDestroyEvent } from "factorio:runtime"
 import expect from "tstl-expect"
-import { Entity } from "../../../entity/Entity"
+import { AssemblingMachineEntity, Entity } from "../../../entity/Entity"
 import { getRegisteredProjectEntity, registerEntity } from "../../../entity/registration"
 import { deepCompare, deepCopy, Events, shallowCopy } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
@@ -190,8 +190,8 @@ describe("getValueAtStage", () => {
     expect(projectEntity.getUpgradeAtStage(1)).toEqual({ name: "fast-inserter" })
     expect(projectEntity.getUpgradeAtStage(2)).toEqual({ name: "fast-inserter" })
     expect(projectEntity.getUpgradeAtStage(3)).toEqual({ name: "fast-inserter", quality: "uncommon" })
-    expect(projectEntity.getUpgradeAtStage(4)).toEqual({ name: "bulk-inserter", quality: "uncommon" })
-    expect(projectEntity.getUpgradeAtStage(5)).toEqual({ name: "bulk-inserter", quality: "uncommon" })
+    expect(projectEntity.getUpgradeAtStage(4)).toEqual({ name: "bulk-inserter" })
+    expect(projectEntity.getUpgradeAtStage(5)).toEqual({ name: "bulk-inserter" })
   })
 })
 
@@ -374,6 +374,43 @@ describe("applyUpgradeAtStage", () => {
   })
 })
 
+describe("name and quality are one setting", () => {
+  const stage1 = { name: "fast-inserter" }
+  const stage3 = { name: "bulk-inserter", quality: "rare" }
+  let inserter: InternalProjectEntity
+  before_each(() => {
+    inserter = newProjectEntity<Entity>({ ...stage1 }, Pos(0, 0), 0, 1)
+    inserter.applyUpgradeAtStage(3, stage3)
+  })
+
+  test.each([[{ name: "fast-inserter", quality: "rare" }], [{ name: "bulk-inserter" }]])(
+    "upgrading to %s in an earlier stage does not affect later stages",
+    (upgrade) => {
+      expect(inserter.applyUpgradeAtStage(1, upgrade)).toBe(true)
+      expect(inserter.getValueAtStage(3)).toEqual(stage3)
+      expect(inserter.applyUpgradeAtStage(1, stage1)).toBe(true)
+      expect(inserter.getValueAtStage(3)).toEqual(stage3)
+    },
+  )
+
+  test("a diff has both, even if only one changes", () => {
+    inserter.applyUpgradeAtStage(3, { name: "bulk-inserter" })
+    expect(inserter.stageDiffs).toEqual({ 3: { name: "bulk-inserter", quality: newNilPlaceholder() } })
+    inserter.applyUpgradeAtStage(3, { name: "fast-inserter", quality: "rare" })
+    expect(inserter.stageDiffs).toEqual({ 3: { name: "fast-inserter", quality: "rare" } })
+    inserter.applyUpgradeAtStage(3, stage1)
+    expect(inserter.stageDiffs).toBeNil()
+  })
+
+  test.each(["name", "quality"] as const)("resetting or moving down %s applies to both", (prop) => {
+    expect(inserter.movePropDown(3, prop)).toBe(1)
+    expect(inserter.firstValue).toEqual(stage3)
+    inserter.applyUpgradeAtStage(3, stage1)
+    expect(inserter.resetProp(3, prop)).toBe(true)
+    expect(inserter.stageDiffs).toBeNil()
+  })
+})
+
 describe("moving stage diff props", () => {
   test("resetValue removes stage diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
@@ -452,6 +489,49 @@ describe("moving stage diff props", () => {
     expect(projectEntity.getValueAtStage(3)).toEqual({ ...entity, override_stack_size: 4 })
     expect(projectEntity.hasStageDiff(3)).toBe(true)
     expect(projectEntity.hasStageDiff(4)).toBe(false)
+  })
+})
+
+describe("recipe and its quality are one setting", () => {
+  const name = "assembling-machine-2"
+  const stage1 = { name, recipe: "iron-stick", recipe_quality: "normal" }
+  const stage2 = { name, recipe: "copper-cable", recipe_quality: "legendary" }
+  let assembler: InternalProjectEntity<AssemblingMachineEntity>
+  before_each(() => {
+    assembler = newProjectEntity<AssemblingMachineEntity>({ ...stage1 }, Pos(0, 0), 0, 1)
+    assembler.adjustValueAtStage(2, stage2)
+  })
+
+  test.each<[string, AssemblingMachineEntity]>([
+    ["removing the recipe", { name }],
+    ["changing only the quality", { ...stage1, recipe_quality: "legendary" }],
+    ["changing only the recipe", { ...stage1, recipe: "copper-cable" }],
+  ])("%s in an earlier stage does not affect later stages", (_, value) => {
+    expect(assembler.adjustValueAtStage(1, value)).toBe(true)
+    expect(assembler.getValueAtStage(1)).toEqual(value)
+    expect(assembler.getValueAtStage(2)).toEqual(stage2)
+
+    assembler.adjustValueAtStage(1, { name })
+    expect(assembler.getValueAtStage(2)).toEqual(stage2)
+  })
+
+  test("a diff has both, even if only one changes", () => {
+    const value = { ...stage1, recipe: "copper-cable" }
+    expect(assembler.adjustValueAtStage(2, value)).toBe(true)
+    expect(assembler.stageDiffs).toEqual({ 2: { recipe: "copper-cable", recipe_quality: "normal" } })
+    expect(assembler.adjustValueAtStage(2, value)).toBe(false)
+  })
+
+  test.each(["recipe", "recipe_quality"] as const)("resetting %s resets both", (prop) => {
+    expect(assembler.resetProp(2, prop)).toBe(true)
+    expect(assembler.getValueAtStage(2)).toEqual(stage1)
+    expect(assembler.hasStageDiff()).toBe(false)
+  })
+
+  test.each(["recipe", "recipe_quality"] as const)("moving %s down moves both", (prop) => {
+    expect(assembler.movePropDown(2, prop)).toBe(1)
+    expect(assembler.firstValue).toEqual(stage2)
+    expect(assembler.hasStageDiff()).toBe(false)
   })
 })
 

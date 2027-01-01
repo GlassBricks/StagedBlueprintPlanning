@@ -39,7 +39,8 @@ const entityKinds: { names: string[]; positions: Position[]; directions: defines
     directions: [north],
   },
 ]
-const recipes = ["iron-gear-wheel", "copper-cable", "iron-stick"]
+const recipes = ["iron-gear-wheel", "copper-cable", "iron-stick", "none"]
+const qualities = ["normal", "legendary"]
 
 /** Makes random changes, as a player can, and checks after each that the project and the world match. */
 export class RandomChanges {
@@ -202,9 +203,10 @@ export class RandomChanges {
     const [, stage, worldEntity] = this.pickWorldEntity()
     if (!worldEntity) return nil
     const { names } = entityKinds.find((kind) => kind.names.includes(worldEntity.name))!
-    const target = names.find((name) => name != worldEntity.name)
-    if (!target) return nil
-    const description = `${describeEntity(worldEntity)} to ${target} in stage ${stage}`
+    const target = { name: this.pick(names), quality: this.pick(qualities) }
+    const oldQuality = worldEntity.quality.name
+    if (target.name == worldEntity.name && target.quality == oldQuality) return nil
+    const description = `${describeEntity(worldEntity)} (${oldQuality}) to ${target.name} (${target.quality}) in stage ${stage}`
     worldEntity.order_upgrade({ target, force: "player", player: this.ctx.player })
     return description
   }
@@ -226,8 +228,10 @@ export class RandomChanges {
       value = this.random(1, 3)
       worldEntity.inserter_stack_size_override = value
     } else {
-      value = this.pick(recipes)
-      worldEntity.set_recipe(value)
+      const recipe = this.pick(recipes)
+      const quality = this.pick(qualities)
+      value = `${recipe} (${quality})`
+      worldEntity.set_recipe(recipe == "none" ? nil : recipe, quality)
     }
     const description = `${describeEntity(worldEntity)} to ${value} in stage ${stage}`
     luaEntityPossiblyUpdated(worldEntity, this.ctx.player.index)

@@ -9,6 +9,7 @@ import { Pos, Position } from "../../lib/geometry"
 import { EntityId, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { ProjectId } from "../../project/Project"
 import { DeletedEntityTag, DeletionTagName } from "../../project/undo/deletion-tags"
+import { newNilPlaceholder } from "../../utils/diff-value"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -437,7 +438,7 @@ describe("deletion tags", () => {
       mutator.setEntityLastStage(entity, 5)
       mutator.setEntityExcludedFromBlueprints(entity, 3, true)
       mutator.applyEntityUpgrade(entity, 4, { name: "medium-electric-pole", quality: "rare" })
-      expect(entity.stageDiffs).toEqual({ 4: { quality: "rare" } })
+      expect(entity.stageDiffs).toEqual({ 4: { name: "medium-electric-pole", quality: "rare" } })
     }
     function assertDeleted(): void {
       expect(ctx.project.content.countNumEntities()).toBe(1)
@@ -589,7 +590,7 @@ describe("deletion tags", () => {
         for (const belt of pair) {
           const restored = findEntity("underground-belt", belt.position)
           expect(restored).toMatchTable({ id: belt.id, direction: belt.direction, firstValue: belt.firstValue })
-          expect(restored.stageDiffs).toEqual({ 4: { name: "fast-underground-belt" } })
+          expect(restored.stageDiffs).toEqual({ 4: { name: "fast-underground-belt", quality: newNilPlaceholder() } })
           ctx.assertEntityCorrect(restored, false)
         }
       }

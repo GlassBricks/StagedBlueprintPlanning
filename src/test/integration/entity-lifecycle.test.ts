@@ -14,6 +14,7 @@ import { runEntireCurrentTask } from "../../lib/task"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { rebuildAllStages } from "../../project/world/stage-tasks"
+import { newNilPlaceholder } from "../../utils/diff-value"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -235,7 +236,7 @@ describe.each([
     })
 
     expect(entity.firstValue.name).toBe(name)
-    expect(entity.getStageDiff(4)).toEqual({ name: upgradeName })
+    expect(entity.getStageDiff(4)).toEqual({ name: upgradeName, quality: newNilPlaceholder() })
     expect(ctx.wp.getWorldEntity(entity, 4)!.name).toBe(upgradeName)
     expect(ctx.wp.getWorldEntity(entity, 5)!.name).toBe(upgradeName)
     ctx.assertEntityCorrect(entity, false)
@@ -592,4 +593,24 @@ describe("error state lifecycle", () => {
     }
     ctx.assertEntityCorrect(entity, false)
   })
+})
+
+test.each(["normal", "legendary"])("removing a recipe keeps a %s recipe in a later stage", (quality) => {
+  const entity = ctx.buildEntity(1, { name: "assembling-machine-2" })
+  const setRecipe = (stage: StageNumber, recipe: string | nil) => {
+    const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+    worldEntity.set_recipe(recipe, quality)
+    luaEntityPossiblyUpdated(worldEntity, nil)
+  }
+  setRecipe(2, "copper-cable")
+  setRecipe(1, "iron-stick")
+  setRecipe(1, nil)
+
+  expect(entity.getValueAtStage(1)).toEqual({ name: "assembling-machine-2" })
+  expect(entity.getValueAtStage(2)).toEqual({
+    name: "assembling-machine-2",
+    recipe: "copper-cable",
+    recipe_quality: quality,
+  })
+  ctx.assertEntityCorrect(entity, false)
 })
