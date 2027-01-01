@@ -7,7 +7,6 @@ This is the "context directory".
 - `work/<task>/`: task directories: the `rpi` skill's workflow documents. Committed.
   - When domain-modeling within a task, write glossary updates to `work/<task>/glossary.md`, _not_ to the context dir's `glossary.md`. They are merged into the context dir when the task is completed.
 - `archive/<task>/`: closed task directories. Historical, may be out of date.
-- `scratch/`: older notes and proposals. Historical.
 
 ### Design docs
 
