@@ -13,9 +13,8 @@ import {
   Element,
   EmptyProps,
   FactorioJsx,
-  getComponentInstance,
-  render,
   RenderContext,
+  renderMultiple,
   renderNamed,
 } from "../lib/factoriojsx"
 import {
@@ -26,7 +25,7 @@ import {
   TrashButton,
 } from "../lib/factoriojsx/components"
 import { L_Gui, L_GuiProjectSelector, L_GuiProjectSettings } from "../locale"
-import { Project } from "../project/Project"
+import { Project, Stage } from "../project/Project"
 import {
   getAllProjects,
   moveProjectDown,
@@ -38,7 +37,7 @@ import {
 import { AllProjectsName, closeAllProjects } from "./AllProjectsDec"
 import { showImportBlueprintWindow } from "./blueprint-string"
 import { openNewProjectDialog } from "./NewProjectDialog"
-import { exitProject, playerCurrentStage, playerStageChanged, teleportToProject } from "./player-current-stage"
+import { exitProject, playerCurrentStage, teleportToProject } from "./player-current-stage"
 import { bringSettingsWindowToFront } from "./project-settings"
 import mouse_button_type = defines.mouse_button_type
 
@@ -57,6 +56,13 @@ class AllProjects extends Component {
   override render(_: EmptyProps, context: RenderContext): Element {
     this.playerIndex = context.playerIndex
     const currentStage = playerCurrentStage(this.playerIndex)
+
+    const subscription = context.getSubscription()
+    projectCreated.subscribe(subscription, ibind(this.rebuildList))
+    projectDeleted.subscribe(subscription, ibind(this.rebuildList))
+    projectsReordered.subscribe(subscription, ibind(this.rebuildList))
+    currentStage.subscribe(subscription, ibind(this.onStageChanged))
+
     return (
       <flow direction="vertical">
         <frame
@@ -90,7 +96,7 @@ class AllProjects extends Component {
                 this.scrollToCurrentProject()
               }}
             >
-              {getAllProjects().map((project) => this.projectButtonFlow(project))}
+              {this.projectRows()}
             </scroll-pane>
           </frame>
           <button
@@ -136,22 +142,26 @@ class AllProjects extends Component {
     closeParentAtLevel(1, event)
   }
 
-  private projectButtonFlow(project: Project) {
-    return <flow tags={{ projectId: project.id }}>{this.projectButton(project)}</flow>
+  private projectRows(): Element[] {
+    return getAllProjects().map((project) => this.projectRow(project))
   }
 
-  private projectButton(project: Project) {
-    const currentProject = playerCurrentStage(this.playerIndex).get()?.project
+  private static projectButtonStyle(this: void, project: Project, currentStage: Stage | nil): string {
+    return currentStage?.project == project ? Styles.FakeListBoxItemActive : Styles.FakeListBoxItem
+  }
+
+  private projectRow(project: Project): Element {
     return (
       <flow
         direction="horizontal"
+        tags={{ projectId: project.id }}
         styleMod={{
           horizontal_spacing: 0,
           horizontally_stretchable: true,
         }}
       >
         <button
-          style={project == currentProject ? Styles.FakeListBoxItemActive : Styles.FakeListBoxItem}
+          style={playerCurrentStage(this.playerIndex).map(bind(AllProjects.projectButtonStyle, project))}
           caption={project.settings.displayName(project.id)}
           tooltip={[L_GuiProjectSelector.ButtonTooltip]}
           on_gui_click={bind(AllProjects.onButtonClick, project)}
@@ -230,45 +240,16 @@ class AllProjects extends Component {
     showImportBlueprintWindow(player)
   }
 
-  onProjectCreated(project: Project) {
+  private rebuildList(): void {
     const element = this.scrollPane
-    if (!element || !element.valid) return
-    render(this.projectButtonFlow(project), element)
+    if (!element.valid) return
+    element.clear()
+    renderMultiple(<>{this.projectRows()}</>, element)
     this.scrollToCurrentProject()
   }
 
-  onProjectDeleted(project: Project) {
-    const element = this.scrollPane
-    if (!element || !element.valid) return
-    const flow = element.children.find((c) => c.tags.projectId == project.id)
-    if (flow) destroy(flow)
-  }
-
-  onProjectsReordered(project1: Project, project2: Project) {
-    const element = this.scrollPane
-    if (!element || !element.valid) return
-    const children = element.children
-    const index1 = children.findIndex((c) => c.tags.projectId == project1.id)
-    const index2 = children.findIndex((c) => c.tags.projectId == project2.id)
-    if (index1 == -1 || index2 == -1) return
-    element.swap_children(index1 + 1, index2 + 1)
-    this.scrollToCurrentProject()
-  }
-
-  private rerenderProject(project: Project) {
-    const element = this.scrollPane
-    if (!element || !element.valid) return
-    const flow = element.children.find((c) => c.tags.projectId == project.id)
-    if (flow) {
-      flow.clear()
-      render(this.projectButton(project), flow)
-    }
-  }
-
-  playerProjectChanged(oldProject: Project | nil, newProject: Project | nil) {
-    if (oldProject) this.rerenderProject(oldProject)
-    if (newProject) this.rerenderProject(newProject)
-    this.scrollToCurrentProject()
+  private onStageChanged(stage: Stage | nil, oldStage: Stage | nil): void {
+    if (stage?.project != oldStage?.project) this.scrollToCurrentProject()
   }
 }
 
@@ -281,32 +262,3 @@ export function toggleAllProjects(player: LuaPlayer): void {
     renderNamed(<AllProjects />, flow, AllProjectsName)
   }
 }
-
-function forEachAllProjectsComponent(fn: (component: AllProjects) => void) {
-  for (const [, player] of game.players) {
-    const element = mod_gui.get_frame_flow(player)[AllProjectsName]
-    if (!element) continue
-    const component = getComponentInstance<AllProjects>(element)
-    if (component) fn(component)
-  }
-}
-
-projectCreated.addListener((project) => {
-  forEachAllProjectsComponent((c) => c.onProjectCreated(project))
-})
-projectDeleted.addListener((project) => {
-  forEachAllProjectsComponent((c) => c.onProjectDeleted(project))
-})
-projectsReordered.addListener((project1, project2) => {
-  forEachAllProjectsComponent((c) => c.onProjectsReordered(project1, project2))
-})
-playerStageChanged.addListener((player, oldStage, newStage) => {
-  const oldProject = oldStage?.project
-  const newProject = newStage?.project
-  if (oldProject != newProject) {
-    const element = mod_gui.get_frame_flow(player)[AllProjectsName]
-    if (!element) return
-    const component = getComponentInstance<AllProjects>(element)
-    if (component) component.playerProjectChanged(oldProject, newProject)
-  }
-})
