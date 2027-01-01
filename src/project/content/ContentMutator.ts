@@ -49,13 +49,6 @@ export interface ContentObserver {
   onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void
   onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void
   onWiresChanged(entity: ProjectEntity): void
-
-  onStageDiscarded(
-    stageNumber: StageNumber,
-    deleted: ProjectEntity[],
-    updated: ProjectEntity[],
-    updatedTiles: MapPosition[],
-  ): void
 }
 
 /** Changes a project's content by its rules, and notifies the observer. Holds no data, so it is never in `storage`. */
@@ -230,7 +223,8 @@ export class ContentMutator {
     }
   }
 
-  discardStage(stageNumber: StageNumber): void {
+  /** Returns the positions of the changed tiles, as the observer is only notified of entities. */
+  discardStage(stageNumber: StageNumber): MapPosition[] {
     this.internal.renewEpoch()
     const deleted: ProjectEntity[] = []
     const updated: ProjectEntity[] = []
@@ -244,8 +238,9 @@ export class ContentMutator {
         }
       }
     }
-    // Afterwards, as this updates the world, which needs the new stage numbers of the other entities.
+    // Afterwards, as the observer needs the new stage numbers of all entities.
     for (const entity of deleted) this.deleteEntity(entity)
+    for (const entity of updated) this.observer?.onEntityChanged(entity, stageNumber)
 
     const tilesToRemove: Array<{ x: number; y: number }> = []
     for (const [x, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.internal.tiles)) {
@@ -263,7 +258,7 @@ export class ContentMutator {
     for (const pos of tilesToRemove) {
       this.deleteTile(pos)
     }
-    this.observer?.onStageDiscarded(stageNumber, deleted, updated, updatedTiles)
+    return updatedTiles
   }
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void {

@@ -7,6 +7,7 @@ import {
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../../project/content/ProjectEntity"
+import { createProjectTile } from "../../../project/content/ProjectTile"
 import { ProjectWireConnection } from "../../../project/content/wire-connection"
 
 function createMockObserver(): mock.MockedObject<ContentObserver> {
@@ -17,7 +18,6 @@ function createMockObserver(): mock.MockedObject<ContentObserver> {
       onEntityChanged() {},
       onEntityLastStageChanged() {},
       onWiresChanged() {},
-      onStageDiscarded() {},
     },
     true,
   )
@@ -494,18 +494,22 @@ describe("ContentMutator", () => {
   })
 
   describe("discardStage()", () => {
-    test("fires onStageDiscarded with deleted/updated/tiles", () => {
-      const entity1 = makeEntity(0, 1)
-      const entity2 = makeEntity(1, 3)
-      mutator.addEntity(entity1)
-      mutator.addEntity(entity2)
-      mutator.discardStage(3)
-      expect(observer.onStageDiscarded).toHaveBeenCalled()
-      const call = observer.onStageDiscarded.lastCall!
-      expect(call[0]).toBe(3)
-      const deleted = call[1]
-      expect(deleted).toHaveLength(1)
-      expect(deleted[0]).toBe(entity2)
+    test("notifies of deleted and changed entities, and returns the changed tiles", () => {
+      const unchanged = makeEntity(0, 1)
+      const deleted = makeEntity(1, 3)
+      const changed = makeEntity(2, 1)
+      for (const entity of [unchanged, deleted, changed]) mutator.addEntity(entity)
+      mutator.adjustEntityValue(changed, 3, { name: "inserter", override_stack_size: 2 } as never)
+      const tile = createProjectTile()
+      tile.setTileAtStage(3, "concrete")
+      mutator.setTile({ x: 5, y: 6 }, tile)
+      observer.onEntityChanged.clear()
+
+      expect(mutator.discardStage(3)).toEqual([{ x: 5, y: 6 }])
+      expect(observer.onEntityDeleted).toHaveBeenCalledTimes(1)
+      expect(observer.onEntityDeleted.lastCall![0]).toBe(deleted)
+      expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
+      expect(observer.onEntityChanged).toHaveBeenCalledWith(changed, 3)
     })
   })
 
@@ -517,7 +521,7 @@ describe("ContentMutator", () => {
       mutator.insertStage(2)
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
-      expect(observer.onStageDiscarded).not.toHaveBeenCalled()
+      expect(observer.onEntityDeleted).not.toHaveBeenCalled()
     })
   })
 

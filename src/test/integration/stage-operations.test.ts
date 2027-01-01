@@ -268,6 +268,36 @@ test("discarding the first stage of an underground updates its pair, which has a
   ctx.assertEntityCorrect(left, false)
 })
 
+test("discarding a stage that has a pole, a changed entity and a changed tile", () => {
+  const polePosition = pos.add(0, 5)
+  const buildPole = (x: number) =>
+    ctx.buildEntity(1, { name: "medium-electric-pole", position: polePosition.add(x, 0) })
+  const [left, middle, right] = [buildPole(0), buildPole(4), buildPole(8)]
+  const { mutator } = ctx.project.getActions()
+  mutator.setEntityFirstStage(middle, 3)
+  for (const connection of left.wireConnections?.get(right) ?? new LuaSet()) mutator.removeWireConnection(connection)
+  expect(left.wireConnections?.get(right)).toBeNil()
+  expect(left.wireConnections?.get(middle)).toBeAny()
+  expect(right.wireConnections?.get(middle)).toBeAny()
+
+  const inserter = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
+  applyDiffViaWorld(ctx.wp, inserter, 3, (entity) => (entity.inserter_stack_size_override = 2))
+  const tilePosition = { x: 2, y: 3 }
+  ctx.project.getTileActions().setTileAtStage(tilePosition, 1, "concrete")
+  ctx.project.getTileActions().setTileAtStage(tilePosition, 3, "stone-path")
+
+  ctx.project.discardStage(3)
+
+  expect(ctx.project.content.hasEntity(middle)).toBe(false)
+  ctx.assertEntityNotPresent(middle)
+  expect(left.wireConnections?.get(right)).toBeAny()
+  expect(inserter.hasStageDiff()).toBe(false)
+  for (const entity of [left, right, inserter]) ctx.assertEntityCorrect(entity, false)
+  for (const stage of ctx.project.getAllStages()) {
+    expect(stage.getSurface().get_tile(tilePosition.x, tilePosition.y).name).toBe("concrete")
+  }
+})
+
 describe("stage insertion", () => {
   function assertAllInsertersInProject() {
     for (const stage of $range(1, ctx.project.settings.stageCount())) {

@@ -172,6 +172,7 @@ class ProjectImpl implements Project {
 
   insertStage(stageNumber: StageNumber): Stage {
     this.assertValid()
+    getProjectServices(this).transactions.assertNoneOpen()
     const newLastStage = this.settings.stageCount() + 1
     assert(stageNumber >= 1 && stageNumber <= newLastStage, "Invalid new stage number")
 
@@ -203,6 +204,7 @@ class ProjectImpl implements Project {
 
   private deleteStage(index: StageNumber, isMerge: boolean): void {
     this.assertValid()
+    getProjectServices(this).transactions.assertNoneOpen()
     const stage = this.stages[index]
     assert(stage != nil, "invalid stage number")
     if (this.settings.stageCount() == 1) {
@@ -223,16 +225,19 @@ class ProjectImpl implements Project {
     this.rebuildSurfaceMap()
 
     this.getWorldPresentation().onStageDeleted(index)
-    const { mutator } = getProjectServices(this)
-    if (isMerge) {
-      mutator.mergeStage(index)
-    } else {
-      mutator.discardStage(index)
-    }
+    if (isMerge) getProjectServices(this).mutator.mergeStage(index)
+    else this.discardContentInStage(index)
     const adjacentStage = index == 1 ? 1 : index - 1
     this.getWorldPresentation().rebuildStage(adjacentStage)
 
     stageDeleted.raise(this, stage)
+  }
+
+  /** The stage must already be gone from the world, as the world is updated with the new stage numbers. */
+  private discardContentInStage(index: StageNumber): void {
+    const { mutator, transactions, worldPresentation } = getProjectServices(this)
+    const changedTiles = transactions.transaction(() => mutator.discardStage(index))
+    for (const position of changedTiles) worldPresentation.updateTiles(position, index)
   }
 
   mergeStage(index: StageNumber): void {

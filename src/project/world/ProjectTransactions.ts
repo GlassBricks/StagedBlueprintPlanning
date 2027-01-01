@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, MapPosition } from "factorio:runtime"
+import { LuaEntity } from "factorio:runtime"
 import { globalEvent } from "../../lib"
 import { ContentObserver } from "../content/ContentMutator"
 import { ProjectEntity, StageNumber } from "../content/ProjectEntity"
@@ -33,7 +33,6 @@ export interface WorldUpdater {
   /** Records the association now. Returns whether it changed. */
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): boolean
   onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void
-  onStageDiscarded: ContentObserver["onStageDiscarded"]
 }
 
 /** Raised after the world was brought up to date. */
@@ -58,6 +57,11 @@ export class ProjectTransactions implements ContentObserver {
       this.depth--
       this.flushIfOutside()
     }
+  }
+
+  /** For before the stages change, as the stage numbers gathered so far would then be wrong. */
+  assertNoneOpen(): void {
+    assert(this.depth == 0, "Cannot change the stages inside a transaction")
   }
 
   private flush(): void {
@@ -152,16 +156,5 @@ export class ProjectTransactions implements ContentObserver {
   onWiresChanged(entity: ProjectEntity): void {
     this.getUpdate(entity).wiresChanged = true
     this.flushIfOutside()
-  }
-
-  onStageDiscarded(
-    stageNumber: StageNumber,
-    deleted: ProjectEntity[],
-    updated: ProjectEntity[],
-    updatedTiles: MapPosition[],
-  ): void {
-    // The stage numbers gathered so far would be from before the discard.
-    assert(this.depth == 0, "Cannot discard a stage inside a transaction")
-    this.world.onStageDiscarded(stageNumber, deleted, updated, updatedTiles)
   }
 }

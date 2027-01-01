@@ -194,6 +194,19 @@ describe("discardStage()", () => {
   })
 })
 
+test.each(["insertStage", "mergeStage", "discardStage"] as const)(
+  "%s raises an error inside a transaction, and changes nothing",
+  (method) => {
+    const project = createProject("Test", 3)
+    const stages = [...project.getAllStages()]
+    expect(() => project.getActions().transaction(() => void project[method](2))).toError("inside a transaction")
+    expect(project.settings.stageCount()).toBe(3)
+    expect([...project.getAllStages()]).toEqual(stages)
+    for (const stage of stages) expect(stage.valid).toBe(true)
+    expect(stageDeletedListener).not.toHaveBeenCalled()
+  },
+)
+
 describe("new stage name", () => {
   let project: Project
   before_each(() => {

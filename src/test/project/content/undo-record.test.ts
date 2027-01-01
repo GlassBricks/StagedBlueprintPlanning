@@ -44,7 +44,6 @@ before_each(() => {
     onEntityChanged: (entity, fromStage) => notify(entity, `changed from ${fromStage}`),
     onEntityLastStageChanged: (entity, oldLastStage) => notify(entity, `last stage was ${oldLastStage}`),
     onWiresChanged: () => notifications.push("wires"),
-    onStageDiscarded: () => notifications.push("discarded"),
   }
   mutator = new ContentMutator(content, observer)
 })

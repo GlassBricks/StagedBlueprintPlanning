@@ -20,7 +20,6 @@ let content: ProjectContent
 let mutator: ContentMutator
 let transactions: ProjectTransactions
 let flushes: Flush[]
-let discards: unknown[][]
 let duringFlush: (() => void) | nil
 let adoptChanges: boolean
 
@@ -28,7 +27,6 @@ before_each(() => {
   adoptChanges = true
   content = newProjectContent()
   flushes = []
-  discards = []
   duringFlush = nil
   transactions = new ProjectTransactions({
     adopt: () => adoptChanges,
@@ -38,7 +36,6 @@ before_each(() => {
       duringFlush = nil
       action?.()
     },
-    onStageDiscarded: (...args) => discards.push(args),
   })
   mutator = new ContentMutator(content, transactions)
 })
@@ -340,21 +337,17 @@ describe("an error", () => {
   })
 })
 
-describe("discarding a stage", () => {
-  test("is passed on, after the deletions", () => {
-    const entity = addEntity()
-    const deleted = newProjectEntity({ name: "inserter" }, { x: 1, y: 0 }, 0, 3)
-    mutator.addEntity(deleted)
-    flushes = []
-    mutator.discardStage(3)
-    expect(flushes).toMatchTable([[[deleted, { deletion: { kind: "delete", entity: deleted }, wiresChanged: true }]]])
-    expect(discards).toEqual([[3, [deleted], [], []]])
-    expect(content.hasEntity(entity)).toBe(true)
-  })
-
-  test("raises an error inside a transaction, as gathered stage numbers would be wrong", () => {
-    addEntity()
-    expect(() => transactions.transaction(() => mutator.discardStage(3))).toError("inside a transaction")
-    expect(discards).toEqual([])
-  })
+test("discarding a stage flushes the deleted and changed entities together", () => {
+  const changed = addEntity(0)
+  setStackSize(changed, 3, 3)
+  const deleted = newProjectEntity({ name: "inserter" }, { x: 1, y: 0 }, 0, 3)
+  mutator.addEntity(deleted)
+  flushes = []
+  transactions.transaction(() => mutator.discardStage(3))
+  expect(flushes).toMatchTable([
+    [
+      [deleted, { deletion: { kind: "delete", entity: deleted }, wiresChanged: true }],
+      [changed, { minChangedStage: 3 }],
+    ],
+  ])
 })

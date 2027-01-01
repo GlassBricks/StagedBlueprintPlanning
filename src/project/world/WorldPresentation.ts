@@ -1,4 +1,4 @@
-import { LuaEntity, MapPosition, TileWrite } from "factorio:runtime"
+import { LuaEntity, TileWrite } from "factorio:runtime"
 import { Prototypes } from "../../constants"
 import { UnstagedEntityProps } from "../../entity/Entity"
 import {
@@ -128,25 +128,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
       else this.highlights.updateAllHighlights(entity)
     }
     this.updateOutdatedErrorHighlights(undergrounds)
-  }
-
-  onStageDiscarded(
-    stageNumber: StageNumber,
-    deleted: ProjectEntity[],
-    updated: ProjectEntity[],
-    updatedTiles: MapPosition[],
-  ): void {
-    for (const entity of deleted) this.deleteWorldEntities(entity)
-    for (const entity of updated) this.updateWorldEntities(entity, stageNumber)
-    const undergrounds: UndergroundStages = new LuaMap()
-    for (const entity of [...deleted, ...updated]) {
-      if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, { minChangedStage: stageNumber })
-    }
-    this.flipWrongUndergrounds(undergrounds)
-    this.updateOutdatedErrorHighlights(undergrounds)
-    for (const tilePosition of updatedTiles) {
-      this.updateTilesInRange(tilePosition, stageNumber, nil)
-    }
   }
 
   // === WorldEntityLookup ===
