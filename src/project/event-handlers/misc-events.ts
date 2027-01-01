@@ -100,7 +100,7 @@ Events.on_gui_opened((e) => {
     playerData.confirmedModdedEntityOpen = true
   } else {
     playerData.possiblyOpenedModdedEntity = nil
-    playerData.possiblyOpenedModdedEntity = nil
+    playerData.confirmedModdedEntityOpen = nil
   }
 })
 

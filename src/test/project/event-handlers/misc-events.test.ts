@@ -1,8 +1,13 @@
-import { CustomEventId } from "factorio:runtime"
+import { CustomEventId, LuaGuiElement } from "factorio:runtime"
 import expect from "tstl-expect"
 import { BobInserterChangedPositionEvent } from "../../../declarations/mods"
+import { getPrototypeInfo } from "../../../entity/prototype-info"
 import { Events } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
+import { newProjectEntity } from "../../../project/content/ProjectEntity"
+import { getCurrentlyOpenedModdedGui } from "../../../project/event-handlers"
+import type { Project } from "../../../project/Project"
+import { getProjectServices } from "../../../project/project-services"
 import { pos, setupEventHandlerTests } from "./_test-setup"
 
 const ctx = setupEventHandlerTests()
@@ -30,6 +35,44 @@ test("calls onSurfaceCleared", () => {
   after_ticks(5, () => {
     expect(ctx.getProject().getActions().onSurfaceCleared).toHaveBeenCalledWith(1)
   })
+})
+
+test("a modded GUI is only reported as opened for the entity it was opened for", () => {
+  ctx.setExpectedNumCalls(1)
+  const name = next(getPrototypeInfo().mayHaveModdedGui)[0] as string
+  const entity = ctx.getSurface().create_entity({ name, position: pos, force: "player" })!
+  const project = ctx.getProject() as unknown as Project
+  const projectEntity = newProjectEntity({ name }, entity.position, entity.direction, 1)
+  const { mutator } = getProjectServices(project)
+  mutator.addEntity(projectEntity)
+  after_test(() => mutator.deleteEntity(projectEntity))
+
+  const player = ctx.getPlayer()
+  const player_index = player.index
+  const openEntity = () =>
+    Events.raiseFakeEventNamed("on_gui_opened", { player_index, entity, gui_type: defines.gui_type.entity })
+  const closeEntity = () =>
+    Events.raiseFakeEventNamed("on_gui_closed", { player_index, entity, gui_type: defines.gui_type.entity })
+
+  openEntity()
+  closeEntity()
+  expect(getCurrentlyOpenedModdedGui(player)).toBeNil()
+  Events.raiseFakeEventNamed("on_gui_opened", {
+    player_index,
+    element: {} as LuaGuiElement,
+    gui_type: defines.gui_type.custom,
+  })
+  expect(getCurrentlyOpenedModdedGui(player)).toBe(projectEntity)
+  Events.raiseFakeEventNamed("on_gui_closed", {
+    player_index,
+    element: {} as LuaGuiElement,
+    gui_type: defines.gui_type.custom,
+  })
+
+  ctx.getProject().getActions().onEntityPossiblyUpdated.clear()
+  openEntity()
+  closeEntity()
+  expect(getCurrentlyOpenedModdedGui(player)).toBeNil()
 })
 
 describe("tiles", () => {
