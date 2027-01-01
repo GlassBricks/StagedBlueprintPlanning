@@ -1,21 +1,25 @@
 pre-merge = "bun run check"
 
-# List form: each [[pre-start]] is a step, steps run in order. A step with
-# multiple entries runs them concurrently (once the table-form repurpose lands;
-# the current version still runs all pre-* hooks serially).
-
-# Step 1: mutually independent setup. config/saves/claude-local just copy or
-# symlink files; direnv allow only whitelists .envrc; install fetches deps.
 [[pre-start]]
 # Reuse Factorio test config from the primary worktree if present.
 config = "if [ -f '{{ primary_worktree_path }}/factorio-test-data-dir/config.ini' ]; then mkdir -p factorio-test-data-dir && cp '{{ primary_worktree_path }}/factorio-test-data-dir/config.ini' factorio-test-data-dir/; fi"
-# Share the saves directory across worktrees via symlink.
+# Share the saves directory.
 saves = "if [ -d '{{ primary_worktree_path }}/factorio-test-data-dir/saves' ]; then mkdir -p factorio-test-data-dir && ln -snf '{{ primary_worktree_path }}/factorio-test-data-dir/saves' factorio-test-data-dir/saves; fi"
-# Share local, uncommitted Claude notes from the primary worktree via symlink.
+caches = "wt step copy-ignored"
 claude-local = "if [ -f '{{ primary_worktree_path }}/CLAUDE.local.md' ]; then ln -snf '{{ primary_worktree_path }}/CLAUDE.local.md' CLAUDE.local.md; fi"
 install = "bun install"
 direnv = "direnv allow"
 
-# Step 2: tsc needs node_modules, so it must follow install.
 [[pre-start]]
 build-tstl-plugin = "bun run build:tstlPlugin"
+
+# Only caches that stay valid in another worktree.
+[step.copy-ignored]
+include = [
+    "factorio-test-data-dir/*-cache.dat",
+    "factorio-test-data-dir/mods/*.zip",
+    "factorio-test-data-dir/migration/downloads/",
+    "factorio-test-data-dir/migration/saves/",
+]
+# The sprite atlas cache is several GB.
+reflink-only = true
