@@ -6,12 +6,12 @@ import { StageNumber } from "../content/ProjectEntity"
 import { createProjectTile, ProjectTile } from "../content/ProjectTile"
 import { ProjectSettings } from "../ProjectSettings"
 import { SurfaceProvider } from "../world/EntityHighlights"
-import { WorldPresenter } from "../world/WorldPresentation"
+import { WorldPresentation } from "../world/WorldPresentation"
 
 interface ActionContext {
   readonly content: ProjectContent
   readonly mutator: ContentMutator
-  readonly worldPresenter: WorldPresenter
+  readonly worldPresentation: WorldPresentation
   readonly settings: ProjectSettings
   readonly surfaces: SurfaceProvider
 }
@@ -33,7 +33,7 @@ export function setTileAtStage(ctx: ActionContext, position: Position, stage: St
     ctx.mutator.deleteTile(position)
   }
 
-  const collision = ctx.worldPresenter.updateTiles(position, stage)
+  const collision = ctx.worldPresentation.updateTiles(position, stage)
 
   if (collision) {
     if (wasEmpty) {
@@ -74,7 +74,7 @@ export function scanProjectForExistingTiles(ctx: ActionContext): void {
   }
 
   for (const [position, tile] of tilesToUpdateArray) {
-    ctx.worldPresenter.updateTiles(position, tile.getFirstStage())
+    ctx.worldPresentation.updateTiles(position, tile.getFirstStage())
   }
 }
 

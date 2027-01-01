@@ -24,29 +24,15 @@ import {
 import { ProjectTile } from "../content/ProjectTile"
 import { DeleteRecord } from "../content/undo-record"
 import { ProjectWireConnection } from "../content/wire-connection"
+import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
 import { withTileEventsDisabled } from "./disable-tile-events"
-import { EntityHighlights, HasErrorAt, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
+import { EntityHighlights, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
 import { type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
 import { checkUndergroundPairFlippable } from "./underground-flip"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "./wires"
-
-export interface WorldEntityLookup {
-  getWorldOrPreviewEntity(entity: ProjectEntity, stage: StageNumber): LuaEntity | nil
-  getWorldEntity(entity: ProjectEntity, stage: StageNumber): LuaEntity | nil
-  hasErrorAt(entity: ProjectEntity, stage: StageNumber): boolean
-}
-
-export interface WorldPresenter extends WorldEntityLookup {
-  rebuildStage(stage: StageNumber): void
-
-  updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil
-
-  disableAllEntitiesInStage(stage: StageNumber): void
-  enableAllEntitiesInStage(stage: StageNumber): void
-}
 
 export interface TileCollision {
   stage: StageNumber
@@ -79,7 +65,7 @@ const deconstructibleTiles = Object.keys(
   ]),
 )
 
-export class WorldPresentation implements WorldEntityLookup, WorldPresenter, HasErrorAt, WorldUpdater {
+export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
   private readonly highlights: EntityHighlights
 
   constructor(
@@ -231,7 +217,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     }
   }
 
-  // === WorldPresenter ===
+  // === Stages and tiles ===
 
   rebuildStage(stage: StageNumber): void {
     const surface = this.surfaces.getSurface(stage)

@@ -19,7 +19,7 @@ import {
 } from "../../../project/content/ProjectEntity"
 import { createProjectTile } from "../../../project/content/ProjectTile"
 import { DeleteRecord } from "../../../project/content/undo-record"
-import { WorldEntityLookup } from "../../../project/world/WorldPresentation"
+import { WorldEntityLookup } from "../../../project/content/WorldEntityLookup"
 import { createRollingStocks } from "../../entity/createRollingStock"
 import { setupTestSurfaces } from "../Project-mock"
 

@@ -19,12 +19,12 @@ import { getRegisteredProjectEntity } from "../../entity/registration"
 import { getUndergroundDirection } from "../../entity/underground-direction"
 import { isEmpty, PRecord, RegisterClass } from "../../lib"
 import { BBox, Position } from "../../lib/geometry"
-import { WorldEntityLookup } from "../world/WorldPresentation"
 import { LinkedMap2D, Map2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import { EntityId, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "./ProjectEntity"
 import { ProjectTile } from "./ProjectTile"
 import { normalizeStagedData } from "./staged-data-normalize"
 import { findWireConnection, ProjectWireConnection } from "./wire-connection"
+import { WorldEntityLookup } from "./WorldEntityLookup"
 
 export interface ProjectContent {
   hasEntity(entity: ProjectEntity): boolean

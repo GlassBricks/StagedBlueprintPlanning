@@ -9,7 +9,7 @@ import { ContentMutator } from "../content/ContentMutator"
 import { ProjectContent } from "../content/ProjectContent"
 import { ProjectEntity, StageCount, StageNumber } from "../content/ProjectEntity"
 import { findWireConnection, getDirectionalInfo, ProjectWireConnection } from "../content/wire-connection"
-import { WorldEntityLookup } from "./WorldPresentation"
+import { WorldEntityLookup } from "../content/WorldEntityLookup"
 
 interface WireSourceAndTarget {
   sourceId: defines.wire_connector_id

@@ -30,7 +30,7 @@ import { SurfaceProvider } from "../world/EntityHighlights"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 import { prepareArea } from "../world/surfaces"
 import { saveWireConnections, saveWiresOfAllStages } from "../world/wires"
-import { WorldPresenter } from "../world/WorldPresentation"
+import { WorldPresentation } from "../world/WorldPresentation"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
 import * as TileActions from "./tile-actions"
 import * as UgActions from "./underground-belt-actions"
@@ -48,7 +48,7 @@ export class ProjectActions {
   constructor(
     readonly mutator: ContentMutator,
     readonly transactions: ProjectTransactions,
-    readonly worldPresenter: WorldPresenter,
+    readonly worldPresentation: WorldPresentation,
     readonly settings: ProjectSettings,
     readonly surfaces: SurfaceProvider,
   ) {
@@ -262,7 +262,7 @@ export class ProjectActions {
 
   /** Whether it belongs to an entity that is past its last stage, so it is removed when the transaction ends. */
   private hasLeftStage(worldEntity: LuaEntity, stage: StageNumber): boolean {
-    const entity = this.content.findEntityExact(worldEntity, worldEntity.position, stage, this.worldPresenter)
+    const entity = this.content.findEntityExact(worldEntity, worldEntity.position, stage, this.worldPresentation)
     return entity != nil && entity.isPastLastStage(stage)
   }
 
@@ -271,19 +271,19 @@ export class ProjectActions {
     stage: StageNumber,
     items: BlueprintInsertPlan[] | nil,
   ): EntityUpdateResult {
-    const entitySource = this.worldPresenter.getWorldEntity(entity, stage)
+    const entitySource = this.worldPresentation.getWorldEntity(entity, stage)
     if (!entitySource) return EntityUpdateResult.NoChange
     return this.handleUpdate(entity, entitySource, stage, entitySource.direction, nil, true, items)
   }
 
   private tryRotateEntityFromWorld(entity: ProjectEntity, stage: StageNumber): EntityUpdateResult {
-    const entitySource = this.worldPresenter.getWorldEntity(entity, stage)
+    const entitySource = this.worldPresentation.getWorldEntity(entity, stage)
     if (!entitySource) return EntityUpdateResult.NoChange
     return this.handleUpdate(entity, entitySource, stage, entitySource.direction, nil, false, nil)
   }
 
   private tryUpgradeEntityFromWorld(entity: ProjectEntity, stage: StageNumber): EntityUpdateResult {
-    const entitySource = this.worldPresenter.getWorldEntity(entity, stage)
+    const entitySource = this.worldPresentation.getWorldEntity(entity, stage)
     if (!entitySource) return EntityUpdateResult.NoChange
 
     return this.handleUpdate(entity, entitySource, stage, nil, getUpgradeTarget(entitySource), false, nil)
@@ -407,7 +407,7 @@ export class ProjectActions {
   onWiresPossiblyUpdated(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex | nil): void {
     this.transactions.transaction(() => {
       const projectEntity = this.getCompatibleAtCurrentStageOrAdd(entity, stage, nil, byPlayer)
-      if (projectEntity) saveWireConnections(this.mutator, projectEntity, stage, this.worldPresenter)
+      if (projectEntity) saveWireConnections(this.mutator, projectEntity, stage, this.worldPresentation)
     })
   }
 
@@ -428,7 +428,7 @@ export class ProjectActions {
 
   onCleanupToolUsed(entity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (existing && this.worldPresenter.hasErrorAt(existing, stage)) {
+    if (existing && this.worldPresentation.hasErrorAt(existing, stage)) {
       this.transactions.markDirty(existing)
     }
   }
@@ -515,7 +515,7 @@ export class ProjectActions {
 
   resetVehicleLocation(entity: MovableProjectEntity): void {
     const stage = entity.firstStage
-    const luaEntity = this.worldPresenter.getWorldEntity(entity, stage)
+    const luaEntity = this.worldPresentation.getWorldEntity(entity, stage)
     if (!luaEntity) {
       this.transactions.markDirty(entity, stage)
       return
@@ -537,7 +537,7 @@ export class ProjectActions {
 
   setVehicleLocationHere(entity: MovableProjectEntity): void {
     const stage = entity.firstStage
-    const luaEntity = this.worldPresenter.getWorldEntity(entity, stage)
+    const luaEntity = this.worldPresentation.getWorldEntity(entity, stage)
     if (!luaEntity) return
 
     const train = luaEntity.train
@@ -632,7 +632,7 @@ export class ProjectActions {
     byPlayer: PlayerIndex,
   ): FirstStageRecord | nil {
     if (fromStage == toStage) return
-    const projectEntity = this.content.findEntityExact(entity, entity.position, fromStage, this.worldPresenter)
+    const projectEntity = this.content.findEntityExact(entity, entity.position, fromStage, this.worldPresentation)
     if (!projectEntity || (onlyIfMatchesFirstStage && projectEntity.firstStage != fromStage)) return
     return this.userSendEntityToStage(projectEntity, fromStage, toStage, byPlayer)
   }
@@ -661,7 +661,7 @@ export class ProjectActions {
         }
       }
       for (const entity of this.content.allEntities()) {
-        saveWiresOfAllStages(this.mutator, entity, this.settings, this.worldPresenter)
+        saveWiresOfAllStages(this.mutator, entity, this.settings, this.worldPresentation)
       }
     })
   }

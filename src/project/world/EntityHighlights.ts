@@ -21,16 +21,13 @@ import { isPreviewEntity, OnPrototypeInfoLoaded, PrototypeInfo } from "../../ent
 import { assertNever } from "../../lib"
 import { BBox, Position } from "../../lib/geometry"
 import { ProjectEntity, StageCount, StageNumber } from "../content/ProjectEntity"
+import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { createHighlightBox, createSprite } from "./create-highlight"
 import { EntityStorage } from "./EntityStorage"
 import { WorldEntityTypes } from "./WorldPresentation"
 
 export interface SurfaceProvider {
   getSurface(stage: StageNumber): LuaSurface | nil
-}
-
-export interface HasErrorAt {
-  hasErrorAt(entity: ProjectEntity, stage: StageNumber): boolean
 }
 
 export interface HighlightTypes {
@@ -145,7 +142,7 @@ export class EntityHighlights {
   constructor(
     private surfaces: SurfaceProvider,
     private stageCount: StageCount,
-    private errorChecker: HasErrorAt,
+    private worldEntities: WorldEntityLookup,
     private entityStorage: EntityStorage<WorldEntityTypes>,
   ) {}
 
@@ -223,7 +220,7 @@ export class EntityHighlights {
   private updateErrorOutlines(entity: ProjectEntity): void {
     let hasErrorAnywhere = false
     for (const stage of $range(1, this.lastStageFor(entity))) {
-      const hasError = this.errorChecker.hasErrorAt(entity, stage)
+      const hasError = this.worldEntities.hasErrorAt(entity, stage)
       this.updateHighlight(entity, stage, "errorOutline", hasError)
       hasErrorAnywhere ||= hasError
     }
@@ -232,7 +229,7 @@ export class EntityHighlights {
       this.entityStorage.deleteAllOfType(entity, "errorElsewhereIndicator")
     } else {
       for (const stage of $range(1, this.lastStageFor(entity))) {
-        const shouldHaveIndicator = !this.errorChecker.hasErrorAt(entity, stage)
+        const shouldHaveIndicator = !this.worldEntities.hasErrorAt(entity, stage)
         this.updateHighlight(entity, stage, "errorElsewhereIndicator", shouldHaveIndicator)
       }
     }

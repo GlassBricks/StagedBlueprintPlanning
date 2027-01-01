@@ -10,7 +10,7 @@ import { ContentMutator } from "../../../project/content/ContentMutator"
 import { newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../../project/content/wire-connection"
-import { WorldEntityLookup } from "../../../project/world/WorldPresentation"
+import { WorldEntityLookup } from "../../../project/content/WorldEntityLookup"
 
 let content: ProjectContent
 let mutator: ContentMutator
