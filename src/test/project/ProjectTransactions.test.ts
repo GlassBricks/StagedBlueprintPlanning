@@ -180,7 +180,7 @@ describe("adopting a world entity", () => {
   test("marks the stage if the association changed", () => {
     const entity = addEntity()
     transactions.adopt(entity, 2, luaEntity)
-    expect(flushes).toEqual([[[entity, { marks: marksOf([2, "dirty"]) }]]])
+    expect(flushes).toEqual([[[entity, { marks: marksOf([2, StageMark.Dirty]) }]]])
   })
 
   test("does nothing else if it was already the world entity", () => {
@@ -197,7 +197,7 @@ describe("adopting a world entity", () => {
       expect(flushes).toEqual([])
       setStackSize(entity, 3, 3)
     })
-    expect(flushes).toEqual([[[entity, { marks: marksOf([2, "dirty"]), minChangedStage: 3 }]]])
+    expect(flushes).toEqual([[[entity, { marks: marksOf([2, StageMark.Dirty]), minChangedStage: 3 }]]])
   })
 })
 
@@ -205,7 +205,7 @@ describe("marks", () => {
   test("outside a transaction: flush at once", () => {
     const entity = addEntity()
     transactions.markDirty(entity, 3)
-    expect(flushes).toEqual([[[entity, { marks: marksOf([3, "dirty"]) }]]])
+    expect(flushes).toEqual([[[entity, { marks: marksOf([3, StageMark.Dirty]) }]]])
   })
 
   test("each stage has its own mark", () => {
@@ -215,19 +215,19 @@ describe("marks", () => {
       transactions.markDirty(entity, 2)
       transactions.markDirty(entity, 3)
     })
-    expect(flushes).toEqual([[[entity, { marks: marksOf([3, "dirty"], [2, "dirty"]) }]]])
+    expect(flushes).toEqual([[[entity, { marks: marksOf([3, StageMark.Dirty], [2, StageMark.Dirty]) }]]])
   })
 
   test.each<[weaker: StageMark, stronger: StageMark]>([
-    ["dirty", "missing"],
-    ["dirty", "rebuild"],
-    ["missing", "rebuild"],
-  ])("%s gives way to %s, whichever comes first", (weaker, stronger) => {
+    [StageMark.Dirty, StageMark.Missing],
+    [StageMark.Dirty, StageMark.Rebuild],
+    [StageMark.Missing, StageMark.Rebuild],
+  ])("weaker mark %s gives way to %s, whichever comes first", (weaker, stronger) => {
     const entity = addEntity()
     const markers = {
-      dirty: () => transactions.markDirty(entity, 2),
-      missing: () => transactions.markMissing(entity, 2),
-      rebuild: () => transactions.markForRebuild(entity, 2),
+      [StageMark.Dirty]: () => transactions.markDirty(entity, 2),
+      [StageMark.Missing]: () => transactions.markMissing(entity, 2),
+      [StageMark.Rebuild]: () => transactions.markForRebuild(entity, 2),
     }
     for (const order of [
       [weaker, stronger],

@@ -22,10 +22,12 @@ export interface PendingUpdate {
   marks?: LuaMap<StageNumber, StageMark>
 }
 
-/** What the content does not know about the world entity at one stage. */
-export type StageMark = "dirty" | "missing" | "rebuild"
-
-const markStrength: Readonly<Record<StageMark, number>> = { dirty: 1, missing: 2, rebuild: 3 }
+/** What the content does not know about the world entity at one stage. A greater mark replaces a lesser one. */
+export const enum StageMark {
+  Dirty = 1,
+  Missing = 2,
+  Rebuild = 3,
+}
 
 export interface WorldUpdater {
   /** Records the association now. Returns whether it changed. */
@@ -84,24 +86,24 @@ export class ProjectTransactions implements ContentObserver {
 
   /** For when the world may not match the content. Without a stage: every stage. */
   markDirty(entity: ProjectEntity, stage?: StageNumber): void {
-    if (stage != nil) this.mark(entity, stage, "dirty")
+    if (stage != nil) this.mark(entity, stage, StageMark.Dirty)
     else this.onEntityChanged(entity, 1)
   }
 
   /** For when the world entity must be made again: it is about to be removed, or must move, which an update can't do. */
   markForRebuild(entity: ProjectEntity, stage: StageNumber): void {
-    this.mark(entity, stage, "rebuild")
+    this.mark(entity, stage, StageMark.Rebuild)
   }
 
   /** For when the world entity is gone, and should stay gone. */
   markMissing(entity: ProjectEntity, stage: StageNumber): void {
-    this.mark(entity, stage, "missing")
+    this.mark(entity, stage, StageMark.Missing)
   }
 
   private mark(entity: ProjectEntity, stage: StageNumber, mark: StageMark): void {
     const marks = (this.getUpdate(entity).marks ??= new LuaMap())
     const existing = marks.get(stage)
-    if (!existing || markStrength[mark] > markStrength[existing]) marks.set(stage, mark)
+    if (!existing || mark > existing) marks.set(stage, mark)
     this.flushIfOutside()
   }
 

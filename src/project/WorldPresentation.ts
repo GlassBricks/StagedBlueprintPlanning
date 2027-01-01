@@ -31,7 +31,7 @@ import { withTileEventsDisabled } from "../tiles/tile-events"
 import { EntityHighlights, HasErrorAt, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { ProjectSettings } from "./ProjectSettings"
-import type { PendingUpdate, StageMark, WorldUpdater } from "./ProjectTransactions"
+import { type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
 import { RebuildAllStagesTask } from "./stage-tasks"
 
 export interface WorldEntityLookup {
@@ -375,7 +375,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     if (lastStageChanged) this.destroyStagesPastLast(entity, oldLastStage)
     if (!marks) return
     for (const [stage, mark] of marks) {
-      const isOutdated = mark == "rebuild" || (mark == "missing" && this.getWorldEntity(entity, stage))
+      const isOutdated = mark == StageMark.Rebuild || (mark == StageMark.Missing && this.getWorldEntity(entity, stage))
       if (isOutdated) this.destroyWorldOrPreviewEntity(entity, stage)
     }
   }
@@ -486,7 +486,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       changedSinceLastBuilt ||= diffChanged || !deepCompare(lastUnstagedValue, unstagedValue)
       lastUnstagedValue = unstagedValue
 
-      if (value != nil && marks?.get(stage) != "missing") {
+      if (value != nil && marks?.get(stage) != StageMark.Missing) {
         let luaEntity: LuaEntity | nil
         if (existingNormalEntity) {
           let updatedNeighbor: ProjectEntity | nil
@@ -545,7 +545,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
   private updateStage(entity: ProjectEntity, stage: StageNumber, marks?: ReadonlyLuaMap<StageNumber, StageMark>): void {
     if (entity.isPastLastStage(stage)) {
       this.destroyWorldOrPreviewEntity(entity, stage)
-    } else if (entity.isInStage(stage) && marks?.get(stage) != "missing") {
+    } else if (entity.isInStage(stage) && marks?.get(stage) != StageMark.Missing) {
       this.updateWorldEntitiesInRange(entity, stage, stage, marks)
     } else {
       this.updatePreviewEntity(entity, stage)
