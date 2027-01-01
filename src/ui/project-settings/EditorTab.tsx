@@ -16,6 +16,7 @@ import {
   setTilesAndWaterForStage,
   setTilesForStage,
 } from "../../project/world/set-tiles"
+import { rebuildAllStages, resyncWithWorld } from "../../project/world/stage-tasks"
 import { playerCurrentStage } from "../player-current-stage"
 import { LandfillButtonWidth, StageSettingsButtonWidth } from "./shared-constants"
 
@@ -139,11 +140,11 @@ export class EditorTab extends Component<{ project: Project }> {
   }
 
   private rebuildAllStages() {
-    this.project.getWorldPresentation().rebuildAllStages()
+    rebuildAllStages(this.project)
   }
 
   private resyncWithWorld() {
-    this.project.getActions().resyncWithWorld()
+    resyncWithWorld(this.project)
   }
 
   private disableAllEntities() {

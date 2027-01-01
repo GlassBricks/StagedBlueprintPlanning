@@ -14,7 +14,6 @@ import { registerEntity } from "../../entity/registration"
 import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../../entity/save-load"
 import { deepCompare, Mutable, PRecord } from "../../lib"
 import { Position } from "../../lib/geometry"
-import { submitTask } from "../../lib/task"
 import { ProjectContent } from "../content/ProjectContent"
 import {
   isWorldEntityProjectEntity,
@@ -31,7 +30,6 @@ import { EntityHighlights, HasErrorAt, HighlightTypes, SurfaceProvider } from ".
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
 import { type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
-import { RebuildAllStagesTask } from "./stage-tasks"
 import { checkUndergroundPairFlippable } from "./underground-flip"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "./wires"
 
@@ -43,7 +41,6 @@ export interface WorldEntityLookup {
 
 export interface WorldPresenter extends WorldEntityLookup {
   rebuildStage(stage: StageNumber): void
-  rebuildAllStages(): void
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil
 
@@ -272,10 +269,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       // Building an entity can raise events that delete others.
       if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
     }
-  }
-
-  rebuildAllStages(): void {
-    submitTask(new RebuildAllStagesTask(this.settings, this.surfaces))
   }
 
   updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil {

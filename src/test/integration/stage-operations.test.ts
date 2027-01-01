@@ -15,6 +15,7 @@ import { StageMoveResult } from "../../project/content/ContentMutator"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
+import { rebuildAllStages, resyncWithWorld } from "../../project/world/stage-tasks"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -369,7 +370,7 @@ describe("resyncWithWorld", () => {
     ctx.wp.getWorldEntity(entity1, 3)!.inserter_stack_size_override = 3
     unregisteredEntity.clone({ position: entity2Pos, surface: ctx.surfaces[2] })!.inserter_stack_size_override = 5
 
-    ctx.project.getActions().resyncWithWorld()
+    resyncWithWorld(ctx.project)
     runEntireCurrentTask()
 
     expect(entity1.stageDiffs).toMatchTable({ 3: { override_stack_size: 3 } })
@@ -391,7 +392,7 @@ describe("resyncWithWorld", () => {
       luaEntity.inserter_stack_size_override = stackSize
     }
 
-    ctx.project.getActions().resyncWithWorld()
+    resyncWithWorld(ctx.project)
     runEntireCurrentTask()
 
     const entity = ctx.project.content.findCompatibleEntity("inserter", position, nil, 1)!
@@ -411,7 +412,7 @@ describe("resyncWithWorld", () => {
     const worldPole = ctx.surfaces[0].create_entity({ name: "small-electric-pole", position, force: "player" })!
     worldPole.get_wire_connector(circuit_red, true).connect_to(worldChest.get_wire_connector(circuit_red, true), false)
 
-    ctx.project.getActions().resyncWithWorld()
+    resyncWithWorld(ctx.project)
     runEntireCurrentTask()
 
     const pole = ctx.project.content.findCompatibleEntity("small-electric-pole", position, nil, 1)!
@@ -440,7 +441,7 @@ describe("resyncWithWorld", () => {
       ]
     }
     function resync(): void {
-      ctx.project.getActions().resyncWithWorld()
+      resyncWithWorld(ctx.project)
       runEntireCurrentTask()
     }
     function hasRedWire(): boolean {
@@ -489,7 +490,7 @@ describe("resyncWithWorld", () => {
   test("another project updates normally while it runs", () => {
     const other = createProject("other", 2)
     const position = Pos(5.5, 5.5)
-    ctx.project.getActions().resyncWithWorld()
+    resyncWithWorld(ctx.project)
     getCurrentTask()!.step()
 
     other.getStage(1)!.getSurface().create_entity({ name: "inserter", position, force: "player", raise_built: true })
@@ -512,8 +513,8 @@ describe("while a task runs", () => {
   }
 
   const tasks: Record<string, () => void> = {
-    "resync with world": () => ctx.project.getActions().resyncWithWorld(),
-    "rebuild all stages": () => ctx.wp.rebuildAllStages(),
+    "resync with world": () => resyncWithWorld(ctx.project),
+    "rebuild all stages": () => rebuildAllStages(ctx.project),
   }
   const cases = Object.keys(tasks).flatMap((name) => [1, 3, 6].map((stage) => [name, stage] as const))
 

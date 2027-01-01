@@ -11,6 +11,7 @@ import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { MovableProjectEntity, ProjectEntity } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { rebuildAllStages } from "../../project/world/stage-tasks"
 import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -409,7 +410,7 @@ test("rebuilding stage places wagon and elevated rails correctly", () => {
   ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
   expect(ctx.project.content.allEntities().some((entity) => entity.isMovable())).toBe(true)
 
-  ctx.wp.rebuildAllStages()
+  rebuildAllStages(ctx.project)
 
   const rail = ctx.surfaces[0].find_entities_filtered({ name: "elevated-curved-rail-a" })[0]
   expect(rail).not.toBeNil()

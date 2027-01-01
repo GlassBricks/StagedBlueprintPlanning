@@ -10,7 +10,6 @@ import {
   StageInfoExport,
 } from "../../import-export/entity"
 import { Pos, Position } from "../../lib/geometry"
-import { submitTask } from "../../lib/task"
 import { L_Interaction } from "../../locale"
 import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
 import { ProjectContent } from "../content/ProjectContent"
@@ -29,7 +28,6 @@ import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRec
 import { ProjectSettings } from "../ProjectSettings"
 import { SurfaceProvider } from "../world/EntityHighlights"
 import { ProjectTransactions } from "../world/ProjectTransactions"
-import { ResyncWithWorldTask } from "../world/stage-tasks"
 import { prepareArea } from "../world/surfaces"
 import { saveWireConnections, saveWiresOfAllStages } from "../world/wires"
 import { WorldPresenter } from "../world/WorldPresentation"
@@ -649,10 +647,6 @@ export class ProjectActions {
       const projectEntity = this.getCompatibleAtCurrentStageOrAdd(worldEntity, stageNumber, nil, nil)
       if (projectEntity) this.transactions.markForRebuild(projectEntity, stageNumber)
     })
-  }
-
-  resyncWithWorld(): void {
-    submitTask(new ResyncWithWorldTask(this.settings, this.surfaces))
   }
 
   /**

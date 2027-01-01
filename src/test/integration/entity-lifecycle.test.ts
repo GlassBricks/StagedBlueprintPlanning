@@ -13,6 +13,7 @@ import { BBox, Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { rebuildAllStages } from "../../project/world/stage-tasks"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -333,7 +334,7 @@ describe.each([
         ctx.wp.rebuildStage(stage)
         ctx.assertEntityCorrect(entity, false)
       }
-      ctx.wp.rebuildAllStages()
+      rebuildAllStages(ctx.project)
       runEntireCurrentTask()
       ctx.assertEntityCorrect(entity, false)
     })

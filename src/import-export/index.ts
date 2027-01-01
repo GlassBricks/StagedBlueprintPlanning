@@ -5,13 +5,14 @@
 import { LuaItemStack } from "factorio:runtime"
 import { getErrorWithStacktrace } from "../lib"
 import { Project } from "../project/Project"
+import { rebuildAllStages } from "../project/world/stage-tasks"
 import { convertBookToProjectDataOnly } from "./from-blueprint-book"
 import { importProjectDataOnly, ProjectExport } from "./project"
 
 function doImport(fn: () => Project): Project | string {
   const [success, result] = xpcall(fn, getErrorWithStacktrace)
   if (success) {
-    result.getWorldPresentation().rebuildAllStages()
+    rebuildAllStages(result)
     return result
   }
   const [msg, stacktrace] = result

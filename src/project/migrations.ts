@@ -32,7 +32,7 @@ import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { EntityStorage } from "./world/EntityStorage"
 import { ProjectSurfaces } from "./world/ProjectSurfaces"
-import { RebuildAllStagesTask, ResyncWithWorldTask } from "./world/stage-tasks"
+import { rebuildAllStages, RebuildAllStagesTask, resyncWithWorld, ResyncWithWorldTask } from "./world/stage-tasks"
 import {
   getDefaultSurfaceSettings,
   readSurfaceSettings,
@@ -423,6 +423,6 @@ function restartOldStageTask(): void {
   const content = (actions ?? worldPresentation)?.content
   const project = getAllProjects().find((p) => p.content == content)
   if (!project) cancelCurrentTask()
-  else if (task instanceof ResyncWithWorldTask) project.getActions().resyncWithWorld()
-  else project.getWorldPresentation().rebuildAllStages()
+  else if (task instanceof ResyncWithWorldTask) resyncWithWorld(project)
+  else rebuildAllStages(project)
 }

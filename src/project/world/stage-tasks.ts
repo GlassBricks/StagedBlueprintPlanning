@@ -4,19 +4,24 @@
 
 import { LocalisedString } from "factorio:runtime"
 import { RegisterClass } from "../../lib"
-import { EnumeratedItemsTask } from "../../lib/task"
+import { EnumeratedItemsTask, submitTask } from "../../lib/task"
 import { L_GuiTasks } from "../../locale"
 import type { Project, Stage } from "../Project"
-import { getStageAtSurface } from "../project-refs"
-import type { ProjectSettings } from "../ProjectSettings"
-import type { SurfaceProvider } from "./EntityHighlights"
+
+export function rebuildAllStages(project: Project): void {
+  submitTask(new RebuildAllStagesTask(project))
+}
+
+export function resyncWithWorld(project: Project): void {
+  submitTask(new ResyncWithWorldTask(project))
+}
 
 // These hold stages, not stage numbers, as stages can be inserted or deleted while they run.
 
 @RegisterClass("RebuildAllStagesTask")
 export class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
-  constructor(settings: ProjectSettings, surfaces: SurfaceProvider) {
-    super(getStages(settings, surfaces))
+  constructor(project: Project) {
+    super([...project.getAllStages()])
   }
   override getTitle(): LocalisedString {
     return [L_GuiTasks.RebuildAllStages]
@@ -31,12 +36,8 @@ export class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
 
 @RegisterClass("ResyncWithWorldTask")
 export class ResyncWithWorldTask extends EnumeratedItemsTask<"readWorld" | Stage> {
-  private readonly project: Project
-
-  constructor(settings: ProjectSettings, surfaces: SurfaceProvider) {
-    const stages = getStages(settings, surfaces)
-    super(["readWorld", ...stages])
-    this.project = stages[0].project
+  constructor(private readonly project: Project) {
+    super(["readWorld", ...project.getAllStages()])
   }
   override getTitle(): LocalisedString {
     return [L_GuiTasks.ResyncWithWorld]
@@ -48,12 +49,6 @@ export class ResyncWithWorldTask extends EnumeratedItemsTask<"readWorld" | Stage
   protected override getTitleForTask(step: "readWorld" | Stage): LocalisedString {
     return step == "readWorld" ? [L_GuiTasks.ReadingWorld] : getRebuildTitle(step)
   }
-}
-
-function getStages(settings: ProjectSettings, surfaces: SurfaceProvider): Stage[] {
-  const stages: Stage[] = []
-  for (const i of $range(1, settings.stageCount())) stages.push(getStageAtSurface(surfaces.getSurface(i)!.index)!)
-  return stages
 }
 
 function rebuildIfValid(stage: Stage): void {
