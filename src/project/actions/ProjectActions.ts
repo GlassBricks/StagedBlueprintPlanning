@@ -29,7 +29,6 @@ import { Pos, Position } from "../../lib/geometry"
 import { submitTask } from "../../lib/task"
 import { L_Interaction } from "../../locale"
 import { SurfaceProvider } from "../EntityHighlights"
-import { ProjectId } from "../Project"
 import { ProjectSettings } from "../ProjectSettings"
 import { ProjectTransactions } from "../ProjectTransactions"
 import { ResyncWithWorldTask } from "../stage-tasks"
@@ -56,7 +55,6 @@ export class ProjectActions {
   valid = true
 
   constructor(
-    readonly projectId: ProjectId,
     readonly content: MutableProjectContent,
     readonly transactions: ProjectTransactions,
     readonly worldPresenter: WorldPresenter,

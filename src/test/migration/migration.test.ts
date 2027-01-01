@@ -118,6 +118,12 @@ describe("migrated save", () => {
     }
   })
 
+  test("project actions no longer have a project id", () => {
+    for (const { actions } of getAllProjects()) {
+      expect((actions as { projectId?: unknown }).projectId).toBeNil()
+    }
+  })
+
   testPart("remnants", "settings remnants are deleted, with their wires and world objects", (project) => {
     const pole = findEntity(project, "medium-electric-pole", Pos(5.5, 3.5))
     expect(project.content.allEntities()).toEqual([pole])

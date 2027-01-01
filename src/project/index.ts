@@ -29,7 +29,7 @@ import { ProjectActions } from "./actions"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
 import "./event-handlers"
 import "./Project"
-import { Project, ProjectId } from "./Project"
+import { Project } from "./Project"
 import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { ProjectSurfaces } from "./ProjectSurfaces"
@@ -318,7 +318,6 @@ Migrations.to("2.14.0", () => {
     }
     if (!(project.actions instanceof ProjectActions)) {
       project.actions = new ProjectActions(
-        project.id,
         project.content,
         connectNewTransactions(project),
         project.worldPresentation,
@@ -375,12 +374,6 @@ Migrations.to("2.14.0", () => {
   }
 })
 
-Migrations.to("2.14.4", () => {
-  for (const project of getAllProjects()) {
-    ;(project.actions as { projectId: ProjectId }).projectId = project.id
-  }
-})
-
 Migrations.to("2.16.0", () => {
   interface OldProjectEntity {
     isNewRollingStock?: true
@@ -399,6 +392,15 @@ Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
     delete (project.content as OldContent).batchDepth
     ;(project.actions as Mutable<ProjectActions>).transactions = connectNewTransactions(project)
+  }
+})
+
+Migrations.to($CURRENT_VERSION, () => {
+  interface OldProjectActions {
+    projectId?: unknown
+  }
+  for (const project of getAllProjects()) {
+    delete (project.actions as OldProjectActions).projectId
   }
 })
 
@@ -448,7 +450,8 @@ Migrations.to($CURRENT_VERSION, () => {
 // After the migrations above, which change where highlights should be. Some were also never removed, or never drawn.
 Migrations.to($CURRENT_VERSION, () => {
   for (const project of getAllProjects()) {
-    for (const entity of project.content.allEntities()) project.worldPresentation.redrawAllHighlights(entity)
+    const highlights = project.worldPresentation["highlights"]
+    for (const entity of project.content.allEntities()) highlights.redrawAllHighlights(entity)
   }
 })
 

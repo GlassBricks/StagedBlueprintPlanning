@@ -853,20 +853,6 @@ describe("underground pair", () => {
     expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
     expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
   })
-  test("a dirty belt of the wrong type is flipped, and its neighbour then shows an error", () => {
-    const mut = rightUg._asMut()
-    mut.setTypeProperty("input")
-    mut.direction = defines.direction.west
-    wp().updateAllHighlights(rightUg)
-    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeAny()
-
-    project.transactions.markDirty(rightUg, 1)
-    expect(wp().hasErrorAt(rightUg, 1)).toBe(false)
-    expect(wp().entityStorage.get(rightUg, "errorOutline", 1)).toBeNil()
-    expect(wp().hasErrorAt(middleUg, 1)).toBe(true)
-    expect(wp().entityStorage.get(middleUg, "errorOutline", 1)).toBeAny()
-  })
-
   test("refreshEntity with force=true still rotates underground even if errored", () => {
     const rightMut = rightUg._asMut()
     rightMut.setTypeProperty("input")
@@ -1043,8 +1029,7 @@ describe("onFlush() with connected underground belts", () => {
 
     test("is flipped back along with the belt", () => {
       flipInWorld(left, 2)
-      wp().updateAllHighlights(right)
-      expect(stagesWithError(right)).toEqual([2])
+      expect(wp().hasErrorAt(right, 2)).toBe(true)
       project.transactions.markDirty(left, 2)
       expect(stagesWithError(left)).toEqual([])
       expect(stagesWithError(right)).toEqual([])

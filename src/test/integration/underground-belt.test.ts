@@ -292,13 +292,14 @@ describe("underground belt inconsistencies", () => {
         direction: defines.direction.east,
         underground_belt_neighbour: ctx.wp.getWorldEntity(rightUnderground, 1)!,
       })
-      const mut = rightUnderground._asMut()
-      mut.setTypeProperty("input")
-      mut.direction = defines.direction.west
+      const { content, actions } = ctx.project
+      actions.transactions.transaction(() => {
+        content.setEntityDirection(rightUnderground, defines.direction.west)
+        content.setTypeProperty(rightUnderground, "input")
+      })
 
       expect(ctx.wp.hasErrorAt(rightUnderground, 1)).toBe(true)
       expect(ctx.wp.hasErrorAt(rightUnderground, 2)).toBe(true)
-      ctx.wp.updateAllHighlights(rightUnderground)
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
     test("the broken underground stays broken if every stage is updated, as its neighbour is right", () => {

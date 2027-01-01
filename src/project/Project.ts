@@ -121,14 +121,7 @@ class ProjectImpl implements Project {
     this.worldPresentation = new WorldPresentation(this.settings, this.surfaces, this.content)
     const transactions = new ProjectTransactions(this.worldPresentation)
     this.content.setObserver(transactions)
-    this.actions = new ProjectActions(
-      id,
-      this.content,
-      transactions,
-      this.worldPresentation,
-      this.settings,
-      this.surfaces,
-    )
+    this.actions = new ProjectActions(this.content, transactions, this.worldPresentation, this.settings, this.surfaces)
     for (const i of $range(1, initialNumStages)) {
       this.settings.insertStageSettings(i, `Stage ${i}`)
       const [surface] = this.surfaces.createSurface(i, this.content.computeBoundingBox())

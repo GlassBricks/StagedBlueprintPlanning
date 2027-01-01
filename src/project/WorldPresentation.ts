@@ -141,8 +141,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
 
     for (const [entity, { lastStageChanged }] of updates) {
       if (!content.hasEntity(entity)) continue
-      if (lastStageChanged) this.redrawAllHighlights(entity)
-      else this.updateAllHighlights(entity)
+      if (lastStageChanged) this.highlights.redrawAllHighlights(entity)
+      else this.highlights.updateAllHighlights(entity)
     }
     this.updateOutdatedErrorHighlights(undergrounds)
   }
@@ -312,20 +312,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
     this.updateWorldEntities(entity, 1)
   }
 
-  updateWorldEntities(entity: ProjectEntity, startStage: StageNumber, updateHighlights: boolean = true): void {
+  updateWorldEntities(entity: ProjectEntity, startStage: StageNumber): void {
     const lastStage = entity.lastStageWith(this.settings)
     if (lastStage < startStage) return
     this.updateWorldEntitiesInRange(entity, startStage, lastStage)
     this.updateWires(entity, startStage)
-    if (updateHighlights) this.highlights.updateAllHighlights(entity)
-  }
-
-  updateAllHighlights(entity: ProjectEntity): void {
     this.highlights.updateAllHighlights(entity)
-  }
-
-  redrawAllHighlights(entity: ProjectEntity): void {
-    this.highlights.redrawAllHighlights(entity)
   }
 
   updateTilesInRange(position: Position, fromStage: StageNumber, endStage: StageNumber | nil): TileCollision | nil {
@@ -705,7 +697,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldPresenter, Has
       for (const stage of stages) {
         const isErrorShown = this.entityStorage.get(entity, "errorOutline", stage) != nil
         if (isErrorShown == this.hasErrorAt(entity, stage)) continue
-        if (this.content.hasEntity(entity)) this.updateAllHighlights(entity)
+        if (this.content.hasEntity(entity)) this.highlights.updateAllHighlights(entity)
         break
       }
     }
