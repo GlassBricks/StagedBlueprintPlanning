@@ -7,7 +7,7 @@ import { EntityType, PrototypeMap } from "factorio:prototype"
 import { LuaEntity, LuaEntityPrototype } from "factorio:runtime"
 import { list_to_map, merge } from "util"
 import { Prototypes } from "../constants"
-import { Events, globalEvent, PRecord } from "../lib"
+import { Events, LoadEvent, PRecord } from "../lib"
 import { BBox, Pos } from "../lib/geometry"
 
 export type CategoryName = string & {
@@ -51,7 +51,7 @@ declare const storage: {
 
 // super dumb performance optimization
 let prototypeInfo: PrototypeInfo
-export const OnPrototypeInfoLoaded = globalEvent<[info: PrototypeInfo]>()
+export const OnPrototypeInfoLoaded = new LoadEvent<[info: PrototypeInfo]>()
 Events.on_configuration_changed(() => {
   prototypeInfo = storage.entityPrototypeInfo = computeEntityPrototypeInfo()
   OnPrototypeInfoLoaded.raise(prototypeInfo)

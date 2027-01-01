@@ -26,15 +26,15 @@ import { L_GuiEntityInfo } from "../locale"
 import { ProjectActions } from "../project/actions"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
 import { Stage } from "../project/Project"
-import { WorldUpdatedEvent } from "../project/ProjectTransactions"
+import { worldUpdated } from "../project/ProjectTransactions"
 import { pushModItem } from "../project/undo/mod-items"
 
 import { getProjectEntityOfEntity } from "./entity-util"
-import { PlayerChangedStageEvent, teleportToStage } from "./player-current-stage"
+import { playerStageChanged, teleportToStage } from "./player-current-stage"
 import relative_gui_position = defines.relative_gui_position
 import relative_gui_type = defines.relative_gui_type
 
-PlayerChangedStageEvent.addListener((player, stage, oldStage) => {
+playerStageChanged.addListener((player, stage, oldStage) => {
   if (!oldStage || oldStage == stage) return
   const entity = player.opened
   if (!entity) return
@@ -395,7 +395,7 @@ Events.on_gui_opened((e) => {
   if (e.entity) tryRenderExtraStageInfo(game.get_player(e.player_index)!, e.entity)
 })
 
-WorldUpdatedEvent.addListener((updates) => {
+worldUpdated.addListener((updates) => {
   for (const player of game.connected_players) {
     const { opened } = player
     if (!opened || opened.object_name != "LuaEntity") continue

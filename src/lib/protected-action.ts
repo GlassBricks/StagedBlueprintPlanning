@@ -19,6 +19,19 @@ export function protectedAction<T, A extends any[]>(action: (...args: A) => T, .
   reportUnexpectedError(result)
 }
 
+let raisesIsolatedErrors = false
+
+/** For tests, so that they fail on errors in listeners. */
+export function _setRaiseIsolatedErrors(value: boolean): void {
+  raisesIsolatedErrors = value
+}
+
+/** Runs one of several independent handlers, so that an error in it does not stop the others. */
+export function runIsolated<A extends any[]>(action: (this: void, ...args: A) => void, ...args: A): void {
+  if (raisesIsolatedErrors) action(...args)
+  else protectedAction(action, ...args)
+}
+
 export function getErrorWithStacktrace(error: unknown): ErrorWithData {
   // if (__DebugAdapter) __DebugAdapter.breakpoint()
   const errorToString = tostring(error)

@@ -38,7 +38,7 @@ import {
 import { AllProjectsName, closeAllProjects } from "./AllProjectsDec"
 import { showImportBlueprintWindow } from "./blueprint-string"
 import { openNewProjectDialog } from "./NewProjectDialog"
-import { exitProject, PlayerChangedStageEvent, playerCurrentStage, teleportToProject } from "./player-current-stage"
+import { exitProject, playerCurrentStage, playerStageChanged, teleportToProject } from "./player-current-stage"
 import { bringSettingsWindowToFront } from "./project-settings"
 import mouse_button_type = defines.mouse_button_type
 
@@ -300,7 +300,7 @@ projectDeleted.addListener((project) => {
 projectsReordered.addListener((project1, project2) => {
   forEachAllProjectsComponent((c) => c.onProjectsReordered(project1, project2))
 })
-PlayerChangedStageEvent.addListener((player, oldStage, newStage) => {
+playerStageChanged.addListener((player, oldStage, newStage) => {
   const oldProject = oldStage?.project
   const newProject = newStage?.project
   if (oldProject != newProject) {

@@ -26,8 +26,9 @@ declare global {
 export function playerCurrentStage(index: PlayerIndex): Property<Stage | nil> {
   return getPlayerData(index).currentStage
 }
-const PlayerChangedStageEvent = globalEvent<[player: LuaPlayer, stage: Stage | nil, oldStage: Stage | nil]>()
-export { PlayerChangedStageEvent }
+/** For module-level code. In components, use {@link playerCurrentStage}. */
+export const playerStageChanged =
+  globalEvent<[player: LuaPlayer, stage: Stage | nil, oldStage: Stage | nil]>("playerStageChanged")
 
 function updatePlayer(player: LuaPlayer): void {
   const curStage = getPlayerData(player.index).currentStage
@@ -35,7 +36,7 @@ function updatePlayer(player: LuaPlayer): void {
   const oldStage = curStage.get()
   if (newStage == oldStage) return
   curStage.set(newStage)
-  PlayerChangedStageEvent.raise(player, newStage, oldStage)
+  playerStageChanged.raise(player, newStage, oldStage)
 }
 onPlayerDataInit((data) => {
   data.currentStage = property(nil)

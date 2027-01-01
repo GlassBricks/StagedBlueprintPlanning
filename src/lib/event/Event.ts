@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { shallowCopy } from "../_util"
+import { runIsolated } from "../protected-action"
 import { Func, RegisterClass } from "../references"
 import { Subscription } from "./Subscription"
 
@@ -33,6 +34,14 @@ export class Event<O extends AnyObserver> implements Subscribable<O> {
     const thisAsMap = this as unknown as AsMap
     for (const [subscription, observer] of shallowCopy(thisAsMap)) {
       if (thisAsMap.has(subscription)) observer.invoke(...(args as any[]))
+    }
+  }
+
+  /** An error in one observer does not stop the others. */
+  raiseIsolated(...args: Parameters<O["invoke"]>): void {
+    const thisAsMap = this as unknown as AsMap
+    for (const [subscription, observer] of shallowCopy(thisAsMap)) {
+      if (thisAsMap.has(subscription)) runIsolated(observer.invoke as any, observer, ...(args as any[]))
     }
   }
 

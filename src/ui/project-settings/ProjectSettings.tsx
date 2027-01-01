@@ -19,7 +19,7 @@ import { Migrations } from "../../lib/migration"
 import { L_GuiProjectSettings } from "../../locale"
 import { Project } from "../../project/Project"
 import { ItemRename } from "../ItemRename"
-import { PlayerChangedStageEvent, playerCurrentStage, teleportToStage } from "../player-current-stage"
+import { playerCurrentStage, playerStageChanged, teleportToStage } from "../player-current-stage"
 import { StageSelector } from "../StageSelector"
 import { BlueprintSettingsTab } from "./BlueprintSettingsTab"
 import { EditorTab } from "./EditorTab"
@@ -249,7 +249,7 @@ registerFunctions("gui:project-settings", {
   collapseSettings,
 })
 
-PlayerChangedStageEvent.addListener((player, newStage, oldStage) => {
+playerStageChanged.addListener((player, newStage, oldStage) => {
   const newProject = newStage?.project
   const oldProject = oldStage?.project
   if (newProject != oldProject) {

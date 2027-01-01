@@ -5,7 +5,7 @@
 
 import * as mod_gui from "mod-gui"
 import { Settings } from "../constants"
-import { Events } from "../lib"
+import { _setRaiseIsolatedErrors, Events } from "../lib"
 import { debugPrint, getLastDebugPrintCall } from "../lib/test/misc"
 import { createProject, Project } from "../project/Project"
 import { deleteAllFreeSurfaces } from "../project/surfaces"
@@ -26,6 +26,7 @@ Events.on_player_created((p) => {
 
 if ("factorio-test" in script.active_mods) {
   require("@NoResolution:test.in-world-test-util")
+  _setRaiseIsolatedErrors(true)
   function reinit() {
     for (const obj of rendering.get_all_objects(script.mod_name)) {
       obj.destroy()

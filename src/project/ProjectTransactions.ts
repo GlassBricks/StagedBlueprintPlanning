@@ -37,7 +37,7 @@ export interface WorldUpdater {
 }
 
 /** Raised after the world was brought up to date. */
-export const WorldUpdatedEvent = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>]>()
+export const worldUpdated = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>]>("worldUpdated")
 
 /** Gathers content changes, and brings the world up to date once per transaction. */
 @RegisterClass("ProjectTransactions")
@@ -67,7 +67,7 @@ export class ProjectTransactions implements ContentObserver {
     // Replaced first, as updating the world can raise events that lead to more changes.
     this.pending = new LuaMap()
     this.world.onFlush(pending)
-    WorldUpdatedEvent.raise(pending)
+    worldUpdated.raise(pending)
   }
 
   /**

@@ -11,7 +11,7 @@ import { getProjectPlayerData, ProjectPlayerData } from "../project/player-proje
 import { Stage } from "../project/Project"
 import { getStageAtSurface } from "../project/project-refs"
 
-import { PlayerChangedStageEvent, playerCurrentStage } from "./player-current-stage"
+import { playerCurrentStage, playerStageChanged } from "./player-current-stage"
 
 const Events = ProtectedEvents
 
@@ -58,7 +58,7 @@ Events.on_player_cursor_stack_changed((e) => {
     player.print([L_Interaction.FilteredStageMoveToolWarning])
   }
 })
-PlayerChangedStageEvent.addListener((player) => {
+playerStageChanged.addListener((player) => {
   updateMoveToolInCursor(player)
 })
 
