@@ -25,7 +25,8 @@ import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
 import { ProjectActions } from "../project/actions"
 import { checkForEntityUpdates, getCurrentlyOpenedModdedGui } from "../project/event-handlers"
-import { Stage } from "../project/Project"
+import { Project, Stage } from "../project/Project"
+import { stageDeleted } from "../project/ProjectList"
 import { worldUpdated } from "../project/ProjectTransactions"
 import { pushModItem } from "../project/undo/mod-items"
 
@@ -80,6 +81,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     const { stage, projectEntity: entity } = props
     this.stage = stage
     this.entity = entity
+    stageDeleted.subscribe(context.getSubscription(), ibind(this.onStageDeleted))
 
     const currentStageNum = stage.stageNumber
     const project = stage.project
@@ -183,6 +185,13 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
         </frame>
       </frame>
     )
+  }
+
+  private onStageDeleted(project: Project) {
+    if (project != this.stage.project || !this.stage.valid) return
+    const player = game.get_player(this.playerIndex)
+    const opened = player?.opened
+    if (opened?.object_name == "LuaEntity") tryRenderExtraStageInfo(player!, opened)
   }
 
   private static teleportToStageAction(this: void, stage: Stage, event: OnGuiClickEvent) {

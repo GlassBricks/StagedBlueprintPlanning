@@ -10,6 +10,7 @@ import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { L_GuiEntityInfo } from "../../locale"
+import { playerCurrentStage } from "../../ui/player-current-stage"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
 import { pressUndo } from "../undo-util"
 
@@ -85,6 +86,23 @@ test("is not updated when another entity changes", () => {
     worldEntity.inserter_stack_size_override = 2
   })
   expect(element.valid).toBe(true)
+})
+
+test("is updated when merging the entity's first stage, which is not the current one", () => {
+  ctx.project.actions.userMoveEntityToStage(entity, 2, ctx.player.index)
+  const worldEntity = open(4)
+  const getStageButtons = () =>
+    getPanel()!.findAll("button", ({ caption }) => caption == "Stage 1" || caption == "Stage 2")
+  expect(getStageButtons().map(({ element }) => element.caption)).toEqual(["Stage 2"])
+
+  ctx.project.mergeStage(2)
+  expect(entity.firstStage).toBe(1)
+  expect(ctx.player.opened).toEqual(worldEntity)
+  expect(getStageButtons().map(({ element }) => element.caption)).toEqual(["Stage 1"])
+  getStageButtons()[0].click()
+  after_ticks(1, () => {
+    expect(playerCurrentStage(ctx.player.index).get()).toBe(ctx.project.getStage(1))
+  })
 })
 
 test("is gone after closing the window, also if that saves changes", () => {
