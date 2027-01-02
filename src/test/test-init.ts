@@ -3,14 +3,14 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { LuaPlayer } from "factorio:runtime"
 import * as mod_gui from "mod-gui"
 import { Settings } from "../constants"
 import { _setRaiseIsolatedErrors, Events } from "../lib"
 import { debugPrint, getLastDebugPrintCall } from "../lib/test/misc"
-import { createProject, Project } from "../project/Project"
+import { _deleteAllProjects } from "../project/Project"
 import { deleteAllFreeSurfaces } from "../project/world/surfaces"
 import { getProjectEntityOfEntity } from "../ui/entity-util"
-import { teleportToProject } from "../ui/player-current-stage"
 import type { MigrationFixture } from "./migration/fixture"
 
 declare const storage: {
@@ -56,6 +56,27 @@ if ("factorio-test" in script.active_mods) {
     storage.printEvents = oldGlobal.printEvents
   }
 
+  function enterEditor(player: LuaPlayer) {
+    if (player.controller_type != defines.controllers.editor) player.toggle_map_editor()
+  }
+
+  function clearCursorAndInventory(player: LuaPlayer) {
+    player.cursor_stack?.clear()
+    player.clear_cursor()
+    player.get_main_inventory()?.clear()
+  }
+
+  function cleanupAfterTestRun(player: LuaPlayer) {
+    // Each controller has its own inventory
+    clearCursorAndInventory(player)
+    enterEditor(player)
+    clearCursorAndInventory(player)
+
+    _deleteAllProjects()
+    deleteAllFreeSurfaces()
+    game.surfaces[1].clear()
+  }
+
   commands.add_command("reinit", "", reinit)
   const tagBlacklist: string[] = ["migration", "fuzz"]
 
@@ -71,8 +92,7 @@ if ("factorio-test" in script.active_mods) {
       const force = game.forces.player
       force.enable_all_technologies()
       force.research_all_technologies()
-      const player = game.players[1]
-      if (player.controller_type != defines.controllers.editor) player.toggle_map_editor()
+      enterEditor(game.players[1])
 
       deleteAllFreeSurfaces()
       getLastDebugPrintCall()
@@ -81,27 +101,12 @@ if ("factorio-test" in script.active_mods) {
       if (storage.migrationFixture) return
       // game.speed = __DebugAdapter ? 1 : 1 / 6
       const result = remote.call("factorio-test", "getResults") as {
-        status?: "passed" | "failed" | "todo"
-        skipped: number
+        failed: number
+        describeBlockErrors: number
       }
-      const expectedSkipped = 3
-      if (result.status == "passed" && result.skipped == expectedSkipped) {
-        game.surfaces[1].clear()
-        const player = game.players[1]
-        player.gui.screen["factorio-test-test-gui"]?.destroy()
+      if (result.failed > 0 || result.describeBlockErrors > 0) return
 
-        deleteAllFreeSurfaces()
-
-        const project = createProject("Test", 5)
-        teleportToProject(player, project)
-
-        setupManualTests(project)
-
-        player.play_sound({ path: "utility/game_won" })
-
-        player.cursor_stack?.clear()
-        player.get_main_inventory()?.clear()
-      }
+      cleanupAfterTestRun(game.players[1])
     },
     log_passed_tests: false,
     sound_effects: true,
@@ -110,28 +115,6 @@ if ("factorio-test" in script.active_mods) {
   if (__DebugAdapter && __DebugAdapter.breakpoint != nil) {
     tagBlacklist.push("after_mod_reload")
   }
-}
-
-function setupManualTests(_project: Project) {
-  // const player = game.players[1]
-  // function createEntityWithChanges() {
-  //   const entity = createProjectEntityNoCopy(
-  //     { name: "assembling-machine-1", recipe: "iron-gear-wheel" },
-  //     Pos(0.5, 0.5),
-  //     nil,
-  //     2,
-  //   )
-  //   entity.applyUpgradeAtStage(3, "assembling-machine-2")
-  //   entity._applyDiffAtStage(4, { recipe: "copper-cable" })
-  //
-  //   project.content.add(entity)
-  //   updateWorldEntities(project, entity, 1, nil)
-  //
-  //   teleportToStage(player, project.getStage(4)!)
-  //   player.opened = entity.getWorldEntity(4)
-  // }
-  //
-  // createEntityWithChanges()
 }
 
 commands.add_command("print-held-bp-entities", "", () => {
