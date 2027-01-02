@@ -1,6 +1,6 @@
 # Use one undo record type per kind of change
 
-Each undoable kind of content change returns its own small **undo record**, which only `content.undo` reverses. With so few kinds, this is simpler than a general way to capture any change.
+Each undoable kind of content change returns its own small **undo record**, which only `ContentMutator.undo` reverses. With so few kinds, this is simpler than a general way to capture any change.
 
 Revisit when undo should cover any content edit (`agent-docs/archive/content-change-records/ideas-if-everything-becomes-undoable.md`).
 

@@ -55,9 +55,9 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 
 ```
 src/
-├── project/            # Main backend: project state & logic
+├── project/            # Main backend: project state & logic. stage-operations.ts: rebuild or read whole stages
 │   ├── event-handlers/ # "Parses" and handles Factorio events
-│   ├── actions/        # ProjectActions
+│   ├── actions/        # WorldEdits (Factorio changed the world first), PlayerEdits (tools and the GUI), TileActions
 │   ├── content/        # ProjectEntity (data), ProjectContent (collection), ContentMutator (changes it), staged values, tiles
 │   ├── undo/           # Undo data kept on Factorio's undo stack
 │   └── world/          # Updates and reads the world: transactions, WorldPresentation, tiles, highlights, wires, pole bridges, underground belts, surfaces

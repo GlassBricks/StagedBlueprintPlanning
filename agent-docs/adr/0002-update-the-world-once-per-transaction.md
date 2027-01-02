@@ -1,8 +1,8 @@
 # Update the world from the content, once per transaction
 
-`ProjectActions` changes the content, and marks what only the event knew about the world. One **flush** at the end of the **transaction** then updates the world. Entities, tiles, wires, trains and underground belts depend on each other, so the update needs to see all changes to order its steps.
+`WorldEdits` and `PlayerEdits` change the content, and mark what only the event knew about the world. One **flush** at the end of the **transaction** then updates the world. Entities, tiles, wires, trains and underground belts depend on each other, so the update needs to see all changes to order its steps.
 
-Updating the world can also change the content, but only through `ContentWriteBack`, which exists only during a flush. It takes in what Factorio decided by itself: wires that it made, and the actual tile where an entity blocks the one in the content. It notifies nobody, so the same flush must bring the other stages in line.
+Updating the world can also change the content, but only through `ContentWriteBack`. This takes in what changes Factorio decided by itself. This does not notify, so the same flush must make the other stages consistent.
 
 ## Considered Options
 

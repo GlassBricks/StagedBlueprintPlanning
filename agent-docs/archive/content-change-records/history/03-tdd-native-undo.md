@@ -16,7 +16,7 @@ as a statement of goals, not as settled answers. Neither section is approved. It
 Terms in **bold** on first use are defined in `agent-docs/glossary.md`, or in
 `agent-docs/work/content-change-records/glossary.md` when this draft coined them.
 
-Background: `agent-docs/work/project-flow-architecture/candidates.html` (this is candidate A; B, C,
+Background: `agent-docs/archive/project-flow-architecture/candidates.html` (this is candidate A; B, C,
 D, E are the other candidates referred to below). Factorio undo findings and experiments already
 done: `agent-docs/scratch/undo-system-revision.md`.
 
