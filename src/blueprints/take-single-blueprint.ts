@@ -172,7 +172,7 @@ function renumberMapping(
 }
 
 /**
- * If forEdit is true, sets the first entity's original position tag.
+ * If setOrigPositionTag is true, sets the first entity's original position tag.
  */
 export function takeSingleBlueprint({
   stack,
@@ -195,7 +195,7 @@ export function takeSingleBlueprint({
     always_include_tiles: true,
   })
 
-  if (!stack.is_blueprint_setup) {
+  if (!stack.is_blueprint_setup()) {
     return nil
   }
 
@@ -253,7 +253,7 @@ export function takeSingleBlueprint({
     }
   }
 
-  if (!stack.is_blueprint_setup || isEmpty(stack.cost_to_build)) {
+  if (!stack.is_blueprint_setup() || isEmpty(stack.cost_to_build)) {
     return nil
   }
 
