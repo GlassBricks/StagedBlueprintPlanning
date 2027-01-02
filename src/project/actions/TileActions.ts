@@ -5,7 +5,7 @@ import { ProjectContent } from "../content/ProjectContent"
 import { StageNumber } from "../content/ProjectEntity"
 import { createProjectTile, ProjectTile } from "../content/ProjectTile"
 import { ProjectSettings } from "../ProjectSettings"
-import { SurfaceProvider } from "../world/EntityHighlights"
+import { SurfaceProvider } from "../world/ProjectSurfaces"
 import { WorldPresentation } from "../world/WorldPresentation"
 
 export class TileActions {

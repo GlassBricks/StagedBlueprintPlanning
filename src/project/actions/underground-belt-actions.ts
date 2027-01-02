@@ -10,7 +10,7 @@ import {
 } from "../content/ProjectEntity"
 import { findUndergroundPair, undergroundCanReach } from "../content/underground-belt"
 import { ProjectTransactions } from "../world/ProjectTransactions"
-import { EntityUpdateResult } from "./ProjectActions"
+import { EntityUpdateResult } from "./entity-update-result"
 
 interface UndergroundBeltContext {
   readonly content: ProjectContent

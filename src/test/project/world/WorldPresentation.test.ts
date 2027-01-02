@@ -16,7 +16,7 @@ import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/c
 import { createProjectTile } from "../../../project/content/ProjectTile"
 import { findUndergroundPair } from "../../../project/content/underground-belt"
 import { _deleteAllProjects, createProject } from "../../../project/Project"
-import { HighlightTypes } from "../../../project/world/EntityHighlights"
+import { HighlightTypes } from "../../../project/world/world-entity-types"
 import { WorldPresentation } from "../../../project/world/WorldPresentation"
 import { createRollingStock } from "../../entity/createRollingStock"
 import { moduleInsertPlan, simpleInsertPlan } from "../../entity/entity-util"

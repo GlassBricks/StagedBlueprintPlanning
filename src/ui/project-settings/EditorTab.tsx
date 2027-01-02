@@ -11,11 +11,11 @@ import { L_GuiProjectSettings } from "../../locale"
 import { Project } from "../../project/Project"
 import {
   resetSpacePlatformTiles,
-  setCheckerboard,
   setTilesAndCheckerboardForStage,
   setTilesAndWaterForStage,
   setTilesForStage,
-} from "../../project/world/set-tiles"
+} from "../../project/stage-tiles"
+import { setCheckerboard } from "../../project/world/set-tiles"
 import { rebuildAllStages, resyncWithWorld } from "../../project/world/stage-tasks"
 import { playerCurrentStage } from "../player-current-stage"
 import { LandfillButtonWidth, StageSettingsButtonWidth } from "./shared-constants"

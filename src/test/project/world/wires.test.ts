@@ -6,6 +6,7 @@
 import { LuaEntity, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { shallowCompare } from "../../../lib"
+import { saveWireConnections } from "../../../project/actions/save-wires"
 import { ContentMutator } from "../../../project/content/ContentMutator"
 import { newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
@@ -168,7 +169,7 @@ describe("circuit wires", () => {
       for (const number of existing) mutator.addWireConnection(wires[number - 1])
       for (const number of world) [addWire1, addWire2, addWire3][number - 1]()
 
-      const hasDiff = Wires.saveWireConnections(mutator, entity1, 1, mockWorldEntityLookup)
+      const hasDiff = saveWireConnections(mutator, entity1, 1, mockWorldEntityLookup)
       expect(hasDiff).toBe(!shallowCompare(existing, world))
 
       const connections = entity1.wireConnections?.get(entity2)
@@ -264,7 +265,7 @@ describe("power switch connections", () => {
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
 
-      const hasDiff = Wires.saveWireConnections(
+      const hasDiff = saveWireConnections(
         mutator,
         from == "pole" ? poleEntity : powerSwitchEntity,
         1,

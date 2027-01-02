@@ -26,20 +26,14 @@ import {
 } from "../content/ProjectEntity"
 import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
 import { ProjectSettings } from "../ProjectSettings"
-import { SurfaceProvider } from "../world/EntityHighlights"
+import { SurfaceProvider } from "../world/ProjectSurfaces"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 import { prepareArea } from "../world/surfaces"
-import { saveWireConnections, saveWiresOfAllStages } from "../world/wires"
 import { WorldPresentation } from "../world/WorldPresentation"
+import { EntityUpdateResult } from "./entity-update-result"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
+import { saveWireConnections, saveWiresOfAllStages } from "./save-wires"
 import * as UgActions from "./underground-belt-actions"
-
-export declare const enum EntityUpdateResult {
-  Updated = "updated",
-  NoChange = "no-change",
-  CannotRotate = "cannot-rotate",
-  CannotUpgradeChangedPair = "cannot-upgrade-changed-pair",
-}
 
 export class ProjectActions {
   readonly content: ProjectContent

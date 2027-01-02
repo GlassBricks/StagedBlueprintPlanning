@@ -24,22 +24,8 @@ import { ProjectEntity, StageCount, StageNumber } from "../content/ProjectEntity
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { createHighlightBox, createSprite } from "./create-highlight"
 import { EntityStorage } from "./EntityStorage"
-import { WorldEntityTypes } from "./WorldPresentation"
-
-export interface SurfaceProvider {
-  getSurface(stage: StageNumber): LuaSurface | nil
-}
-
-export interface HighlightTypes {
-  errorOutline: HighlightBoxEntity
-  errorElsewhereIndicator: LuaRenderObject
-  configChangedHighlight: HighlightBoxEntity
-  configChangedLaterHighlight: LuaRenderObject
-  stageDeleteHighlight: LuaRenderObject
-  itemRequestHighlight: LuaRenderObject
-  itemRequestHighlightOverlay: LuaRenderObject
-  excludedFromBlueprintsHighlight: LuaRenderObject
-}
+import { SurfaceProvider } from "./ProjectSurfaces"
+import { HighlightTypes, WorldEntityTypes } from "./world-entity-types"
 
 type HighlightEntity = HighlightBoxEntity | LuaRenderObject
 

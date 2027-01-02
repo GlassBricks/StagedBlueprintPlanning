@@ -10,7 +10,7 @@ import { Position } from "../../lib/geometry"
 import { L_Interaction } from "../../locale"
 import { StageMoveResult } from "../content/ContentMutator"
 import { ProjectEntity } from "../content/ProjectEntity"
-import { EntityUpdateResult } from "./ProjectActions"
+import { EntityUpdateResult } from "./entity-update-result"
 
 export function createNotification(
   entity: ProjectEntity,

@@ -8,7 +8,7 @@ import expect from "tstl-expect"
 import { Mutable } from "../../lib"
 import { BBox, Position } from "../../lib/geometry"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
-import { resetSpacePlatformTiles } from "../../project/world/set-tiles"
+import { resetSpacePlatformTiles } from "../../project/stage-tiles"
 import { SpacePlatformSettings } from "../../project/world/surfaces"
 
 before_each(() => {

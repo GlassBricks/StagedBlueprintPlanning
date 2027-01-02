@@ -27,12 +27,14 @@ import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
 import { withTileEventsDisabled } from "./disable-tile-events"
-import { EntityHighlights, HighlightTypes, SurfaceProvider } from "./EntityHighlights"
+import { EntityHighlights } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
+import { SurfaceProvider } from "./ProjectSurfaces"
 import { type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
 import { checkUndergroundPairFlippable } from "./underground-flip"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "./wires"
+import { WorldEntityTypes } from "./world-entity-types"
 
 export interface TileCollision {
   stage: StageNumber
@@ -46,10 +48,6 @@ type UndergroundStages = EntityStages<UndergroundBeltProjectEntity>
 
 /** By stage, the neighbours of the poles that were removed there. */
 type RemovedNeighbors = LuaMap<StageNumber, LuaSet<ProjectEntity>>
-
-export interface WorldEntityTypes extends HighlightTypes {
-  worldOrPreviewEntity: LuaEntity
-}
 
 let nameToType: PrototypeInfo["nameToType"]
 let maxUndergroundDistance: number

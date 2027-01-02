@@ -7,8 +7,12 @@ import { createStageSurface, destroySurface, updateStageSurfaceName } from "./su
 
 declare const luaLength: LuaLength<Record<number, any>, number>
 
+export interface SurfaceProvider {
+  getSurface(stage: StageNumber): LuaSurface | nil
+}
+
 @RegisterClass("ProjectSurfaces")
-export class ProjectSurfaces {
+export class ProjectSurfaces implements SurfaceProvider {
   private surfaces: Record<StageNumber, LuaSurface>
   private settings: ProjectSettings
   private subscription?: Subscription

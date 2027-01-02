@@ -5,6 +5,7 @@
 
 import { LuaPlayer, SurfaceCreateEntity, SurfaceIndex } from "factorio:runtime"
 import expect from "tstl-expect"
+import { BpStagedInfoTags, createBlueprintWithStageInfo } from "../../blueprints/create-blueprint-with-stage-info"
 import { Prototypes } from "../../constants"
 import { AssemblingMachineEntity, Entity } from "../../entity/Entity"
 import { StageInfoExport } from "../../import-export/entity"
@@ -12,7 +13,6 @@ import { Pos } from "../../lib/geometry"
 import { getPlayer } from "../../lib/test/misc"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { createProject, Project } from "../../project/Project"
-import { BpStagedInfoTags, createBlueprintWithStageInfo } from "../../ui/create-blueprint-with-stage-info"
 import { newNilPlaceholder } from "../../utils/diff-value"
 
 let player: LuaPlayer

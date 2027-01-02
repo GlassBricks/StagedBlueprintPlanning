@@ -39,7 +39,7 @@ import {
   SurfaceSettings,
   updateStageSurfaceName,
 } from "./world/surfaces"
-import type { WorldEntityTypes } from "./world/WorldPresentation"
+import type { WorldEntityTypes } from "./world/world-entity-types"
 
 declare const luaLength: LuaLength<Record<number, any>, number>
 

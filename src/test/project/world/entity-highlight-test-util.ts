@@ -5,11 +5,8 @@
 
 import expect from "tstl-expect"
 import { ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
-import {
-  getItemRequestSampleItemName,
-  HighlightConstants,
-  HighlightTypes,
-} from "../../../project/world/EntityHighlights"
+import { getItemRequestSampleItemName, HighlightConstants } from "../../../project/world/EntityHighlights"
+import { HighlightTypes } from "../../../project/world/world-entity-types"
 import { WorldPresentation } from "../../../project/world/WorldPresentation"
 
 function iterateTypeIsEmpty(wp: WorldPresentation, entity: ProjectEntity, type: keyof HighlightTypes): boolean {

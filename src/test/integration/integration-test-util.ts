@@ -14,7 +14,7 @@ import { Pos, Position } from "../../lib/geometry"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
-import { HighlightTypes } from "../../project/world/EntityHighlights"
+import { HighlightTypes } from "../../project/world/world-entity-types"
 import { WorldPresentation } from "../../project/world/WorldPresentation"
 import {
   assertConfigChangedHighlightsCorrect,

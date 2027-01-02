@@ -17,7 +17,8 @@ import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { EntityStorage } from "./world/EntityStorage"
 import { ProjectSurfaces } from "./world/ProjectSurfaces"
 import { getDefaultSurfaceSettings, SurfaceSettings } from "./world/surfaces"
-import type { WorldEntityTypes, WorldPresentation } from "./world/WorldPresentation"
+import type { WorldEntityTypes } from "./world/world-entity-types"
+import type { WorldPresentation } from "./world/WorldPresentation"
 
 export type ProjectId = number & {
   _projectIdBrand: never

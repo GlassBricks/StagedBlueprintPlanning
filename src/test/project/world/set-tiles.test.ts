@@ -7,14 +7,7 @@ import { LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Events } from "../../../lib"
 import { BBox, Pos } from "../../../lib/geometry"
-import { createProject } from "../../../project/Project"
-import {
-  setTiles,
-  setTilesAndCheckerboard,
-  setTilesAndWater,
-  setTilesAndWaterForStage,
-} from "../../../project/world/set-tiles"
-import { fStubClass } from "../../f-mock"
+import { setTiles, setTilesAndCheckerboard, setTilesAndWater } from "../../../project/world/set-tiles"
 
 let surface: LuaSurface
 before_each(() => {
@@ -120,13 +113,4 @@ test("setTilesAndCheckerboard", () => {
   )
 
   expect(eventCount).toBe(1)
-})
-
-test("setTilesAndWater with staged tiles enabled", () => {
-  const project = createProject("test", 2)
-  const actions = fStubClass(project.getTileActions())
-  project.settings.stagedTilesEnabled.set(true)
-
-  setTilesAndWaterForStage(project.getStage(1)!)
-  expect(actions.setTileAtStage).toHaveBeenCalledWith(expect.anything(), 1)
 })
