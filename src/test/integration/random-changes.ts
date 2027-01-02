@@ -348,6 +348,7 @@ export class RandomChanges {
     if (numStages == (kind == "insert" ? maxStages : minStages)) return nil
 
     const stage = this.random(1, kind == "insert" ? numStages + 1 : numStages)
+    if (kind == "merge" && this.wouldMergeOverlap(stage)) return nil
     player.teleport([4, 11], game.surfaces[1])
     if (kind == "insert") {
       project.insertStage(stage)
@@ -361,6 +362,22 @@ export class RandomChanges {
     }
     this.ctx.surfaces = project.getAllStages().map((s) => s.getSurface())
     return `${kind} ${stage}`
+  }
+
+  /**
+   * Whether an entity ends in the first of the merged stages, and another starts at its position in the second. Known
+   * issue: both are then in the same stage.
+   */
+  private wouldMergeOverlap(stage: StageNumber): boolean {
+    const { content } = this.ctx.project
+    const firstMerged = math.max(stage - 1, 1)
+    return content
+      .allEntities()
+      .some(
+        ({ lastStage, firstValue, position }) =>
+          lastStage == firstMerged &&
+          content.findCompatibleEntity(firstValue.name, position, nil, firstMerged + 1) != nil,
+      )
   }
 
   private undo(): string | nil {

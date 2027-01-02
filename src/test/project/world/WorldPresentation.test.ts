@@ -13,7 +13,6 @@ import { BBox, Pos } from "../../../lib/geometry"
 import { ContentMutator } from "../../../project/content/ContentMutator"
 import { ProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
-import { createProjectTile } from "../../../project/content/ProjectTile"
 import { findUndergroundPair } from "../../../project/content/underground-belt"
 import { _deleteAllProjects, createProject } from "../../../project/Project"
 import { HighlightTypes } from "../../../project/world/world-entity-types"
@@ -944,10 +943,7 @@ test("rebuildStage", () => {
   project.mutator.addEntity(entity2)
   project.mutator.addEntity(entity3)
 
-  const pos1 = Pos(0, 0)
-  const tile1 = createProjectTile()
-  tile1.setTileAtStage(1, "concrete")
-  project.mutator.setTile(pos1, tile1)
+  project.mutator.setTileAtStage(Pos(0, 0), 1, "concrete")
 
   const surface = project.surfaces.getSurface(2)!
   const chest = surface.create_entity({
@@ -1093,88 +1089,80 @@ describe("tiles", () => {
     running = false
     events = []
   })
-  describe("updateTiles()", () => {
+  describe("tiles", () => {
     const position = { x: 0, y: 0 }
-
-    before_each(() => {
-      for (let stage = 1; stage <= 4; stage++) {
-        const surface = project.surfaces.getSurface(stage)!
-        surface.set_tiles([{ position, name: "lab-white" }], true, false)
+    const tileIn = (stage: StageNumber) => project.surfaces.getSurface(stage)!.get_tile(0, 0).name
+    const contentTileIn = (stage: StageNumber) => project.content.tiles.get(0, 0)?.getTileAtStage(stage)
+    function setWorldTiles(name: string): void {
+      for (const stage of $range(1, 4)) {
+        project.surfaces.getSurface(stage)!.set_tiles([{ position, name }], true, false)
       }
+    }
+    const buildChest = (stage: StageNumber) =>
+      assert(project.surfaces.getSurface(stage)!.create_entity({ name: "iron-chest", position: { x: 0.5, y: 0.5 } }))
+
+    before_each(() => setWorldTiles("lab-white"))
+
+    test("updates the tile from the changed stage", () => {
+      project.mutator.setTileAtStage(position, 2, "concrete")
+      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "concrete"])
     })
 
-    test("updates the tile from the given stage", () => {
-      const tile = createProjectTile()
-      tile.setTileAtStage(2, "concrete")
-      project.mutator.setTile(position, tile)
-
-      wp().updateTiles(position, 2)
-
-      expect(project.surfaces.getSurface(1)!.get_tile(0, 0).name).toBe("lab-white")
-      expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
-      expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("concrete")
+    test("updates the world when the transaction ends", () => {
+      project.transactions.transaction(() => {
+        project.mutator.setTileAtStage(position, 2, "concrete")
+        expect(tileIn(2)).toBe("lab-white")
+      })
+      expect(tileIn(2)).toBe("concrete")
     })
 
-    test("handles nil values by resetting to default", () => {
-      const tile = createProjectTile()
-      tile.setTileAtStage(2, "concrete")
-      tile.setTileAtStage(4, nil)
-      project.mutator.setTile(position, tile)
-
-      wp().updateTiles(position, 1)
-
-      expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
-      expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("concrete")
-      expect(project.surfaces.getSurface(4)!.get_tile(0, 0).name).not.toBe("concrete")
+    test("resets to the default tile", () => {
+      project.mutator.setTileAtStage(position, 2, "concrete")
+      project.mutator.setTileAtStage(position, 4, nil)
+      expect([2, 3].map((stage) => tileIn(stage))).toEqual(["concrete", "concrete"])
+      expect(tileIn(4)).not.toBe("concrete")
     })
 
     test("rebuildStage updates the tile in only that stage", () => {
-      const tile = createProjectTile()
-      tile.setTileAtStage(2, "concrete")
-      project.mutator.setTile(position, tile)
-
+      project.mutator.setTileAtStage(position, 2, "concrete")
+      setWorldTiles("lab-white")
       wp().rebuildStage(2)
-
-      expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
-      expect(project.surfaces.getSurface(3)!.get_tile(0, 0).name).toBe("lab-white")
-      expect(project.surfaces.getSurface(4)!.get_tile(0, 0).name).toBe("lab-white")
+      expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "lab-white", "lab-white"])
     })
 
-    test("returns collision info when tile can't be set due to entity", () => {
-      const tile = createProjectTile()
-      tile.setTileAtStage(1, "concrete")
-      project.mutator.setTile(position, tile)
+    test("keeps a tile that an entity blocks in a later stage, in the content too", () => {
+      project.mutator.setTileAtStage(position, 1, "concrete")
+      buildChest(2)
+      project.mutator.setTileAtStage(position, 1, "water")
+      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "concrete"])
+      expect([1, 2, 3].map((stage) => contentTileIn(stage))).toEqual(["water", "concrete", "concrete"])
+    })
 
-      for (let stage = 1; stage <= 4; stage++) {
-        project.surfaces.getSurface(stage)!.set_tiles([{ position, name: "concrete" }], true, false)
-      }
-
-      const surface2 = project.surfaces.getSurface(2)!
-      surface2.create_entity({
-        name: "iron-chest",
-        position: { x: 0.5, y: 0.5 },
+    test("a blocked tile does not stop changes in later stages of the same transaction", () => {
+      project.mutator.setTileAtStage(position, 1, "concrete")
+      buildChest(2)
+      project.transactions.transaction(() => {
+        project.mutator.setTileAtStage(position, 1, "water")
+        project.mutator.setTileAtStage(position, 3, "stone-path")
       })
-
-      tile.setTileAtStage(1, "water")
-
-      const collision = wp().updateTiles(position, 1)
-
-      expect(collision).not.toBeNil()
-      expect(collision!.stage).toBe(2)
-      expect(collision!.actualValue).toBe("concrete")
-
-      expect(project.surfaces.getSurface(1)!.get_tile(0, 0).name).toBe("water")
-      expect(project.surfaces.getSurface(2)!.get_tile(0, 0).name).toBe("concrete")
+      expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "stone-path", "stone-path"])
+      expect([1, 2, 3, 4].map((stage) => contentTileIn(stage))).toEqual([
+        "water",
+        "concrete",
+        "stone-path",
+        "stone-path",
+      ])
     })
 
-    test("returns nil when no collision occurs", () => {
-      const tile = createProjectTile()
-      tile.setTileAtStage(2, "concrete")
-      project.mutator.setTile(position, tile)
-
-      const collision = wp().updateTiles(position, 2)
-
-      expect(collision).toBeNil()
+    test("an entity deleted in the same transaction does not block a tile", () => {
+      const chest = newProjectEntity({ name: "iron-chest" }, Pos(0.5, 0.5), 0, 2)
+      project.mutator.setTileAtStage(position, 1, "concrete")
+      project.mutator.addEntity(chest)
+      project.transactions.transaction(() => {
+        project.mutator.setTileAtStage(position, 1, "water")
+        project.mutator.deleteEntity(chest)
+      })
+      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "water", "water"])
     })
   })
 })

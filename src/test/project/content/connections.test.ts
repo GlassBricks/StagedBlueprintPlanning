@@ -6,11 +6,11 @@
 import expect from "tstl-expect"
 import { first } from "../../../lib"
 import { ContentMutator } from "../../../project/content/ContentMutator"
-import { _assertCorrect, newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity } from "../../../project/content/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../../project/content/wire-connection"
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()

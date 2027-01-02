@@ -6,7 +6,7 @@ import expect from "tstl-expect"
 import { AssemblingMachineEntity, Entity } from "../../../entity/Entity"
 import { visitAll } from "../../../lib"
 import { ContentMutator, ContentObserver } from "../../../project/content/ContentMutator"
-import { _assertCorrect, newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   newProjectEntity,
   ProjectEntity,
@@ -27,7 +27,7 @@ interface TestEntity extends Entity {
 
 const stages = [1, 2, 3, 4, 5, 6, 7, 8]
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 let notifications: string[]
 let dataWhenNotified: string | nil
@@ -45,6 +45,7 @@ before_each(() => {
     onEntityChanged: (entity, fromStage) => notify(entity, `changed from ${fromStage}`),
     onEntityLastStageChanged: (entity, oldLastStage) => notify(entity, `last stage was ${oldLastStage}`),
     onWiresChanged: () => notifications.push("wires"),
+    onTileChanged: () => notifications.push("tile"),
   }
   mutator = new ContentMutator(content, observer)
 })

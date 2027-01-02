@@ -10,6 +10,7 @@ Design and reasons: `adr/0002-update-the-world-once-per-transaction.md`. After c
 ## Intended behavior
 
 - Wires are the same in all stages.
+- A changed tile is always placed in the first stage where it changed, even under an entity. In later stages, an entity blocks a tile that it can't be on. The tile that is there then stays, and becomes that stage's tile in the content.
 - Undoing a pole's removal keeps the bridge that the removal made, as Factorio's undo does.
 
 ## Accepted limits

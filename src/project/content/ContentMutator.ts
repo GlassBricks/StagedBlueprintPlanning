@@ -2,7 +2,6 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { MapPosition } from "factorio:runtime"
 import { Entity, NameAndQuality, UnstagedEntityProps } from "../../entity/Entity"
 import { allowOverlapDifferentDirection, OnPrototypeInfoLoaded, PrototypeInfo } from "../../entity/prototype-info"
 import { deepCopy, PRecord } from "../../lib"
@@ -16,7 +15,7 @@ import {
   StagePropertiesData,
   UndergroundBeltProjectEntity,
 } from "./ProjectEntity"
-import { ProjectTile } from "./ProjectTile"
+import { InternalProjectTile } from "./ProjectTile"
 import { normalizeStagedData } from "./staged-data-normalize"
 import {
   DeleteRecord,
@@ -49,18 +48,19 @@ export interface ContentObserver {
   onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void
   onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void
   onWiresChanged(entity: ProjectEntity): void
+  onTileChanged(position: Position, fromStage: StageNumber): void
 }
 
 /** Changes a project's content by its rules, and notifies the observer. Holds no data, so it is never in `storage`. */
 export class ContentMutator {
-  private readonly internal: InternalProjectContent
+  readonly content: ProjectContent
 
   /** Without an observer, changes do not reach the world. So it may only be nil for content without a project. */
   constructor(
-    readonly content: ProjectContent,
+    private readonly internal: InternalProjectContent,
     private readonly observer: ContentObserver | nil,
   ) {
-    this.internal = content._asMut()
+    this.content = internal
   }
 
   /** Normalizes the entity's staged data. The entity's id must not be in use. */
@@ -177,17 +177,9 @@ export class ContentMutator {
     )
   }
 
-  setTile(position: Position, tile: ProjectTile): void {
-    const { x, y } = position
-    this.internal.tiles.set(x, y, tile)
-  }
-
-  deleteTile(position: Position): boolean {
-    const { x, y } = position
-    const tile = this.internal.tiles[x]?.[y]
-    if (!tile) return false
-    this.internal.tiles.delete(x, y)
-    return true
+  /** Nil for the surface's default tile. */
+  setTileAtStage(position: Position, stage: StageNumber, value: string | nil): void {
+    if (this.internal.setTileAtStage(position, stage, value)) this.observer?.onTileChanged(position, stage)
   }
 
   changeEntityPosition(entity: ProjectEntity, position: Position): boolean {
@@ -199,36 +191,36 @@ export class ContentMutator {
     return true
   }
 
-  /** Modifies all entities. */
+  /** Does not notify, as nothing else changes in the other stages. The world must use the new stage numbers. */
   insertStage(stageNumber: StageNumber): void {
     this.internal.renewEpoch()
     for (const [, entity] of this.internal.byId) {
       entity._asMut().insertStage(stageNumber)
     }
-    for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.internal.tiles)) {
+    for (const [, r] of pairs<PRecord<number, PRecord<number, InternalProjectTile>>>(this.internal.tiles)) {
       for (const [, tile] of pairs(r)) {
         tile.insertStage(stageNumber)
       }
     }
   }
+
+  /** Does not notify. The stage before it, or the new first stage, must be rebuilt. */
   mergeStage(stageNumber: StageNumber): void {
     this.internal.renewEpoch()
     for (const [, entity] of this.internal.byId) {
       entity._asMut().mergeStage(stageNumber)
     }
-    for (const [, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.internal.tiles)) {
+    for (const [, r] of pairs<PRecord<number, PRecord<number, InternalProjectTile>>>(this.internal.tiles)) {
       for (const [, tile] of pairs(r)) {
         tile.mergeStage(stageNumber)
       }
     }
   }
 
-  /** Returns the positions of the changed tiles, as the observer is only notified of entities. */
-  discardStage(stageNumber: StageNumber): MapPosition[] {
+  discardStage(stageNumber: StageNumber): void {
     this.internal.renewEpoch()
     const deleted: ProjectEntity[] = []
     const updated: ProjectEntity[] = []
-    const updatedTiles: MapPosition[] = []
     for (const [, entity] of this.internal.byId) {
       if (entity.firstStage == stageNumber && !entity.isPersistent()) {
         deleted.push(entity)
@@ -242,23 +234,17 @@ export class ContentMutator {
     for (const entity of deleted) this.deleteEntity(entity)
     for (const entity of updated) this.observer?.onEntityChanged(entity, stageNumber)
 
-    const tilesToRemove: Array<{ x: number; y: number }> = []
-    for (const [x, r] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.internal.tiles)) {
+    const updatedTiles: Position[] = []
+    for (const [x, r] of pairs<PRecord<number, PRecord<number, InternalProjectTile>>>(this.internal.tiles)) {
       for (const [y, tile] of pairs(r)) {
-        const hasChanges = tile.discardStage(stageNumber)
-        if (hasChanges) {
-          const position = { x, y }
-          if (tile.isEmpty()) {
-            tilesToRemove.push(position)
-          }
-          updatedTiles.push(position)
-        }
+        if (tile.discardStage(stageNumber)) updatedTiles.push({ x, y })
       }
     }
-    for (const pos of tilesToRemove) {
-      this.deleteTile(pos)
+    for (const position of updatedTiles) {
+      const { x, y } = position
+      if (this.internal.tiles.get(x, y)!.isEmpty()) this.internal.tiles.delete(x, y)
+      this.observer?.onTileChanged(position, stageNumber)
     }
-    return updatedTiles
   }
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void {

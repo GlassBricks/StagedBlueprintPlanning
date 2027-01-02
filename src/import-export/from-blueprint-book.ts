@@ -9,9 +9,9 @@ import { isPersistentEntity, isSpacePlatformHub } from "../entity/prototype-info
 import { normalizeBlueprintEntity } from "../entity/save-load"
 import { Mutable, shallowCopy } from "../lib"
 import { ContentMutator } from "../project/content/ContentMutator"
+import { newMap2d } from "../project/content/map2d"
 import { newProjectContent } from "../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
-import { createProjectTile, ProjectTile } from "../project/content/ProjectTile"
 import { createProject, Project } from "../project/Project"
 import { getFirstStarterPack, SpacePlatformSettings } from "../project/world/surfaces"
 
@@ -170,27 +170,20 @@ function getStarterPackTiles({ starterPack }: SpacePlatformSettings): ImportedTi
 }
 
 function importTiles(mutator: ContentMutator, tilesByStage: LuaMap<StageNumber, ImportedTile[]>): void {
-  let previousTiles = new LuaSet<ProjectTile>()
+  let previousTiles = newMap2d<true>()
   for (const [stage, tiles] of tilesByStage) {
-    const thisStageTiles = new LuaSet<ProjectTile>()
+    const thisStageTiles = newMap2d<true>()
     for (const { name, position } of tiles) {
-      const tile = getOrCreateTile(mutator, position)
-      tile.setTileAtStage(stage, name)
-      thisStageTiles.add(tile)
+      mutator.setTileAtStage(position, stage, name)
+      thisStageTiles.set(position.x, position.y, true)
     }
-    for (const tile of previousTiles) {
-      if (!thisStageTiles.has(tile)) tile.setTileAtStage(stage, nil)
+    for (const [x, row] of pairs(previousTiles.asRecord())) {
+      for (const [y] of pairs(row)) {
+        if (!thisStageTiles.get(x, y)) mutator.setTileAtStage({ x, y }, stage, nil)
+      }
     }
     previousTiles = thisStageTiles
   }
-}
-
-function getOrCreateTile(mutator: ContentMutator, position: TilePosition): ProjectTile {
-  const existing = mutator.content.tiles.get(position.x, position.y)
-  if (existing) return existing
-  const tile = createProjectTile()
-  mutator.setTile(position, tile)
-  return tile
 }
 
 function importStageSettings(project: Project, blueprintStacks: LuaItemStack[]): void {

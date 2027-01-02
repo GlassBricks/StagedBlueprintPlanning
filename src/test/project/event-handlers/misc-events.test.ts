@@ -99,7 +99,10 @@ describe("tiles", () => {
         surface_index: ctx.getSurface().index,
       })
 
-      expect(ctx.getProject().getTileActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+        [{ position: tilePos, name: "stone-path" }],
+        1,
+      )
     })
     test("robot built tile", () => {
       Events.raiseFakeEventNamed("on_robot_built_tile", {
@@ -116,7 +119,10 @@ describe("tiles", () => {
         ],
       })
 
-      expect(ctx.getProject().getTileActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+        [{ position: tilePos, name: "stone-path" }],
+        1,
+      )
     })
 
     test("script built tile", () => {
@@ -129,14 +135,20 @@ describe("tiles", () => {
           },
         ],
       })
-      expect(ctx.getProject().getTileActions().onTileBuilt).toHaveBeenCalledWith(tilePos, "stone-path", 1)
+      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+        [{ position: tilePos, name: "stone-path" }],
+        1,
+      )
     })
 
     test("player mined tile", () => {
       const surface = ctx.getSurface()
       surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
       ctx.getPlayer().mine_tile(surface.get_tile(tilePos.x, tilePos.y))
-      expect(ctx.getProject().getTileActions().onTileMined).toHaveBeenCalledWith(tilePos, 1)
+      expect(ctx.getProject().getTileActions().onTilesMined).toHaveBeenCalledWith(
+        [expect.tableContaining({ position: tilePos })],
+        1,
+      )
     })
     test("robot mined tile", () => {
       const surface = ctx.getSurface()
@@ -151,7 +163,10 @@ describe("tiles", () => {
         ],
         robot: nil!,
       })
-      expect(ctx.getProject().getTileActions().onTileMined).toHaveBeenCalledWith(tilePos, 1)
+      expect(ctx.getProject().getTileActions().onTilesMined).toHaveBeenCalledWith(
+        [expect.tableContaining({ position: tilePos })],
+        1,
+      )
     })
   })
   describe("if tiles disabled", () => {

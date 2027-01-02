@@ -8,7 +8,7 @@ import { LuaEntityInfo } from "../../../entity/Entity"
 import { getPrototypeRotationType, RotationType } from "../../../entity/prototype-info"
 import { registerEntity } from "../../../entity/registration"
 import { ContentMutator } from "../../../project/content/ContentMutator"
-import { _assertCorrect, newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   EntityId,
   InternalProjectEntity,
@@ -24,7 +24,7 @@ import { newNilPlaceholder } from "../../../utils/diff-value"
 import { createRollingStocks } from "../../entity/createRollingStock"
 import { setupTestSurfaces } from "../Project-mock"
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()
@@ -464,33 +464,12 @@ test("changes entity position and updates internal index", () => {
   expect(content.findCompatibleEntity("foo", { x: 1, y: 1 }, defines.direction.north, 1)).toBe(entity)
 })
 
-test("sets tile at position", () => {
-  const pos = { x: 1, y: 2 }
-  const tile = createProjectTile()
-  tile.setTileAtStage(1, "foo")
-  mutator.setTile(pos, tile)
-  expect(content.tiles.get(1, 2)).toBe(tile)
-})
-
-test("deletes tile and returns success status", () => {
-  const pos = { x: 1, y: 2 }
-  const tile = createProjectTile()
-  tile.setTileAtStage(1, "foo")
-  mutator.setTile(pos, tile)
-  const ret = mutator.deleteTile(pos)
-  expect(content.tiles.get(1, 2)).toBeNil()
-  expect(ret).toBe(true)
-  const ret2 = mutator.deleteTile(pos)
-  expect(ret2).toBe(false)
-})
-
 test("inserts stage for all entities and tiles", () => {
   const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
-  tile.setTileAtStage(1, "bar")
   mutator.addEntity(entity)
-  mutator.setTile(pos, tile)
+  content.tiles.set(pos.x, pos.y, tile)
   entity.insertStage = mock.fn()
   tile.insertStage = mock.fn()
   mutator.insertStage(2)
@@ -502,44 +481,13 @@ test("deletes stage for all entities and tiles", () => {
   const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
-  tile.setTileAtStage(1, "bar")
   mutator.addEntity(entity)
-  mutator.setTile(pos, tile)
+  content.tiles.set(pos.x, pos.y, tile)
   entity.mergeStage = mock.fn()
   tile.mergeStage = mock.fn()
   mutator.mergeStage(2)
   expect(entity.mergeStage).toHaveBeenCalledWith(2)
   expect(tile.mergeStage).toHaveBeenCalledWith(2)
-})
-
-describe("tile support", () => {
-  test("sets ProjectTile at position", () => {
-    const pos = { x: 1, y: 2 }
-    const tile = createProjectTile()
-    tile.setTileAtStage(1, "concrete")
-
-    mutator.setTile(pos, tile)
-
-    expect(content.tiles.get(1, 2)).toBe(tile)
-  })
-
-  test("deletes ProjectTile at position", () => {
-    const pos = { x: 1, y: 2 }
-    const tile = createProjectTile()
-    tile.setTileAtStage(1, "concrete")
-    mutator.setTile(pos, tile)
-
-    const result = mutator.deleteTile(pos)
-
-    expect(content.tiles.get(1, 2)).toBeNil()
-    expect(result).toBe(true)
-  })
-
-  test("returns false when deleting non-existent tile", () => {
-    const pos = { x: 1, y: 2 }
-    const result = mutator.deleteTile(pos)
-    expect(result).toBe(false)
-  })
 })
 
 describe("discardStage()", () => {
@@ -580,10 +528,8 @@ describe("discardStage()", () => {
   })
 
   test("removes empty tiles after discard", () => {
-    const tile = createProjectTile()
-    tile.values[2] = "concrete"
     const pos = { x: 5, y: 10 }
-    mutator.setTile(pos, tile)
+    mutator.setTileAtStage(pos, 2, "concrete")
 
     mutator.discardStage(2)
 

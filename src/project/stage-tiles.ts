@@ -4,7 +4,7 @@
 
 import { BoundingBox, LuaSurface, Tile, TileWrite } from "factorio:runtime"
 import { Mutable } from "../lib"
-import { BBox } from "../lib/geometry"
+import { BBox, Position } from "../lib/geometry"
 import { Stage } from "./Project"
 import { withTileEventsDisabled } from "./world/disable-tile-events"
 import { getTiles, setTiles, setTilesAndCheckerboard, setTilesAndWater } from "./world/set-tiles"
@@ -38,9 +38,7 @@ function setTilesUnderEntities(
   if (!success) return false
 
   if (freeTiles && project.settings.stagedTilesEnabled.get()) {
-    for (const { position } of freeTiles) {
-      project.getTileActions().setTileAtStage(position, stage.stageNumber, nil)
-    }
+    project.getTileActions().onTilesMined(freeTiles, stage.stageNumber)
   }
 
   return true
@@ -64,16 +62,12 @@ function applyOptimizedTiles(surface: LuaSurface, bbox: BBox, optimized: LuaSet<
 }
 
 function syncStagedTiles(stage: Stage, bbox: BBox, optimized: LuaSet<string>, tileName: string): void {
-  const project = stage.project
-
+  const tiles: { position: Position; name: string | nil }[] = []
   for (const [x, y] of BBox.iterateTiles(bbox)) {
-    const gridX = x - bbox.left_top.x
-    const gridY = y - bbox.left_top.y
-    const k = posToKey([gridX, gridY])
-
-    const tileValue = optimized.has(k) ? tileName : nil
-    project.getTileActions().setTileAtStage({ x, y }, stage.stageNumber, tileValue)
+    const gridKey = posToKey([x - bbox.left_top.x, y - bbox.left_top.y])
+    tiles.push({ position: { x, y }, name: optimized.has(gridKey) ? tileName : nil })
   }
+  stage.project.getTileActions().setTilesAtStage(tiles, stage.stageNumber)
 }
 
 export function resetSpacePlatformTiles(stage: Stage): boolean {

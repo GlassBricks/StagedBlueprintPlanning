@@ -24,7 +24,7 @@ import { newMap2d } from "./content/map2d"
 import { removeOldHighlights } from "./content/old-stage-properties"
 import { newEpoch } from "./content/ProjectContent"
 import { EntityId, ProjectEntity, StageNumber, takeNewEntityId } from "./content/ProjectEntity"
-import { createProjectTile } from "./content/ProjectTile"
+import { createProjectTile, ProjectTile } from "./content/ProjectTile"
 import { normalizeStagedData } from "./content/staged-data-normalize"
 import { Project } from "./Project"
 import { getProjectServices } from "./project-services"
@@ -276,7 +276,8 @@ Migrations.to("2.8.0", () => {
         tilesToMigrate.push(old)
       }
     }
-    project.content.tiles = newMap2d()
+    const newTiles = newMap2d<ProjectTile>()
+    project.content.tiles = newTiles
 
     for (const old of tilesToMigrate) {
       const newTile = createProjectTile()
@@ -294,7 +295,7 @@ Migrations.to("2.8.0", () => {
         newTile.values[old.lastStage + 1] = newNilPlaceholder()
       }
 
-      getProjectServices(project).mutator.setTile(position, newTile)
+      newTiles.set(position.x, position.y, newTile)
     }
   }
 })

@@ -1,13 +1,12 @@
 import expect, { mock } from "tstl-expect"
 import { ContentMutator, ContentObserver, StageMoveResult } from "../../../project/content/ContentMutator"
-import { _assertCorrect, newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   newProjectEntity,
   ProjectEntity,
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../../project/content/ProjectEntity"
-import { createProjectTile } from "../../../project/content/ProjectTile"
 import { ProjectWireConnection } from "../../../project/content/wire-connection"
 import { newNilPlaceholder } from "../../../utils/diff-value"
 
@@ -19,6 +18,7 @@ function createMockObserver(): mock.MockedObject<ContentObserver> {
       onEntityChanged() {},
       onEntityLastStageChanged() {},
       onWiresChanged() {},
+      onTileChanged() {},
     },
     true,
   )
@@ -37,7 +37,7 @@ function makeWireConnection(from: ProjectEntity, to: ProjectEntity): ProjectWire
   }
 }
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 let observer: mock.MockedObject<ContentObserver>
 
@@ -495,22 +495,41 @@ describe("ContentMutator", () => {
   })
 
   describe("discardStage()", () => {
-    test("notifies of deleted and changed entities, and returns the changed tiles", () => {
+    test("notifies of deleted and changed entities, and changed tiles", () => {
       const unchanged = makeEntity(0, 1)
       const deleted = makeEntity(1, 3)
       const changed = makeEntity(2, 1)
       for (const entity of [unchanged, deleted, changed]) mutator.addEntity(entity)
       mutator.adjustEntityValue(changed, 3, { name: "inserter", override_stack_size: 2 } as never)
-      const tile = createProjectTile()
-      tile.setTileAtStage(3, "concrete")
-      mutator.setTile({ x: 5, y: 6 }, tile)
+      mutator.setTileAtStage({ x: 5, y: 6 }, 3, "concrete")
+      mutator.setTileAtStage({ x: 7, y: 6 }, 2, "concrete")
       observer.onEntityChanged.clear()
+      observer.onTileChanged.clear()
 
-      expect(mutator.discardStage(3)).toEqual([{ x: 5, y: 6 }])
+      mutator.discardStage(3)
       expect(observer.onEntityDeleted).toHaveBeenCalledTimes(1)
       expect(observer.onEntityDeleted.lastCall![0]).toBe(deleted)
       expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(changed, 3)
+      expect(observer.onTileChanged).toHaveBeenCalledTimes(1)
+      expect(observer.onTileChanged).toHaveBeenCalledWith({ x: 5, y: 6 }, 3)
+    })
+  })
+
+  describe("setTileAtStage()", () => {
+    test("notifies, and removes the tile once it is empty", () => {
+      const position = { x: 5, y: 6 }
+      mutator.setTileAtStage(position, 2, "concrete")
+      expect(observer.onTileChanged).toHaveBeenCalledWith(position, 2)
+      expect(content.tiles.get(5, 6)!.getTileAtStage(3)).toBe("concrete")
+
+      mutator.setTileAtStage(position, 2, nil)
+      expect(observer.onTileChanged).toHaveBeenCalledTimes(2)
+      expect(content.tiles.get(5, 6)).toBeNil()
+    })
+    test("does nothing when removing a tile that does not exist", () => {
+      mutator.setTileAtStage({ x: 5, y: 6 }, 2, nil)
+      expect(observer.onTileChanged).not.toHaveBeenCalled()
     })
   })
 

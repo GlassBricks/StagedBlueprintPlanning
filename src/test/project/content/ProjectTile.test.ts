@@ -52,20 +52,9 @@ describe("ProjectTile", () => {
       const tile = createProjectTile()
       tile.values[1] = "concrete"
 
-      const nextStage = tile.setTileAtStage(3, "stone-path")
+      tile.setTileAtStage(3, "stone-path")
 
       expect(tile.values[3]).toBe("stone-path")
-      expect(nextStage).toBeNil()
-    })
-
-    test("returns next stage when it exists", () => {
-      const tile = createProjectTile()
-      tile.values[1] = "concrete"
-      tile.values[5] = "landfill"
-
-      const nextStage = tile.setTileAtStage(3, "stone-path")
-
-      expect(nextStage).toBe(5)
     })
 
     test("removes redundant entry when value matches previous", () => {
@@ -131,16 +120,6 @@ describe("ProjectTile", () => {
       const tile = createProjectTile()
       tile.values[1] = "concrete"
       expect(tile.isEmpty()).toBe(false)
-    })
-  })
-
-  describe("getFirstStage()", () => {
-    test("returns lowest stage number", () => {
-      const tile = createProjectTile()
-      tile.values[3] = "concrete"
-      tile.values[1] = "stone-path"
-      tile.values[5] = "landfill"
-      expect(tile.getFirstStage()).toBe(1)
     })
   })
 

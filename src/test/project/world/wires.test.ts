@@ -8,12 +8,12 @@ import expect from "tstl-expect"
 import { shallowCompare } from "../../../lib"
 import { saveWireConnections } from "../../../project/actions/save-wires"
 import { ContentMutator } from "../../../project/content/ContentMutator"
-import { newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../../project/content/wire-connection"
 import { WorldEntityLookup } from "../../../project/content/WorldEntityLookup"
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 let surface: LuaSurface
 let worldEntities: LuaMap<ProjectEntity, LuaMap<StageNumber, LuaEntity>>

@@ -13,5 +13,5 @@ test("setTilesAndWaterForStage with staged tiles enabled", () => {
   project.settings.stagedTilesEnabled.set(true)
 
   setTilesAndWaterForStage(project.getStage(1)!)
-  expect(actions.setTileAtStage).toHaveBeenCalledWith(expect.anything(), 1)
+  expect(actions.onTilesMined).toHaveBeenCalledWith(expect.anything(), 1)
 })

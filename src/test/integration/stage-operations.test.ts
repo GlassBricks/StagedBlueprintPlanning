@@ -294,6 +294,30 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
   }
 })
 
+test("discarding a stage keeps a tile that an entity blocks in a later stage, in the project too", () => {
+  const position = { x: 2, y: 3 }
+  const tileActions = ctx.project.getTileActions()
+  tileActions.setTileAtStage(position, 1, "water")
+  tileActions.setTileAtStage(position, 3, "stone-path")
+  ctx.buildEntity(5, { name: "iron-chest", position: { x: 2.5, y: 3.5 } })
+
+  ctx.project.discardStage(3)
+
+  const tile = ctx.project.content.tiles.get(2, 3)!
+  const names = ctx.project.getAllStages().map((stage) => stage.getSurface().get_tile(2, 3).name)
+  expect(names).toEqual(["water", "water", "water", "stone-path", "stone-path"])
+  expect([1, 2, 3, 4, 5].map((stage) => tile.getTileAtStage(stage))).toEqual(names)
+})
+
+test("discarding the last stage, with a tile changed in it", () => {
+  const tileActions = ctx.project.getTileActions()
+  tileActions.setTileAtStage({ x: 2, y: 3 }, 1, "concrete")
+  tileActions.setTileAtStage({ x: 2, y: 3 }, 6, "stone-path")
+  ctx.project.discardStage(6)
+  expect(ctx.project.getStage(5)!.getSurface().get_tile(2, 3).name).toBe("concrete")
+  expect(ctx.project.content.tiles.get(2, 3)!.values).toEqual({ 1: "concrete" })
+})
+
 describe("stage insertion", () => {
   function assertAllInsertersInProject() {
     for (const stage of $range(1, ctx.project.settings.stageCount())) {

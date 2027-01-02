@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { PRecord, PRRecord, shallowCopy } from "../lib"
+import { Position } from "../lib/geometry"
 import { ContentMutator } from "../project/content/ContentMutator"
 import { ReadonlyMap2D } from "../project/content/map2d"
 import { StageNumber } from "../project/content/ProjectEntity"
-import { createProjectTile, ProjectTile } from "../project/content/ProjectTile"
+import { ProjectTile } from "../project/content/ProjectTile"
 import { isNilPlaceholder, NilPlaceholder } from "../utils/diff-value"
 
 /** Stood for the nil placeholder in tiles and blueprint settings, in exports from before 2.16.2. */
@@ -40,8 +41,7 @@ export function deserializeTiles(mutator: ContentMutator, tiles: TilesExport): v
       const x = tonumber(xKey)
       const y = tonumber(yKey)
       if (x == nil || y == nil) continue
-      const tile = deserializeTile(tileExport, unknownNames)
-      if (!tile.isEmpty()) mutator.setTile({ x, y }, tile)
+      deserializeTile(mutator, { x, y }, tileExport, unknownNames)
     }
   }
   for (const name of unknownNames) {
@@ -49,7 +49,12 @@ export function deserializeTiles(mutator: ContentMutator, tiles: TilesExport): v
   }
 }
 
-function deserializeTile(tileExport: TileExport, unknownNames: LuaSet<string>): ProjectTile {
+function deserializeTile(
+  mutator: ContentMutator,
+  position: Position,
+  tileExport: TileExport,
+  unknownNames: LuaSet<string>,
+): void {
   // number keys iterate in ascending order, string keys might not
   const nameByStage: PRecord<StageNumber, string | NilPlaceholder> = {}
   for (const [stageKey, name] of pairs(tileExport)) {
@@ -57,15 +62,13 @@ function deserializeTile(tileExport: TileExport, unknownNames: LuaSet<string>): 
     if (stage != nil) nameByStage[stage] = name
   }
 
-  const tile = createProjectTile()
   for (const [stage, name] of pairs(nameByStage)) {
     if (isNilPlaceholder(name) || name == oldNilMarker) {
-      tile.setTileAtStage(stage, nil)
+      mutator.setTileAtStage(position, stage, nil)
     } else if (name in prototypes.tile) {
-      tile.setTileAtStage(stage, name)
+      mutator.setTileAtStage(position, stage, name)
     } else {
       unknownNames.add(name)
     }
   }
-  return tile
 }

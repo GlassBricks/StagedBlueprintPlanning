@@ -21,12 +21,9 @@ const Events = ProtectedEvents
 function onTileBuilt(e: OnPlayerBuiltTileEvent | OnRobotBuiltTileEvent | OnSpacePlatformBuiltTileEvent): void {
   const stage = getStageAtSurface(e.surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
-  const { stageNumber } = stage
-  const actions = stage.project.getTileActions()
-  const name = e.tile.name
-  for (const posData of e.tiles) {
-    actions.onTileBuilt(posData.position, name, stageNumber)
-  }
+  const { name } = e.tile
+  const tiles = e.tiles.map(({ position }) => ({ position, name }))
+  stage.project.getTileActions().onTilesBuilt(tiles, stage.stageNumber)
 }
 Events.on_player_built_tile(onTileBuilt)
 Events.on_robot_built_tile(onTileBuilt)
@@ -34,11 +31,7 @@ Events.script_raised_set_tiles((e) => {
   if (e.mod_name == script.mod_name) return
   const stage = getStageAtSurface(e.surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
-  const { stageNumber } = stage
-  const actions = stage.project.getTileActions()
-  for (const posData of e.tiles) {
-    actions.onTileBuilt(posData.position, posData.name, stageNumber)
-  }
+  stage.project.getTileActions().onTilesBuilt(e.tiles, stage.stageNumber)
 })
 Events.on_space_platform_built_tile(onTileBuilt)
 
@@ -48,11 +41,7 @@ export function handleTileMined(
 ): boolean {
   const stage = getStageAtSurface(surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return false
-  const { stageNumber } = stage
-  const actions = stage.project.getTileActions()
-  for (const posData of tiles) {
-    actions.onTileMined(posData.position, stageNumber)
-  }
+  stage.project.getTileActions().onTilesMined(tiles, stage.stageNumber)
   return true
 }
 

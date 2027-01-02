@@ -4,6 +4,8 @@
 
 import { ProjectActions, TileActions } from "./actions"
 import { ContentMutator } from "./content/ContentMutator"
+import { ContentWriteBack } from "./content/ContentWriteBack"
+import type { InternalProjectContent } from "./content/ProjectContent"
 import type { Project } from "./Project"
 import { ProjectTransactions } from "./world/ProjectTransactions"
 import { WorldPresentation } from "./world/WorldPresentation"
@@ -30,11 +32,14 @@ export function getProjectServices(project: Project): ProjectServices {
   return services
 }
 
-function createServices({ settings, surfaces, content, entityStorage }: Project): ProjectServices {
+function createServices(project: Project): ProjectServices {
+  const { settings, surfaces, entityStorage } = project
+  // The only place that gives out a writable project content
+  const content = project.content as InternalProjectContent
   const worldPresentation = new WorldPresentation(settings, surfaces, content, entityStorage)
-  const transactions = new ProjectTransactions(worldPresentation)
+  const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
   const mutator = new ContentMutator(content, transactions)
   const actions = new ProjectActions(mutator, transactions, worldPresentation, settings, surfaces)
-  const tileActions = new TileActions(mutator, worldPresentation, settings, surfaces)
+  const tileActions = new TileActions(mutator, transactions, settings, surfaces)
   return { actions, tileActions, transactions, mutator, worldPresentation }
 }

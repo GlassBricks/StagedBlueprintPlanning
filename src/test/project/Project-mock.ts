@@ -6,6 +6,7 @@
 import { LuaSurface } from "factorio:runtime"
 import { getPlayer } from "../../lib/test/misc"
 import { ContentMutator } from "../../project/content/ContentMutator"
+import { ContentWriteBack } from "../../project/content/ContentWriteBack"
 import { ProjectContent, newProjectContent } from "../../project/content/ProjectContent"
 import { StageNumber } from "../../project/content/ProjectEntity"
 import { ProjectSettings } from "../../project/ProjectSettings"
@@ -45,7 +46,7 @@ export function createMockProject(stages: number | LuaSurface[]): MockProject {
   } as unknown as ProjectSettings
   const content = newProjectContent()
   const worldPresentation = new WorldPresentation(settings, mockSurfaces, content, new EntityStorage())
-  const transactions = new ProjectTransactions(worldPresentation)
+  const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
   const mutator = new ContentMutator(content, transactions)
   return { surfaces: mockSurfaces, settings, content, mutator, transactions, worldPresentation }
 }

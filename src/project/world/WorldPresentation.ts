@@ -1,4 +1,4 @@
-import { LuaEntity, TileWrite } from "factorio:runtime"
+import { LuaEntity } from "factorio:runtime"
 import { Prototypes } from "../../constants"
 import { UnstagedEntityProps } from "../../entity/Entity"
 import {
@@ -12,8 +12,8 @@ import {
 } from "../../entity/prototype-info"
 import { registerEntity } from "../../entity/registration"
 import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../../entity/save-load"
-import { deepCompare, Mutable, PRecord } from "../../lib"
-import { Position } from "../../lib/geometry"
+import { deepCompare, PRecord } from "../../lib"
+import { ContentWriteBack } from "../content/ContentWriteBack"
 import { ProjectContent } from "../content/ProjectContent"
 import {
   isWorldEntityProjectEntity,
@@ -26,20 +26,15 @@ import { DeleteRecord } from "../content/undo-record"
 import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
-import { withTileEventsDisabled } from "./disable-tile-events"
 import { EntityHighlights } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
 import { SurfaceProvider } from "./ProjectSurfaces"
-import { type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
+import { type PendingChanges, type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
 import { checkUndergroundPairFlippable } from "./underground-flip"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "./wires"
 import { WorldEntityTypes } from "./world-entity-types"
-
-export interface TileCollision {
-  stage: StageNumber
-  actualValue: string
-}
+import { WorldTiles } from "./WorldTiles"
 
 type EntityStages<T extends ProjectEntity = ProjectEntity> = LuaMap<T, LuaSet<StageNumber>>
 
@@ -65,6 +60,7 @@ const deconstructibleTiles = Object.keys(
 
 export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
   private readonly highlights: EntityHighlights
+  private readonly tiles: WorldTiles
 
   constructor(
     private readonly settings: ProjectSettings,
@@ -73,6 +69,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     readonly entityStorage: EntityStorage<WorldEntityTypes>,
   ) {
     this.highlights = new EntityHighlights(surfaces, settings, this, this.entityStorage)
+    this.tiles = new WorldTiles(content, settings, surfaces)
   }
 
   // === WorldUpdater ===
@@ -89,7 +86,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
    *
    * Each step checks which entities are in the content, as updating the world can raise events that delete some.
    */
-  onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void {
+  onFlush({ entities: updates, tiles }: PendingChanges, writeBack: ContentWriteBack): void {
     const { content } = this
 
     for (const [entity] of updates) {
@@ -100,6 +97,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.destroyOutdatedStages(entity, update)
     }
+    // After entities that could block them are gone, and before others are built on them.
+    this.tiles.update(tiles, writeBack)
 
     const inContent: ProjectEntity[] = []
     for (const [entity] of updates) {
@@ -113,7 +112,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
       if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, update)
     }
     this.flipWrongUndergrounds(undergrounds)
-    content._asMut().adoptWires([...bridges, ...this.findWiresToAdopt(updates)])
+    writeBack.adoptWires([...bridges, ...this.findWiresToAdopt(updates)])
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
     }
@@ -215,13 +214,12 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     for (const tile of surface.find_tiles_filtered({
       name: deconstructibleTiles,
     })) {
-      this.updateTilesInRange(tile.position, stage, stage)
+      this.tiles.reset(tile.position, stage)
     }
 
     for (const [x, row] of pairs<PRecord<number, PRecord<number, ProjectTile>>>(this.content.tiles)) {
       for (const [y] of pairs(row)) {
-        const position = { x, y }
-        this.updateTilesInRange(position, stage, stage)
+        this.tiles.reset({ x, y }, stage)
       }
     }
 
@@ -234,10 +232,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
       // Building an entity can raise events that delete others.
       if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
     }
-  }
-
-  updateTiles(position: Position, fromStage: StageNumber): TileCollision | nil {
-    return this.updateTilesInRange(position, fromStage, nil)
   }
 
   disableAllEntitiesInStage(stage: StageNumber): void {
@@ -262,51 +256,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     this.updateStage(entity, stage)
     if (entity.isInStage(stage)) updateWireConnectionsAtStage(this.content, entity, stage, this)
     this.highlights.updateAllHighlights(entity)
-  }
-
-  private updateTilesInRange(
-    position: Position,
-    fromStage: StageNumber,
-    endStage: StageNumber | nil,
-  ): TileCollision | nil {
-    const resolvedEndStage = endStage ?? this.settings.stageCount()
-    const tile = this.content.tiles.get(position.x, position.y)
-
-    const tileWrite: Mutable<TileWrite> = { position, name: "" }
-    const tileWriteArr = [tileWrite]
-
-    let collision: TileCollision | nil = nil
-
-    withTileEventsDisabled(() => {
-      for (let stage = fromStage; stage <= resolvedEndStage; stage++) {
-        const value = tile?.getTileAtStage(stage)
-        const surface = this.surfaces.getSurface(stage)!
-        if (value != nil) {
-          tileWrite.name = value
-        } else {
-          const defaultTile: string = this.settings.isSpacePlatform()
-            ? "empty-space"
-            : (surface.get_hidden_tile(position) ?? ((position.x + position.y) % 2 == 0 ? "lab-dark-1" : "lab-dark-2"))
-          tileWrite.name = defaultTile
-        }
-        surface.set_tiles(tileWriteArr, true, "abort_on_collision", true, false)
-
-        const actualTile = surface.get_tile(position.x, position.y)
-        const actualValue = actualTile?.name
-        if (actualValue != tileWrite.name) {
-          if (stage == fromStage) {
-            surface.set_tiles(tileWriteArr, true, false, true, false)
-          } else {
-            collision = { stage, actualValue }
-            return
-          }
-        }
-
-        surface.find_entity("tile-ghost", { x: position.x + 0.5, y: position.y + 0.5 })?.destroy()
-      }
-    })
-
-    return collision
   }
 
   // === Private helpers ===

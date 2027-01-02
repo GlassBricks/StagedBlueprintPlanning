@@ -11,17 +11,19 @@ export interface ProjectTile {
   readonly values: PRecord<StageNumber, string | NilPlaceholder>
 
   getTileAtStage(stage: StageNumber): string | nil
-  setTileAtStage(stage: StageNumber, value: string | nil): StageNumber | nil
   isEmpty(): boolean
+}
 
-  getFirstStage(): StageNumber
+/** Changes do not reach the world. To change a tile of a project, use `ContentMutator`. */
+export interface InternalProjectTile extends ProjectTile {
+  setTileAtStage(stage: StageNumber, value: string | nil): void
   insertStage(stageNumber: StageNumber): void
   mergeStage(stageNumber: StageNumber): void
   discardStage(stageNumber: StageNumber): boolean
 }
 
 @RegisterClass("ProjectTile")
-class ProjectTileImpl implements ProjectTile {
+class ProjectTileImpl implements InternalProjectTile {
   values: PRecord<StageNumber, string | NilPlaceholder> = {}
 
   getTileAtStage(stage: StageNumber): string | nil {
@@ -34,18 +36,13 @@ class ProjectTileImpl implements ProjectTile {
     return fromDiffValue<string | nil>(result)
   }
 
-  setTileAtStage(stage: StageNumber, value: string | nil): StageNumber | nil {
+  setTileAtStage(stage: StageNumber, value: string | nil): void {
     if (value != this.getTileAtStage(stage - 1)) {
       this.values[stage] = toDiffValue(value)
       this.trimDuplicatesAfter(stage, value)
     } else {
       delete this.values[stage]
     }
-
-    for (const [s] of pairs(this.values)) {
-      if (s > stage) return s
-    }
-    return nil
   }
 
   private trimDuplicatesAfter(stage: StageNumber, value: string | nil): void {
@@ -61,13 +58,6 @@ class ProjectTileImpl implements ProjectTile {
 
   isEmpty(): boolean {
     return next(this.values)[0] == nil
-  }
-
-  getFirstStage(): StageNumber {
-    for (const [stage] of pairs(this.values)) {
-      return stage
-    }
-    error("Empty tile has no first stage")
   }
 
   insertStage(stageNumber: StageNumber): void {
@@ -98,6 +88,6 @@ class ProjectTileImpl implements ProjectTile {
   }
 }
 
-export function createProjectTile(): ProjectTile {
+export function createProjectTile(): InternalProjectTile {
   return new ProjectTileImpl()
 }

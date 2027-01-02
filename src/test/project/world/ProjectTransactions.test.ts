@@ -5,21 +5,24 @@
 import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { ContentMutator, StageMoveResult } from "../../../project/content/ContentMutator"
-import { newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { ContentWriteBack } from "../../../project/content/ContentWriteBack"
+import { ReadonlyMap2D } from "../../../project/content/map2d"
+import { InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   newProjectEntity,
   ProjectEntity,
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../../project/content/ProjectEntity"
-import { PendingUpdate, ProjectTransactions, StageMark } from "../../../project/world/ProjectTransactions"
+import { PendingUpdate, ProjectTransactions, StageMark, WorldUpdater } from "../../../project/world/ProjectTransactions"
 
 type Flush = [entity: ProjectEntity, update: PendingUpdate][]
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 let transactions: ProjectTransactions
 let flushes: Flush[]
+let tileFlushes: ReadonlyMap2D<StageNumber>[]
 let duringFlush: (() => void) | nil
 let adoptChanges: boolean
 
@@ -28,15 +31,18 @@ before_each(() => {
   content = newProjectContent()
   flushes = []
   duringFlush = nil
-  transactions = new ProjectTransactions({
+  tileFlushes = []
+  const world: WorldUpdater = {
     adopt: () => adoptChanges,
-    onFlush(updates) {
-      flushes.push(Object.entries(updates))
+    onFlush({ entities, tiles }) {
+      flushes.push(Object.entries(entities))
+      tileFlushes.push(tiles)
       const action = duringFlush
       duringFlush = nil
       action?.()
     },
-  })
+  }
+  transactions = new ProjectTransactions(world, new ContentWriteBack(content))
   mutator = new ContentMutator(content, transactions)
 })
 
@@ -350,4 +356,15 @@ test("discarding a stage flushes the deleted and changed entities together", () 
       [changed, { minChangedStage: 3 }],
     ],
   ])
+})
+
+test("gathers the first changed stage of each tile", () => {
+  transactions.transaction(() => {
+    mutator.setTileAtStage({ x: 1, y: 2 }, 3, "concrete")
+    mutator.setTileAtStage({ x: 1, y: 2 }, 2, "stone-path")
+    mutator.setTileAtStage({ x: 1, y: 2 }, 4, nil)
+    mutator.setTileAtStage({ x: 5, y: 2 }, 4, "concrete")
+    expect(tileFlushes).toEqual([])
+  })
+  expect(tileFlushes).toEqual([{ 1: { 2: 2 }, 5: { 2: 4 } }])
 })

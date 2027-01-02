@@ -236,9 +236,8 @@ class ProjectImpl implements Project {
 
   /** The stage must already be gone from the world, as the world is updated with the new stage numbers. */
   private discardContentInStage(index: StageNumber): void {
-    const { mutator, transactions, worldPresentation } = getProjectServices(this)
-    const changedTiles = transactions.transaction(() => mutator.discardStage(index))
-    for (const position of changedTiles) worldPresentation.updateTiles(position, index)
+    const { mutator, transactions } = getProjectServices(this)
+    transactions.transaction(() => mutator.discardStage(index))
   }
 
   mergeStage(index: StageNumber): void {
@@ -298,9 +297,7 @@ function initSpacePlatform(project: ProjectImpl): void {
   if (!isEmpty(project.content.tiles)) return
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
-  for (const tile of tiles) {
-    project.getTileActions().onTileBuilt(tile.position, tile.name, 1)
-  }
+  project.getTileActions().onTilesBuilt(tiles, 1)
 }
 
 export function createProject(

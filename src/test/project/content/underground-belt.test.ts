@@ -8,12 +8,12 @@ import { direction_vectors } from "util"
 import { UndergroundBeltEntity } from "../../../entity/Entity"
 import { Pos } from "../../../lib/geometry"
 import { ContentMutator } from "../../../project/content/ContentMutator"
-import { newProjectContent, ProjectContent } from "../../../project/content/ProjectContent"
+import { InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../../project/content/ProjectEntity"
 import { findUndergroundPair } from "../../../project/content/underground-belt"
 import direction = defines.direction
 
-let content: ProjectContent
+let content: InternalProjectContent
 let mutator: ContentMutator
 
 before_each(() => {

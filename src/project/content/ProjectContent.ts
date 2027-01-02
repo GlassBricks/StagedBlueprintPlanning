@@ -21,9 +21,8 @@ import { isEmpty, PRecord, RegisterClass } from "../../lib"
 import { BBox, Position } from "../../lib/geometry"
 import { LinkedMap2D, Map2D, newLinkedMap2d, newMap2d, ReadonlyMap2D } from "./map2d"
 import { EntityId, ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "./ProjectEntity"
-import { ProjectTile } from "./ProjectTile"
+import { createProjectTile, InternalProjectTile, ProjectTile } from "./ProjectTile"
 import { normalizeStagedData } from "./staged-data-normalize"
-import { findWireConnection, ProjectWireConnection } from "./wire-connection"
 import { WorldEntityLookup } from "./WorldEntityLookup"
 
 export interface ProjectContent {
@@ -63,27 +62,20 @@ export interface ProjectContent {
    * Will return slightly larger than actual
    */
   computeBoundingBox(): BoundingBox | nil
-
-  /** Only for `ContentMutator`, and for `adoptWires`. */
-  _asMut(): InternalProjectContent
 }
 
-/** Raw writes, which check no rules and notify nobody. To change the content, use `ContentMutator`. */
+/** Raw writes, which check no rules and notify nobody. Only for `ContentMutator` and `ContentWriteBack`. */
 export interface InternalProjectContent extends ProjectContent {
   readonly byId: ReadonlyLuaMap<EntityId, ProjectEntity>
   readonly epoch: number
-  readonly tiles: Map2D<ProjectTile>
+  readonly tiles: Map2D<InternalProjectTile>
 
   addToIndex(entity: ProjectEntity): void
   removeFromIndex(entity: ProjectEntity): void
   setPosition(entity: ProjectEntity, position: Position): void
   renewEpoch(): void
-
-  /**
-   * Adds wires that Factorio made in the world, if both ends are in the content and it does not have them yet. This is
-   * for use while updating the world, which must then update these wires too.
-   */
-  adoptWires(wires: readonly ProjectWireConnection[]): void
+  /** Returns whether there is now, or was, a tile. */
+  setTileAtStage(position: Position, stage: StageNumber, value: string | nil): boolean
 }
 
 let nameToCategory: PrototypeInfo["nameToCategory"]
@@ -105,7 +97,7 @@ class ProjectContentImpl implements InternalProjectContent {
    * Changes whenever stages change, so that undo data from before is not applied.
    */
   epoch = newEpoch()
-  tiles = newMap2d<ProjectTile>()
+  tiles = newMap2d<InternalProjectTile>()
 
   hasEntity(entity: ProjectEntity): boolean {
     return this.byId.get(entity.id) == entity
@@ -263,10 +255,6 @@ class ProjectContentImpl implements InternalProjectContent {
     return BBox.expand(BBox.coords(minX, minY, maxX, maxY), 20)
   }
 
-  _asMut(): InternalProjectContent {
-    return this
-  }
-
   addToIndex(entity: ProjectEntity): void {
     this.byId.set(entity.id, entity)
     const { x, y } = entity.position
@@ -290,14 +278,16 @@ class ProjectContentImpl implements InternalProjectContent {
     this.epoch = newEpoch()
   }
 
-  adoptWires(wires: readonly ProjectWireConnection[]): void {
-    for (const wire of wires) {
-      const { fromEntity, fromId, toEntity, toId } = wire
-      if (!this.hasEntity(fromEntity) || !this.hasEntity(toEntity)) continue
-      if (findWireConnection(fromEntity, fromId, toEntity, toId)) continue
-      fromEntity._asMut().addOneWayWireConnection(wire)
-      toEntity._asMut().addOneWayWireConnection(wire)
+  setTileAtStage({ x, y }: Position, stage: StageNumber, value: string | nil): boolean {
+    let tile = this.tiles.get(x, y)
+    if (!tile) {
+      if (value == nil) return false
+      tile = createProjectTile()
+      this.tiles.set(x, y, tile)
     }
+    tile.setTileAtStage(stage, value)
+    if (tile.isEmpty()) this.tiles.delete(x, y)
+    return true
   }
 
   __tostring(): string {
@@ -323,6 +313,6 @@ export function _assertCorrect(content: ProjectContent): void {
   }
 }
 
-export function newProjectContent(): ProjectContent {
+export function newProjectContent(): InternalProjectContent {
   return new ProjectContentImpl()
 }

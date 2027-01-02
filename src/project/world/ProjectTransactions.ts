@@ -3,8 +3,11 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaEntity } from "factorio:runtime"
-import { globalEvent } from "../../lib"
+import { globalEvent, isEmpty } from "../../lib"
+import { Position } from "../../lib/geometry"
 import { ContentObserver } from "../content/ContentMutator"
+import { ContentWriteBack } from "../content/ContentWriteBack"
+import { newMap2d, ReadonlyMap2D } from "../content/map2d"
 import { ProjectEntity, StageNumber } from "../content/ProjectEntity"
 import { DeleteRecord } from "../content/undo-record"
 
@@ -29,10 +32,17 @@ export const enum StageMark {
   Rebuild = 3,
 }
 
+/** What changed since the last flush. */
+export interface PendingChanges {
+  readonly entities: ReadonlyLuaMap<ProjectEntity, PendingUpdate>
+  /** The first changed stage, by position. */
+  readonly tiles: ReadonlyMap2D<StageNumber>
+}
+
 export interface WorldUpdater {
   /** Records the association now. Returns whether it changed. */
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): boolean
-  onFlush(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void
+  onFlush(changes: PendingChanges, writeBack: ContentWriteBack): void
 }
 
 /** Raised after the world was brought up to date. */
@@ -41,9 +51,13 @@ export const worldUpdated = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, 
 /** Gathers content changes, and brings the world up to date once per transaction. */
 export class ProjectTransactions implements ContentObserver {
   private depth = 0
-  private pending = new LuaMap<ProjectEntity, PendingUpdate>()
+  private pendingEntities = new LuaMap<ProjectEntity, PendingUpdate>()
+  private pendingTiles = newMap2d<StageNumber>()
 
-  constructor(private readonly world: WorldUpdater) {}
+  constructor(
+    private readonly world: WorldUpdater,
+    private readonly writeBack: ContentWriteBack,
+  ) {}
 
   /**
    * Changes made in `fn` reach the world together, when the outermost transaction ends. If `fn` raises an error, the
@@ -65,12 +79,13 @@ export class ProjectTransactions implements ContentObserver {
   }
 
   private flush(): void {
-    const { pending } = this
-    if (pending.isEmpty()) return
+    const { pendingEntities: entities, pendingTiles: tiles } = this
+    if (entities.isEmpty() && isEmpty(tiles)) return
     // Replaced first, as updating the world can raise events that lead to more changes.
-    this.pending = new LuaMap()
-    this.world.onFlush(pending)
-    worldUpdated.raise(pending)
+    this.pendingEntities = new LuaMap()
+    this.pendingTiles = newMap2d()
+    this.world.onFlush({ entities, tiles }, this.writeBack)
+    worldUpdated.raise(entities)
   }
 
   /**
@@ -115,10 +130,10 @@ export class ProjectTransactions implements ContentObserver {
   }
 
   private getUpdate(entity: ProjectEntity): PendingUpdate {
-    let update = this.pending.get(entity)
+    let update = this.pendingEntities.get(entity)
     if (!update) {
       update = {}
-      this.pending.set(entity, update)
+      this.pendingEntities.set(entity, update)
     }
     return update
   }
@@ -155,6 +170,11 @@ export class ProjectTransactions implements ContentObserver {
 
   onWiresChanged(entity: ProjectEntity): void {
     this.getUpdate(entity).wiresChanged = true
+    this.flushIfOutside()
+  }
+
+  onTileChanged({ x, y }: Position, fromStage: StageNumber): void {
+    this.pendingTiles.set(x, y, math.min(this.pendingTiles.get(x, y) ?? fromStage, fromStage))
     this.flushIfOutside()
   }
 }
