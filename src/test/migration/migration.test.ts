@@ -8,6 +8,7 @@ import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { getPlayerData } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
+import { isTaskRunning } from "../../lib/task"
 import { ElementWrapper } from "../../lib/test/gui"
 import { getPlayer } from "../../lib/test/misc"
 import { _assertCorrect } from "../../project/content/ProjectContent"
@@ -218,6 +219,11 @@ describe("migrated save", () => {
     for (const [, data] of pairs(storage.players)) {
       expect((data as { guiElements?: unknown }).guiElements).toBeNil()
     }
+  })
+
+  testPart("runningTask", "a running task is cancelled before its next step", () => {
+    expect(isTaskRunning()).toBe(false)
+    expect(getFixture().runningTask!.nextIndex).toBe(1)
   })
 
   test("entity ids are unique in the save", () => {

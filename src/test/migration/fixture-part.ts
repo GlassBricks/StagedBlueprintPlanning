@@ -14,4 +14,5 @@ export type FixturePart =
   | "filteredMove"
   | "nilValues"
   | "player"
+  | "runningTask"
   | "oldUndoItem"

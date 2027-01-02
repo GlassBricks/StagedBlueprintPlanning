@@ -36,6 +36,7 @@ import max = math.max
 export const onPlayerSetupBlueprint = prototypes.custom_event[Prototypes.OnPlayerSetupBlueprint]
   .event_id as CustomEventId<StagedBlueprintSetupEvent>
 
+@RegisterClass("BlueprintTaskRef")
 class Ref<T extends AnyNotNil> {
   private value?: T
   set(value: T) {
@@ -93,6 +94,7 @@ interface BlueprintStep {
   title(): LocalisedString
 }
 
+@RegisterClass("ComputeChangedEntitiesStep")
 class ComputeChangedEntitiesStep implements BlueprintStep {
   constructor(readonly projectPlan: ProjectBlueprintPlan) {}
 
@@ -143,6 +145,7 @@ class ComputeChangedEntitiesStep implements BlueprintStep {
   }
 }
 
+@RegisterClass("ComputeUnitNumberFilterStep")
 class ComputeUnitNumberFilterStep implements BlueprintStep {
   constructor(
     readonly projectPlan: ProjectBlueprintPlan,
@@ -188,6 +191,7 @@ class ComputeUnitNumberFilterStep implements BlueprintStep {
   }
 }
 
+@RegisterClass("TakeStageBlueprintStep")
 class TakeStageBlueprintStep implements BlueprintStep {
   constructor(
     readonly stagePlan: StageBlueprintPlan,
@@ -240,6 +244,7 @@ class TakeStageBlueprintStep implements BlueprintStep {
   }
 }
 
+@RegisterClass("SetSelectedIndexTask")
 class SetSelectedIndexTask implements BlueprintStep {
   constructor(
     readonly stack: LuaItemStack,
@@ -254,6 +259,7 @@ class SetSelectedIndexTask implements BlueprintStep {
   }
 }
 
+@RegisterClass("ExportBlueprintBookToFileStep")
 class ExportBlueprintBookToFileStep implements BlueprintStep {
   constructor(
     readonly stack: LuaItemStack,
@@ -273,6 +279,7 @@ class ExportBlueprintBookToFileStep implements BlueprintStep {
   }
 }
 
+@RegisterClass("ComputeAdditionalSettingsStep")
 class ComputeAdditionalSettingsStep implements BlueprintStep {
   constructor(readonly stagePlan: StageBlueprintPlan) {}
 
@@ -304,6 +311,7 @@ class ComputeAdditionalSettingsStep implements BlueprintStep {
   }
 }
 
+@RegisterClass("ShowBlueprintBookStringStep")
 class ShowBlueprintBookStringStep implements BlueprintStep {
   constructor(
     readonly stack: LuaItemStack,

@@ -16,6 +16,7 @@ import {
   renderNamed,
 } from "./factoriojsx"
 import { HorizontalPusher } from "./factoriojsx/components"
+import { Migrations } from "./migration"
 import { protectedAction } from "./protected-action"
 import { funcRef, RegisterClass, registerFunctions } from "./references"
 
@@ -126,6 +127,8 @@ export function runEntireCurrentTask(): void {
 }
 
 registerFunctions("task", { cancelCurrentTask })
+Migrations.fromAny(cancelCurrentTask)
+
 Events.on_tick(() => {
   const task = storage.currentTask
   if (!task) return

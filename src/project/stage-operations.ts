@@ -83,7 +83,7 @@ export function resyncWithWorld(project: Project): void {
 // These hold stages, not stage numbers, as stages can be inserted or deleted while they run.
 
 @RegisterClass("RebuildAllStagesTask")
-export class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
+class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
   constructor(project: Project) {
     super([...project.getAllStages()])
   }
@@ -99,7 +99,7 @@ export class RebuildAllStagesTask extends EnumeratedItemsTask<Stage> {
 }
 
 @RegisterClass("ResyncWithWorldTask")
-export class ResyncWithWorldTask extends EnumeratedItemsTask<"readWorld" | Stage> {
+class ResyncWithWorldTask extends EnumeratedItemsTask<"readWorld" | Stage> {
   constructor(private readonly project: Project) {
     super(["readWorld", ...project.getAllStages()])
   }

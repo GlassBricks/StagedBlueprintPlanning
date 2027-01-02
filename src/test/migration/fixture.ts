@@ -14,6 +14,7 @@
 
 import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, PlayerIndex, SurfaceCreateEntity } from "factorio:runtime"
 import * as mod_gui from "mod-gui"
+import * as BlueprintCreationModule from "../../blueprints/blueprint-creation"
 import * as EventsModule from "../../lib/Events"
 import * as PlayerProjectDataModule from "../../project/player-project-data"
 import * as ProjectModule from "../../project/Project"
@@ -22,6 +23,11 @@ import type { FixturePart } from "./fixture-part"
 
 export interface MigrationFixture {
   parts: FixturePart[]
+  runningTask?: FixtureTask
+}
+
+interface FixtureTask {
+  nextIndex: number
 }
 
 interface FixtureEntity {
@@ -67,6 +73,7 @@ declare const storage: {
   players: Record<PlayerIndex, FixturePlayerData>
   nilPlaceholder?: object
   worldListenerState: { accumulatedUndoActions?: unknown[] }
+  currentTask?: FixtureTask
 }
 
 /** Only tells the compiler the type. */
@@ -75,18 +82,28 @@ function withOldApi<T>(module: unknown): T {
 }
 
 const {
+  BlueprintCreationModule: { exportBlueprintBookToString },
   EventsModule: { Events },
   ProjectModule: { createProject },
   PlayerProjectDataModule: { getProjectPlayerData },
   PlayerCurrentStageModule: { teleportToProject },
 } = withOldApi<{
+  BlueprintCreationModule: {
+    exportBlueprintBookToString(this: void, project: FixtureProject, player: LuaPlayer): void
+  }
   EventsModule: { Events: { raiseFakeEventNamed(this: void, name: string, data: object): void } }
   ProjectModule: { createProject(this: void, name: string, numStages: number): FixtureProject }
   PlayerProjectDataModule: {
     getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
   }
   PlayerCurrentStageModule: { teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void }
-}>({ EventsModule, ProjectModule, PlayerProjectDataModule, PlayerCurrentStageModule })
+}>({
+  BlueprintCreationModule,
+  EventsModule,
+  ProjectModule,
+  PlayerProjectDataModule,
+  PlayerCurrentStageModule,
+})
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   return (
@@ -302,6 +319,12 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
     openAllProjects(player)
   },
 
+  /** The task runs one step before the save is made. */
+  runningTask(player) {
+    exportBlueprintBookToString(createProject("runningTask", 3), player)
+    if (storage.currentTask?.nextIndex != 0) error("Expected a task that has not started")
+  },
+
   /** No later part can add an undo item, as this one must stay the newest. */
   oldUndoItem(player) {
     const project = createProject("oldUndoItem", 3)
@@ -332,6 +355,6 @@ commands.add_command("create-migration-fixture", "", ({ parameter }) => {
     createdParts.push(part)
   }
 
-  storage.migrationFixture = { parts: createdParts }
+  storage.migrationFixture = { parts: createdParts, runningTask: storage.currentTask }
   game.server_save("migration-fixture")
 })

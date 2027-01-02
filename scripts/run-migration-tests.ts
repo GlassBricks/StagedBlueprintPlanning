@@ -29,6 +29,7 @@ const parts: Record<FixturePart, ReleaseRange> = {
   filteredMove: { last: "2.16.1" },
   nilValues: { last: "2.16.1" },
   player: {},
+  runningTask: {},
   oldUndoItem: { last: "2.16.1" },
 }
 

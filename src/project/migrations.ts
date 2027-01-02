@@ -16,7 +16,6 @@ import {
 import { isEmpty, Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
-import { cancelCurrentTask, getCurrentTask } from "../lib/task"
 import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
@@ -36,7 +35,6 @@ import { Project } from "./Project"
 import { getAllProjects } from "./project-list"
 import { getProjectServices } from "./project-services"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
-import { rebuildAllStages, RebuildAllStagesTask, resyncWithWorld, ResyncWithWorldTask } from "./stage-operations"
 import { EntityStorage } from "./world/EntityStorage"
 import { ProjectSurfaces } from "./world/ProjectSurfaces"
 import {
@@ -379,7 +377,6 @@ Migrations.to($CURRENT_VERSION, () => {
     normalizeAllStagedData(project)
     redrawAllHighlights(project)
   }
-  restartOldStageTask()
 })
 
 type OldStageProperties = Record<string, Record<StageNumber, LuaEntity | LuaRenderObject>>
@@ -433,20 +430,4 @@ function normalizeAllStagedData(project: Project): void {
 function redrawAllHighlights(project: Project): void {
   const highlights = getProjectServices(project).worldPresentation["highlights"]
   for (const entity of project.content.allEntities()) highlights.redrawAllHighlights(entity)
-}
-
-/** An old running task has stage numbers instead of stages. The new one can run at once. */
-function restartOldStageTask(): void {
-  interface OldStageTask {
-    actions?: { content: unknown }
-    worldPresentation?: { content: unknown }
-  }
-  const task = getCurrentTask()
-  if (!(task instanceof ResyncWithWorldTask || task instanceof RebuildAllStagesTask)) return
-  const { actions, worldPresentation } = task as unknown as OldStageTask
-  const content = (actions ?? worldPresentation)?.content
-  const project = getAllProjects().find((p) => p.content == content)
-  if (!project) cancelCurrentTask()
-  else if (task instanceof ResyncWithWorldTask) resyncWithWorld(project)
-  else rebuildAllStages(project)
 }

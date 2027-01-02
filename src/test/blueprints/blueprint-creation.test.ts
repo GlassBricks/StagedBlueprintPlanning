@@ -3,10 +3,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, LuaEntity, LuaPlayer, MapPositionArray } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity, LuaGuiElement, LuaPlayer, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
 import {
   exportBlueprintBookToFile,
+  exportBlueprintBookToString,
   onPlayerSetupBlueprint,
   submitProjectBlueprintBookTask,
   takeStageBlueprint,
@@ -14,7 +15,8 @@ import {
 import { createStageReference, getReferencedStage } from "../../blueprints/stage-reference"
 import { StagedBlueprintSetupEvent } from "../../declarations/bp100-events"
 import { Pos } from "../../lib/geometry"
-import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
+import { cancelCurrentTask, getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
+import { ElementWrapper } from "../../lib/test/gui"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
@@ -29,7 +31,7 @@ before_each(() => {
 
 after_each(() => {
   _deleteAllProjects()
-  player.cursor_stack?.clear()
+  game.players[1].cursor_stack?.clear()
 })
 
 function createEntity(stage: Stage, pos: MapPositionArray = [0.5, 0.5], name: string = "iron-chest"): LuaEntity {
@@ -316,6 +318,51 @@ test("exports blueprint book to file", () => {
   expect(result).toEqual("staged-blueprints/test")
 
   cancelCurrentTask()
+})
+
+describe("an export survives a reload", () => {
+  /** Uses every kind of step. */
+  function setUpProjectWithAllSteps(): void {
+    createEntity(project.getStage(1)!, [0.5, 0.5])
+    createEntity(project.getStage(2)!, [1.5, 0.5], "steel-chest")
+    project.getStage(2)!.getSettings().blueprintOverrideSettings.stageLimit.set(1)
+    const template = project.settings.blueprintBookTemplate
+      .getOrCreate(project, project.settings.projectName.get())
+      .get_inventory(defines.inventory.item_main)!
+    createStageReference(template[0], project.getStage(2)!)
+  }
+
+  // Steps directly, as the tick handler catches errors.
+  function finishCurrentTask(): void {
+    const task = getCurrentTask()!
+    while (!task.isDone()) {
+      task.getNextStepTitle()
+      task.step()
+    }
+    cancelCurrentTask()
+  }
+
+  test("to string", () => {
+    setUpProjectWithAllSteps()
+    exportBlueprintBookToString(project, player)
+  }).after_reload_mods(() => {
+    finishCurrentTask()
+
+    const player = game.players[1]
+    const window = player.opened as LuaGuiElement
+    const exported = new ElementWrapper(window).find("text-box").element.text
+    player.opened = nil
+
+    const stack = player.cursor_stack!
+    stack.import_stack(exported)
+    const entities = stack.get_inventory(defines.inventory.item_main)![0].get_blueprint_entities()!
+    expect(entities.map((entity) => entity.name)).toEqual(["steel-chest"])
+  })
+
+  test("to file", () => {
+    setUpProjectWithAllSteps()
+    exportBlueprintBookToFile(project, player)
+  }).after_reload_mods(finishCurrentTask)
 })
 
 test("creates blueprint book using template", () => {
