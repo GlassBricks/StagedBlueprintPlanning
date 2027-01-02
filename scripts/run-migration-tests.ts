@@ -2,11 +2,14 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { execFile } from "child_process"
 import * as fsp from "fs/promises"
 import * as path from "path"
 import semver from "semver"
+import { promisify } from "util"
 import type { FixturePart } from "../src/test/migration/fixture-part.js"
-import { ensureFixtureSave, repoRoot, runBin } from "./create-migration-save.js"
+import { binDir, ensureFixtureSave, repoRoot } from "./create-migration-save.js"
+import { setUpTestDataDir } from "./test-data-dir.js"
 
 /** The releases that can create this state, relevant for migration testing. No limit if absent. */
 interface ReleaseRange {
@@ -44,13 +47,25 @@ async function getLatestRelease(): Promise<string> {
   return release[1]
 }
 
-async function testMigrationFrom(version: string): Promise<void> {
-  const versionParts = getParts(version)
-  const save = await ensureFixtureSave(version, versionParts)
-  console.log(`\nTesting migration from ${version}: ${versionParts.join(", ")}`)
+async function testMigrationFrom(version: string, save: string): Promise<void> {
+  const dataDir = await setUpTestDataDir(`migration-${version}`)
   // Setting the blacklist replaces the one in test-init.ts, which includes "migration"
   const tagArgs = ["--tag-whitelist", "migration", "--tag-blacklist", "fuzz"]
-  runBin("factorio-test", ["run", ...tagArgs, "--no-output-file", "--save", save])
+  const args = ["run", ...tagArgs, "--data-directory", dataDir, "--no-output-file", "--save", save]
+
+  const title = `\nTesting migration from ${version}: ${getParts(version).join(", ")}`
+  const testRun = promisify(execFile)(path.join(binDir, "factorio-test"), args, {
+    cwd: repoRoot,
+    maxBuffer: Infinity,
+  })
+  try {
+    const { stdout, stderr } = await testRun
+    console.log(`${title}\n${stdout}${stderr}`)
+  } catch (e) {
+    const { stdout = "", stderr = "" } = e as { stdout?: string; stderr?: string }
+    console.error(`${title}\n${stdout}${stderr}`)
+    throw new Error(`Migration tests from ${version} failed`, { cause: e })
+  }
 }
 
 async function getVersionsToTest(): Promise<string[]> {
@@ -62,14 +77,25 @@ const requestedVersions = process.argv.slice(2)
 const versions = requestedVersions.length > 0 ? requestedVersions : await getVersionsToTest()
 
 const failedVersions: string[] = []
+function recordFailure(version: string, error: unknown): void {
+  console.error(error instanceof Error ? error.message : error)
+  failedVersions.push(version)
+}
+
+// One at a time: creating a save uses shared download and compile directories
+const saves = new Map<string, string>()
 for (const version of versions) {
   try {
-    await testMigrationFrom(version)
+    saves.set(version, await ensureFixtureSave(version, getParts(version)))
   } catch (e) {
-    console.error(e instanceof Error ? e.message : e)
-    failedVersions.push(version)
+    recordFailure(version, e)
   }
 }
+
+await Promise.all(
+  [...saves].map(([version, save]) => testMigrationFrom(version, save).catch((e) => recordFailure(version, e))),
+)
+
 if (failedVersions.length > 0) {
   console.error(`\nMigration tests failed for: ${failedVersions.join(", ")}`)
   process.exit(1)

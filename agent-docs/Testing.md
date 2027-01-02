@@ -6,7 +6,7 @@ Framework: factorio-test; assertions via tstl-expect (Jest-like API).
 
 ## Random tests
 
-`src/test/integration/random-changes.ts` makes random changes as a player can, and checks after each that the project and the world match. `bun run test` runs a few with fixed seeds.
+`src/test/integration/random-changes.ts` makes random changes as a player can, and checks after each that the project and the world match. `bun run test` runs a few with fixed seeds. They are tagged `random`, so that `bun run test:all` can run them in a separate Factorio process, at the same time as the other tests.
 
 `bun run test:fuzz [seed]` runs many more, in about 30 seconds. Run it with a few seeds after changing how entities, wires, underground belts, tiles or stages are updated. Without a seed, it picks and prints one. A failure shows the steps that led to it. These tests are not exhaustive (no trains or blueprints).
 

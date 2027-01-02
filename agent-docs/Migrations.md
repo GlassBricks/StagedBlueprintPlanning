@@ -21,7 +21,7 @@ It finds them by registration name, so avoid changing the name. If you must, cal
 
 ## Testing migrations
 
-`bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside old releases of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. If creating a save fails, see `scripts/create-migration-save.ts`.
+`bun run test:migration [version...]` creates a save by running `src/test/migration/fixture.ts` inside old releases of this mod, then runs `src/test/migration/migration.test.ts` on that save with the current code. Versions are tested in parallel, each in its own data directory: for Factorio logs, see `factorio-test-data-dir/test-runs/migration-<version>/`. If creating a save fails, see `scripts/create-migration-save.ts`.
 
 ### When adding a migration
 

@@ -7,8 +7,11 @@ import { RandomChanges } from "./random-changes"
 
 const ctx = setupEntityIntegrationTest(4)
 
-test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])("random changes, part %d", (part) => {
-  new RandomChanges(ctx, 1000 * part).run(100)
+tags("random")
+describe("random changes", () => {
+  test.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])("part %d", (part) => {
+    new RandomChanges(ctx, 1000 * part).run(100)
+  })
 })
 
 /** Set by `scripts/run-fuzz-tests.ts`, as Factorio has no randomness that differs between runs. */

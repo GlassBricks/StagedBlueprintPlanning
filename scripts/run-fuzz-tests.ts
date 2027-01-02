@@ -6,6 +6,7 @@ import * as crypto from "crypto"
 import * as fsp from "fs/promises"
 import * as path from "path"
 import { repoRoot, runBin } from "./create-migration-save.js"
+import { setUpTestDataDir } from "./test-data-dir.js"
 
 const maxSeed = 2 ** 31
 const seedFile = path.join(repoRoot, "src/test/integration/fuzz-seed.lua")
@@ -17,10 +18,12 @@ if (!Number.isInteger(seed) || seed < 1 || seed >= maxSeed) {
 }
 
 console.log(`Seed: ${seed}. To run the same tests again: bun run test:fuzz ${seed}`)
+const dataDir = await setUpTestDataDir("fuzz")
 await fsp.writeFile(seedFile, `return ${seed}\n`)
 try {
   // Setting the blacklist replaces the one in test-init.ts, which includes "fuzz"
-  runBin("factorio-test", ["run", "--tag-whitelist", "fuzz", "--tag-blacklist", "migration", "--no-output-file"])
+  const tagArgs = ["--tag-whitelist", "fuzz", "--tag-blacklist", "migration"]
+  runBin("factorio-test", ["run", ...tagArgs, "--data-directory", dataDir, "--no-output-file"])
 } finally {
   await fsp.rm(seedFile)
 }

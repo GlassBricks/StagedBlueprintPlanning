@@ -16,8 +16,8 @@ import { fileURLToPath } from "url"
 
 export const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 
-const modName = "bp100"
-const binDir = path.join(repoRoot, "node_modules/.bin")
+export const modName = "bp100"
+export const binDir = path.join(repoRoot, "node_modules/.bin")
 const cacheDir = path.join(repoRoot, "factorio-test-data-dir/migration")
 const downloadsDir = path.join(cacheDir, "downloads")
 const savesDir = path.join(cacheDir, "saves")
