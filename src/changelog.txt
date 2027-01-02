@@ -1,6 +1,6 @@
 ---------------------------------------------------------------------------------------------------
 Version: 2.17.0
-Date: ????
+Date: 2027-01-01
   Changes:
     - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
     - These now support undo: excluding entities from blueprints, deleting entities, resetting or moving down settings in the entity info GUI.

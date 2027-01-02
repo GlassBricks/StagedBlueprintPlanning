@@ -46,7 +46,7 @@ declare const storage: {
   nilPlaceholder?: { __nil?: true }
 }
 // All older references share this table. Early, as other migrations read diffs.
-Migrations.early($CURRENT_VERSION, () => {
+Migrations.early("2.17.0", () => {
   if (storage.nilPlaceholder) storage.nilPlaceholder.__nil = true
   delete storage.nilPlaceholder
 })

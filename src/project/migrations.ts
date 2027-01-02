@@ -140,7 +140,7 @@ Migrations.early("2.14.0", () => {
 })
 
 // Early, as other migrations use the project's services and `allEntities()`.
-Migrations.early($CURRENT_VERSION, () => {
+Migrations.early("2.17.0", () => {
   for (const project of getAllProjects()) {
     closeOldEvents(project)
     moveServicesOutOfStorage(project)
@@ -368,7 +368,7 @@ Migrations.to("2.16.0", () => {
 })
 
 // In this order: each step relies on the ones before it.
-Migrations.to($CURRENT_VERSION, () => {
+Migrations.to("2.17.0", () => {
   for (const project of getAllProjects()) {
     delete (project.content as { batchDepth?: number }).batchDepth
     for (const entity of project.content.allEntities()) removeOldHighlights(entity._asMut())

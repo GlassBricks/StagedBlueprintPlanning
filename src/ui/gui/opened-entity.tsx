@@ -391,7 +391,7 @@ Events.on_gui_closed((e) => {
   if (e.entity) destroyEntityStageInfo(game.get_player(e.player_index)!)
 })
 
-Migrations.to($CURRENT_VERSION, () => {
+Migrations.to("2.17.0", () => {
   interface OldPlayerData {
     entityToReopen?: unknown
   }

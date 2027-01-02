@@ -51,7 +51,7 @@ Events.on_load(() => {
   state = storage.worldListenerState
 })
 
-Migrations.to($CURRENT_VERSION, () => {
+Migrations.to("2.17.0", () => {
   delete (state as { accumulatedUndoActions?: unknown }).accumulatedUndoActions
 })
 

@@ -88,7 +88,7 @@ Migrations.to("2.10.6", () => {
 })
 
 // Keeps nextUndoEntryIndex: if it restarted, an undo item from before the update could run a new entry.
-Migrations.to($CURRENT_VERSION, () => {
+Migrations.to("2.17.0", () => {
   for (const [, player] of game.players) {
     getPlayerData(player.index).undoEntries = {}
   }
