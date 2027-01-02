@@ -246,6 +246,7 @@ describe("sub()", () => {
     const sub = val.sub("a")
     expect(sub.get()).toBe(1)
     val.set({ a: 2 })
+    expect(sub.get()).toBe(2)
   })
   test("sets value", () => {
     const val = property({ a: 1 })

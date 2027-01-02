@@ -10,8 +10,8 @@ describe("getPrototypeInfo()", () => {
   function getEntityCategory(name: string): string {
     return getPrototypeInfo().nameToCategory.get(name) ?? "unknown"
   }
-  test("same entity has same category", () => {
-    expect(getEntityCategory("inserter")).toBe(getEntityCategory("inserter"))
+  test.each(["inserter", "iron-chest"])("%s has a category", (name) => {
+    expect(getEntityCategory(name)).not.toBe("unknown")
   })
   test("entities of same type and size have same category", () => {
     expect(getEntityCategory("fast-inserter")).toBe(getEntityCategory("inserter"))

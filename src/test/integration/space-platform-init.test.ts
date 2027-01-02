@@ -126,6 +126,8 @@ describe("space platform tiles", () => {
     const newSurface = newStage.getSurface()
     const newSurfaceTiles = newSurface.find_tiles_filtered({ name: "space-platform-foundation" })
 
+    expect(newSurfaceTiles.length).toBeGreaterThan(0)
+
     const incorrectPositions: TilePosition[] = []
     for (const { position } of newSurfaceTiles) {
       const projectTile = project.content.tiles.get(position.x, position.y)

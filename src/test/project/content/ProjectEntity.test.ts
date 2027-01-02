@@ -312,7 +312,7 @@ describe("setPropAtStage()", () => {
     const projectEntity = newProjectEntity<InserterEntity>({ ...entity, override_stack_size: 1 }, Pos(0, 0), 0, 1)
     projectEntity._applyDiffAtStage(2, { filter_mode: "blacklist" })
     projectEntity._applyDiffAtStage(3, { override_stack_size: 2 })
-    projectEntity.adjustValueAtStage(1, { ...entity, override_stack_size: 2 })
+    projectEntity.setPropAtStage(1, "override_stack_size", 2)
     expect(projectEntity.stageDiffs).toEqual({ 2: { filter_mode: "blacklist" } })
   })
 
@@ -322,12 +322,12 @@ describe("setPropAtStage()", () => {
     }
     const setToNilLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
     setToNilLater._applyDiffAtStage(3, { a: newNilPlaceholder() })
-    setToNilLater.adjustValueAtStage(1, { name: "test", a: {} })
+    setToNilLater.setPropAtStage(1, "a", {})
     expect(setToNilLater.getValueAtStage(3)).toEqual({ name: "test" })
 
     const setToEmptyLater = newProjectEntity<TestEntity>({ name: "test", a: { x: 1 } }, Pos(0, 0), 0, 1)
     setToEmptyLater._applyDiffAtStage(3, { a: {} })
-    setToEmptyLater.adjustValueAtStage(1, { name: "test" })
+    setToEmptyLater.setPropAtStage(1, "a", nil)
     expect(setToEmptyLater.getValueAtStage(3)).toEqual({ name: "test", a: {} })
   })
 
@@ -769,7 +769,7 @@ describe("inserting/deleting stages", () => {
     entity._applyDiffAtStage(3, { override_stack_size: 3 })
 
     const value = entity.getValueAtStage(2)
-    entity.mergeStage(2)
+    entity.mergeStage(1)
     expect(entity.getValueAtStage(1)).toEqual(value)
   })
 

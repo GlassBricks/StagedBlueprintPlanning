@@ -11,10 +11,6 @@ before_each(() => {
   event = new SimpleEvent<string>()
 })
 
-test("is constructed", () => {
-  expect(event).toBeAny()
-})
-
 describe("subscribe()", () => {
   test("does not call the subscriber before an event is raised", () => {
     const fn = mock.fn()
@@ -60,11 +56,6 @@ describe("subscribe()", () => {
 })
 
 describe("unsubscribing", () => {
-  test("returns subscription object", () => {
-    const fn = mock.fn()
-    const subscription = event._subscribeIndependently({ invoke: fn })
-    expect(subscription).toBeAny()
-  })
   test("stops calling the observer", () => {
     const fn = mock.fn()
     const subscription = event._subscribeIndependently({ invoke: fn })

@@ -5,7 +5,8 @@
 
 import expect from "tstl-expect"
 import { shallowCopy } from "../../../lib"
-import { ProjectEntity } from "../../../project/content/ProjectEntity"
+import { Pos } from "../../../lib/geometry"
+import { newProjectEntity, ProjectEntity } from "../../../project/content/ProjectEntity"
 import {
   getDirectionalInfo,
   ProjectWireConnection,
@@ -13,8 +14,12 @@ import {
   wireConnectionMatches,
 } from "../../../project/content/wire-connection"
 
-const entityA = {} as ProjectEntity
-const entityB = {} as ProjectEntity
+let entityA: ProjectEntity
+let entityB: ProjectEntity
+before_each(() => {
+  entityA = newProjectEntity({ name: "a" }, Pos(0, 0), 0, 1)
+  entityB = newProjectEntity({ name: "b" }, Pos(1, 0), 0, 1)
+})
 
 test("wireConnectionEquals()", () => {
   const connection: ProjectWireConnection = {

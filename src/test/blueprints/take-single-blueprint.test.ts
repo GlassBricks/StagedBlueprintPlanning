@@ -131,7 +131,7 @@ test("takes a blueprint that only contains tiles, when all entities are filtered
   expect(stack.cost_to_build?.map((item) => item.name)).toEqual(["landfill"])
 })
 
-test("applies position offset and original position tag when an entity is blacklisted", () => {
+test("applies position offset and original position tag when the first entity is blacklisted", () => {
   const settings = {
     ...getDefaultBlueprintSettings(),
     icon1: { type: "item", name: "iron-plate" },
@@ -139,10 +139,10 @@ test("applies position offset and original position tag when an entity is blackl
     absoluteSnapping: true,
     positionOffset: { x: 1, y: 2 },
     positionRelativeToGrid: { x: 4, y: 5 },
-    blacklist: newLuaSet("transport-belt"),
+    blacklist: newLuaSet("iron-chest"),
   } satisfies BlueprintTakeSettings
 
-  const { chest } = createSampleEntities()
+  const { belt } = createSampleEntities()
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
   const { stack } = takeBlueprint({ settings, setOrigPositionTag: true })
@@ -154,8 +154,8 @@ test("applies position offset and original position tag when an entity is blackl
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
   expect(entities[0]).toMatchTable({
-    name: chest.name,
-    tags: { [FirstEntityOriginalPositionTag]: chest.position },
+    name: belt.name,
+    tags: { [FirstEntityOriginalPositionTag]: belt.position },
   })
 
   const tiles = stack.get_blueprint_tiles()!
@@ -265,7 +265,7 @@ test("always includes ghosts", () => {
   })!
   expect(ghost.name).toBe("entity-ghost")
 
-  const unitNumberFilter = newLuaSet(ghost.unit_number!)
+  const unitNumberFilter = newLuaSet(-1 as UnitNumber)
 
   const { stack } = takeBlueprint({ unitNumberFilter })
 

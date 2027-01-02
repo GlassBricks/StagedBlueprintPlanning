@@ -121,6 +121,7 @@ describe("errors", () => {
     a.add({ close: () => error("err1") })
     a.add({ close: onClose })
     expectCloseErrors(["err1"])
+    expect(onClose).toHaveBeenCalled()
   })
 
   test("when multiple errors, collects into UnsubscriptionError", () => {

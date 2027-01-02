@@ -240,17 +240,23 @@ describe("movable entities are not teleported on update", () => {
     expect(afterRefresh.position.y).toBe(movedPos.y)
   })
 
-  test("train keeps its position after refresh", () => {
+  test("train keeps moved position after refresh", () => {
     const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
 
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
     const originalPos = worldEntity.position
+    const train = worldEntity.train!
+    train.manual_mode = true
+    train.speed = 0.2
+    after_ticks(10, () => {
+      train.speed = 0
+      const movedPos = worldEntity.position
+      expect(movedPos).not.toEqual(originalPos)
 
-    getProjectServices(ctx.project).mutator.markDirty(entity)
+      getProjectServices(ctx.project).mutator.markDirty(entity)
 
-    const afterRefresh = ctx.wp.getWorldEntity(entity, 3)!
-    expect(afterRefresh.position.x).toBe(originalPos.x)
-    expect(afterRefresh.position.y).toBe(originalPos.y)
+      expect(ctx.wp.getWorldEntity(entity, 3)!.position).toEqual(movedPos)
+    })
   })
 })
 

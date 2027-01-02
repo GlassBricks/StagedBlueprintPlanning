@@ -345,7 +345,7 @@ test("sets recipe with different quality than normal", () => {
   expect(quality?.name).toBe("legendary")
 })
 
-test("upgrades an entity", () => {
+test("upgrades an entity that is not minable or destructible", () => {
   const entity = surface.create_entity({
     name: "iron-chest",
     position: { x: 12.5, y: 12.5 },
@@ -458,7 +458,7 @@ describe("modding API quirks", () => {
     expect(cbAssembler.direction).toBe(defines.direction.west)
   })
 
-  test("bug: createEntity() loses direction of a circuit-controlled recipe-less assembler", () => {
+  test("createEntity() keeps direction of a circuit-controlled recipe-less assembler", () => {
     // an east-facing assembler, recipe-less, with "set recipe from signal" + a circuit connection
     const source = surface.create_entity({
       name: "assembling-machine-2",

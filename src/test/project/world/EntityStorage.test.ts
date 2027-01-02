@@ -47,10 +47,11 @@ describe("get()", () => {
   })
 
   test("returns nil and deletes invalid entries", () => {
-    storage.set(entityA, "alpha", 1, mockObj("hello", false))
+    const obj = mockObj("hello", false)
+    storage.set(entityA, "alpha", 1, obj)
     expect(storage.get(entityA, "alpha", 1)).toBeNil()
-    storage.set(entityA, "alpha", 1, mockObj("hello"))
-    expect(storage.get(entityA, "alpha", 1)).toBeAny()
+    obj.valid = true
+    expect(storage.get(entityA, "alpha", 1)).toBeNil()
   })
 })
 
@@ -224,7 +225,8 @@ describe("iterateType()", () => {
 
   test("skips invalid entries and deletes them", () => {
     storage.set(entityA, "alpha", 1, mockObj("valid"))
-    storage.set(entityA, "alpha", 2, mockObj("invalid", false))
+    const invalid = mockObj("invalid", false)
+    storage.set(entityA, "alpha", 2, invalid)
     storage.set(entityA, "alpha", 3, mockObj("also-valid"))
 
     const results = new LuaMap<number, MockObj>()
@@ -234,6 +236,9 @@ describe("iterateType()", () => {
     expect(results.get(1)).toBeAny()
     expect(results.get(2)).toBeNil()
     expect(results.get(3)).toBeAny()
+
+    invalid.valid = true
+    expect(storage.get(entityA, "alpha", 2)).toBeNil()
   })
 })
 

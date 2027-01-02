@@ -15,6 +15,7 @@ test("shallowCopy()", () => {
     },
   }
   const copy = shallowCopy(obj)
+  expect(copy).not.toBe(obj)
   expect(copy.a).toBe(1)
   expect(copy.b).toBe(obj.b)
 })

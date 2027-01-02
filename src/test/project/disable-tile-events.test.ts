@@ -8,7 +8,10 @@ import { withTileEventsDisabled } from "../../project/disable-tile-events"
 
 test("calls function with tile events disabled", () => {
   const oldHandler = script.get_event_handler(defines.events.script_raised_set_tiles)
-  const fn = mock.fnNoSelf()
+  expect(oldHandler).toBeAny()
+  const fn = mock.fnNoSelf((..._args: number[]) => {
+    expect(script.get_event_handler(defines.events.script_raised_set_tiles)).toBeNil()
+  })
   withTileEventsDisabled(fn, 1, 2, 3)
   expect(script.get_event_handler(defines.events.script_raised_set_tiles)).toBe(oldHandler)
   expect(fn).toHaveBeenCalledWith(1, 2, 3)

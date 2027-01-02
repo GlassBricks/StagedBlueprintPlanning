@@ -292,10 +292,11 @@ describe("findCompatibleEntity()", () => {
   test("does not match if not compatible", () => {
     const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
     entity.setLastStage(2)
+    mutator.addEntity(entity)
     expect(content.findCompatibleEntity("test2", entity.position, defines.direction.north, 2)).toBeNil()
     expect(content.findCompatibleEntity("foo", entity.position, defines.direction.south, 2)).toBeNil()
     expect(content.findCompatibleEntity("foo", { x: 1, y: 0 }, defines.direction.north, 2)).toBeNil()
-    expect(content.findCompatibleEntity("foo", { x: 1, y: 0 }, defines.direction.north, 3)).toBeNil()
+    expect(content.findCompatibleEntity("foo", entity.position, defines.direction.north, 3)).toBeNil()
   })
 })
 
