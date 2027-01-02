@@ -5,7 +5,6 @@
 import { ButtonGuiElement, FrameGuiElement, LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
-import { Events } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { ElementWrapper } from "../../lib/test/gui"
 import { L_GuiEntityInfo } from "../../locale"
@@ -42,14 +41,7 @@ function findButton(caption: L_GuiEntityInfo): ButtonGuiElement | nil {
   return getPanel()!.findAll("button", (button) => (button.caption as [string])[0] == caption)[0]?.element
 }
 function useDeconstructTool(stage: StageNumber): void {
-  Events.raiseFakeEventNamed("on_player_selected_area", {
-    player_index: ctx.player.index,
-    item: Prototypes.StageDeconstructTool,
-    entities: [ctx.wp.getWorldEntity(entity, stage)!],
-    tiles: [],
-    surface: ctx.surfaces[stage - 1],
-    area: { left_top: pos, right_bottom: pos },
-  })
+  ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, stage)!])
 }
 
 test("is updated when a tool changes the opened entity", () => {

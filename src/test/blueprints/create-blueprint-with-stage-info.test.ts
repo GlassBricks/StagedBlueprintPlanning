@@ -11,9 +11,10 @@ import { AssemblingMachineEntity, Entity } from "../../entity/Entity"
 import { StageInfoExport } from "../../import-export/entity"
 import { Pos } from "../../lib/geometry"
 import { getPlayer } from "../../lib/test/misc"
-import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
+import { StageNumber } from "../../project/content/ProjectEntity"
 import { createProject, Project } from "../../project/Project"
 import { newNilPlaceholder } from "../../utils/diff-value"
+import { raiseBuilt } from "../integration/integration-test-util"
 
 let player: LuaPlayer
 let project: Project
@@ -30,7 +31,7 @@ function addEntity<E extends Entity = Entity>(stage: StageNumber, args: SurfaceC
   const entity = project.surfaces.getSurface(stage)!.create_entity(args)!
   assert(entity)
 
-  return assert(project.getWorldEdits().addNewEntity(entity, stage, nil)) as ProjectEntity<E>
+  return raiseBuilt<E>(entity)
 }
 
 test("create blueprint of simple entity", () => {

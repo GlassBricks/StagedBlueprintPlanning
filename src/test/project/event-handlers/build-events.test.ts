@@ -83,7 +83,7 @@ test.each([
   expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
 })
 
-test("fast replace an underground runs onEntityPossiblyUpdate on both", () => {
+test("fast replace an underground belt: updates it and its pair", () => {
   const surface = ctx.getSurface()
   const player = ctx.getPlayer()
   const u1 = surface.create_entity({
@@ -125,7 +125,7 @@ test("fast replace an underground runs onEntityPossiblyUpdate on both", () => {
   ctx.setExpectedNumCalls(2)
 })
 
-describe("upgrade", () => {
+describe("fast replace, as a held delete and a build", () => {
   let entity: LuaEntity
   before_each(() => {
     entity = ctx.getSurface().create_entity({
@@ -157,8 +157,9 @@ describe("upgrade", () => {
 
   test("instant upgrade planner", () => {
     const { position, direction: oldDirection } = entity
-    fakeMine()
-    const newEntity = fakeBuild(ctx.getSurface(), position)
+    entity.order_upgrade({ force: "player", target: "fast-inserter", player: ctx.getPlayer() })
+    expect(entity.valid).toBe(false)
+    const newEntity = ctx.getSurface().find_entity("fast-inserter", position)!
     expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
     expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
   })
@@ -241,7 +242,7 @@ describe("belt dragging", () => {
     expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
   })
 
-  test("build in different direction calls onEntityPossiblyUpdated", () => {
+  test("fast replace with a belt in a different direction", () => {
     const belt = surface().create_entity({
       name: "transport-belt",
       position: pos,
@@ -316,7 +317,7 @@ describe("belt dragging", () => {
     expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
   })
 
-  test("fast replacing with underground belt", () => {
+  test("fast replace belts with an underground belt: deletes each belt, and adds the underground belt", () => {
     for (const i of $range(1, 5)) {
       surface().create_entity({
         name: "transport-belt",
@@ -393,7 +394,7 @@ describe("belt dragging", () => {
       expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
       ctx.setExpectedNumCalls(0)
     })
-    test("does not count if replaced", () => {
+    test("does not count if fast replaced with a belt", () => {
       const position = u1.position
       player().build_from_cursor({
         position,
@@ -405,7 +406,7 @@ describe("belt dragging", () => {
       expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
       ctx.setExpectedNumCalls(2)
     })
-    test("does not count if replaced sideways", () => {
+    test("does not count if fast replaced with a belt sideways", () => {
       const position = u1.position
       player().build_from_cursor({
         position,
@@ -418,4 +419,19 @@ describe("belt dragging", () => {
       ctx.setExpectedNumCalls(2)
     })
   })
+})
+
+test("a blueprint that only creates ghosts calls nothing", () => {
+  const player = ctx.getPlayer()
+  player.set_controller({ type: defines.controllers.god })
+  after_test(() => {
+    player.clear_cursor()
+    player.set_controller({ type: defines.controllers.editor })
+  })
+  player.cursor_stack!.set_stack("blueprint")
+  player.cursor_stack!.set_blueprint_entities([{ entity_number: 1, name: "inserter", position: pos }])
+  player.build_from_cursor({ position: pos, build_mode: defines.build_mode.forced })
+  expect(ctx.getSurface().count_entities_filtered({ name: "entity-ghost" })).toBe(1)
+  player.clear_cursor()
+  ctx.setExpectedNumCalls(0)
 })

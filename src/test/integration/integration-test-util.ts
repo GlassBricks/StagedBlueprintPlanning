@@ -2,18 +2,26 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, LuaEntity, LuaPlayer, LuaSurface, SurfaceCreateEntity, UnitNumber } from "factorio:runtime"
+import {
+  BlueprintEntity,
+  BoundingBox,
+  LuaEntity,
+  LuaPlayer,
+  LuaSurface,
+  SurfaceCreateEntity,
+  UnitNumber,
+} from "factorio:runtime"
 import expect from "tstl-expect"
 import { oppositedirection } from "util"
-import { Prototypes } from "../../constants"
-import { LuaEntityInfo } from "../../entity/Entity"
+import { CustomInputs, Prototypes } from "../../constants"
+import { Entity, LuaEntityInfo } from "../../entity/Entity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
-import { assert } from "../../lib"
+import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
-import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { _deleteAllProjects, createProject, getStageAtSurface, Project } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
 import { HighlightTypes } from "../../project/world/world-entity-types"
 import { WorldPresentation } from "../../project/world/WorldPresentation"
@@ -24,6 +32,15 @@ import {
   assertLastStageHighlightCorrect,
   assertNoHighlightsAfterLastStage,
 } from "../project/world/entity-highlight-test-util"
+
+function getAreaOf(entities: readonly LuaEntity[]): BoundingBox {
+  let { left_top, right_bottom } = entities[0].bounding_box
+  for (const { bounding_box: box } of entities) {
+    left_top = Pos(math.min(left_top.x, box.left_top.x), math.min(left_top.y, box.left_top.y))
+    right_bottom = Pos(math.max(right_bottom.x, box.right_bottom.x), math.max(right_bottom.y, box.right_bottom.y))
+  }
+  return { left_top, right_bottom }
+}
 
 function iterateTypeIsEmpty(wp: WorldPresentation, entity: ProjectEntity, type: keyof HighlightTypes): boolean {
   for (const [,] of wp.entityStorage.iterateType(entity, type)) return false
@@ -176,6 +193,36 @@ export interface EntityTestContext {
   ): ProjectEntity<T>
   /** Builds as the player does, which adds an undo item. */
   buildByHand(stage: StageNumber, item: string, position: Position, direction?: defines.direction): void
+  /** As if the player selected `worldEntities`, which must be in the same stage. */
+  useTool(event: SelectionEvent, item: string, worldEntities: readonly LuaEntity[]): void
+  /** Adds the wire, or removes it if it exists. */
+  dragWire(wire: "red-wire" | "green-wire" | "copper-wire", from: LuaEntity, to: LuaEntity): void
+}
+
+export type SelectionEvent =
+  | "on_player_selected_area"
+  | "on_player_alt_selected_area"
+  | "on_player_reverse_selected_area"
+  | "on_player_alt_reverse_selected_area"
+
+/** Adds a world entity to its project, as if another mod had just built it. */
+export function raiseBuilt<T extends Entity = BlueprintEntity>(luaEntity: LuaEntity): ProjectEntity<T> {
+  const stage = getStageAtSurface(luaEntity.surface_index)
+  assert(stage, "entity is not in a stage")
+  // Adding it can replace the world entity.
+  const saved: LuaEntityInfo = {
+    name: luaEntity.name,
+    type: luaEntity.type,
+    position: luaEntity.position,
+    direction: luaEntity.direction,
+    belt_to_ground_type: luaEntity.type == "underground-belt" ? luaEntity.belt_to_ground_type : nil,
+    surface: luaEntity.surface,
+  }
+  Events.raiseFakeEventNamed("script_raised_built", { entity: luaEntity })
+  const queryEntity = luaEntity.valid ? luaEntity : saved
+  const entity = stage.project.content.findCompatibleWithLuaEntity(queryEntity, nil, stage.stageNumber)
+  assert(entity, "entity was not added")
+  return entity as ProjectEntity<T>
 }
 
 export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
@@ -214,19 +261,7 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
       stage: StageNumber,
       args?: Partial<SurfaceCreateEntity>,
     ): ProjectEntity<T> {
-      const luaEntity = ctx.createEntity(stage, args)
-      const saved: LuaEntityInfo = {
-        name: luaEntity.name,
-        type: luaEntity.type,
-        position: luaEntity.position,
-        direction: luaEntity.direction,
-        belt_to_ground_type: luaEntity.type == "underground-belt" ? luaEntity.belt_to_ground_type : nil,
-        surface: luaEntity.surface,
-      }
-      ctx.project.getWorldEdits().onEntityCreated(luaEntity, stage, ctx.player.index)
-      const queryEntity = luaEntity.valid ? luaEntity : saved
-      const entity = ctx.project.content.findCompatibleWithLuaEntity(queryEntity, nil, stage)! as ProjectEntity<T>
-      assert(entity)
+      const entity = raiseBuilt<T>(ctx.createEntity(stage, args))
       expect(entity.firstStage).toBe(stage)
       return entity
     },
@@ -235,6 +270,32 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
       ctx.player.cursor_stack!.set_stack(item)
       ctx.player.build_from_cursor({ position, direction })
       ctx.player.cursor_stack!.clear()
+    },
+    useTool(event: SelectionEvent, item: string, worldEntities: readonly LuaEntity[]): void {
+      const { player } = ctx
+      const { surface } = worldEntities[0]
+      // Its undo item belongs to the surface that the player is on.
+      player.teleport([0, 0], surface)
+      Events.raiseFakeEventNamed(event, {
+        player_index: player.index,
+        item,
+        entities: [...worldEntities],
+        tiles: [],
+        surface,
+        area: getAreaOf(worldEntities),
+      })
+    },
+    dragWire(wire: string, from: LuaEntity, to: LuaEntity): void {
+      const { player } = ctx
+      player.teleport(from.position, from.surface)
+      player.cursor_stack!.set_stack(wire)
+      for (const entity of [from, to]) {
+        player.selected = entity
+        assert(player.drag_wire({ position: entity.position }), "wire was not dragged")
+        Events.raiseFakeEventNamed(CustomInputs.Build as never, { player_index: player.index } as never)
+      }
+      player.cursor_stack!.clear()
+      player.selected = nil
     },
   }
 

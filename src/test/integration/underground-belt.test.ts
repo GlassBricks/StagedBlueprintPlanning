@@ -3,12 +3,12 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, LuaEntity, PlayerIndex, UndergroundBeltBlueprintEntity } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity, UndergroundBeltBlueprintEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { UndergroundBeltEntity } from "../../entity/Entity"
 import { assert, Events } from "../../lib"
-import { BBox, Pos } from "../../lib/geometry"
+import { Pos } from "../../lib/geometry"
 import { ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../../project/content/ProjectEntity"
 import { findUndergroundPair } from "../../project/content/underground-belt"
 import { getProjectServices } from "../../project/project-services"
@@ -292,8 +292,7 @@ describe("underground belt inconsistencies", () => {
         underground_belt_neighbour: ctx.wp.getWorldEntity(rightUnderground, 1)!,
       })
       const { mutator } = getProjectServices(ctx.project)
-      const worldEdits = ctx.project.getWorldEdits()
-      worldEdits.transaction(() => {
+      mutator.transaction(() => {
         mutator.setEntityDirection(rightUnderground, defines.direction.west)
         mutator.setTypeProperty(rightUnderground, "input")
       })
@@ -385,14 +384,7 @@ describe("underground belt inconsistencies", () => {
       direction: defines.direction.east,
     })
     assert(ctx.wp.getWorldEntity(underground, 1)!.rotate())
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: 1 as PlayerIndex,
-      item: Prototypes.CleanupTool,
-      surface: ctx.surfaces[0],
-      area: BBox.around(pos, 10),
-      entities: [ctx.wp.getWorldEntity(underground, 1)!],
-      tiles: [],
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldEntity(underground, 1)!])
     expect(underground).toMatchTable({
       firstValue: { type: "input" },
       direction: defines.direction.east,
@@ -414,14 +406,7 @@ describe("underground belt inconsistencies", () => {
     assert(ctx.wp.getWorldEntity(left, 1)!.rotate())
     expect(ctx.wp.hasErrorAt(right, 1)).toBe(true)
 
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: 1 as PlayerIndex,
-      item: Prototypes.CleanupTool,
-      surface: ctx.surfaces[0],
-      area: BBox.around(pos, 10),
-      entities: [ctx.wp.getWorldEntity(left, 1)!],
-      tiles: [],
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldEntity(left, 1)!])
 
     ctx.assertEntityCorrect(left, false)
     ctx.assertEntityCorrect(right, false)
@@ -556,6 +541,31 @@ describe("underground belt inconsistencies", () => {
       })
     })
   })
+})
+
+test("dragging a belt over an underground belt in the opposite direction flips it and its pair", () => {
+  const { east, west } = defines.direction
+  const args = { name: "underground-belt", direction: east }
+  const left = ctx.buildEntity(2, { ...args, type: "input" }) as UndergroundBeltProjectEntity
+  const right = ctx.buildEntity(2, { ...args, type: "output", position: pos.add(1, 0) }) as UndergroundBeltProjectEntity
+  ctx.player.teleport([0, 0], ctx.surfaces[1])
+  ctx.player.cursor_stack!.set_stack("transport-belt")
+
+  Events.raiseFakeEventNamed("on_pre_build", {
+    player_index: ctx.player.index,
+    position: right.position,
+    created_by_moving: true,
+    direction: west,
+    build_mode: defines.build_mode.normal,
+    flip_vertical: false,
+    flip_horizontal: false,
+    mirror: false,
+  })
+
+  expect(left).toMatchTable({ direction: west, firstValue: { type: "output" } })
+  expect(right).toMatchTable({ direction: west, firstValue: { type: "input" } })
+  ctx.assertEntityCorrect(left, false)
+  ctx.assertEntityCorrect(right, false)
 })
 
 describe("upgrading with an upgrade planner", () => {

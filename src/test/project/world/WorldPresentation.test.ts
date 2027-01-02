@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintInsertPlan, EventData, LuaEntity, LuaSurface } from "factorio:runtime"
+import { BlueprintInsertPlan, EntitySearchFilters, EventData, LuaEntity, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../../constants"
 import { Entity, UndergroundBeltEntity } from "../../../entity/Entity"
@@ -14,13 +14,13 @@ import { ContentMutator } from "../../../project/content/ContentMutator"
 import { ProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { findUndergroundPair } from "../../../project/content/underground-belt"
+import { ProjectWireConnection } from "../../../project/content/wire-connection"
 import { _deleteAllProjects, createProject } from "../../../project/Project"
 import { getProjectServices } from "../../../project/project-services"
 import { HighlightTypes } from "../../../project/world/world-entity-types"
 import { WorldPresentation } from "../../../project/world/WorldPresentation"
 import { createRollingStock } from "../../entity/createRollingStock"
 import { moduleInsertPlan, simpleInsertPlan } from "../../entity/entity-util"
-import { doModuleMock, moduleMock } from "../../module-mock"
 import { createMockProject, MockProject, setupTestSurfaces } from "../Project-mock"
 
 interface TestEntity extends Entity {
@@ -31,10 +31,6 @@ interface TestEntity extends Entity {
 }
 let project: MockProject
 let entity: ProjectEntity<TestEntity>
-
-import _wireHandler = require("../../../project/world/wires")
-
-const wireUpdater = moduleMock(_wireHandler, true)
 
 const origPos = { x: 0.5, y: 0.5 }
 const origDir = defines.direction.east
@@ -58,26 +54,21 @@ before_each(() => {
 })
 
 const excludeFromFind: string[] = ["highlight-box"]
+/** Only used for wires, so not found below. */
+const neighborValue = { name: "wooden-chest" }
+const neighborPos = Pos(0.5, 3.5)
 
-function findPreviewEntity(i: StageNumber) {
-  return surfaces[i - 1].find_entities_filtered({
-    type: ["simple-entity-with-owner", "rail-remnants"],
-    limit: 1,
-  })[0]
+function findFirst(i: StageNumber, filters: EntitySearchFilters): LuaEntity {
+  return surfaces[i - 1].find_entities_filtered(filters).filter((entity) => entity.name != neighborValue.name)[0]
 }
-function findMainEntity(i: StageNumber) {
-  return surfaces[i - 1].find_entities_filtered({
-    type: ["simple-entity-with-owner", "rail-remnants", ...excludeFromFind],
-    invert: true,
-    limit: 1,
-  })[0]
+function findPreviewEntity(i: StageNumber): LuaEntity {
+  return findFirst(i, { type: ["simple-entity-with-owner", "rail-remnants"] })
+}
+function findMainEntity(i: StageNumber): LuaEntity {
+  return findFirst(i, { type: ["simple-entity-with-owner", "rail-remnants", ...excludeFromFind], invert: true })
 }
 function findAnyEntity(i: StageNumber): LuaEntity | nil {
-  return surfaces[i - 1].find_entities_filtered({
-    type: excludeFromFind,
-    invert: true,
-    limit: 1,
-  })[0]
+  return findFirst(i, { type: excludeFromFind, invert: true })
 }
 
 function assertNothingPresent(i: StageNumber): void {
@@ -92,7 +83,9 @@ function assertHasPreview(i: StageNumber): void {
 
 function assertEntityCorrect(i: StageNumber): LuaEntity {
   const worldEntity = expect(findMainEntity(i)).toBeAny().getValue()
-  const [value] = saveEntity(worldEntity)
+  const value = saveEntity(worldEntity)[0] as TestEntity & { control_behavior?: unknown }
+  // Factorio gives one to each inserter with a wire.
+  delete value.control_behavior
   const valueAtStage = entity.getValueAtStage(i)
   expect(valueAtStage).toEqual(value)
   expect(entity.direction).toBe(worldEntity.direction)
@@ -260,14 +253,28 @@ describe("onFlush()", () => {
   function transaction(fn: () => void): void {
     project.mutator.transaction(fn)
   }
-  function addEntities(...entities: ProjectEntity[]): void {
-    for (const each of entities) mutator.addEntity(each)
-    wireUpdater.updateWireConnectionsAtStage.clear()
+  const { circuit_red } = defines.wire_connector_id
+  function getWire(from: ProjectEntity, to: ProjectEntity): ProjectWireConnection {
+    return { fromEntity: from, toEntity: to, fromId: circuit_red, toId: circuit_red }
   }
-  function stagesWithUpdatedWires(entity: ProjectEntity): StageNumber[] {
-    return wireUpdater.updateWireConnectionsAtStage.calls
-      .filter(([, wiredEntity]) => wiredEntity == entity)
-      .map(([, , stage]) => stage)
+  /** Adds `entity` with a wire that is not in the world, to tell in which stages its wires are updated. */
+  function addWithMissingWires(): void {
+    const neighbor = newProjectEntity(neighborValue, neighborPos, 0, 1)
+    transaction(() => {
+      mutator.addEntity(neighbor)
+      mutator.addEntity(entity)
+      mutator.addWireConnection(getWire(entity, neighbor))
+    })
+    for (const stage of getWiredStages(entity)) {
+      wp().getWorldEntity(entity, stage)!.get_wire_connector(circuit_red, false)!.disconnect_all()
+    }
+    expect(getWiredStages(entity)).toEqual([])
+  }
+  function getWiredStages(entity: ProjectEntity): StageNumber[] {
+    return [1, 2, 3, 4].filter((stage) => {
+      const connector = wp().getWorldEntity(entity, stage)?.get_wire_connector(circuit_red, false)
+      return connector != nil && connector.connection_count > 0
+    })
   }
   function stagesWithHighlight(entity: ProjectEntity, type: keyof HighlightTypes): StageNumber[] {
     return [1, 2, 3, 4].filter((stage) => wp().entityStorage.get(entity, type, stage) != nil)
@@ -299,6 +306,9 @@ describe("onFlush()", () => {
     const mut = entity._asMut()
     mut.setFirstStage(2)
     mut.setLastStage(3)
+    const neighbor = newProjectEntity(neighborValue, neighborPos, 0, 1)
+    mutator.addEntity(neighbor)
+    for (const each of [entity, neighbor]) each._asMut().addOneWayWireConnection(getWire(entity, neighbor))
     transaction(() => {
       mutator.addEntity(entity)
       assertNothingPresent(2)
@@ -308,7 +318,7 @@ describe("onFlush()", () => {
     assertEntityCorrect(3)
     assertNothingPresent(4)
     expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([3])
-    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3])
+    expect(getWiredStages(entity)).toEqual([2, 3])
   })
 
   test("added: shows an error where it can't be built", () => {
@@ -321,13 +331,13 @@ describe("onFlush()", () => {
 
   test("last stage raised: builds only the new stages, and updates their wires", () => {
     entity._asMut().setLastStage(2)
-    addEntities(entity)
+    addWithMissingWires()
     wp().getWorldEntity(entity, 1)!.inserter_stack_size_override = 9
     mutator.setEntityLastStage(entity, 3)
     expect(wp().getWorldEntity(entity, 1)!.inserter_stack_size_override).toBe(9)
     assertEntityCorrect(3)
     assertNothingPresent(4)
-    expect(stagesWithUpdatedWires(entity)).toEqual([3])
+    expect(getWiredStages(entity)).toEqual([3])
     expect(stagesWithHighlight(entity, "stageDeleteHighlight")).toEqual([3])
   })
 
@@ -349,7 +359,7 @@ describe("onFlush()", () => {
 
   test("last stage lowered then raised in one transaction: rebuilds only from the old last stage", () => {
     entity._asMut().setLastStage(3)
-    addEntities(entity)
+    addWithMissingWires()
     const oldEntity = wp().getWorldEntity(entity, 3)!
     transaction(() => {
       mutator.setEntityLastStage(entity, 2)
@@ -357,46 +367,47 @@ describe("onFlush()", () => {
     })
     expect(oldEntity.valid).toBe(true)
     for (const stage of $range(1, 4)) assertEntityCorrect(stage)
-    expect(stagesWithUpdatedWires(entity)).toEqual([4])
+    expect(getWiredStages(entity)).toEqual([4])
   })
 
   test("changed: updates from the lowest changed stage, with wires", () => {
-    addEntities(entity)
+    addWithMissingWires()
     setWorldStackSizes(9)
     transaction(() => {
-      setStackSize(4, 4)
+      setStackSize(4, 5)
       setStackSize(3, 3)
+      setStackSize(4, 4)
       expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
     })
     expect(getWorldStackSizes()).toEqual([9, 9, 3, 4])
-    expect(stagesWithUpdatedWires(entity)).toEqual([3, 4])
+    expect(getWiredStages(entity)).toEqual([3, 4])
     expect(stagesWithHighlight(entity, "configChangedHighlight")).toEqual([3, 4])
   })
 
-  test("changed below the new stages of a raised last stage: updates each stage once", () => {
+  test("changed below the new stages of a raised last stage: updates all from the changed one", () => {
     entity._asMut().setLastStage(3)
-    addEntities(entity)
+    addWithMissingWires()
     transaction(() => {
       setStackSize(3, 3)
       mutator.setEntityLastStage(entity, 4)
     })
     for (const stage of $range(1, 4)) assertEntityCorrect(stage)
-    expect(stagesWithUpdatedWires(entity)).toEqual([3, 4])
+    expect(getWiredStages(entity)).toEqual([3, 4])
   })
 
   test("wires changed: updates only the wires, in all its stages", () => {
     entity._asMut().setFirstStage(2)
     const other = newProjectEntity({ name: "inserter" }, Pos(2.5, 0.5), origDir, 2)
-    addEntities(entity, other)
+    mutator.addEntity(entity)
+    mutator.addEntity(other)
     wp().getWorldEntity(entity, 2)!.inserter_stack_size_override = 9
-    const { circuit_red } = defines.wire_connector_id
     transaction(() => {
-      mutator.addWireConnection({ fromEntity: entity, toEntity: other, fromId: circuit_red, toId: circuit_red })
-      expect(stagesWithUpdatedWires(entity)).toEqual([])
+      mutator.addWireConnection(getWire(entity, other))
+      expect(getWiredStages(entity)).toEqual([])
     })
     expect(wp().getWorldEntity(entity, 2)!.inserter_stack_size_override).toBe(9)
-    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3, 4])
-    expect(stagesWithUpdatedWires(other)).toEqual([2, 3, 4])
+    expect(getWiredStages(entity)).toEqual([2, 3, 4])
+    expect(getWiredStages(other)).toEqual([2, 3, 4])
   })
 
   test("added and deleted in one transaction: builds nothing", () => {
@@ -408,7 +419,7 @@ describe("onFlush()", () => {
   })
 
   test("deleted and put back in one transaction: keeps its world entities, and updates them", () => {
-    addEntities(entity)
+    addWithMissingWires()
     const oldEntity = wp().getWorldEntity(entity, 1)
     transaction(() => {
       setStackSize(3, 3)
@@ -417,28 +428,28 @@ describe("onFlush()", () => {
     })
     expect(wp().getWorldEntity(entity, 1)).toBe(oldEntity)
     expect(getWorldStackSizes()).toEqual([1, 1, 3, 3])
-    expect(stagesWithUpdatedWires(entity)).toEqual([1, 2, 3, 4])
+    expect(getWiredStages(entity)).toEqual([1, 2, 3, 4])
   })
 
   test("dirty: updates only that stage, with wires and highlights", () => {
-    addEntities(entity)
+    addWithMissingWires()
     setWorldStackSizes(9)
     wp().getWorldEntity(entity, 2)!.destroy()
     project.mutator.markDirty(entity, 2)
     project.mutator.markDirty(entity, 3)
     expect(getWorldStackSizes()).toEqual([9, 1, 1, 9])
-    expect(stagesWithUpdatedWires(entity)).toEqual([2, 3])
+    expect(getWiredStages(entity)).toEqual([2, 3])
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([])
   })
 
   test("for rebuild: makes the world entity of only that stage again, with wires", () => {
-    addEntities(entity)
+    addWithMissingWires()
     setWorldStackSizes(9)
     const oldEntity = wp().getWorldEntity(entity, 3)!
     project.mutator.markForRebuild(entity, 3)
     expect(oldEntity.valid).toBe(false)
     expect(getWorldStackSizes()).toEqual([9, 9, 1, 9])
-    expect(stagesWithUpdatedWires(entity)).toEqual([3])
+    expect(getWiredStages(entity)).toEqual([3])
   })
 
   test("for rebuild: destroys all of them before it builds the first", () => {
@@ -460,7 +471,7 @@ describe("onFlush()", () => {
 
   test("missing: shows a preview with an error, and leaves the other stages alone", () => {
     entity._asMut().applyUpgradeAtStage(2, { name: "fast-inserter" })
-    addEntities(entity)
+    addWithMissingWires()
     setWorldStackSizes(9)
     project.mutator.markMissing(entity, 2)
     assertHasPreview(2)
@@ -539,7 +550,7 @@ describe("onFlush()", () => {
       return createEntity(surfaces[stage - 1], entity.position, entity.direction, value, nil)!
     }
     function addAndClearStage(stage: StageNumber): void {
-      addEntities(entity)
+      addWithMissingWires()
       setWorldStackSizes(9)
       wp().getWorldEntity(entity, stage)!.destroy()
     }
@@ -555,7 +566,7 @@ describe("onFlush()", () => {
       expect(wp().getWorldEntity(entity, 3)).toBe(luaEntity)
       expect(getWorldStackSizes()).toEqual([9, 9, 1, 9])
       expect(luaEntity.minable).toBe(false)
-      expect(stagesWithUpdatedWires(entity)).toEqual([3])
+      expect(getWiredStages(entity)).toEqual([3])
     })
 
     test("does nothing if it was already the world entity", () => {
@@ -565,14 +576,14 @@ describe("onFlush()", () => {
       expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
     })
 
-    test("with a change below it: updates each stage once", () => {
+    test("with a change below it: updates all from the changed stage", () => {
       addAndClearStage(3)
       transaction(() => {
         project.mutator.adopt(entity, 3, createAt(3, 5))
         setStackSize(2, 2)
       })
       expect(getWorldStackSizes()).toEqual([9, 2, 2, 2])
-      expect(stagesWithUpdatedWires(entity)).toEqual([2, 3, 4])
+      expect(getWiredStages(entity)).toEqual([2, 3, 4])
     })
 
     test("with a change above it: updates both", () => {
@@ -582,7 +593,7 @@ describe("onFlush()", () => {
         setStackSize(4, 4)
       })
       expect(getWorldStackSizes()).toEqual([9, 1, 9, 4])
-      expect(stagesWithUpdatedWires(entity)).toEqual([4, 2])
+      expect(getWiredStages(entity)).toEqual([2, 4])
     })
 
     test("for an added entity: does not build another one", () => {
@@ -969,7 +980,6 @@ describe("circuit wires", () => {
   let entity1: ProjectEntity
   let entity2: ProjectEntity
   before_each(() => {
-    doModuleMock(_wireHandler, false)
     game.surfaces[1].find_entities().forEach((e) => e.destroy())
     entity1 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 6), 0, 1)
     entity2 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 8), 0, 1)
@@ -981,16 +991,6 @@ describe("circuit wires", () => {
     const luaEntity1 = wp().getWorldEntity(entity1, 1)!
     const luaEntity2 = wp().getWorldEntity(entity2, 1)!
     return { luaEntity1, luaEntity2 }
-  }
-
-  function addExtraWires({ luaEntity1, luaEntity2 }: { luaEntity1: LuaEntity; luaEntity2: LuaEntity }) {
-    luaEntity1
-      .get_wire_connector(defines.wire_connector_id.combinator_input_red, true)
-      .connect_to(luaEntity2.get_wire_connector(defines.wire_connector_id.combinator_output_red, true))
-
-    luaEntity2
-      .get_wire_connector(defines.wire_connector_id.combinator_input_green, true)
-      .connect_to(luaEntity1.get_wire_connector(defines.wire_connector_id.combinator_output_green, true))
   }
 
   function addWireToProject() {
@@ -1016,24 +1016,6 @@ describe("circuit wires", () => {
     }
   }
 
-  test("can remove circuit wires", () => {
-    const { luaEntity1, luaEntity2 } = getWorldEntities()
-    addExtraWires({ luaEntity1, luaEntity2 })
-    project.mutator.markDirty(entity1, 1)
-    assertNoConnections(luaEntity1)
-    assertNoConnections(luaEntity2)
-  })
-  test("can add circuit wires", () => {
-    addWireToProject()
-    assertSingleWire(getWorldEntities())
-  })
-  test("can remove extra circuit wires", () => {
-    addWireToProject()
-    const entities = getWorldEntities()
-    addExtraWires(entities)
-    project.mutator.markDirty(entity1, 1)
-    assertSingleWire(entities)
-  })
   test("adding two wired entities in one transaction connects them", () => {
     project.mutator.deleteEntity(entity1)
     project.mutator.deleteEntity(entity2)

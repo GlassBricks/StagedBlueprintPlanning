@@ -6,16 +6,17 @@
 import { BlueprintEntity, CarBlueprintEntity, LuaEntity, LuaTrain } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
+import { MovableEntity } from "../../entity/Entity"
 import { isPreviewEntity } from "../../entity/prototype-info"
-import { assert, Events } from "../../lib"
-import { BBox, Pos } from "../../lib/geometry"
+import { assert } from "../../lib"
+import { Pos } from "../../lib/geometry"
 import { MovableProjectEntity, ProjectEntity } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage } from "../../project/stage-operations"
 import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
 import { pressUndo } from "../undo-util"
-import { setupEntityIntegrationTest } from "./integration-test-util"
+import { raiseBuilt, setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
@@ -28,13 +29,13 @@ describe("train entities", () => {
 
   test("create train entity", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(train, 3)!
+    const entity = raiseBuilt(train)
     expect(entity).toBeAny()
     assertTrainEntityCorrect(entity, false)
   })
   test("train entity error", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(train, 3)!
+    const entity = raiseBuilt(train)
     train.destroy()
     ctx.surfaces[3 - 1].find_entities().forEach((e) => e.destroy())
 
@@ -43,7 +44,7 @@ describe("train entities", () => {
   })
   test("inserting a stage keeps train in same stage", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(train, 3)!
+    const entity = raiseBuilt(train)
     expect(entity).toBeAny()
     expect(entity.lastStage).toBe(3)
     ctx.project.insertStage(4)
@@ -53,7 +54,7 @@ describe("train entities", () => {
   })
   test("Moving a train also sets its last stage", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(train, 3)!
+    const entity = raiseBuilt(train)
     getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 2)
     expect(entity.firstStage).toBe(2)
     expect(entity.lastStage).toBe(2)
@@ -68,7 +69,7 @@ describe("train entities", () => {
     after_test(() => ctx.player.set_controller({ type: prevController }))
 
     const wagon = createRollingStock(ctx.surfaces[3 - 1], "cargo-wagon")
-    const entity = ctx.project.getWorldEdits().addNewEntity(wagon, 3)!
+    const entity = raiseBuilt(wagon)
     expect(entity).toBeAny()
 
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
@@ -85,9 +86,7 @@ describe("train entities", () => {
 
   test("resetVehicleLocation moves all carriages of a train back", () => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
-    const entities = carriages.map(
-      (carriage) => ctx.project.getWorldEdits().addNewEntity(carriage, 3) as MovableProjectEntity,
-    )
+    const entities = carriages.map((carriage) => raiseBuilt<MovableEntity>(carriage))
     const originalPositions = carriages.map((carriage) => carriage.position)
 
     const train = carriages[0].train!
@@ -112,9 +111,7 @@ describe("train entities", () => {
     const types = ["locomotive", "cargo-wagon", "cargo-wagon", "cargo-wagon"].slice(0, length)
     let entities: MovableProjectEntity[]
     before_each(() => {
-      entities = createRollingStocks(ctx.surfaces[0], ...types).map(
-        (carriage) => ctx.project.getWorldEdits().addNewEntity(carriage, 1) as MovableProjectEntity,
-      )
+      entities = createRollingStocks(ctx.surfaces[0], ...types).map((carriage) => raiseBuilt<MovableEntity>(carriage))
     })
     function assertCoupled(): void {
       for (const entity of entities) {
@@ -130,7 +127,7 @@ describe("train entities", () => {
 
     test("when the stage is rebuilt", () => {
       for (const rail of ctx.surfaces[0].find_entities_filtered({ type: "straight-rail" })) {
-        ctx.project.getWorldEdits().addNewEntity(rail, 1)
+        raiseBuilt(rail)
       }
       rebuildStage(ctx.project.getStage(1)!)
       assertCoupled()
@@ -153,9 +150,7 @@ describe("train entities", () => {
 
   test("setVehicleLocationHere saves where all carriages of a train are, and skips those not in the project", () => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
-    const entities = [0, 1].map(
-      (i) => ctx.project.getWorldEdits().addNewEntity(carriages[i], 3) as MovableProjectEntity,
-    )
+    const entities = [0, 1].map((i) => raiseBuilt<MovableEntity>(carriages[i]))
     const originalPosition = carriages[0].position
 
     const train = carriages[0].train!
@@ -177,7 +172,7 @@ describe("train entities", () => {
 
   test("resetVehicleLocation preserves preview entities at earlier stages", () => {
     const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(trainLuaEntity, 3)!
+    const entity = raiseBuilt(trainLuaEntity)
     assertTrainEntityCorrect(entity, false)
 
     for (const stage of $range(1, 2)) {
@@ -257,7 +252,7 @@ describe("movable entities are not teleported on update", () => {
 
   test("train keeps moved position after refresh", () => {
     const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = ctx.project.getWorldEdits().addNewEntity(trainLuaEntity, 3)!
+    const entity = raiseBuilt(trainLuaEntity)
     expect(entity).toBeAny()
 
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
@@ -319,24 +314,14 @@ describe("deleting rails under a train", () => {
     return ctx.project.content.allEntities().filter((entity) => !entity.isMovable())
   }
   function forceDelete(entities: ProjectEntity[]): void {
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.ForceDeleteTool,
-      surface: surface(),
-      area: BBox.around(pos, 50),
-      entities: entities.map((entity) => ctx.wp.getWorldEntity(entity, 1)!),
-      tiles: [],
-    })
+    ctx.useTool(
+      "on_player_selected_area",
+      Prototypes.ForceDeleteTool,
+      entities.map((entity) => ctx.wp.getWorldEntity(entity, 1)!),
+    )
   }
   function useCleanupTool(entity: ProjectEntity): void {
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.CleanupTool,
-      surface: surface(),
-      area: BBox.around(pos, 50),
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 1)!],
-      tiles: [],
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, 1)!])
   }
 
   test.each([true, false])("together with the train, rails first: %s", (railsFirst) => {

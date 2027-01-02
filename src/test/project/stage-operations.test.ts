@@ -8,7 +8,7 @@ import expect, { mock } from "tstl-expect"
 import { submitProjectBlueprintBookTask } from "../../blueprints/blueprint-creation"
 import { Prototypes } from "../../constants"
 import { isPreviewEntity } from "../../entity/prototype-info"
-import { assert, Events } from "../../lib"
+import { assert } from "../../lib"
 import { Pos } from "../../lib/geometry"
 import { getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { StageMoveResult } from "../../project/content/ContentMutator"
@@ -18,7 +18,7 @@ import { createProject } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage, resyncWithWorld } from "../../project/stage-operations"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
-import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
+import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
 import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
@@ -339,14 +339,7 @@ describe("stage insertion", () => {
     entity: import("../../project/content/ProjectEntity").ProjectEntity,
     atStage: import("../../project/content/ProjectEntity").StageNumber,
   ) {
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageDeconstructTool,
-      entities: [ctx.wp.getWorldEntity(entity, atStage)!],
-      tiles: [],
-      surface: ctx.surfaces[atStage - 1],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, atStage)!])
   }
 
   test("insert stage in the middle", () => {

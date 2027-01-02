@@ -1,26 +1,19 @@
 import { LuaEntity } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
-import { CustomInputs, Prototypes } from "../../../constants"
+import { CustomInputs, Prototypes, Settings } from "../../../constants"
 import { Events } from "../../../lib"
-import { BBox, Pos } from "../../../lib/geometry"
+import { Pos } from "../../../lib/geometry"
 import { PlayerEdits } from "../../../project/actions"
 import { ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { getProjectPlayerData } from "../../../project/player-project-data"
 import { getProjectServices } from "../../../project/project-services"
 import { fStubClass } from "../../f-mock"
-import { setupEntityIntegrationTest } from "../../integration/integration-test-util"
+import { SelectionEvent, setupEntityIntegrationTest } from "../../integration/integration-test-util"
 
 const ctx = setupEntityIntegrationTest(4)
 const pos = Pos(10.5, 10.5)
 const pos2 = Pos(12.5, 10.5)
-const area = BBox.around(pos, 10)
 const moveTarget = 4
-
-type SelectionEvent =
-  | "on_player_selected_area"
-  | "on_player_alt_selected_area"
-  | "on_player_reverse_selected_area"
-  | "on_player_alt_reverse_selected_area"
 
 /** In stage 2. */
 let entities: ProjectEntity[]
@@ -35,14 +28,14 @@ function getAtStage(stage: StageNumber): LuaEntity[] {
   return entities.map((entity) => ctx.wp.getWorldOrPreviewEntity(entity, stage)!)
 }
 function select(event: SelectionEvent, item: string, stage: StageNumber): void {
-  Events.raiseFakeEventNamed(event, {
-    player_index: ctx.player.index,
-    item,
-    surface: ctx.surfaces[stage - 1],
-    area,
-    entities: getAtStage(stage),
-    tiles: [],
-  })
+  ctx.useTool(event, item, getAtStage(stage))
+}
+/** Both can be selected in stage 2, where the later one is a preview. */
+function buildAtSamePosition(): [earlier: ProjectEntity, later: ProjectEntity] {
+  const position = Pos(14.5, 10.5)
+  const earlier = ctx.buildEntity(1, { name: "iron-chest", position })
+  getProjectServices(ctx.project).mutator.setEntityLastStage(earlier, 2)
+  return [earlier, ctx.buildEntity(3, { name: "steel-chest", position })]
 }
 /** Checks that this is the only call. */
 function expectEdit(method: keyof PlayerEdits, ...args: unknown[]): void {
@@ -99,6 +92,12 @@ describe("stage move tool", () => {
     select("on_player_alt_reverse_selected_area", Prototypes.StageMoveTool, 3)
     expectEdit("bringToStage", [], 3, ctx.player.index)
   })
+  test.each(["earlier", "later"])("sends only the %s of two entities at the same position", (selected) => {
+    const [earlier, later] = buildAtSamePosition()
+    const entity = selected == "earlier" ? earlier : later
+    ctx.useTool("on_player_alt_selected_area", Prototypes.StageMoveTool, [ctx.wp.getWorldOrPreviewEntity(entity, 2)!])
+    expectEdit("sendToStage", [entity], 2, moveTarget, ctx.player.index)
+  })
 })
 
 describe("filtered stage move tool", () => {
@@ -131,6 +130,15 @@ describe("stage deconstruct tool", () => {
     select("on_player_reverse_selected_area", Prototypes.StageDeconstructTool, 3)
     expectEdit("setLastStage", entities, 3, ctx.player.index)
   })
+  test.each<[SelectionEvent, StageNumber]>([
+    ["on_player_selected_area", 3],
+    ["on_player_reverse_selected_area", 2],
+  ])("%s, if the player's setting is to delete at the next stage", (event, lastStage) => {
+    ctx.player.mod_settings[Settings.DeleteAtNextStage] = { value: true }
+    after_test(() => (ctx.player.mod_settings[Settings.DeleteAtNextStage] = { value: false }))
+    select(event, Prototypes.StageDeconstructTool, 3)
+    expectEdit("setLastStage", entities, lastStage, ctx.player.index)
+  })
   test("alt select removes the last stage of entities where it is this stage", () => {
     const { mutator } = getProjectServices(ctx.project)
     mutator.setEntityLastStage(entities[0], 3)
@@ -154,6 +162,21 @@ describe("force delete tool", () => {
   test.each<SelectionEvent>(["on_player_selected_area", "on_player_alt_selected_area"])("%s", (event) => {
     select(event, Prototypes.ForceDeleteTool, 3)
     expectEdit("forceDelete", entities, ctx.player.index)
+  })
+  test.each<[string, boolean[]]>([
+    ["only the earlier", [true]],
+    ["only the later", [false]],
+    ["both", [true, false]],
+    ["both, in the other order", [false, true]],
+  ])("of two entities at the same position, deletes %s", (_, areEarlier) => {
+    const [earlier, later] = buildAtSamePosition()
+    const selected = areEarlier.map((isEarlier) => (isEarlier ? earlier : later))
+    ctx.useTool(
+      "on_player_selected_area",
+      Prototypes.ForceDeleteTool,
+      selected.map((entity) => ctx.wp.getWorldOrPreviewEntity(entity, 2)!),
+    )
+    expectEdit("forceDelete", selected, ctx.player.index)
   })
 })
 

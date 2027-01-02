@@ -87,10 +87,7 @@ export class WorldEdits {
   ): FirstStageRecord | nil {
     const oldStage = entity.firstStage
     const [, record] = this.mutator.setEntityFirstStage(entity, stage)
-    if (!record) {
-      this.mutator.markForRebuild(entity, stage)
-      return nil
-    }
+    if (!record) return nil
 
     notifyMovedFromStage(entity, this.settings.getStageName(oldStage), byPlayer)
     return record

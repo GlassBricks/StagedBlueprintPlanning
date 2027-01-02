@@ -5,8 +5,8 @@
 
 import expect, { AnySelflessFun, mock, MockNoSelf } from "tstl-expect"
 import { getIconsFromSettings } from "../../blueprints/blueprint-settings"
-import { getReferencedStage } from "../../blueprints/stage-reference"
 import { _deleteAllProjects, createProject, getStageAtSurface, Project } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { getProjectById, projectCreated, projectDeleted, stageAdded, stageDeleted } from "../../project/ProjectList"
 import { getCurrentValues } from "../../utils/properties-obj"
 
@@ -100,6 +100,7 @@ test("insert stage", () => {
   expect(getStageAtSurface(oldStage.getSurface().index)).toBe(oldStage)
 
   expect(stage.getSettings().name.get()).toEqual("Stage 0")
+  expect(getIconsFromSettings(getCurrentValues(stage.getBlueprintSettingsView()))).toBeNil()
 
   expect(project.getStage(1)!).toEqual(stage)
   expect(project.getStage(2)!).toEqual(oldStage)
@@ -198,172 +199,12 @@ test.each(["insertStage", "mergeStage", "discardStage"] as const)(
   (method) => {
     const project = createProject("Test", 3)
     const stages = [...project.getAllStages()]
-    expect(() => project.getWorldEdits().transaction(() => void project[method](2))).toError("inside a transaction")
+    expect(() => getProjectServices(project).mutator.transaction(() => void project[method](2))).toError(
+      "inside a transaction",
+    )
     expect(project.settings.stageCount()).toBe(3)
     expect([...project.getAllStages()]).toEqual(stages)
     for (const stage of stages) expect(stage.valid).toBe(true)
     expect(stageDeletedListener).not.toHaveBeenCalled()
   },
 )
-
-describe("new stage name", () => {
-  let project: Project
-  before_each(() => {
-    project = createProject("Test", 2)
-  })
-
-  describe("first stage", () => {
-    test("is 'New Stage' if no naming convention", () => {
-      project.getStage(1)!.getSettings().name.set("Foo")
-
-      const stage = project.insertStage(1)
-
-      expect(stage.getSettings().name.get()).toEqual("New Stage")
-      expect(getIconsFromSettings(getCurrentValues(stage.getBlueprintSettingsView()))).toBeNil()
-    })
-
-    test("is next number minus 1 if numbered naming convention", () => {
-      project.getStage(1)!.getSettings().name.set("Foo 1")
-      const stage = project.insertStage(1)
-      expect(stage.getSettings().name.get()).toEqual("Foo 0")
-      expect(getIconsFromSettings(getCurrentValues(stage.getBlueprintSettingsView()))).toBeNil()
-    })
-  })
-
-  describe("other stages", () => {
-    test('adds " 1" if no naming convention', () => {
-      project.getStage(1)!.getSettings().name.set("Foo")
-
-      const stage = project.insertStage(2)
-      expect(stage.getSettings().name.get()).toEqual("Foo 1")
-    })
-
-    test("increments number if numbered naming convention", () => {
-      project.getStage(1)!.getSettings().name.set("Foo 1")
-
-      const stage = project.insertStage(2)
-      expect(stage.getSettings().name.get()).toEqual("Foo 2")
-    })
-
-    test("increments 19 to 20 and 239 to 240", () => {
-      project.getStage(1)!.getSettings().name.set("Foo 19")
-
-      const stage = project.insertStage(2)
-      expect(stage.getSettings().name.get()).toEqual("Foo 20")
-
-      project.getStage(2)!.getSettings().name.set("Foo 239")
-
-      const stage2 = project.insertStage(3)
-      expect(stage2.getSettings().name.get()).toEqual("Foo 240")
-    })
-
-    test('adds ".1" if numbered naming convention, but next stage already has that name', () => {
-      project.getStage(1)!.getSettings().name.set("Foo 3")
-      project.getStage(2)!.getSettings().name.set("Foo 4")
-
-      const stage = project.insertStage(2)
-      expect(stage.getSettings().name.get()).toEqual("Foo 3.1")
-    })
-
-    test("detects and uses numerical separator if next stage already has that name", () => {
-      project.getStage(1)!.getSettings().name.set("Foo 3--2")
-      project.getStage(2)!.getSettings().name.set("Foo 3--3")
-      const stage = project.insertStage(2)
-      expect(stage.getSettings().name.get()).toEqual("Foo 3--2--1")
-    })
-  })
-})
-
-describe("blueprintBookTemplate", () => {
-  test("initially nil", () => {
-    const project = createProject("Test", 0)
-    expect(project.settings.blueprintBookTemplate.get("Test")).toBeNil()
-  })
-
-  test("can be set", () => {
-    const project = createProject("Test", 0)
-    const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-    expect(project.settings.blueprintBookTemplate.get("Test")).toEqual(book)
-
-    assert(book.is_blueprint_book)
-    expect(book.label).toEqual(project.settings.projectName.get())
-    const inv = book.get_inventory(defines.inventory.item_main)!
-    expect(inv.length).toEqual(project.settings.stageCount())
-    for (const i of $range(1, project.settings.stageCount())) {
-      const referencedStage = getReferencedStage(inv[i - 1])
-      expect(referencedStage).toBe(project.getStage(i))
-    }
-  })
-  test("can be reset", () => {
-    const project = createProject("Test", 0)
-    const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-    project.settings.blueprintBookTemplate.reset()
-    expect(project.settings.blueprintBookTemplate.get("Test")).toBeNil()
-    expect(book.valid).toBe(false)
-  })
-
-  test("can be fixed if deleted", () => {
-    const project = createProject("Test", 0)
-    const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-    book.clear()
-    expect(project.settings.blueprintBookTemplate.get("Test")).toBe(nil)
-    const newBook = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-    assert(newBook.is_blueprint_book)
-  })
-
-  test("get() sets label to projectName", () => {
-    const project = createProject("Test", 0)
-    project.settings.blueprintBookTemplate.getOrCreate(project, "Test")
-    const book = project.settings.blueprintBookTemplate.get("New Name")
-    expect(book).not.toBeNil()
-    expect(book!.label).toBe("New Name")
-  })
-
-  describe("inserting stage", () => {
-    test("inserts template into new stage in middle", () => {
-      const project = createProject("Test", 3)
-      const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-      for (const insertStage of [2, 4, 1, 7]) {
-        project.insertStage(insertStage)
-        for (const stage of $range(1, project.settings.stageCount())) {
-          const referencedStage = getReferencedStage(book.get_inventory(defines.inventory.item_main)![stage - 1])
-          expect(referencedStage).toBe(project.getStage(stage))
-        }
-      }
-    })
-
-    test("inserts template into empty space if exists", () => {
-      const project = createProject("Test", 3)
-      const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-      const inventory = book.get_inventory(defines.inventory.item_main)!
-      inventory[2 - 1].clear()
-      project.insertStage(2)
-      const referencedStage = getReferencedStage(inventory[2 - 1])
-      expect(referencedStage).toBe(project.getStage(2))
-    })
-
-    test("only pushes in template until the next empty space", () => {
-      const project = createProject("Test", 5)
-      const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-      const inventory = book.get_inventory(defines.inventory.item_main)!
-      inventory[4 - 1].clear()
-      project.insertStage(2)
-      expect(getReferencedStage(inventory[2 - 1])).toBe(project.getStage(2))
-      expect(getReferencedStage(inventory[3 - 1])).toBe(project.getStage(3))
-      expect(getReferencedStage(inventory[4 - 1])).toBe(project.getStage(4))
-    })
-
-    test("can push past last stage with empty slots", () => {
-      const project = createProject("Test", 5)
-      const book = project.settings.blueprintBookTemplate.getOrCreate(project, project.settings.projectName.get())
-      const inventory = book.get_inventory(defines.inventory.item_main)!
-      inventory[2 - 1].clear()
-      inventory[3 - 1].clear()
-      project.insertStage(5)
-      expect(getReferencedStage(inventory[5 - 1])).toBe(project.getStage(5))
-      expect(getReferencedStage(inventory[6 - 1])).toBe(project.getStage(6))
-      expect(inventory[2 - 1].valid_for_read).toBe(false)
-      expect(inventory[3 - 1].valid_for_read).toBe(false)
-    })
-  })
-})

@@ -252,6 +252,13 @@ interface SurfaceCreator {
   destroySurface(surface: LuaSurface): void
 }
 
+/** Otherwise, tiles left by one test, such as water, could block entities in another. */
+function resetTilesInTest(surface: LuaSurface): void {
+  const defaultTiles = ["lab-dark-1", "lab-dark-2"]
+  const isChanged = surface.count_tiles_filtered({ name: defaultTiles, invert: true, limit: 1 }) > 0
+  if (isChanged) surface.build_checkerboard(defaultPreparedArea)
+}
+
 let surfaceCreator: SurfaceCreator
 if (!inTest) {
   surfaceCreator = {
@@ -272,6 +279,7 @@ if (!inTest) {
         if (surface.valid) {
           surface.destroy_decoratives({})
           for (const entity of surface.find_entities()) entity.destroy()
+          resetTilesInTest(surface)
           prepareSurface(surface, area, settings, projectName, stageName)
           return [surface]
         }

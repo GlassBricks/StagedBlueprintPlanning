@@ -71,7 +71,10 @@ export function clearToBeFastReplaced(): void {
 
 const ClearToBeFastReplacedEvent = DelayedEvent<nil>("clearToBeFastReplaced", clearToBeFastReplaced)
 
-/** Holds the delete of `entity` until a matching build turns it into an update, or until the end of the tick. */
+/**
+ * Factorio raises a fast replace as a delete and then a build. This holds the delete of `entity` until `tryFastReplace`
+ * finds a matching build, or until the end of the tick.
+ */
 export function setToBeFastReplaced(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): void {
   const isUnderground = entity.type == "underground-belt"
   replaceHeldDelete({
@@ -87,7 +90,10 @@ export function setToBeFastReplaced(entity: LuaEntity, stage: Stage, player: Pla
   ClearToBeFastReplacedEvent(nil)
 }
 
-/** Returns true if `entity` replaced the held entity. If it does not match, the held delete goes through. */
+/**
+ * Makes the held delete and this build one update, and returns true, if `entity` is an upgrade or rotation of the held
+ * entity. Otherwise, such as for an underground belt over belts, the delete goes through, and the build is an add.
+ */
 export function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIndex | nil): boolean {
   const held = pasteState.toBeFastReplaced
   if (!held) return false

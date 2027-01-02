@@ -566,7 +566,12 @@ describe("deletion tags", () => {
         const worldOutput = ctx.wp.getWorldEntity(output, 2)!
         // Without a player, so that the deletion stays the last undo item.
         assert(worldOutput.rotate())
-        ctx.project.getWorldEdits().onEntityRotated(worldOutput, 2, east, nil)
+        Events.raiseFakeEventNamed("on_player_rotated_entity", {
+          entity: worldOutput,
+          previous_direction: east,
+          previous_mirroring: false,
+          player_index: nil!,
+        })
         expect(output).toMatchTable({ direction: west, firstValue: { type: "input" } })
 
         pressUndo(ctx.player)

@@ -12,8 +12,6 @@ import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/c
 import { EntityHighlights } from "../../../project/world/EntityHighlights"
 import { HighlightTypes } from "../../../project/world/world-entity-types"
 import { simpleInsertPlan } from "../../entity/entity-util"
-import { moduleMock } from "../../module-mock"
-import { simpleMock } from "../../simple-mock"
 import { createMockProject, setupTestSurfaces } from "../Project-mock"
 import {
   assertConfigChangedHighlightsCorrect,
@@ -27,10 +25,6 @@ interface FooEntity extends Entity {
 }
 let entity: ProjectEntity<FooEntity>
 let project: ReturnType<typeof createMockProject>
-
-import _highlightCreator = require("../../../project/world/create-highlight")
-
-const highlightCreator = moduleMock(_highlightCreator, false)
 
 const surfaces = setupTestSurfaces(5)
 let entityHighlights: EntityHighlights
@@ -50,7 +44,6 @@ before_each(() => {
     project.worldPresentation,
     project.worldPresentation.entityStorage,
   )
-  highlightCreator.createSprite.invokes((params) => simpleMock(params as any))
   entity = newProjectEntity({ name: "stone-furnace" }, Pos(1, 1), 0, 2)
 })
 
@@ -232,12 +225,14 @@ describe("config changed highlight", () => {
     clearAt(3)
     assertCorrect()
   })
-  test("clears when moved to higher stage", () => {
+  test("clears before the first stage, when moved past a change", () => {
     setAt(3)
+    setAt(5)
     assertCorrect()
-    entity._asMut().setFirstStage(2)
+    entity._asMut().setFirstStage(4)
     assertCorrect()
-    expect(es().get(entity, "configChangedLaterHighlight", 1)).toBeNil()
+    const stages = [1, 2, 3, 4, 5].filter((stage) => es().get(entity, "configChangedLaterHighlight", stage) != nil)
+    expect(stages).toEqual([4])
   })
 })
 
@@ -270,7 +265,18 @@ describe("stage request highlights", () => {
       items: [simpleInsertPlan(defines.inventory.item_main, "iron-plate", 0)],
     })
     entityHighlights.updateAllHighlights(entity)
+    expect(es().get(entity, "itemRequestHighlight", 3)).toBeAny()
+    expect(es().get(entity, "itemRequestHighlightOverlay", 3)!.sprite).toBe("item/iron-plate")
     assertItemRequestHighlightsCorrect(entity, 5, wp())
+  })
+
+  test("does not show requested fuel", () => {
+    addInStage(3)
+    entity._asMut().setUnstagedValue(3, {
+      items: [simpleInsertPlan(defines.inventory.fuel, "coal", 0)],
+    })
+    entityHighlights.updateAllHighlights(entity)
+    expect(es().get(entity, "itemRequestHighlight", 3)).toBeNil()
   })
 })
 

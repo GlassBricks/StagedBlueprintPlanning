@@ -1,7 +1,8 @@
+import { LuaInventory } from "factorio:runtime"
 import expect from "tstl-expect"
 import { getReferencedStage } from "../../blueprints/stage-reference"
 import { BlueprintBookTemplate } from "../../project/BlueprintBookTemplate"
-import { _deleteAllProjects, createProject } from "../../project/Project"
+import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 
 after_each(() => {
   _deleteAllProjects()
@@ -45,26 +46,49 @@ test("get() sets label to projectName", () => {
   expect(book!.label).toBe("New Name")
 })
 
+test("getOrCreate() makes a new book if the old one was deleted", () => {
+  const project = createProject("Test", 2)
+  const template = project.settings.blueprintBookTemplate
+  template.getOrCreate(project, "Test").clear()
+  expect(template.get("Test")).toBeNil()
+  expect(template.getOrCreate(project, "Test").is_blueprint_book).toBe(true)
+})
+
 describe("onStageInserted()", () => {
-  test("inserts reference at correct position in middle", () => {
-    const project = createProject("Test", 3)
-    const template = project.settings.blueprintBookTemplate
-    const book = template.getOrCreate(project, "Test")
-    project.insertStage(2)
-    for (const stage of $range(1, project.settings.stageCount())) {
-      const referencedStage = getReferencedStage(book.get_inventory(defines.inventory.item_main)![stage - 1])
-      expect(referencedStage).toBe(project.getStage(stage))
+  function createWithEmptySlots(stageCount: number, ...emptySlots: number[]): [Project, LuaInventory] {
+    const project = createProject("Test", stageCount)
+    const book = project.settings.blueprintBookTemplate.getOrCreate(project, "Test")
+    const inventory = book.get_inventory(defines.inventory.item_main)!
+    for (const slot of emptySlots) inventory[slot - 1].clear()
+    return [project, inventory]
+  }
+
+  test("inserts references at the start, in the middle and at the end", () => {
+    const [project, inventory] = createWithEmptySlots(3)
+    for (const insertedStage of [2, 4, 1, 7]) {
+      project.insertStage(insertedStage)
+      for (const stage of $range(1, project.settings.stageCount())) {
+        expect(getReferencedStage(inventory[stage - 1])).toBe(project.getStage(stage))
+      }
     }
   })
 
-  test("handles empty slots", () => {
-    const project = createProject("Test", 3)
-    const template = project.settings.blueprintBookTemplate
-    const book = template.getOrCreate(project, "Test")
-    const inventory = book.get_inventory(defines.inventory.item_main)!
-    inventory[2 - 1].clear()
+  test("uses the slot of the new stage if it is empty", () => {
+    const [project, inventory] = createWithEmptySlots(3, 2)
     project.insertStage(2)
-    const referencedStage = getReferencedStage(inventory[2 - 1])
-    expect(referencedStage).toBe(project.getStage(2))
+    expect(getReferencedStage(inventory[2 - 1])).toBe(project.getStage(2))
+  })
+
+  test("only moves references up to the next empty slot", () => {
+    const [project, inventory] = createWithEmptySlots(5, 4)
+    project.insertStage(2)
+    for (const stage of [2, 3, 4]) expect(getReferencedStage(inventory[stage - 1])).toBe(project.getStage(stage))
+  })
+
+  test("adds a slot if only the slots before the new stage are empty", () => {
+    const [project, inventory] = createWithEmptySlots(5, 2, 3)
+    project.insertStage(5)
+    for (const stage of [5, 6]) expect(getReferencedStage(inventory[stage - 1])).toBe(project.getStage(stage))
+    for (const stage of [2, 3]) expect(inventory[stage - 1].valid_for_read).toBe(false)
   })
 })

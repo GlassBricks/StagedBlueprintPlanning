@@ -60,11 +60,6 @@ function marksOf(...marks: [stage: StageNumber, mark: StageMark][]): LuaMap<Stag
   return result
 }
 
-function connect(fromEntity: ProjectEntity, toEntity: ProjectEntity): void {
-  const id = defines.wire_connector_id.circuit_red
-  mutator.addWireConnection({ fromEntity, toEntity, fromId: id, toId: id })
-}
-
 describe("outside a transaction", () => {
   test("each write flushes at once", () => {
     const entity = addEntity()
@@ -77,45 +72,6 @@ describe("outside a transaction", () => {
 })
 
 describe("gathering", () => {
-  test("an added entity", () => {
-    const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-    mutator.transaction(() => {
-      mutator.addEntity(entity)
-      expect(flushes).toEqual([])
-    })
-    expect(flushes).toEqual([[[entity, { added: true }]]])
-  })
-
-  test("an added entity that adopts wires", () => {
-    const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-    mutator.transaction(() => {
-      mutator.addEntity(entity)
-      mutator.adoptWires(entity)
-      expect(flushes).toEqual([])
-    })
-    expect(flushes).toEqual([[[entity, { added: true, adoptWires: true }]]])
-  })
-
-  test("a deleted entity", () => {
-    const entity = addEntity()
-    const deletion = mutator.transaction(() => {
-      const record = mutator.deleteEntity(entity)
-      expect(flushes).toEqual([])
-      return record
-    })
-    expect(flushes).toEqual([[[entity, { deletion, wiresChanged: true }]]])
-  })
-
-  test("several changes: keeps the lowest stage", () => {
-    const entity = addEntity()
-    mutator.transaction(() => {
-      setStackSize(entity, 3, 3)
-      setStackSize(entity, 1, 1)
-      setStackSize(entity, 2, 2)
-    })
-    expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
-  })
-
   test("direction and type change", () => {
     const entity: UndergroundBeltProjectEntity = newProjectEntity(
       { name: "underground-belt", type: "input" },
@@ -132,17 +88,6 @@ describe("gathering", () => {
     expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
   })
 
-  test("several last stage changes: keeps the oldest last stage", () => {
-    const entity = addEntity()
-    mutator.setEntityLastStage(entity, 5)
-    flushes = []
-    mutator.transaction(() => {
-      mutator.setEntityLastStage(entity, 3)
-      mutator.setEntityLastStage(entity, 7)
-    })
-    expect(flushes).toEqual([[[entity, { lastStageChanged: true, oldLastStage: 5 }]]])
-  })
-
   test("several last stage changes, starting from no last stage", () => {
     const entity = addEntity()
     mutator.transaction(() => {
@@ -150,18 +95,6 @@ describe("gathering", () => {
       mutator.setEntityLastStage(entity, 3)
     })
     expect(flushes).toEqual([[[entity, { lastStageChanged: true }]]])
-  })
-
-  test("wires: both ends", () => {
-    const entity1 = addEntity(0)
-    const entity2 = addEntity(1)
-    mutator.transaction(() => connect(entity1, entity2))
-    expect(flushes).toEqual([
-      [
-        [entity1, { wiresChanged: true }],
-        [entity2, { wiresChanged: true }],
-      ],
-    ])
   })
 
   test("several entities, in the order they were first changed", () => {
@@ -349,7 +282,7 @@ test("discarding a stage flushes the deleted and changed entities together", () 
   mutator.discardStage(3)
   expect(flushes).toMatchTable([
     [
-      [deleted, { deletion: { kind: "delete", entity: deleted }, wiresChanged: true }],
+      [deleted, { deletion: { kind: "delete", entity: deleted } }],
       [changed, { minChangedStage: 3 }],
     ],
   ])

@@ -97,6 +97,3 @@ export function findUnsavedWires(
   }
   return result
 }
-
-// noinspection JSUnusedGlobalSymbols
-export const _mockable = true

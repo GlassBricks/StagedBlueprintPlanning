@@ -7,17 +7,16 @@ import { BlueprintEntity, LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { isPreviewEntity } from "../../entity/prototype-info"
-import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
-import { Events } from "../../lib"
+import { saveEntity } from "../../entity/save-load"
 import { BBox, Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
-import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
+import { InserterProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage } from "../../project/stage-operations"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { pressUndo } from "../undo-util"
-import { setupEntityIntegrationTest } from "./integration-test-util"
+import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
@@ -88,14 +87,7 @@ describe.each([
     const blocker = createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     blocker.destroy()
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.CleanupTool,
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, 4)!])
     ctx.assertEntityCorrect(entity, false)
   })
 
@@ -175,43 +167,9 @@ describe.each([
 
   test("can force delete an entity at any stage", () => {
     const entity = buildEntity(3)
-    entity._asMut()._applyDiffAtStage(4, { override_stack_size: 2 })
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.ForceDeleteTool,
-      entities: [ctx.wp.getWorldEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 4, { name: upgradeName })
+    ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [ctx.wp.getWorldEntity(entity, 4)!])
     ctx.assertEntityNotPresent(entity)
-  })
-
-  test("can rotate in the first stage", () => {
-    const entity = buildEntity(3)
-    const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
-    if (
-      worldEntity.type == "underground-belt" ||
-      !worldEntity.supports_direction ||
-      worldEntity.direction == direction.north
-    )
-      return
-    assert(worldEntity.rotate({ by_player: ctx.player }))
-
-    if (!canBeAnyDirection(worldEntity)) {
-      expect(entity.direction).toBe(defines.direction.south)
-    }
-    ctx.assertEntityCorrect(entity, false)
-  })
-
-  test("rotation forbidden at higher stage", () => {
-    const entity = buildEntity(3)
-    const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
-    if (!worldEntity.supports_direction || worldEntity.direction == direction.north) return
-    worldEntity.rotatable = true
-    worldEntity.rotate({ by_player: ctx.player })
-    expect(entity.direction).toBe(direction.east)
-    ctx.assertEntityCorrect(entity, false)
   })
 
   test("can upgrade at first stage via fast replace", () => {
@@ -268,40 +226,37 @@ describe.each([
 
   test("can move entity up", () => {
     const entity = buildEntity(3)
-    Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageMoveTool,
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, [
+      ctx.wp.getWorldOrPreviewEntity(entity, 4)!,
+    ])
     expect(entity.firstStage).toBe(4)
     ctx.assertEntityCorrect(entity, false)
   })
 
   test("can move entity down", () => {
     const entity = buildEntity(3)
-    Events.raiseFakeEventNamed("on_player_reverse_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageMoveTool,
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 2)!],
-      tiles: [],
-      surface: ctx.surfaces[1],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, [
+      ctx.wp.getWorldOrPreviewEntity(entity, 2)!,
+    ])
     expect(entity.firstStage).toBe(2)
     ctx.assertEntityCorrect(entity, false)
   })
 
   if (diff) {
-    if (!applyToEntity) error("applyToEntity not set")
+    const applyDiff = applyToEntity || error("applyToEntity not set")
     const keys = Object.keys(diff)
+
+    function buildWithDiffAt4(): ProjectEntity<BlueprintEntity> {
+      const entity = buildEntity(3)
+      applyDiffViaWorld(ctx.wp, entity, 4, applyDiff)
+      expect(entity.getStageDiff(4)).toEqual(diff)
+      return entity
+    }
 
     test("can update value at first stage from world", () => {
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
-      applyToEntity(worldEntity)
+      applyDiff(worldEntity)
       luaEntityPossiblyUpdated(worldEntity, nil)
       expect(entity.firstValue).toMatchTable(diff)
       ctx.assertEntityCorrect(entity, false)
@@ -310,7 +265,7 @@ describe.each([
     test("updating higher value from world", () => {
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
-      applyToEntity(worldEntity)
+      applyDiff(worldEntity)
       luaEntityPossiblyUpdated(worldEntity, nil)
       expect(entity.firstValue).not.toMatchTable(diff)
       expect(entity.hasStageDiff(4)).toBe(true)
@@ -321,8 +276,8 @@ describe.each([
 
     test("refreshing and rebuilding an entity with diffs", () => {
       const entity = buildEntity(2)
-      entity._asMut()._applyDiffAtStage(5, { name: upgradeName })
-      entity._asMut()._applyDiffAtStage(3, diff)
+      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 5, { name: upgradeName })
+      applyDiffViaWorld(ctx.wp, entity, 3, applyDiff)
       getProjectServices(ctx.project).mutator.markDirty(entity)
       for (const stage of $range(1, 6)) {
         getProjectServices(ctx.project).mutator.markDirty(entity, stage)
@@ -342,8 +297,7 @@ describe.each([
     })
 
     test("resetProp", () => {
-      const entity = buildEntity(3)
-      entity._asMut()._applyDiffAtStage(4, diff)
+      const entity = buildWithDiffAt4()
       for (const key of keys) {
         ctx.project.getPlayerEdits().resetProp(entity, 4, key as keyof BlueprintEntity)
       }
@@ -354,8 +308,7 @@ describe.each([
     })
 
     test("movePropDown", () => {
-      const entity = buildEntity(3)
-      entity._asMut()._applyDiffAtStage(4, diff)
+      const entity = buildWithDiffAt4()
       for (const key of keys) {
         ctx.project.getPlayerEdits().movePropDown(entity, 4, key as keyof BlueprintEntity)
       }
@@ -365,8 +318,7 @@ describe.each([
     })
 
     test("resetProp, all props", () => {
-      const entity = buildEntity(3)
-      entity._asMut()._applyDiffAtStage(4, diff)
+      const entity = buildWithDiffAt4()
       ctx.project.getPlayerEdits().resetProp(entity, 4, true)
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).not.toMatchTable(diff)
@@ -374,63 +326,60 @@ describe.each([
     })
 
     test("movePropDown, all props", () => {
-      const entity = buildEntity(3)
-      entity._asMut()._applyDiffAtStage(4, diff)
+      const entity = buildWithDiffAt4()
       ctx.project.getPlayerEdits().movePropDown(entity, 4, true)
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).toMatchTable(diff)
       ctx.assertEntityCorrect(entity, false)
     })
   }
+})
 
-  test("using stage delete tool", () => {
-    const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageDeconstructTool,
-      entities: [ctx.wp.getWorldEntity(entity, 3)!],
-      tiles: [],
-      surface: ctx.surfaces[2],
-      area: { left_top: pos, right_bottom: pos },
-    })
-
-    expect(entity.lastStage).toBe(2)
+describe.each([
+  ["transport-belt", direction.south],
+  ["underground-belt", direction.west],
+  ["fast-inserter", direction.south],
+])("rotating %s", (name, rotatedDirection) => {
+  test("is saved in the first stage", () => {
+    const entity = ctx.buildEntity(3, { name })
+    assert(ctx.wp.getWorldEntity(entity, 3)!.rotate({ by_player: ctx.player }))
+    expect(entity.direction).toBe(rotatedDirection)
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("using stage delete tool alt select", () => {
-    const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageDeconstructTool,
-      entities: [ctx.wp.getWorldEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
-
-    Events.raiseFakeEventNamed("on_player_alt_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageDeconstructTool,
-      entities: [ctx.wp.getWorldEntity(entity, 3)!],
-      tiles: [],
-      surface: ctx.surfaces[2],
-      area: { left_top: pos, right_bottom: pos },
-    })
-
-    expect(entity.lastStage).toBe(nil)
+  test("is undone in a higher stage", () => {
+    const entity = ctx.buildEntity(3, { name })
+    const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
+    worldEntity.rotatable = true
+    assert(worldEntity.rotate({ by_player: ctx.player }))
+    expect(entity.direction).toBe(direction.east)
     ctx.assertEntityCorrect(entity, false)
+  })
+})
 
-    pressUndo(ctx.player)
+test("rotating a loader also saves its type", () => {
+  const entity = ctx.buildEntity(3, { name: "loader", type: "input", position: pos.add(0.5, 0) })
+  assert(ctx.wp.getWorldEntity(entity, 3)!.rotate({ by_player: ctx.player }))
+  expect(entity.firstValue).toMatchTable({ type: "output" })
+  ctx.assertEntityCorrect(entity, false)
+})
 
-    expect(entity.lastStage).toBe(3)
+test("rotating an inserter with custom positions saves the rotated positions", () => {
+  const entity = ctx.buildEntity(3)
+  assume<InserterProjectEntity>(entity)
+  getProjectServices(ctx.project).mutator.setInserterPositions(entity, Pos(-1, 0), Pos(1, 0))
+  const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
+  const { pickup_position } = worldEntity
+  assert(worldEntity.rotate({ by_player: ctx.player }))
+
+  expect(worldEntity.pickup_position).not.toEqual(pickup_position)
+  expect(entity.firstValue).toMatchTable({
+    pickup_position: Pos.minus(worldEntity.pickup_position, worldEntity.position),
+    drop_position: Pos.minus(worldEntity.drop_position, worldEntity.position),
   })
 })
 
 describe("multi-stage propagation", () => {
-  const ctx = setupEntityIntegrationTest()
-  const pos = Pos(10.5, 10.5)
-
   test("entity at stage 1 has correct world entities at all stages", () => {
     const entity = ctx.buildEntity(1)
     for (const stage of $range(1, 6)) {
@@ -465,14 +414,7 @@ describe("multi-stage propagation", () => {
 
   test("entity with lastStage has world entities only up to lastStage", () => {
     const entity = ctx.buildEntity(1)
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.StageDeconstructTool,
-      entities: [ctx.wp.getWorldEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 4)!])
     expect(entity.lastStage).toBe(3)
 
     for (const stage of $range(1, 3)) {
@@ -483,6 +425,28 @@ describe("multi-stage propagation", () => {
     }
     ctx.assertEntityCorrect(entity, false)
   })
+})
+
+test("using stage delete tool", () => {
+  const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
+  ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 3)!])
+
+  expect(entity.lastStage).toBe(2)
+  ctx.assertEntityCorrect(entity, false)
+})
+
+test("using stage delete tool alt select", () => {
+  const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
+  ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 4)!])
+
+  ctx.useTool("on_player_alt_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 3)!])
+
+  expect(entity.lastStage).toBe(nil)
+  ctx.assertEntityCorrect(entity, false)
+
+  pressUndo(ctx.player)
+
+  expect(entity.lastStage).toBe(3)
 })
 
 describe("mined at a later stage", () => {
@@ -541,28 +505,6 @@ test("clearing a surface rebuilds its entities, and shows nothing of those that 
 })
 
 describe("error state lifecycle", () => {
-  const ctx = setupEntityIntegrationTest()
-  const pos = Pos(10.5, 10.5)
-
-  test("error clears when blocker removed and entity rebuilt via cleanup tool", () => {
-    const blocker = ctx.createEntity(4, { name: "stone-wall" })
-    const entity = ctx.buildEntity(3)
-    expect(ctx.wp.hasErrorAt(entity, 4)).toBe(true)
-    ctx.assertEntityCorrect(entity, 4)
-
-    blocker.destroy()
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.CleanupTool,
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
-    expect(ctx.wp.hasErrorAt(entity, 4)).toBe(false)
-    ctx.assertEntityCorrect(entity, false)
-  })
-
   test("error elsewhere indicator appears at non-error stages and clears when error fixed", () => {
     const blocker = ctx.createEntity(4, { name: "stone-wall" })
     const entity = ctx.buildEntity(2)
@@ -577,14 +519,7 @@ describe("error state lifecycle", () => {
     }
 
     blocker.destroy()
-    Events.raiseFakeEventNamed("on_player_selected_area", {
-      player_index: ctx.player.index,
-      item: Prototypes.CleanupTool,
-      entities: [ctx.wp.getWorldOrPreviewEntity(entity, 4)!],
-      tiles: [],
-      surface: ctx.surfaces[3],
-      area: { left_top: pos, right_bottom: pos },
-    })
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, 4)!])
     expect(ctx.wp.hasErrorAt(entity, 4)).toBe(false)
 
     for (const stage of $range(2, 6)) {

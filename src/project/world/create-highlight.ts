@@ -18,4 +18,3 @@ export function createHighlightBox(target: LuaEntity | nil, type: CursorBoxRende
 export function createSprite(params: Parameters<LuaRendering["draw_sprite"]>[0]): LuaRenderObject {
   return rendering.draw_sprite(params)
 }
-export const _mockable = true

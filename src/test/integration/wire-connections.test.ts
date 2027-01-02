@@ -3,15 +3,13 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, InserterBlueprintEntity, LuaEntity, SurfaceCreateEntity } from "factorio:runtime"
+import { BlueprintEntity, SurfaceCreateEntity } from "factorio:runtime"
 import expect from "tstl-expect"
-import { saveEntity } from "../../entity/save-load"
-import { Mutable } from "../../lib"
 import { Pos } from "../../lib/geometry"
-import { debugPrint } from "../../lib/test/misc"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { UndoRecord } from "../../project/content/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
+import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectServices } from "../../project/project-services"
 import { undoRecords } from "../../project/undo/undo-records"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -72,30 +70,17 @@ describe("poles and wire connections", () => {
     for (const each of [pole1, pole2]) ctx.assertEntityCorrect(each, false)
   })
 
-  function disconnectPole(pole1: LuaEntity, pole2: LuaEntity) {
-    pole1
-      .get_wire_connector(defines.wire_connector_id.pole_copper, false)!
-      .disconnect_from(pole2.get_wire_connector(defines.wire_connector_id.pole_copper, false)!)
-  }
-  function connectPole(pole1: LuaEntity, pole2: LuaEntity) {
-    pole1
-      .get_wire_connector(defines.wire_connector_id.pole_copper, true)
-      .connect_to(pole2.get_wire_connector(defines.wire_connector_id.pole_copper, true))
-  }
-
   test("disconnect and connect cables", () => {
     const pole1 = setupPole(3)
     const pole2 = setupPole2(3)
-    disconnectPole(ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
-    ctx.project.getWorldEdits().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole1, 3)!, 3, nil)
+    ctx.dragWire("copper-wire", ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
 
     expect(pole1.wireConnections?.get(pole2)).toBeNil()
     expect(pole2.wireConnections?.get(pole1)).toBeNil()
     ctx.assertEntityCorrect(pole1, false)
     ctx.assertEntityCorrect(pole2, false)
 
-    connectPole(ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
-    ctx.project.getWorldEdits().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole1, 3)!, 3, nil)
+    ctx.dragWire("copper-wire", ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
 
     expect(pole1.wireConnections?.get(pole2)).toBeAny()
     expect(pole2.wireConnections?.get(pole1)).toBeAny()
@@ -184,7 +169,7 @@ describe("poles and wire connections", () => {
     })
 
     function changeTogether<T extends AnyNotNil>(...actions: (() => T | nil)[]): T[] {
-      return ctx.project.getWorldEdits().transaction(() => actions.map((action) => action()!))
+      return getProjectServices(ctx.project).mutator.transaction(() => actions.map((action) => action()!))
     }
     const moveTo = (pole: ProjectEntity, stage: StageNumber) =>
       getProjectServices(ctx.project).mutator.setEntityFirstStage(pole, stage)[1]
@@ -223,9 +208,9 @@ describe("poles and wire connections", () => {
 
     test("rebuilding poles does not save the new wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
-      const worldEdits = ctx.project.getWorldEdits()
-      worldEdits.transaction(() => {
-        for (const pole of [b1, b2]) worldEdits.rebuildEntity(ctx.wp.getWorldEntity(pole, 2)!, 2)
+      const { mutator } = getProjectServices(ctx.project)
+      mutator.transaction(() => {
+        for (const pole of [b1, b2]) mutator.markForRebuild(pole, 2)
       })
       expect(getNeighbors(a)).toEqual([b1])
       expect(getNeighbors(c)).toEqual([b2])
@@ -246,11 +231,10 @@ describe("poles and wire connections", () => {
 
     test("deleting a pole while another one between the same poles is rebuilt: saves no wire", () => {
       const { mutator } = getProjectServices(ctx.project)
-      const worldEdits = ctx.project.getWorldEdits()
       const [a, deleted, c, rebuilt] = setupPoleRow(4)
       mutator.addWireConnection({ fromEntity: a, fromId: pole_copper, toEntity: rebuilt, toId: pole_copper })
-      worldEdits.transaction(() => {
-        worldEdits.rebuildEntity(ctx.wp.getWorldEntity(rebuilt, 2)!, 2)
+      mutator.transaction(() => {
+        mutator.markForRebuild(rebuilt, 2)
         mutator.deleteEntity(deleted)
       })
       expect(getNeighbors(a)).toEqual([rebuilt])
@@ -262,14 +246,7 @@ describe("poles and wire connections", () => {
   test("connect and disconnect circuit wires", () => {
     const inserter = ctx.buildEntity(3)
     const pole = setupPole(3)
-    const poleConnector = ctx.wp
-      .getWorldEntity(pole, 3)!
-      .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    const inserterConnector = ctx.wp
-      .getWorldEntity(inserter, 3)!
-      .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    poleConnector.connect_to(inserterConnector)
-    ctx.project.getWorldEdits().onWiresPossiblyUpdated(ctx.wp.getWorldEntity(pole, 3)!, 3, nil)
+    ctx.dragWire("red-wire", ctx.wp.getWorldEntity(pole, 3)!, ctx.wp.getWorldEntity(inserter, 3)!)
 
     const expectedConnection = next(inserter.wireConnections!.get(pole)!)[0] as ProjectWireConnection
     expect(expectedConnection).toBeAny()
@@ -285,16 +262,8 @@ describe("poles and wire connections", () => {
       ),
     ).toBe(true)
 
-    const worldEntity = ctx.wp.getWorldEntity(inserter, 3)!
-    const inserterValue = saveEntity(worldEntity)[0]! as Mutable<InserterBlueprintEntity>
-    if (inserterValue.control_behavior) {
-      inserter._asMut()._applyDiffAtStage(3, {
-        control_behavior: inserterValue.control_behavior,
-      })
-    } else {
-      debugPrint("Workaround no longer needed")
-    }
-
+    // Factorio gives a wired inserter a control behavior, which is only saved with its other settings.
+    luaEntityPossiblyUpdated(ctx.wp.getWorldEntity(inserter, 3)!, nil)
     ctx.assertEntityCorrect(inserter, false)
     ctx.assertEntityCorrect(pole, false)
   })

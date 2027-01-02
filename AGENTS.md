@@ -41,7 +41,7 @@ bun run check             # Full validation (format, lint, test, git tree clean)
 
 ## Testing
 
-- Test files mirror source: `src/foo/bar.ts` -> `src/test/foo/bar.test.ts`. Keep in sync.
+- Put a test where a reader would look for it: by default, `src/foo/bar.ts` -> `src/test/foo/bar.test.ts`, or `src/test/integration/<feature>.test.ts` for a feature that spans modules.
 - Read `agent-docs/Testing.md` before writing tests and when debugging tests.
 
 ## Notes

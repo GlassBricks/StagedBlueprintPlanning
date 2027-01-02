@@ -138,10 +138,24 @@ describe("getNewStageName()", () => {
       expect(settings.getNewStageName(2)).toBe("Foo 2")
     })
 
+    test.each([
+      ["Foo 19", "Foo 20"],
+      ["Foo 239", "Foo 240"],
+    ])("increments %s to %s", (previous, expected) => {
+      settings.getStageSettings(1).name.set(previous)
+      expect(settings.getNewStageName(2)).toBe(expected)
+    })
+
     test("adds '.1' if numbered naming convention but next stage already has that name", () => {
       settings.getStageSettings(1).name.set("Foo 3")
       settings.getStageSettings(2).name.set("Foo 4")
       expect(settings.getNewStageName(2)).toBe("Foo 3.1")
+    })
+
+    test("uses the separator between numbers if next stage already has that name", () => {
+      settings.getStageSettings(1).name.set("Foo 3--2")
+      settings.getStageSettings(2).name.set("Foo 3--3")
+      expect(settings.getNewStageName(2)).toBe("Foo 3--2--1")
     })
   })
 })

@@ -83,48 +83,50 @@ describe("ContentMutator", () => {
     })
   })
 
-  describe("changeEntityPosition()", () => {
-    test("fires onEntityChanged with firstStage", () => {
-      const entity = makeEntity(0, 3)
+  describe("onEntityChanged", () => {
+    /** Starts in stage 2, and is upgraded and has an unstaged value in stage 4. */
+    let entity: ProjectEntity
+    before_each(() => {
+      entity = makeEntity(0, 2)
       mutator.addEntity(entity)
-      mutator.changeEntityPosition(entity, { x: 5, y: 5 })
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 3)
+      mutator.applyEntityUpgrade(entity, 4, { name: "fast-inserter" })
+      mutator.setEntityUnstagedValue(entity, 4, { _forTest: "bar" })
+      observer.onEntityChanged.clear()
     })
 
-    test("does not fire when position unchanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.changeEntityPosition(entity, { x: 0, y: 0 })
+    test.each<[name: string, fromStage: StageNumber, result: unknown, write: () => unknown]>([
+      ["changeEntityPosition", 2, true, () => mutator.changeEntityPosition(entity, { x: 5, y: 5 })],
+      ["setEntityDirection", 2, nil, () => mutator.setEntityDirection(entity, defines.direction.east)],
+      ["setEntityFirstStage, down", 1, StageMoveResult.Updated, () => mutator.setEntityFirstStage(entity, 1)[0]],
+      ["setEntityFirstStage, up", 2, StageMoveResult.Updated, () => mutator.setEntityFirstStage(entity, 3)[0]],
+      ["adjustEntityValue", 3, true, () => mutator.adjustEntityValue(entity, 3, { name: "bulk-inserter" })],
+      ["setEntityProp", 3, true, () => mutator.setEntityProp(entity, 3, "name", "bulk-inserter")],
+      ["applyEntityUpgrade", 3, true, () => mutator.applyEntityUpgrade(entity, 3, { name: "bulk-inserter" })],
+      ["resetEntityValue", 4, true, () => mutator.resetEntityValue(entity, 4)],
+      ["resetEntityProp", 4, true, () => mutator.resetEntityProp(entity, 4, "name")],
+      ["moveEntityValueDown", 2, 2, () => mutator.moveEntityValueDown(entity, 4)],
+      ["moveEntityPropDown", 2, 2, () => mutator.moveEntityPropDown(entity, 4, "name")],
+      ["setEntityUnstagedValue", 3, true, () => mutator.setEntityUnstagedValue(entity, 3, { _forTest: "bar" })],
+      ["setInserterPositions", 2, nil, () => mutator.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 })],
+    ])("%s: fires from stage %d", (_, fromStage, result, write) => {
+      expect(write()).toEqual(result)
+      expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
+      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, fromStage)
+    })
+
+    test.each<[name: string, result: unknown, write: () => unknown]>([
+      ["changeEntityPosition", false, () => mutator.changeEntityPosition(entity, { x: 0, y: 0 })],
+      ["adjustEntityValue", false, () => mutator.adjustEntityValue(entity, 3, { name: "inserter" })],
+      ["setEntityProp", false, () => mutator.setEntityProp(entity, 3, "name", "inserter")],
+      ["applyEntityUpgrade", false, () => mutator.applyEntityUpgrade(entity, 3, { name: "inserter" })],
+      ["resetEntityValue", false, () => mutator.resetEntityValue(entity, 3)],
+      ["resetEntityProp", false, () => mutator.resetEntityProp(entity, 3, "name")],
+      ["moveEntityValueDown", nil, () => mutator.moveEntityValueDown(entity, 3)],
+      ["moveEntityPropDown", nil, () => mutator.moveEntityPropDown(entity, 3, "name")],
+      ["setEntityUnstagedValue", false, () => mutator.setEntityUnstagedValue(entity, 4, { _forTest: "bar" })],
+    ])("%s: does not fire if nothing changed", (_, result, write) => {
+      expect(write()).toEqual(result)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("setEntityDirection()", () => {
-    test("fires onEntityChanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.setEntityDirection(entity, defines.direction.east)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
-    })
-  })
-
-  describe("setEntityFirstStage()", () => {
-    test("fires onEntityChanged with min of old and new stage", () => {
-      const entity = makeEntity(0, 3)
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.setEntityFirstStage(entity, 1)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("fires with old stage when moving up", () => {
-      const entity = makeEntity(0, 1)
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.setEntityFirstStage(entity, 3)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
     })
   })
 
@@ -244,150 +246,6 @@ describe("ContentMutator", () => {
     })
   })
 
-  describe("adjustEntityValue()", () => {
-    test("fires onEntityChanged when value changes", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.adjustEntityValue(entity, 1, { name: "transport-belt" })
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when value unchanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.adjustEntityValue(entity, 1, { name: "inserter" })
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("setEntityProp()", () => {
-    test("fires onEntityChanged when prop changes", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.setEntityProp(entity, 1, "name", "transport-belt")
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when prop unchanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.setEntityProp(entity, 1, "name", "inserter")
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("applyEntityUpgrade()", () => {
-    test("fires onEntityChanged when upgrade applied", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.applyEntityUpgrade(entity, 1, { name: "fast-inserter" })
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when upgrade is same", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.applyEntityUpgrade(entity, 1, { name: "inserter" })
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("resetEntityValue()", () => {
-    test("fires onEntityChanged when reset removes diff", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      mutator.adjustEntityValue(entity, 2, { name: "transport-belt" })
-      observer.onEntityChanged.clear()
-      const changed = mutator.resetEntityValue(entity, 2)
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
-    })
-
-    test("does not fire when no diff to reset", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.resetEntityValue(entity, 2)
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("resetEntityProp()", () => {
-    test("fires onEntityChanged when prop reset removes diff", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      mutator.setEntityProp(entity, 2, "name", "transport-belt")
-      observer.onEntityChanged.clear()
-      const changed = mutator.resetEntityProp(entity, 2, "name")
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 2)
-    })
-
-    test("does not fire when no diff to reset", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.resetEntityProp(entity, 2, "name")
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("moveEntityValueDown()", () => {
-    test("fires onEntityChanged with returned stage", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      mutator.adjustEntityValue(entity, 2, { name: "transport-belt" })
-      observer.onEntityChanged.clear()
-      const result = mutator.moveEntityValueDown(entity, 2)
-      expect(result).toBe(1)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when no diff to move", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const result = mutator.moveEntityValueDown(entity, 2)
-      expect(result).toBeNil()
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("moveEntityPropDown()", () => {
-    test("fires onEntityChanged with returned stage", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      mutator.setEntityProp(entity, 2, "name", "transport-belt")
-      observer.onEntityChanged.clear()
-      const result = mutator.moveEntityPropDown(entity, 2, "name")
-      expect(result).toBe(1)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when no diff to move", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const result = mutator.moveEntityPropDown(entity, 2, "name")
-      expect(result).toBeNil()
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
-    })
-  })
-
   describe("setStagedData()", () => {
     test("replaces all staged data, and fires onEntityChanged once", () => {
       const entity = makeEntity(0, 2)
@@ -417,27 +275,6 @@ describe("ContentMutator", () => {
       expect(entity.firstValue).toEqual({ name: "fast-inserter" })
       expect(entity.stageDiffs).toBeNil()
       expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 4: true })
-    })
-  })
-
-  describe("setEntityUnstagedValue()", () => {
-    test("fires onEntityChanged when value set", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      const changed = mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
-      expect(changed).toBe(true)
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, 1)
-    })
-
-    test("does not fire when unchanged", () => {
-      const entity = makeEntity()
-      mutator.addEntity(entity)
-      mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
-      observer.onEntityChanged.clear()
-      const changed = mutator.setEntityUnstagedValue(entity, 1, { _forTest: "bar" })
-      expect(changed).toBe(false)
-      expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
   })
 
@@ -481,16 +318,6 @@ describe("ContentMutator", () => {
       mutator.addEntity(entity)
       observer.onEntityChanged.clear()
       mutator.setTypeProperty(entity, "output")
-      expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
-    })
-  })
-
-  describe("setInserterPositions()", () => {
-    test("fires onEntityChanged", () => {
-      const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-      mutator.addEntity(entity)
-      observer.onEntityChanged.clear()
-      mutator.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 })
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, entity.firstStage)
     })
   })

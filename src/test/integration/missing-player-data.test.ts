@@ -9,6 +9,7 @@ import { getProjectServices } from "../../project/project-services"
 import { pushModItem } from "../../project/undo/mod-items"
 import { exitProject, playerCurrentStage, teleportToStage } from "../../ui/player-current-stage"
 import { pressUndo } from "../undo-util"
+import { raiseBuilt } from "./integration-test-util"
 
 declare const storage: StorageWithPlayer
 
@@ -61,7 +62,7 @@ test("can delete project", () => {
 
 test("can push and undo a mod item", () => {
   const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
-  const entity = project.getWorldEdits().addNewEntity(chest, 1)!
+  const entity = raiseBuilt(chest)
   const [, record] = getProjectServices(project).mutator.setEntityFirstStage(entity, 2)
   pushModItem(project.id, player.index, [record!])
 
@@ -80,7 +81,7 @@ test("gui and editor events do not error", () => {
 test("staged cut copies and deletes entities", () => {
   const surface = project.getStage(1)!.getSurface()
   const entity = surface.create_entity({ name: "iron-chest", position: pos, force: "player" })!
-  project.getWorldEdits().addNewEntity(entity, 1, nil)
+  raiseBuilt(entity)
 
   Events.raiseFakeEventNamed("on_player_selected_area", {
     player_index: player.index,

@@ -58,5 +58,3 @@ export function createBlueprintWithStageInfo(player: LuaPlayer, stage: Stage, ar
   stack.set_blueprint_entities(blueprintEntities)
   return stack
 }
-
-export const _mockable = true

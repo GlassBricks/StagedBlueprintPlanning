@@ -197,13 +197,12 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const e4 = createEntity(stage1, [5.5, 5.5], "steel-chest") // included, in additional whitelist
 
   const e5 = createEntity(stage1, [6.5, 6.5], "iron-chest") // included, has wire-connection with e3
-  const e5stage3 = project
-    .getWorldEntities()
-    .getWorldEntity(project.content.findCompatibleWithLuaEntity(e5, nil, 1)!, 3)!
-  e5stage3
-    .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    .connect_to(e3.get_wire_connector(defines.wire_connector_id.circuit_red, true))
-  project.getWorldEdits().onWiresPossiblyUpdated(e5stage3, 3, nil)
+  getProjectServices(project).mutator.addWireConnection({
+    fromEntity: project.content.findCompatibleWithLuaEntity(e5, nil, 1)!,
+    toEntity: project.content.findCompatibleWithLuaEntity(e3, nil, 3)!,
+    fromId: defines.wire_connector_id.circuit_red,
+    toId: defines.wire_connector_id.circuit_red,
+  })
 
   const pole1 = createEntity(stage3, [7.5, 7.5], "small-electric-pole") // included, is in stage 3
   const pole2 = createEntity(stage1, [8.5, 8.5], "small-electric-pole") // included, has connection with pole1

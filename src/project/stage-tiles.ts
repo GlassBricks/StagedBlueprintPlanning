@@ -39,6 +39,8 @@ function setTilesUnderEntities(
 
   if (freeTiles && project.settings.stagedTilesEnabled.get()) {
     project.getWorldEdits().onTilesMined(freeTiles, stage.stageNumber)
+    // Removing a saved tile also put back the default tile.
+    fn(stage.getSurface(), stage.getBlueprintBBox(), tile)
   }
 
   return true

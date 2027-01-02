@@ -23,33 +23,23 @@ import { getProjectServices } from "../../project/project-services"
 import { pushModItem } from "../../project/undo/mod-items"
 import { createRollingStocks } from "../entity/createRollingStock"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
-import { applyDiffViaWorld, assertEntityCorrect, setupEntityIntegrationTest } from "./integration-test-util"
+import {
+  applyDiffViaWorld,
+  assertEntityCorrect,
+  raiseBuilt,
+  SelectionEvent,
+  setupEntityIntegrationTest,
+} from "./integration-test-util"
 
 const pos = Pos(10.5, 10.5)
 const pos2 = Pos(12.5, 10.5)
 const pos3 = Pos(14.5, 10.5)
 
-type ToolEvent =
-  | "on_player_selected_area"
-  | "on_player_alt_selected_area"
-  | "on_player_reverse_selected_area"
-  | "on_player_alt_reverse_selected_area"
-
 describe("undo-redo", () => {
   const ctx = setupEntityIntegrationTest()
 
-  function raiseToolEvent(event: ToolEvent, item: Prototypes, entities: LuaEntity[]): void {
-    Events.raiseFakeEventNamed(event, {
-      player_index: ctx.player.index,
-      item,
-      entities,
-      tiles: [],
-      surface: entities[0].surface,
-      area: { left_top: pos, right_bottom: pos3 },
-    })
-  }
   function forceDelete(entities: LuaEntity[]): void {
-    raiseToolEvent("on_player_selected_area", Prototypes.ForceDeleteTool, entities)
+    ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, entities)
   }
   function markForDeconstruction(entity: LuaEntity): void {
     Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity, player_index: ctx.player.index })
@@ -213,14 +203,7 @@ describe("undo-redo", () => {
         e.inserter_stack_size_override = 2
       })
 
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.ForceDeleteTool,
-        entities: [ctx.wp.getWorldEntity(entity, 4)!],
-        tiles: [],
-        surface: ctx.surfaces[3],
-        area: { left_top: pos, right_bottom: pos },
-      })
+      ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [ctx.wp.getWorldEntity(entity, 4)!])
       ctx.assertEntityNotPresent(entity)
 
       pressUndo(ctx.player)
@@ -249,8 +232,8 @@ describe("undo-redo", () => {
       const excluded = entity.getPropertyAllStages("excludedFromBlueprints")
       return deepCopy({ firstStage, lastStage, firstValue, stageDiffs, excluded })
     }
-    function useTool(event: ToolEvent, item: Prototypes, stage: StageNumber): void {
-      raiseToolEvent(event, item, [ctx.wp.getWorldOrPreviewEntity(entity, stage)!])
+    function useTool(event: SelectionEvent, item: Prototypes, stage: StageNumber): void {
+      ctx.useTool(event, item, [ctx.wp.getWorldOrPreviewEntity(entity, stage)!])
     }
     function setSendTarget(stage: StageNumber): void {
       getProjectPlayerData(ctx.player.index, ctx.project)!.moveTargetStage = stage
@@ -370,7 +353,7 @@ describe("undo-redo", () => {
       })
       setSendTarget(4)
       const worldPoles = poles.map((pole) => ctx.wp.getWorldEntity(pole, 2)!)
-      raiseToolEvent("on_player_selected_area", Prototypes.StageMoveTool, worldPoles)
+      ctx.useTool("on_player_selected_area", Prototypes.StageMoveTool, worldPoles)
       expect(poles.map((pole) => pole.firstStage)).toEqual([4, 4])
 
       pressUndo(ctx.player)
@@ -465,7 +448,7 @@ describe("undo-redo", () => {
       const entities = [pos, pos2, pos3].map((position) => ctx.buildEntity(2, { position }))
       setSendTarget(4)
       const worldEntities = entities.map((e) => ctx.wp.getWorldEntity(e, 2)!)
-      raiseToolEvent("on_player_selected_area", Prototypes.StageMoveTool, worldEntities)
+      ctx.useTool("on_player_selected_area", Prototypes.StageMoveTool, worldEntities)
       getProjectServices(ctx.project).mutator.deleteEntity(entities[1])
 
       pressUndo(ctx.player)
@@ -485,7 +468,7 @@ describe("undo-redo", () => {
       const otherProject = createProject("other", 3)
       getProjectPlayerData(ctx.player.index, otherProject)!.moveTargetStage = 3
       const chest = otherProject.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos })!
-      const otherEntity = otherProject.getWorldEdits().addNewEntity(chest, 1)!
+      const otherEntity = raiseBuilt(chest)
       useFilteredMoveTool([chest])
       expect(otherEntity.firstStage).toBe(3)
 
@@ -499,9 +482,9 @@ describe("undo-redo", () => {
   })
 
   describe("exclude from blueprints undo", () => {
-    function useExcludeTool(event: ToolEvent, entities: ProjectEntity[], stage: StageNumber): void {
+    function useExcludeTool(event: SelectionEvent, entities: ProjectEntity[], stage: StageNumber): void {
       const worldEntities = entities.map((entity) => ctx.wp.getWorldOrPreviewEntity(entity, stage)!)
-      raiseToolEvent(event, Prototypes.ExcludeFromBlueprintsTool, worldEntities)
+      ctx.useTool(event, Prototypes.ExcludeFromBlueprintsTool, worldEntities)
     }
     const exclude = (entities: ProjectEntity[], stage: StageNumber) =>
       useExcludeTool("on_player_selected_area", entities, stage)
@@ -651,18 +634,11 @@ describe("undo-redo", () => {
       const entity2 = ctx.buildEntity(3, { position: pos2 })
       const entity3 = ctx.buildEntity(3, { position: pos3 })
 
-      Events.raiseFakeEventNamed("on_player_selected_area", {
-        player_index: ctx.player.index,
-        item: Prototypes.ForceDeleteTool,
-        entities: [
-          ctx.wp.getWorldEntity(entity1, 3)!,
-          ctx.wp.getWorldEntity(entity2, 3)!,
-          ctx.wp.getWorldEntity(entity3, 3)!,
-        ],
-        tiles: [],
-        surface: ctx.surfaces[2],
-        area: { left_top: pos, right_bottom: pos3 },
-      })
+      ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [
+        ctx.wp.getWorldEntity(entity1, 3)!,
+        ctx.wp.getWorldEntity(entity2, 3)!,
+        ctx.wp.getWorldEntity(entity3, 3)!,
+      ])
       ctx.assertEntityNotPresent(entity1)
       ctx.assertEntityNotPresent(entity2)
       ctx.assertEntityNotPresent(entity3)
@@ -699,7 +675,7 @@ describe("undo-redo", () => {
 
     test("restores the carriages of a train deleted together", () => {
       const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
-      const entities = carriages.map((carriage) => ctx.project.getWorldEdits().addNewEntity(carriage, 3)!)
+      const entities = carriages.map((carriage) => raiseBuilt(carriage))
       const orientations = carriages.map((carriage) => carriage.orientation)
       forceDelete(carriages)
       for (const entity of entities) ctx.assertEntityNotPresent(entity)
@@ -875,16 +851,7 @@ describe("undo-redo", () => {
     const poles = { name: "medium-electric-pole" }
 
     function dragWire(from: ProjectEntity, to: ProjectEntity, stage: StageNumber): void {
-      const { player } = ctx
-      player.teleport(pos2, ctx.surfaces[stage - 1])
-      player.cursor_stack!.set_stack("red-wire")
-      for (const entity of [from, to]) {
-        player.selected = ctx.wp.getWorldEntity(entity, stage)
-        expect(player.drag_wire({ position: entity.position })).toBe(true)
-        Events.raiseFakeEventNamed(CustomInputs.Build as never, { player_index: player.index } as never)
-      }
-      player.cursor_stack!.clear()
-      player.selected = nil
+      ctx.dragWire("red-wire", ctx.wp.getWorldEntity(from, stage)!, ctx.wp.getWorldEntity(to, stage)!)
     }
     function hasRedWire(from: ProjectEntity, to: ProjectEntity): boolean {
       const connections = from.wireConnections?.get(to)

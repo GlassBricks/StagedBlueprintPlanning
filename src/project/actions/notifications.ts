@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { Color, ColorArray, LocalisedString, LuaSurface, PlayerIndex } from "factorio:runtime"
+import { Color, ColorArray, LocalisedString, LuaPlayer, LuaSurface, PlayerIndex } from "factorio:runtime"
 import { L_Game } from "../../constants"
 import { assertNever } from "../../lib"
 import { Position } from "../../lib/geometry"
@@ -12,19 +12,23 @@ import { StageMoveResult } from "../content/ContentMutator"
 import { ProjectEntity } from "../content/ProjectEntity"
 import { EntityUpdateResult } from "./entity-update-result"
 
+type FlyingText = Parameters<LuaPlayer["create_local_flying_text"]>[0]
+
+/** Everything that this file shows or plays goes through here, so that tests can check it. */
+export function showMessage(playerIndex: PlayerIndex | nil, flyingText: FlyingText, errorSound: boolean): void {
+  const player = playerIndex && game.get_player(playerIndex)
+  if (!player) return
+  player.create_local_flying_text(flyingText)
+  if (errorSound) player.play_sound({ path: "utility/cannot_build" })
+}
+
 export function createNotification(
   entity: ProjectEntity,
   playerIndex: PlayerIndex | nil,
   message: LocalisedString,
   errorSound: boolean,
 ): void {
-  const player = playerIndex && game.get_player(playerIndex)
-  if (!player) return
-  player.create_local_flying_text({
-    text: message,
-    position: entity.position,
-  })
-  if (errorSound) player.play_sound({ path: "utility/cannot_build" })
+  showMessage(playerIndex, { text: message, position: entity.position }, errorSound)
 }
 
 export function notifyMovedFromStage(
@@ -41,17 +45,8 @@ export function createIndicator(
   text: string,
   color: Color | ColorArray,
 ): void {
-  const player = playerIndex && game.get_player(playerIndex)
-  if (!player) return
-
   const { x, y } = entity.position
-  player.create_local_flying_text({
-    text,
-    color,
-    position: { x, y: y - 0.5 },
-    speed: 0.2,
-    time_to_live: 60,
-  })
+  showMessage(playerIndex, { text, color, position: { x, y: y - 0.5 }, speed: 0.2, time_to_live: 60 }, false)
 }
 
 export function notifyIfUpdateError(

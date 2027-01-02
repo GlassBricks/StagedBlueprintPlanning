@@ -74,10 +74,6 @@ describe("delete", () => {
     expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
     ctx.setExpectedNumCalls(0)
   })
-  test("die", () => {
-    entity.die()
-    expect(ctx.getProject().getWorldEdits().onEntityDied).toHaveBeenCalledWith(expect._, 1)
-  })
 })
 
 describe("update", () => {
@@ -90,21 +86,6 @@ describe("update", () => {
       force: "player",
     })!
     mock.clear(ctx.getProject().getWorldEdits())
-  })
-  test("gui", () => {
-    const player = ctx.getPlayer()
-    player.opened = nil
-    player.opened = entity
-    player.opened = nil
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
-  })
-  test("settings copy paste", () => {
-    Events.raiseFakeEventNamed("on_entity_settings_pasted", {
-      source: entity,
-      destination: entity,
-      player_index: 1 as PlayerIndex,
-    })
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
   })
   test("rotate", () => {
     const oldDirection = entity.direction
@@ -199,23 +180,6 @@ describe("robot actions", () => {
     chest.order_deconstruction("player")
     after_ticks(120, () => {
       expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
-    })
-  })
-})
-
-describe("mirroring", () => {
-  test("horizontal", () => {
-    const chemPlant = ctx.getSurface().create_entity({
-      name: "chemical-plant",
-      position: pos,
-      force: "player",
-      recipe: "light-oil-cracking",
-    })!
-    chemPlant.mirroring = true
-    Events.raiseFakeEventNamed("on_player_flipped_entity", {
-      entity: chemPlant,
-      player_index: ctx.getPlayer().index,
-      horizontal: true,
     })
   })
 })

@@ -3,9 +3,8 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { LuaEntity, LuaRandomGenerator, LuaSurface, SurfaceCreateEntity, UnitNumber } from "factorio:runtime"
-import { CustomInputs, Prototypes } from "../../constants"
+import { Prototypes } from "../../constants"
 import { isPreviewEntity } from "../../entity/prototype-info"
-import { Events } from "../../lib"
 import { BBox, Pos, Position } from "../../lib/geometry"
 import { _assertCorrect } from "../../project/content/ProjectContent"
 import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
@@ -263,23 +262,15 @@ export class RandomChanges {
   }
 
   private dragWire(): string | nil {
-    const { player, wp } = this.ctx
+    const { wp } = this.ctx
     const isPole = (entity: ProjectEntity) => entity.getType() == "electric-pole"
     const [from, stage, worldFrom] = this.pickWorldEntity(isPole)
     if (!from) return nil
     const worldTo = wp.getWorldEntity(this.pickEntity(isPole)!, stage)
     if (!worldTo || worldTo == worldFrom) return nil
 
-    const color = this.pick(["red-wire", "copper-wire"])
-    player.teleport([4, 11], worldFrom.surface)
-    player.cursor_stack!.set_stack(color)
-    for (const entity of [worldFrom, worldTo]) {
-      player.selected = entity
-      player.drag_wire({ position: entity.position })
-      Events.raiseFakeEventNamed(CustomInputs.Build as never, { player_index: player.index } as never)
-    }
-    player.cursor_stack!.clear()
-    player.selected = nil
+    const color = this.pick(["red-wire", "copper-wire"] as const)
+    this.ctx.dragWire(color, worldFrom, worldTo)
     return `${color} from ${describeEntity(worldFrom)} to ${describeEntity(worldTo)} in stage ${stage}`
   }
 
@@ -293,12 +284,12 @@ export class RandomChanges {
     const description = `${describeEntity(worldEntity)}, from stage ${stage}`
     const isSent = this.pick([true, false])
     if (!isSent) {
-      this.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, worldEntity)
+      this.ctx.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, [worldEntity])
       return `${description}, brought`
     }
     const target = this.pickStage()
     getProjectPlayerData(this.ctx.player.index, this.ctx.project)!.moveTargetStage = target
-    this.useTool("on_player_alt_selected_area", Prototypes.StageMoveTool, worldEntity)
+    this.ctx.useTool("on_player_alt_selected_area", Prototypes.StageMoveTool, [worldEntity])
     return `${description}, sent to ${target}`
   }
 
@@ -308,7 +299,7 @@ export class RandomChanges {
     const isSet = this.pick([true, false])
     const event = isSet ? "on_player_selected_area" : "on_player_alt_selected_area"
     const description = `${describeEntity(worldEntity)} in stage ${stage}, ${isSet ? "set" : "removed"}`
-    this.useTool(event, Prototypes.StageDeconstructTool, worldEntity)
+    this.ctx.useTool(event, Prototypes.StageDeconstructTool, [worldEntity])
     return description
   }
 
@@ -324,7 +315,7 @@ export class RandomChanges {
     const [, stage, worldEntity] = this.pickWorldEntity()
     if (!worldEntity) return nil
     const description = `${describeEntity(worldEntity)} in stage ${stage}`
-    this.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, worldEntity)
+    this.ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [worldEntity])
     return description
   }
 
@@ -395,24 +386,6 @@ export class RandomChanges {
     const actions = stack.get_redo_item(1).map((action) => action.type)
     stack.redo()
     return actions.join()
-  }
-
-  private useTool(
-    event: "on_player_selected_area" | "on_player_alt_selected_area" | "on_player_reverse_selected_area",
-    item: Prototypes,
-    entity: LuaEntity,
-  ): void {
-    const { player } = this.ctx
-    // Its undo item belongs to the surface that the player is on.
-    player.teleport([4, 11], entity.surface)
-    Events.raiseFakeEventNamed(event, {
-      player_index: player.index,
-      item,
-      entities: [entity],
-      tiles: [],
-      surface: entity.surface,
-      area: entity.bounding_box,
-    })
   }
 }
 

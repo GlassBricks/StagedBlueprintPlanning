@@ -160,10 +160,7 @@ export class ProjectMutator extends ContentMutator {
   }
 
   protected override onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void {
-    const update = this.getUpdate(entity)
-    update.deletion = record
-    // Deleting removes its wires, which matters if it is put back in the same transaction.
-    update.wiresChanged = true
+    this.getUpdate(entity).deletion = record
     this.flushIfOutside()
   }
 
