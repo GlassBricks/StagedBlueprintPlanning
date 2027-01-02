@@ -6,22 +6,22 @@
 import expect from "tstl-expect"
 import { getPrototypeInfo, RotationType } from "../../entity/prototype-info"
 
-describe("getCategoryName()", () => {
+describe("getPrototypeInfo()", () => {
   function getEntityCategory(name: string): string {
     return getPrototypeInfo().nameToCategory.get(name) ?? "unknown"
   }
-  test("same type", () => {
+  test("same entity has same category", () => {
     expect(getEntityCategory("inserter")).toBe(getEntityCategory("inserter"))
   })
-  test("same category", () => {
+  test("entities of same type and size have same category", () => {
     expect(getEntityCategory("fast-inserter")).toBe(getEntityCategory("inserter"))
   })
-  test("same type, not same category", () => {
+  test("long-handed inserter has different category than inserter", () => {
     if (!("bobinserters" in script.active_mods)) {
       expect(getEntityCategory("inserter")).not.toBe(getEntityCategory("long-handed-inserter"))
     }
   })
-  test("logistic-container is same as container", () => {
+  test("logistic-container has same category as container", () => {
     expect(getEntityCategory("passive-provider-chest")).toBe(getEntityCategory("iron-chest"))
   })
   test("transport belt has no fast-replace-group in category", () => {
@@ -32,7 +32,7 @@ describe("getCategoryName()", () => {
     expect(getPrototypeInfo().blueprintableTiles).toHaveKey("concrete")
   })
 
-  test("inserters and underground pipe are paste rotatable", () => {
+  test("inserters and underground pipe have rotation type AnyDirection", () => {
     expect(getPrototypeInfo().rotationTypes.get("inserter")).toBe(RotationType.AnyDirection)
     expect(getPrototypeInfo().rotationTypes.get("pipe-to-ground")).toBe(RotationType.AnyDirection)
   })

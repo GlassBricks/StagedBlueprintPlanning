@@ -15,55 +15,29 @@ import {
 
 test("partitionInventoryFromRequest() with mixed items", () => {
   const request: BlueprintInsertPlan = {
-    id: {
-      name: "iron-plate",
-    },
+    id: { name: "iron-plate" },
     items: {
       grid_count: 1,
       in_inventory: [
-        {
-          inventory: defines.inventory.crafter_input,
-          stack: 0,
-        },
-        {
-          inventory: defines.inventory.crafter_modules,
-          stack: 2,
-        },
-        {
-          inventory: defines.inventory.crafter_output,
-          stack: 1,
-        },
+        { inventory: defines.inventory.crafter_input, stack: 0 },
+        { inventory: defines.inventory.crafter_modules, stack: 2 },
+        { inventory: defines.inventory.crafter_output, stack: 1 },
       ],
     },
   }
   const [withModules, withoutModules] = partitionInventoryFromRequest(request, defines.inventory.crafter_modules)
   expect(withModules).toEqual({
-    id: {
-      name: "iron-plate",
-    },
+    id: { name: "iron-plate" },
     items: {
-      in_inventory: [
-        {
-          inventory: defines.inventory.crafter_modules,
-          stack: 2,
-        },
-      ],
+      in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 2 }],
     },
   })
   expect(withoutModules).toEqual({
-    id: {
-      name: "iron-plate",
-    },
+    id: { name: "iron-plate" },
     items: {
       in_inventory: [
-        {
-          inventory: defines.inventory.crafter_input,
-          stack: 0,
-        },
-        {
-          inventory: defines.inventory.crafter_output,
-          stack: 1,
-        },
+        { inventory: defines.inventory.crafter_input, stack: 0 },
+        { inventory: defines.inventory.crafter_output, stack: 1 },
       ],
     },
   })
@@ -71,16 +45,9 @@ test("partitionInventoryFromRequest() with mixed items", () => {
 
 test("partitionInventoryFromRequest() with matching only", () => {
   const request: BlueprintInsertPlan = {
-    id: {
-      name: "iron-plate",
-    },
+    id: { name: "iron-plate" },
     items: {
-      in_inventory: [
-        {
-          inventory: defines.inventory.crafter_modules,
-          stack: 2,
-        },
-      ],
+      in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 2 }],
     },
   }
   const [withModules, withoutModules] = partitionInventoryFromRequest(request, defines.inventory.crafter_modules)
@@ -88,24 +55,18 @@ test("partitionInventoryFromRequest() with matching only", () => {
   expect(withoutModules).toBeNil()
 })
 
-test("partitionInventoryFromRequest() with excluded only", () => {
+test("partitionInventoryFromRequest() with non-matching only", () => {
   const request: BlueprintInsertPlan = {
-    id: {
-      name: "iron-plate",
-    },
+    id: { name: "iron-plate" },
     items: {
-      in_inventory: [
-        {
-          inventory: defines.inventory.crafter_modules,
-          stack: 2,
-        },
-      ],
+      in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 2 }],
     },
   }
-  const [withModules, withoutModules] = partitionInventoryFromRequest(request, defines.inventory.crafter_output)
-  expect(withModules).toBeNil()
-  expect(withoutModules).toEqual(request)
+  const [withOutput, withoutOutput] = partitionInventoryFromRequest(request, defines.inventory.crafter_output)
+  expect(withOutput).toBeNil()
+  expect(withoutOutput).toEqual(request)
 })
+
 test("partitionInventoryFromRequests() with mixed requests", () => {
   const requests: BlueprintInsertPlan[] = [
     {
@@ -130,14 +91,14 @@ test("partitionInventoryFromRequests() with mixed requests", () => {
   expect(withoutModules![0].id.name).toBe("iron-plate")
 })
 
-test("partitionModulesFromRequests() basic case", () => {
+test("partitionModulesAndRemoveGridRequests() with modules only", () => {
   const requests: BlueprintInsertPlan[] = [
     {
       id: { name: "speed-module" },
       items: {
         in_inventory: [{ inventory: defines.inventory.crafter_modules, stack: 0 }],
       },
-    } satisfies BlueprintInsertPlan,
+    },
   ]
   const [modules, nonModules] = partitionModulesAndRemoveGridRequests(requests, "assembling-machine-1")
   expect(modules!).toHaveLength(1)
@@ -145,7 +106,7 @@ test("partitionModulesFromRequests() basic case", () => {
   expect(nonModules).toBeNil()
 })
 
-test("mergeRequestPlans() with overlapping requests", () => {
+test("mergeItemRequests() with overlapping requests", () => {
   const plan1: BlueprintInsertPlan = {
     id: { name: "productivity-module" },
     items: {
@@ -154,7 +115,7 @@ test("mergeRequestPlans() with overlapping requests", () => {
         { inventory: defines.inventory.crafter_output, stack: 1 },
       ],
     },
-  } satisfies BlueprintInsertPlan
+  }
 
   const plan2: BlueprintInsertPlan = {
     id: { name: "productivity-module" },
@@ -185,7 +146,8 @@ test("mergeRequestPlans() with overlapping requests", () => {
   })
   expect(merged[1]).toBe(plan3)
 })
-test("mergeRequestPlans() with non-overlapping requests", () => {
+
+test("mergeItemRequests() with non-overlapping requests", () => {
   const plan1: BlueprintInsertPlan = {
     id: { name: "iron-plate" },
     items: {
@@ -264,10 +226,7 @@ test("filterOutInventories() removes requests targeting excluded inventories", (
     },
   ]
 
-  const exclude = newLuaSet<defines.inventory>()
-  exclude.add(defines.inventory.crafter_modules)
-
-  const result = filterOutInventories(requests, exclude)!
+  const result = filterOutInventories(requests, newLuaSet(defines.inventory.crafter_modules))!
 
   expect(result).toHaveLength(2)
   expect(result[0]).toEqual({

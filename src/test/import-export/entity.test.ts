@@ -21,7 +21,7 @@ import { newProjectEntity, StageDiffs } from "../../project/content/ProjectEntit
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 
-test("toBpStageDiffs()", () => {
+test("toExportStageDiffs()", () => {
   const value: StageDiffs<any> = {
     2: {
       a: 1,
@@ -38,7 +38,8 @@ test("toBpStageDiffs()", () => {
   }
   expect(toExportStageDiffs(value)).toEqual(expected)
 })
-test("fromBpStageDiffs()", () => {
+
+test("fromExportStageDiffs()", () => {
   const value: StageDiffsExport<any> = {
     "2": {
       a: 1,
@@ -109,7 +110,8 @@ describe("serializeEntity() and deserializeEntity()", () => {
       },
     })
   })
-  test("handles nil direction", () => {
+
+  test("exports north direction as nil", () => {
     const entity = newProjectEntity({ name: "foo", a: 2, b: "hi", c: "hello" }, { x: 1, y: 2 }, 0, 1)
     const exported = serializeEntity(entity)
     expect(exported.direction).toBeNil()

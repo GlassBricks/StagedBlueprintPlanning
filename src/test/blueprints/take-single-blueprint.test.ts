@@ -3,13 +3,19 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaPlayer, LuaSurface, UnitNumber } from "factorio:runtime"
+import { LuaItemStack, LuaPlayer, LuaSurface, UnitNumber } from "factorio:runtime"
 import expect from "tstl-expect"
 import { BlueprintTakeSettings, getDefaultBlueprintSettings } from "../../blueprints/blueprint-settings"
-import { FirstEntityOriginalPositionTag, takeSingleBlueprint } from "../../blueprints/take-single-blueprint"
+import {
+  BlueprintTakeResult,
+  FirstEntityOriginalPositionTag,
+  takeSingleBlueprint,
+  TakeSingleBlueprintParams,
+} from "../../blueprints/take-single-blueprint"
 import { UnstagedEntityProps } from "../../entity/Entity"
 import { updateEntity } from "../../entity/save-load"
 import { BBox, Pos } from "../../lib/geometry"
+import { getPlayer } from "../../lib/test/misc"
 import { simpleInsertPlan } from "../entity/entity-util"
 
 let surface: LuaSurface
@@ -17,7 +23,7 @@ let player: LuaPlayer
 const bbox = BBox.around(Pos(0, 0), 10)
 before_all(() => {
   surface = game.surfaces[1]
-  player = game.players[1]
+  player = getPlayer()
 })
 before_each(() => {
   surface.find_entities().forEach((e) => e.destroy())
@@ -30,13 +36,22 @@ function createSampleEntities() {
     position: [0.5, 0.5],
     force: "player",
   })!
-  assert(chest)
   const belt = surface.create_entity({
     name: "transport-belt",
     position: [1.5, 1.5],
     force: "player",
   })!
   return { chest, belt }
+}
+
+function takeBlueprint(params: Partial<TakeSingleBlueprintParams> = {}): {
+  stack: LuaItemStack
+  result: BlueprintTakeResult
+} {
+  const stack = player.cursor_stack!
+  const result = takeSingleBlueprint({ stack, settings: getDefaultBlueprintSettings(), surface, bbox, ...params })!
+  expect(result).toBeAny()
+  return { stack, result }
 }
 
 test("takes blueprint, and applies settings", () => {
@@ -53,19 +68,7 @@ test("takes blueprint, and applies settings", () => {
   const { chest, belt } = createSampleEntities()
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({
-    stack,
-    settings,
-    surface,
-    bbox,
-    unitNumberFilter: nil,
-    setOrigPositionTag: true,
-    stageName: "foo bar 1.0",
-  })
-  expect(ret).toBeAny()
+  const { stack, result } = takeBlueprint({ settings, setOrigPositionTag: true, stageName: "foo bar 1.0" })
 
   expect(stack.preview_icons).toEqual([
     {
@@ -92,15 +95,14 @@ test("takes blueprint, and applies settings", () => {
   })
 
   delete (entities[0] as any).tags
-  expect(ret?.entities).toEqual(entities)
+  expect(result.entities).toEqual(entities)
 
-  expect(ret?.bpMapping).toEqual({
+  expect(result.bpMapping).toEqual({
     1: chest,
     2: belt,
   })
 
   const tiles = stack.get_blueprint_tiles()!
-  expect(tiles).toBeAny()
   expect(tiles).toHaveLength(1)
   expect(tiles[0].position).toEqual(settings.positionOffset)
 })
@@ -108,17 +110,7 @@ test("takes blueprint, and applies settings", () => {
 test("takes a blueprint that only contains tiles", () => {
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({
-    stack,
-    settings: getDefaultBlueprintSettings(),
-    surface,
-    bbox,
-    unitNumberFilter: nil,
-  })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint()
   expect(stack.cost_to_build?.map((item) => item.name)).toEqual(["landfill"])
 })
 
@@ -130,26 +122,16 @@ test("takes a blueprint that only contains tiles, when all entities are filtered
   })
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
   const settings = {
     ...getDefaultBlueprintSettings(),
     blacklist: newLuaSet("iron-chest"),
   } satisfies BlueprintTakeSettings
 
-  const ret = takeSingleBlueprint({
-    stack,
-    settings,
-    surface,
-    bbox,
-    unitNumberFilter: nil,
-  })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ settings })
   expect(stack.cost_to_build?.map((item) => item.name)).toEqual(["landfill"])
 })
 
-test("forEdit position offset still works when first entity is blacklisted", () => {
+test("applies position offset and original position tag when an entity is blacklisted", () => {
   const settings = {
     ...getDefaultBlueprintSettings(),
     icon1: { type: "item", name: "iron-plate" },
@@ -163,11 +145,7 @@ test("forEdit position offset still works when first entity is blacklisted", () 
   const { chest } = createSampleEntities()
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter: nil, setOrigPositionTag: true })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ settings, setOrigPositionTag: true })
 
   expect(stack.blueprint_snap_to_grid).toEqual(settings.snapToGrid)
   expect(stack.blueprint_absolute_snapping).toBe(settings.absoluteSnapping)
@@ -181,22 +159,15 @@ test("forEdit position offset still works when first entity is blacklisted", () 
   })
 
   const tiles = stack.get_blueprint_tiles()!
-  expect(tiles).toBeAny()
   expect(tiles).toHaveLength(1)
   expect(tiles[0].position).toEqual(settings.positionOffset)
 })
 
 test("uses default icons when no icons are set", () => {
-  const settings = getDefaultBlueprintSettings() satisfies BlueprintTakeSettings
-
   createSampleEntities()
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter: nil })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint()
 
   expect(stack.preview_icons).toEqual(stack.default_icons)
 })
@@ -210,11 +181,7 @@ test("applies blacklist", () => {
   const { belt } = createSampleEntities()
   surface.set_tiles([{ name: "landfill", position: [0, 0] }])
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter: nil })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ settings })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
@@ -224,40 +191,22 @@ test("applies blacklist", () => {
 
 test("applies unit number filter", () => {
   const { chest } = createSampleEntities()
-  const filter = newLuaSet(chest.unit_number!)
+  const unitNumberFilter = newLuaSet(chest.unit_number!)
 
-  const settings: BlueprintTakeSettings = getDefaultBlueprintSettings()
-
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter: filter })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ unitNumberFilter })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
-  expect(entities[0].name).toEqual(chest.name)
+  expect(entities[0].name).toBe(chest.name)
 })
 
 test("applies item requests", () => {
   const { chest } = createSampleEntities()
   const request = simpleInsertPlan(defines.inventory.chest, "iron-plate", 1, 10)
-  const settings = getDefaultBlueprintSettings()
 
   const itemRequests = new LuaMap<UnitNumber, UnstagedEntityProps>()
   itemRequests.set(chest.unit_number!, { items: [request] })
-
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-  const ret = takeSingleBlueprint({
-    stack,
-    settings,
-    surface,
-    bbox,
-    additionalSettings: itemRequests,
-    unitNumberFilter: nil,
-  })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ additionalSettings: itemRequests })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(2)
@@ -272,7 +221,6 @@ test.each(["steel-furnace", "burner-inserter"])("handles fuel requests in %s", (
     position: [0.5, 0.5],
     force: "player",
   })!
-  assert(entity)
 
   const fuelRequest = simpleInsertPlan(defines.inventory.fuel, "coal", 0, 5)
   updateEntity(entity, { name: entityName }, { items: [fuelRequest] }, 0)
@@ -283,18 +231,7 @@ test.each(["steel-furnace", "burner-inserter"])("handles fuel requests in %s", (
 
   const itemRequests = new LuaMap<UnitNumber, UnstagedEntityProps>()
   itemRequests.set(entity.unit_number!, { items: [fuelRequest] })
-
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-  const ret = takeSingleBlueprint({
-    stack,
-    settings: getDefaultBlueprintSettings(),
-    surface,
-    bbox,
-    additionalSettings: itemRequests,
-    unitNumberFilter: nil,
-  })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ additionalSettings: itemRequests })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
@@ -303,24 +240,20 @@ test.each(["steel-furnace", "burner-inserter"])("handles fuel requests in %s", (
   expect(blueprintEntity!.items).toEqual([fuelRequest])
 })
 
-test("applies unit number filter as well as whitelist", () => {
+test("includes whitelisted entities not in the unit number filter", () => {
   const { belt } = createSampleEntities()
-  const filter = newLuaSet(-1 as UnitNumber)
+  const unitNumberFilter = newLuaSet(-1 as UnitNumber)
 
   const settings: BlueprintTakeSettings = {
     ...getDefaultBlueprintSettings(),
     additionalWhitelist: newLuaSet(belt.name),
   }
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter: filter })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ settings, unitNumberFilter })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
-  expect(entities[0].name).toEqual(belt.name)
+  expect(entities[0].name).toBe(belt.name)
 })
 
 test("always includes ghosts", () => {
@@ -330,17 +263,11 @@ test("always includes ghosts", () => {
     position: [0.5, 0.5],
     force: "player",
   })!
-  expect(ghost).toBeAny()
   expect(ghost.name).toBe("entity-ghost")
 
-  const settings: BlueprintTakeSettings = getDefaultBlueprintSettings()
   const unitNumberFilter = newLuaSet(ghost.unit_number!)
 
-  const stack = player.cursor_stack!
-  stack.set_stack("blueprint")
-
-  const ret = takeSingleBlueprint({ stack, settings, surface, bbox, unitNumberFilter })
-  expect(ret).toBeAny()
+  const { stack } = takeBlueprint({ unitNumberFilter })
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)

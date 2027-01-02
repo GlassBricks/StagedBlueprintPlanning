@@ -108,6 +108,10 @@ function getOnlyEntity(project: Project, name: string): ProjectEntity {
   return entities[0]
 }
 
+function assertMatchesWorld(project: Project, entity: ProjectEntity): void {
+  assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
+}
+
 function assertHubInAllStages(project: Project): void {
   const hubEntity = getOnlyEntity(project, "space-platform-hub")
   expect(hubEntity.firstStage).toBe(1)
@@ -190,7 +194,7 @@ describe("space platform book", () => {
     const settings = project.settings.surfaceSettings as SpacePlatformSettings
     expect(settings.starterPack.quality).toBe("legendary")
     const hubEntity = getOnlyEntity(project, "space-platform-hub")
-    assertEntityCorrect(project, hubEntity, false, getProjectServices(project).worldPresentation)
+    assertMatchesWorld(project, hubEntity)
   })
 })
 
@@ -214,7 +218,7 @@ describe("entity changes in later stages", () => {
     )
     expect(recipes).toEqual(["iron-gear-wheel", "copper-cable", "copper-cable", "none"])
     expect(entity.hasStageDiff(3)).toBe(false)
-    assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
+    assertMatchesWorld(project, entity)
   })
 
   test("name, quality, and recipe can all change in the same stage", () => {
@@ -229,7 +233,7 @@ describe("entity changes in later stages", () => {
     expect(value.name).toBe("assembling-machine-3")
     expect(value.quality).toBe("rare")
     expect(value.recipe).toBe("copper-cable")
-    assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
+    assertMatchesWorld(project, entity)
   })
 
   test("non-module item requests only apply to their own stage", () => {
@@ -262,7 +266,7 @@ describe("entity changes in later stages", () => {
       expect(pole.hasStageDiff()).toBe(false)
       expect(pole.firstValue).toEqual({ name: "small-electric-pole" })
       expect(table_size(pole.wireConnections!)).toBe(1)
-      assertEntityCorrect(project, pole, false, getProjectServices(project).worldPresentation)
+      assertMatchesWorld(project, pole)
     }
   })
 

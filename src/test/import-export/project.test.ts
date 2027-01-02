@@ -11,7 +11,7 @@ import { asMutable, deepCopy, Mutable } from "../../lib"
 import { ContentMutator } from "../../project/content/ContentMutator"
 import { newProjectContent } from "../../project/content/ProjectContent"
 import { newProjectEntity } from "../../project/content/ProjectEntity"
-import { _deleteAllProjects, createProject } from "../../project/Project"
+import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { getDefaultSurfaceSettings, NormalSurfaceSettings } from "../../project/world/surfaces"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
@@ -137,33 +137,24 @@ test("round trips export", () => {
 })
 
 test("round trips unstaged values", () => {
+  function getUnstagedValues(project: Project) {
+    const entities = project.content.allEntities()
+    expect(entities).toHaveLength(2)
+    return {
+      foo: entities.find((e) => e.firstValue.name == "foo")!.getUnstagedValue(2),
+      baz: entities.find((e) => e.firstValue.name == "baz")!.getUnstagedValue(1),
+    }
+  }
+  const expected = {
+    foo: { items: [simpleInsertPlan(defines.inventory.chest, "iron-ore", 0, 10)] },
+    baz: { items: [simpleInsertPlan(defines.inventory.chest, "copper-plate", 1, 25)] },
+  }
+
   const project = createSampleProject()
+  expect(getUnstagedValues(project)).toEqual(expected)
 
-  // Find entities and verify unstaged values were set
-  const entities = [...project.content.allEntities()]
-  expect(entities).toHaveLength(2)
-
-  const entity1 = entities.find((e) => e.firstValue.name == "foo")!
-  const entity2 = entities.find((e) => e.firstValue.name == "baz")!
-
-  expect(entity1.getUnstagedValue(2)).toEqual({ items: [simpleInsertPlan(defines.inventory.chest, "iron-ore", 0, 10)] })
-  expect(entity2.getUnstagedValue(1)).toEqual({
-    items: [simpleInsertPlan(defines.inventory.chest, "copper-plate", 1, 25)],
-  })
-
-  const exported = exportProject(project)
-  const imported = importProjectDataOnly(exported)
-
-  const importedEntities = [...imported.content.allEntities()]
-  const importedEntity1 = importedEntities.find((e) => e.firstValue.name == "foo")!
-  const importedEntity2 = importedEntities.find((e) => e.firstValue.name == "baz")!
-
-  expect(importedEntity1.getUnstagedValue(2)).toEqual({
-    items: [simpleInsertPlan(defines.inventory.chest, "iron-ore", 0, 10)],
-  })
-  expect(importedEntity2.getUnstagedValue(1)).toEqual({
-    items: [simpleInsertPlan(defines.inventory.chest, "copper-plate", 1, 25)],
-  })
+  const imported = importProjectDataOnly(exportProject(project))
+  expect(getUnstagedValues(imported)).toEqual(expected)
 })
 
 test("exports and imports surface settings", () => {
@@ -192,7 +183,7 @@ test("exports and imports surface settings", () => {
 })
 
 test("exports NilPlaceholder override values", () => {
-  const project = createProject("test", 2, nil)
+  const project = createProject("test", 2)
   const stage = project.getStage(1)!
   stage.getSettings().blueprintOverrideSettings.icon1.set(newNilPlaceholder())
   stage.getSettings().blueprintOverrideSettings.icon3.set({ type: "item", name: "iron-plate" })
@@ -203,7 +194,7 @@ test("exports NilPlaceholder override values", () => {
 })
 
 test("round trips NilPlaceholder override values", () => {
-  const project = createProject("test", 2, nil)
+  const project = createProject("test", 2)
   const stage = project.getStage(1)!
   stage.getSettings().blueprintOverrideSettings.icon1.set(newNilPlaceholder())
   stage.getSettings().blueprintOverrideSettings.icon2.set({ type: "item", name: "iron-plate" })

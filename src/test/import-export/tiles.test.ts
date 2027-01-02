@@ -31,11 +31,15 @@ function createProjectWithStagedTiles(numStages: number): Project {
   return project
 }
 
+function setTile(project: Project, position: Position, stage: StageNumber, name: string | nil): void {
+  getProjectServices(project).mutator.setTileAtStage(position, stage, name)
+}
+
 function throughJson(data: ProjectExport): ProjectExport {
   return helpers.json_to_table(helpers.table_to_json(data)) as ProjectExport
 }
 
-function tileNames(project: Project, { x, y }: Position): (string | false)[] {
+function getTileNames(project: Project, { x, y }: Position): (string | false)[] {
   const tile = project.content.tiles.get(x, y)
   return project.getAllStages().map((stage) => tile?.getTileAtStage(stage.stageNumber) ?? false)
 }
@@ -49,8 +53,8 @@ function deserializeTileValues(tiles: TilesExport, { x, y }: Position) {
 
 test("exports tiles by position and stage", () => {
   const project = createProjectWithStagedTiles(3)
-  getProjectServices(project).mutator.setTileAtStage({ x: -3, y: 7 }, 1, "landfill")
-  getProjectServices(project).mutator.setTileAtStage({ x: -3, y: 7 }, 3, nil)
+  setTile(project, { x: -3, y: 7 }, 1, "landfill")
+  setTile(project, { x: -3, y: 7 }, 3, nil)
 
   expect(exportProject(project).tiles).toEqual({ [-3]: { 7: { 1: "landfill", 3: { __nil: true } } } })
 })
@@ -74,21 +78,21 @@ test("round trips tiles through JSON", () => {
     [{ x: 5, y: 1 }, 1, "concrete"],
   ]
   for (const [position, stage, name] of tiles) {
-    getProjectServices(project).mutator.setTileAtStage(position, stage, name)
+    setTile(project, position, stage, name)
   }
 
   const exported = exportProject(project)
   const imported = importProjectDataOnly(throughJson(exported))
 
   for (const [position] of tiles) {
-    expect(tileNames(imported, position)).toEqual(tileNames(project, position))
+    expect(getTileNames(imported, position)).toEqual(getTileNames(project, position))
   }
   expect(exportProject(imported).tiles).toEqual(exported.tiles)
 })
 
 test("does not export tiles if staged tiles are disabled", () => {
   const project = createProjectWithStagedTiles(1)
-  getProjectServices(project).mutator.setTileAtStage({ x: 0, y: 0 }, 1, "landfill")
+  setTile(project, { x: 0, y: 0 }, 1, "landfill")
   project.settings.stagedTilesEnabled.set(false)
 
   expect(exportProject(project).tiles).toBeNil()
@@ -116,7 +120,7 @@ describe("unknown tile names", () => {
 
 test("places imported tiles in the world", () => {
   const project = createProjectWithStagedTiles(3)
-  getProjectServices(project).mutator.setTileAtStage({ x: 2, y: 3 }, 2, "concrete")
+  setTile(project, { x: 2, y: 3 }, 2, "concrete")
 
   const imported = importProject(throughJson(exportProject(project)))
   if (typeof imported == "string") error(imported)
@@ -132,12 +136,12 @@ test("space platform keeps exported tiles instead of adding starter tiles", () =
   const project = createProject("Test", 2, platformSettings)
   const starterTile = { x: 0, y: 0 }
   const addedTile = { x: 20, y: 20 }
-  expect(tileNames(project, starterTile)).toEqual([foundation, foundation])
-  getProjectServices(project).mutator.setTileAtStage(addedTile, 2, foundation)
+  expect(getTileNames(project, starterTile)).toEqual([foundation, foundation])
+  setTile(project, addedTile, 2, foundation)
 
   const exported = exportProject(project)
   const imported = importProjectDataOnly(throughJson(exported))
 
-  expect(tileNames(imported, addedTile)).toEqual([false, foundation])
+  expect(getTileNames(imported, addedTile)).toEqual([false, foundation])
   expect(exportProject(imported).tiles).toEqual(exported.tiles)
 })

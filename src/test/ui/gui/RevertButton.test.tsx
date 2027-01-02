@@ -10,7 +10,7 @@ import { testRender } from "../../../lib/test/gui"
 import { RevertButton } from "../../../ui/gui/RevertButton"
 import { DiffedProperty } from "../../../utils/DiffedProperty"
 
-test("RevertButton", () => {
+test("RevertButton resets the override, and then hides", () => {
   const overrideProp = new DiffedProperty(property(nil), property(true))
   overrideProp.set(false)
 

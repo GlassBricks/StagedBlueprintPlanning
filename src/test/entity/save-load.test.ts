@@ -15,11 +15,11 @@ import {
 } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
-import { Entity } from "../../entity/Entity"
+import { Entity, UnstagedEntityProps } from "../../entity/Entity"
 import { elevatedRailTypes, isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, createEntity, createPreviewEntity, saveEntity, updateEntity } from "../../entity/save-load"
 import { assert, crossProduct, Events } from "../../lib"
-import { Pos } from "../../lib/geometry"
+import { Pos, Position } from "../../lib/geometry"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { createRollingStocks } from "./createRollingStock"
 import { moduleInsertPlan, simpleInsertPlan } from "./entity-util"
@@ -31,11 +31,11 @@ before_each(() => {
   surface.find_entities().forEach((e) => e.destroy())
 })
 after_each(() => {
-  const requestProxy = surface.find_entities_filtered({ name: "item-request-proxy" })
+  const requestProxies = surface.find_entities_filtered({ name: "item-request-proxy" })
   if (!itemRequestProxyExpected) {
-    expect(requestProxy).toHaveLength(0)
+    expect(requestProxies).toHaveLength(0)
   } else {
-    expect(requestProxy).not.toHaveLength(0)
+    expect(requestProxies).not.toHaveLength(0)
     itemRequestProxyExpected = false
   }
 })
@@ -60,8 +60,8 @@ test("saves an entity with higher quality", () => {
     position: { x: 12.5, y: 12.5 },
     force: "player",
     direction: defines.direction.east,
-  })
-  const [saved] = saveEntity(entity!)
+  })!
+  const [saved] = saveEntity(entity)
   expect(saved).toEqual({ name: "inserter", quality: "legendary" })
 })
 
@@ -194,7 +194,7 @@ test("creates a rotated assembler", () => {
   expect(luaEntity.direction).toBe(defines.direction.east)
 })
 
-test("sets recipe of assembling machine even if not researched", () => {
+test("createEntity() sets recipe of assembling machine even if not researched", () => {
   game.forces.player.recipes["rocket-fuel"].enabled = false
   after_test(() => (game.forces.player.recipes["rocket-fuel"].enabled = true))
   const luaEntity = createEntity(
@@ -258,12 +258,13 @@ test("creates an offshore pump anywhere", () => {
 })
 
 test("creates an entity over items on the ground", () => {
-  const item = surface.create_entity({
-    name: "item-on-ground",
-    position: { x: 0.5, y: 0.5 },
-    stack: "iron-plate",
-  })
-  expect(item).toBeAny()
+  assert(
+    surface.create_entity({
+      name: "item-on-ground",
+      position: { x: 0.5, y: 0.5 },
+      stack: "iron-plate",
+    }),
+  )
 
   const luaEntity = createEntity(
     surface,
@@ -299,7 +300,7 @@ test("updates an entity", () => {
   expect(entity.get_inventory(defines.inventory.chest)!.get_bar() - 1).toBe(4)
 })
 
-test("sets recipe of assembling machine even if not researched (update)", () => {
+test("updateEntity() sets recipe of assembling machine even if not researched", () => {
   game.forces.player.recipes["rocket-fuel"].enabled = false
   after_test(() => (game.forces.player.recipes["rocket-fuel"].enabled = true))
   const entity = surface.create_entity({
@@ -378,7 +379,7 @@ test("rotates an entity", () => {
     direction: defines.direction.east,
   })!
   const newEntity = updateEntity(entity, { name: "inserter" }, nil, defines.direction.south)
-  expect(entity).toBe(newEntity)
+  expect(newEntity).toBe(entity)
   expect(entity.direction).toBe(defines.direction.south)
 })
 
@@ -486,71 +487,54 @@ describe("modding API quirks", () => {
   })
 })
 
-test("updating entity with default control behavior overwrites existing control behavior", () => {
-  const pole = surface.create_entity({
-    name: "small-electric-pole",
-    position: { x: 11.5, y: 12.5 },
-    force: "player",
-  })!
+describe("updating a circuit-controlled inserter", () => {
+  let pole: LuaEntity
+  let inserter: LuaEntity
+  before_each(() => {
+    pole = surface.create_entity({
+      name: "small-electric-pole",
+      position: { x: 11.5, y: 12.5 },
+      force: "player",
+    })!
+    inserter = createInserterWiredToPole(Pos(12.5, 12.5))
+    const cb = inserter.get_or_create_control_behavior() as LuaInserterControlBehavior
+    cb.circuit_set_stack_size = true
+    cb.circuit_stack_control_signal = { type: "virtual", name: "signal-S" }
+  })
 
-  const inserter = surface.create_entity({
-    name: "inserter",
-    position: { x: 12.5, y: 12.5 },
-    force: "player",
-    direction: defines.direction.north,
-  })!
-  inserter
-    .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    .connect_to(pole.get_wire_connector(defines.wire_connector_id.circuit_red, true))
-  const cb = inserter.get_or_create_control_behavior() as LuaInserterControlBehavior
-  cb.circuit_set_stack_size = true
-  cb.circuit_stack_control_signal = { type: "virtual", name: "signal-S" }
+  function createInserterWiredToPole(position: Position): LuaEntity {
+    const result = surface.create_entity({
+      name: "inserter",
+      position,
+      force: "player",
+      direction: defines.direction.north,
+    })!
+    result
+      .get_wire_connector(defines.wire_connector_id.circuit_red, true)
+      .connect_to(pole.get_wire_connector(defines.wire_connector_id.circuit_red, true))
+    return result
+  }
 
-  const freshInserter = surface.create_entity({
-    name: "inserter",
-    position: { x: 14.5, y: 14.5 },
-    force: "player",
-    direction: defines.direction.north,
-  })!
-  freshInserter
-    .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    .connect_to(pole.get_wire_connector(defines.wire_connector_id.circuit_red, true))
-  freshInserter.get_or_create_control_behavior()
-  const [defaultCbValue] = saveEntity(freshInserter)
-  freshInserter.destroy()
+  test("default control behavior overwrites existing control behavior", () => {
+    const freshInserter = createInserterWiredToPole(Pos(14.5, 14.5))
+    freshInserter.get_or_create_control_behavior()
+    const [defaultCbValue] = saveEntity(freshInserter)
+    freshInserter.destroy()
 
-  expect((defaultCbValue as InserterBlueprintEntity).control_behavior).toBeAny()
+    expect((defaultCbValue as InserterBlueprintEntity).control_behavior).toBeAny()
 
-  const updated = updateEntity(inserter, defaultCbValue!, nil, defines.direction.north)
+    const updated = updateEntity(inserter, defaultCbValue!, nil, defines.direction.north)
 
-  const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
-  expect(updatedCb.circuit_set_stack_size).toBe(false)
-})
+    const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
+    expect(updatedCb.circuit_set_stack_size).toBe(false)
+  })
 
-test("updating entity with nil control behavior overwrites existing control behavior", () => {
-  const pole = surface.create_entity({
-    name: "small-electric-pole",
-    position: { x: 11.5, y: 12.5 },
-    force: "player",
-  })!
+  test("nil control behavior overwrites existing control behavior", () => {
+    const updated = updateEntity(inserter, { name: "inserter" }, nil, defines.direction.north)
 
-  const inserter = surface.create_entity({
-    name: "inserter",
-    position: { x: 12.5, y: 12.5 },
-    force: "player",
-    direction: defines.direction.north,
-  })!
-  inserter
-    .get_wire_connector(defines.wire_connector_id.circuit_red, true)
-    .connect_to(pole.get_wire_connector(defines.wire_connector_id.circuit_red, true))
-  const cb = inserter.get_or_create_control_behavior() as LuaInserterControlBehavior
-  cb.circuit_set_stack_size = true
-  cb.circuit_stack_control_signal = { type: "virtual", name: "signal-S" }
-
-  const updated = updateEntity(inserter, { name: "inserter" }, nil, defines.direction.north)
-
-  const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
-  expect(updatedCb.circuit_set_stack_size).toBe(false)
+    const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
+    expect(updatedCb.circuit_set_stack_size).toBe(false)
+  })
 })
 
 test("deletes tree in the way", () => {
@@ -558,7 +542,6 @@ test("deletes tree in the way", () => {
     name: "tree-01",
     position: { x: 0.5, y: 0.5 },
   })!
-  expect(tree).toBeAny()
   const newEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -577,7 +560,6 @@ test("deletes rocks in the way", () => {
     name: "huge-rock",
     position: { x: 0.5, y: 0.5 },
   })!
-  expect(rock).toBeAny()
   const newEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -592,8 +574,10 @@ test("deletes rocks in the way", () => {
 })
 
 describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
-  const flipped = type == "output"
-  const otherType = flipped ? "input" : "output"
+  const otherType = type == "output" ? "input" : "output"
+  // An underground of this type and direction tunnels east
+  const direction = type == "output" ? defines.direction.west : defines.direction.east
+  const oppositeDirection = type == "output" ? defines.direction.east : defines.direction.west
   let project: Project
   before_each(() => {
     project = createProject("Test", 2)
@@ -635,37 +619,31 @@ describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
   })
 
   test("creating a flipped underground still creates entity", () => {
-    // create underground, tunneling east, at 0.5, 0.5
     const westUnderground = surface.create_entity({
       name: "underground-belt",
       position: { x: 0.5, y: 0.5 },
       force: "player",
-      direction: flipped ? defines.direction.west : defines.direction.east,
-      type: flipped ? "output" : "input",
+      direction,
+      type,
     })
-    expect(westUnderground).toBeAny()
-    // try pasting east output underground at 1.5, 0.5
-    // if west underground is output, the created entity will be flipped
+    assert(westUnderground)
+    // The new underground faces west underground with the same type, so the game pairs them and flips the new one
     const eastUnderground = createEntity(
       surface,
-      {
-        x: 1.5,
-        y: 0.5,
-      },
-      flipped ? defines.direction.east : defines.direction.west,
+      { x: 1.5, y: 0.5 },
+      oppositeDirection,
       {
         name: "underground-belt",
-        type: flipped ? "output" : "input",
+        type,
       } as Entity,
       nil,
     )!
     expect(eastUnderground).toBeAny()
     expect(surface.find_entity("underground-belt", { x: 1.5, y: 0.5 })).toBeAny()
-    expect(eastUnderground.belt_to_ground_type).toBe(flipped ? "input" : "output")
+    expect(eastUnderground.belt_to_ground_type).toBe(otherType)
   })
 
   test("does not flip a pair of undergrounds of the wrong type", () => {
-    const direction = flipped ? defines.direction.west : defines.direction.east
     const createUnderground = (x: number, undergroundType: "input" | "output") =>
       surface.create_entity({
         name: "underground-belt",
@@ -682,7 +660,7 @@ describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
       leftUnderground,
       { name: "underground-belt", type: otherType } as Entity,
       nil,
-      flipped ? defines.direction.east : defines.direction.west,
+      oppositeDirection,
     )
 
     expect(updated).toBe(leftUnderground)
@@ -698,7 +676,6 @@ describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
       type,
       direction: defines.direction.west,
     })!
-    expect(entity).toBeAny()
     const updated = updateEntity(
       entity,
       {
@@ -722,7 +699,6 @@ describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
       type,
       direction: defines.direction.west,
     })!
-    expect(entity).toBeAny()
     const updated = updateEntity(
       entity,
       {
@@ -739,7 +715,7 @@ describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
 })
 
 test("creates loader", () => {
-  const entity = createEntity(
+  const outputLoader = createEntity(
     surface,
     { x: 12.5, y: 12 },
     defines.direction.east,
@@ -749,11 +725,11 @@ test("creates loader", () => {
     } as Entity,
     nil,
   )!
-  expect(entity.name).toBe("loader")
-  expect(entity.direction).toBe(defines.direction.east)
-  expect(entity.loader_type).toBe("output")
+  expect(outputLoader.name).toBe("loader")
+  expect(outputLoader.direction).toBe(defines.direction.east)
+  expect(outputLoader.loader_type).toBe("output")
 
-  const entity2 = createEntity(
+  const inputLoader = createEntity(
     surface,
     { x: 14.5, y: 12 },
     defines.direction.east,
@@ -763,9 +739,9 @@ test("creates loader", () => {
     } as Entity,
     nil,
   )!
-  expect(entity2.name).toBe("loader")
-  expect(entity2.direction).toBe(defines.direction.east)
-  expect(entity2.loader_type).toBe("input")
+  expect(inputLoader.name).toBe("loader")
+  expect(inputLoader.direction).toBe(defines.direction.east)
+  expect(inputLoader.loader_type).toBe("input")
 })
 
 test("flips loader", () => {
@@ -809,7 +785,7 @@ test.each([
     entity,
     {
       name: machine,
-      recipe: recipe,
+      recipe,
       mirror: true,
     } as Entity,
     nil,
@@ -822,25 +798,33 @@ test.each([
   expect(updated.mirroring).toBe(true)
   expect(updated.get_recipe()[0]?.name).toBe(recipe)
 })
+
 describe("item requests", () => {
-  const moduleInsertPlan1 = [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module")]
-  const moduleInsertPlan2 = [
-    moduleInsertPlan(defines.inventory.crafter_modules, 2, 0, "speed-module"),
-    moduleInsertPlan(defines.inventory.crafter_modules, 2, 2, "speed-module-2"),
-  ]
-  const itemInsertPlan1 = [simpleInsertPlan(defines.inventory.crafter_input, "iron-plate", 0, 2)]
-  const itemInsertPlan2 = [simpleInsertPlan(defines.inventory.crafter_input, "copper-cable", 1, 2)]
+  const moduleInsertPlans = {
+    none: nil,
+    productivity: [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module")],
+    speed: [
+      moduleInsertPlan(defines.inventory.crafter_modules, 2, 0, "speed-module"),
+      moduleInsertPlan(defines.inventory.crafter_modules, 2, 2, "speed-module-2"),
+    ],
+  }
+  const itemInsertPlans = {
+    "iron-plate": [simpleInsertPlan(defines.inventory.crafter_input, "iron-plate", 0, 2)],
+    "copper-cable": [simpleInsertPlan(defines.inventory.crafter_input, "copper-cable", 1, 2)],
+  }
 
-  const moduleInsertPlans = [moduleInsertPlan1, moduleInsertPlan2] as const
-  const itemInsertPlans = [itemInsertPlan1, itemInsertPlan2] as const
+  type Modules = "none" | "productivity" | "speed"
+  type ItemRequests = "none" | "iron-plate" | "copper-cable"
 
-  type TestCase = [modules: false | 0 | 1, itemRequests: false | 0 | 1]
+  function getUnstagedValue(itemRequests: ItemRequests): UnstagedEntityProps | nil {
+    return itemRequests != "none" ? { items: itemInsertPlans[itemRequests] } : nil
+  }
 
-  function checkModuleRequests(entity: LuaEntity, selected: false | 0 | 1) {
+  function checkModules(entity: LuaEntity, expected: Modules) {
     const inventory = entity.get_module_inventory()!
-    if (selected == false) {
+    if (expected == "none") {
       expect(inventory.get_contents()).toEqual({})
-    } else if (selected == 0) {
+    } else if (expected == "productivity") {
       expect(inventory.get_item_count()).toBe(4)
       expect(inventory.get_item_count("productivity-module")).toBe(4)
     } else {
@@ -850,23 +834,21 @@ describe("item requests", () => {
     }
   }
 
-  function checkItemRequests(entity: LuaEntity, selected: false | 0 | 1) {
+  function checkItemRequests(entity: LuaEntity, expected: ItemRequests) {
     const proxy = entity.item_request_proxy
-    if (selected == false) {
+    if (expected == "none") {
       expect(proxy).toBeNil()
     } else {
-      const plan = itemInsertPlans[selected]
-      expect(proxy?.insert_plan).toEqual(plan)
-
+      expect(proxy?.insert_plan).toEqual(itemInsertPlans[expected])
       itemRequestProxyExpected = true
     }
   }
 
-  test.each<TestCase>([
-    [false, 0],
-    [0, false],
-    [0, 0],
-  ])("creating entity with modules: %s, itemRequests: %s", (modules, itemRequests) => {
+  test.each<{ modules: Modules; itemRequests: ItemRequests }>([
+    { modules: "none", itemRequests: "iron-plate" },
+    { modules: "productivity", itemRequests: "none" },
+    { modules: "productivity", itemRequests: "iron-plate" },
+  ])("creates entity with modules: $modules, item requests: $itemRequests", ({ modules, itemRequests }) => {
     const luaEntity = createEntity(
       surface,
       { x: 0.5, y: 0.5 },
@@ -874,17 +856,17 @@ describe("item requests", () => {
       {
         name: "assembling-machine-3",
         recipe: "electronic-circuit",
-        items: modules != false ? moduleInsertPlans[modules] : nil,
+        items: moduleInsertPlans[modules],
       } as Entity,
-      itemRequests != false ? { items: itemInsertPlans[itemRequests] } : nil,
+      getUnstagedValue(itemRequests),
     )!
 
     expect(luaEntity).toBeAny()
     checkItemRequests(luaEntity, itemRequests)
-    checkModuleRequests(luaEntity, modules)
+    checkModules(luaEntity, modules)
   })
 
-  test("creating entity with only item requests and no settings", () => {
+  test("creates entity with only item requests and no settings", () => {
     const luaEntity = createEntity(
       surface,
       { x: 0.5, y: 0.5 },
@@ -892,37 +874,37 @@ describe("item requests", () => {
       {
         name: "iron-chest",
       },
-      { items: itemInsertPlans[0] },
+      getUnstagedValue("iron-plate"),
     )!
 
     expect(luaEntity).toBeAny()
-    checkItemRequests(luaEntity, 0)
+    checkItemRequests(luaEntity, "iron-plate")
   })
 
   // lots of cases since lots of bugs...
-  test.each<[...TestCase, ...TestCase]>([
+  test.each<{ oldModules: Modules; oldRequests: ItemRequests; newModules: Modules; newRequests: ItemRequests }>([
     // creation
-    [false, false, false, 0],
-    [false, false, 0, false],
-    [false, false, 0, 0],
+    { oldModules: "none", oldRequests: "none", newModules: "none", newRequests: "iron-plate" },
+    { oldModules: "none", oldRequests: "none", newModules: "productivity", newRequests: "none" },
+    { oldModules: "none", oldRequests: "none", newModules: "productivity", newRequests: "iron-plate" },
     // deletion
-    [0, 0, false, false],
-    [0, false, false, false],
-    [false, 0, false, false],
+    { oldModules: "productivity", oldRequests: "iron-plate", newModules: "none", newRequests: "none" },
+    { oldModules: "productivity", oldRequests: "none", newModules: "none", newRequests: "none" },
+    { oldModules: "none", oldRequests: "iron-plate", newModules: "none", newRequests: "none" },
     // changing
-    [0, 0, 1, 1],
-    [0, false, 1, false],
-    [false, 0, false, 1],
-    [0, 0, 0, 1],
-    [0, 0, 1, 0],
+    { oldModules: "productivity", oldRequests: "iron-plate", newModules: "speed", newRequests: "copper-cable" },
+    { oldModules: "productivity", oldRequests: "none", newModules: "speed", newRequests: "none" },
+    { oldModules: "none", oldRequests: "iron-plate", newModules: "none", newRequests: "copper-cable" },
+    { oldModules: "productivity", oldRequests: "iron-plate", newModules: "productivity", newRequests: "copper-cable" },
+    { oldModules: "productivity", oldRequests: "iron-plate", newModules: "speed", newRequests: "iron-plate" },
     // combination
-    [0, 0, false, 1],
-    [0, false, false, 1],
-    [false, 0, 1, false],
-    [false, false, 1, 1],
+    { oldModules: "productivity", oldRequests: "iron-plate", newModules: "none", newRequests: "copper-cable" },
+    { oldModules: "productivity", oldRequests: "none", newModules: "none", newRequests: "copper-cable" },
+    { oldModules: "none", oldRequests: "iron-plate", newModules: "speed", newRequests: "none" },
+    { oldModules: "none", oldRequests: "none", newModules: "speed", newRequests: "copper-cable" },
   ])(
-    "changing from (modules: %s, itemRequests: %s) to (modules: %s, itemRequests: %s)",
-    (oldModules, oldItemRequests, newModules, newItemRequests) => {
+    "changes modules: $oldModules -> $newModules, item requests: $oldRequests -> $newRequests",
+    ({ oldModules, oldRequests, newModules, newRequests }) => {
       const entity = createEntity(
         surface,
         { x: 0.5, y: 0.5 },
@@ -930,23 +912,23 @@ describe("item requests", () => {
         {
           name: "assembling-machine-3",
           recipe: "electronic-circuit",
-          items: oldModules ? moduleInsertPlans[oldModules] : nil,
+          items: moduleInsertPlans[oldModules],
         } as Entity,
-        oldItemRequests ? { items: itemInsertPlans[oldItemRequests] } : nil,
+        getUnstagedValue(oldRequests),
       )!
       const newEntity = updateEntity(
         entity,
         {
           name: "assembling-machine-3",
-          items: newModules ? moduleInsertPlans[newModules] : nil,
+          items: moduleInsertPlans[newModules],
         },
-        newItemRequests ? { items: itemInsertPlans[newItemRequests] } : nil,
+        getUnstagedValue(newRequests),
         defines.direction.north,
       )!
 
       expect(newEntity).toBeAny()
-      checkItemRequests(newEntity, newItemRequests)
-      checkModuleRequests(newEntity, newModules)
+      checkItemRequests(newEntity, newRequests)
+      checkModules(newEntity, newModules)
     },
   )
 
@@ -958,28 +940,28 @@ describe("item requests", () => {
     })!
     const slot = 2
     const itemCount = 2
-    chest.get_inventory(defines.inventory.chest)![slot].set_stack({ name: "iron-plate", count: itemCount })
-    chest.get_inventory(defines.inventory.chest)![slot + 1].set_stack({ name: "copper-plate", count: itemCount })
+    const inventory = chest.get_inventory(defines.inventory.chest)!
+    inventory[slot].set_stack({ name: "iron-plate", count: itemCount })
+    inventory[slot + 1].set_stack({ name: "copper-plate", count: itemCount })
     const insertPlan = simpleInsertPlan(defines.inventory.chest, "iron-plate", slot, itemCount)
 
     const newEntity = updateEntity(chest, { name: "iron-chest" }, { items: [insertPlan] }, defines.direction.north)!
 
     expect(newEntity).toBe(chest)
-    expect(chest.get_inventory(defines.inventory.chest)!.get_item_count("iron-plate")).toBe(0)
-    expect(chest.get_inventory(defines.inventory.chest)!.get_item_count("copper-plate")).toBe(itemCount)
+    expect(inventory.get_item_count("iron-plate")).toBe(0)
+    expect(inventory.get_item_count("copper-plate")).toBe(itemCount)
     expect(chest.item_request_proxy?.insert_plan).toEqual([insertPlan])
 
     itemRequestProxyExpected = true
   })
 })
 
-test("saves an entity with modules", () => {
+test("saves and loads an entity with modules", () => {
   const entity = surface.create_entity({
     name: "lab",
     position: { x: 0.5, y: 0.5 },
     force: "player",
   })!
-  assert(entity)
   entity.get_inventory(defines.inventory.lab_modules)!.insert({ name: "speed-module", count: 2 })
 
   const [saved] = saveEntity(entity)
@@ -1014,7 +996,7 @@ test("saves an entity with modules", () => {
 
 test("updating rolling stock does nothing", () => {
   const [locomotive] = createRollingStocks(surface, "locomotive", "cargo-wagon")
-  const oldLocation = locomotive.position
+  const oldPosition = locomotive.position
   const newValue = {
     name: "locomotive",
     orientation: 0,
@@ -1022,7 +1004,7 @@ test("updating rolling stock does nothing", () => {
   } as Entity
   const newEntity = updateEntity(locomotive, newValue, nil, defines.direction.north)!
   expect(newEntity).toBe(locomotive)
-  expect(locomotive.position).toEqual(oldLocation)
+  expect(locomotive.position).toEqual(oldPosition)
 })
 
 test("saves and loads a vehicle with grid", () => {
@@ -1031,7 +1013,6 @@ test("saves and loads a vehicle with grid", () => {
     position: { x: 0.5, y: 0.5 },
     force: "player",
   })!
-  expect(vehicle).toBeAny()
   vehicle.grid!.put({ name: "solar-panel-equipment" })
 
   const [saved, unstagedValue] = saveEntity(vehicle)
@@ -1073,21 +1054,21 @@ test("createPreviewEntity()", () => {
 
 test("canBeAnyDirection()", () => {
   // only true if is an assembling machine with no fluid inputs
-  const entity = surface.create_entity({
+  const assembler = surface.create_entity({
     name: "assembling-machine-3",
     position: { x: 12.5, y: 12.5 },
     force: "player",
   })!
-  expect(canBeAnyDirection(entity)).toBe(true)
-  entity.set_recipe("rocket-fuel")
-  expect(canBeAnyDirection(entity)).toBe(false)
+  expect(canBeAnyDirection(assembler)).toBe(true)
+  assembler.set_recipe("rocket-fuel")
+  expect(canBeAnyDirection(assembler)).toBe(false)
 
-  const entity2 = surface.create_entity({
+  const chest = surface.create_entity({
     name: "iron-chest",
     position: { x: 0.5, y: 0.5 },
     force: "player",
   })!
-  expect(canBeAnyDirection(entity2)).toBe(false)
+  expect(canBeAnyDirection(chest)).toBe(false)
 })
 
 describe("EditorExtensions support", () => {

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, LuaPlayer, LuaSurface, SurfaceIndex } from "factorio:runtime"
+import { LuaEntity, LuaItemStack, LuaPlayer, LuaSurface, SurfaceIndex } from "factorio:runtime"
 import expect from "tstl-expect"
 import {
   BlueprintSettingsTable,
@@ -40,17 +40,15 @@ describe("in-item blueprint settings", () => {
       position: [0.5, 0.5],
       force: "player",
     })!
-    assert(entity1)
     entity2 = surface.create_entity({
       name: "steel-chest",
       position: [1.5, 0.5],
       force: "player",
     })!
-    assert(entity2)
   })
 
-  test("edits settings", () => {
-    const stack = editInItemBlueprintSettings(
+  function openInItemBlueprint(): LuaItemStack {
+    return editInItemBlueprintSettings(
       player,
       settings,
       stageSettings,
@@ -58,6 +56,10 @@ describe("in-item blueprint settings", () => {
       BBox.around({ x: 0, y: 0 }, 10),
       "Test",
     )!
+  }
+
+  test("edits settings", () => {
+    const stack = openInItemBlueprint()
     expect(stack).toBeAny()
     expect(stack.valid_for_read && stack.is_blueprint).toBe(true)
     const entities = stack.get_blueprint_entities()!
@@ -72,17 +74,15 @@ describe("in-item blueprint settings", () => {
       position: entity2.position,
     })
 
-    {
-      stack.blueprint_snap_to_grid = [2, 3]
-      stack.blueprint_absolute_snapping = true
-      stack.blueprint_position_relative_to_grid = [4, 5]
-      stack.set_blueprint_entities(entities.map((e) => ({ ...e, position: Pos.plus(e.position, { x: 1, y: 2 }) })))
+    stack.blueprint_snap_to_grid = [2, 3]
+    stack.blueprint_absolute_snapping = true
+    stack.blueprint_position_relative_to_grid = [4, 5]
+    stack.set_blueprint_entities(entities.map((e) => ({ ...e, position: Pos.plus(e.position, { x: 1, y: 2 }) })))
 
-      stack.blueprint_description = "Test"
+    stack.blueprint_description = "Test"
 
-      // closing blueprint saves settings
-      player.opened = nil
-    }
+    // closing blueprint saves settings
+    player.opened = nil
 
     expect(stack.valid).toBe(false)
 
@@ -94,23 +94,11 @@ describe("in-item blueprint settings", () => {
       positionOffset: { x: 1, y: 2 },
     })
 
-    if (stageSettings != nil) {
-      const stageSettingsValues = getCurrentValues(stageSettings)
-      expect(stageSettingsValues).toMatchTable({
-        description: "Test",
-      })
-    }
+    expect(getCurrentValues(stageSettings)).toMatchTable({ description: "Test" })
   })
 
   test("does not update grid settings if entities removed", () => {
-    const stack = editInItemBlueprintSettings(
-      player,
-      settings,
-      stageSettings,
-      surface,
-      BBox.around({ x: 0, y: 0 }, 10),
-      "Test",
-    )!
+    const stack = openInItemBlueprint()
     expect(stack).toMatchTable({
       valid_for_read: true,
       is_blueprint: true,

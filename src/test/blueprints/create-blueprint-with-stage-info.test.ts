@@ -9,7 +9,7 @@ import { BpStagedInfoTags, createBlueprintWithStageInfo } from "../../blueprints
 import { Prototypes } from "../../constants"
 import { AssemblingMachineEntity, Entity } from "../../entity/Entity"
 import { StageInfoExport } from "../../import-export/entity"
-import { Pos } from "../../lib/geometry"
+import { BBox, Pos } from "../../lib/geometry"
 import { getPlayer } from "../../lib/test/misc"
 import { StageNumber } from "../../project/content/ProjectEntity"
 import { createProject, Project } from "../../project/Project"
@@ -18,6 +18,7 @@ import { raiseBuilt } from "../integration/integration-test-util"
 
 let player: LuaPlayer
 let project: Project
+const area = BBox.around(Pos(0, 0), 1)
 before_all(() => {
   player = getPlayer()
   player.teleport(Pos(0, 0), 1 as SurfaceIndex)
@@ -28,10 +29,7 @@ before_each(() => {
 })
 
 function addEntity<E extends Entity = Entity>(stage: StageNumber, args: SurfaceCreateEntity) {
-  const entity = project.surfaces.getSurface(stage)!.create_entity(args)!
-  assert(entity)
-
-  return raiseBuilt<E>(entity)
+  return raiseBuilt<E>(project.surfaces.getSurface(stage)!.create_entity(args)!)
 }
 
 test("creates blueprint of simple entity", () => {
@@ -42,10 +40,7 @@ test("creates blueprint of simple entity", () => {
   })
   entity._asMut().setLastStage(3)
 
-  const stack = createBlueprintWithStageInfo(player, project.getStage(3)!, {
-    left_top: Pos(-1, -1),
-    right_bottom: Pos(1, 1),
-  })!
+  const stack = createBlueprintWithStageInfo(player, project.getStage(3)!, area)!
 
   expect(stack).toBeAny()
   const entities = stack.get_blueprint_entities()!
@@ -71,10 +66,7 @@ test("creates blueprint of entity with stage diff and unstaged value", () => {
     _forTest: "foo",
   })
 
-  const stack = createBlueprintWithStageInfo(player, project.getStage(2)!, {
-    left_top: Pos(-1, -1),
-    right_bottom: Pos(1, 1),
-  })!
+  const stack = createBlueprintWithStageInfo(player, project.getStage(2)!, area)!
 
   expect(stack).toBeAny()
   const entities = stack.get_blueprint_entities()!
@@ -107,10 +99,7 @@ test("creates blueprint of entity with stage diff and unstaged value", () => {
 
 test("does not clear stack if no entities selected", () => {
   player.cursor_stack?.set_stack(Prototypes.StagedCopyTool)
-  createBlueprintWithStageInfo(player, project.getStage(3)!, {
-    left_top: Pos(-1, -1),
-    right_bottom: Pos(1, 1),
-  })
+  createBlueprintWithStageInfo(player, project.getStage(3)!, area)
 
   expect(player.cursor_stack?.name).toBe(Prototypes.StagedCopyTool)
 })

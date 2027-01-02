@@ -2,11 +2,12 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, LuaPlayer, LuaSurface } from "factorio:runtime"
+import { LuaEntity, LuaItemStack, LuaPlayer, LuaSurface, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Settings } from "../../constants"
 import { Events } from "../../lib"
 import { BBox } from "../../lib/geometry"
+import { getPlayer } from "../../lib/test/misc"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
 import { simpleInsertPlan } from "../entity/entity-util"
 
@@ -17,7 +18,7 @@ let stage: Stage
 
 before_each(() => {
   project = createProject("test", 2)
-  player = game.players[1]
+  player = getPlayer()
   stage = project.getStage(1)!
   surface = stage.getSurface()
   player.mod_settings[Settings.CopyItemRequests] = { value: true }
@@ -28,26 +29,33 @@ after_each(() => {
   player.cursor_stack?.clear()
 })
 
-function createEntity(name: string = "iron-chest"): LuaEntity {
+function createEntity(name: string, position: MapPositionArray = [0.5, 0.5]): LuaEntity {
   return assert(
     surface.create_entity({
       name,
-      position: [0.5, 0.5],
+      position,
       force: "player",
       raise_built: true,
     }),
   )
 }
 
+function raiseSetupBlueprint(stack: LuaItemStack, entities: LuaEntity[]): void {
+  Events.raiseFakeEventNamed("on_player_setup_blueprint", {
+    player_index: player.index,
+    surface,
+    area: BBox.around(entities[0].position, 5),
+    item: "blueprint",
+    stack,
+    alt: false,
+    mapping: { get: () => entities } as any,
+  })
+}
+
 describe("copying item requests when creating blueprint", () => {
   test("adds multiple entities with different item requests", () => {
     const chest1 = createEntity("iron-chest")
-    const chest2 = surface.create_entity({
-      name: "steel-chest",
-      position: [2.5, 2.5],
-      force: "player",
-      raise_built: true,
-    })!
+    const chest2 = createEntity("steel-chest", [2.5, 2.5])
 
     const projectEntity1 = project.content.findCompatibleWithLuaEntity(chest1, nil, 1)!
     const projectEntity2 = project.content.findCompatibleWithLuaEntity(chest2, nil, 1)!
@@ -73,22 +81,7 @@ describe("copying item requests when creating blueprint", () => {
       },
     ])
 
-    const mapping = {
-      get: () => ({
-        1: chest1,
-        2: chest2,
-      }),
-    }
-
-    Events.raiseFakeEventNamed("on_player_setup_blueprint", {
-      player_index: player.index,
-      surface,
-      area: BBox.around(chest1.position, 5),
-      item: "blueprint",
-      stack,
-      alt: false,
-      mapping: mapping as any,
-    })
+    raiseSetupBlueprint(stack, [chest1, chest2])
 
     const bpEntities = stack.get_blueprint_entities()!
     expect(bpEntities).toHaveLength(2)
@@ -117,19 +110,7 @@ describe("copying item requests when creating blueprint", () => {
       },
     ])
 
-    const mapping = {
-      get: () => ({ 1: chest }),
-    }
-
-    Events.raiseFakeEventNamed("on_player_setup_blueprint", {
-      player_index: player.index,
-      surface,
-      area: BBox.around(chest.position, 1),
-      item: "blueprint",
-      stack,
-      alt: false,
-      mapping: mapping as any,
-    })
+    raiseSetupBlueprint(stack, [chest])
 
     const bpEntities = stack.get_blueprint_entities()!
     expect(bpEntities[0].items).toBeAny()

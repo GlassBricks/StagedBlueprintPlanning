@@ -272,7 +272,7 @@ describe("migrated save", () => {
     },
   )
 
-  testPart("player", "build and edit an entity", (project) => {
+  testPart("player", "builds and edits an entity", (project) => {
     const surface = project.getStage(1)!.getSurface()
     surface.create_entity({ name: "inserter", position: Pos(0.5, 0.5), force: "player", raise_built: true })
 
@@ -286,7 +286,7 @@ describe("migrated save", () => {
     assertProjectCorrect(project)
   })
 
-  testPart("general", "insert a stage", (project) => {
+  testPart("general", "inserts a stage", (project) => {
     project.insertStage(2)
 
     expect(project.settings.stageCount()).toBe(4)

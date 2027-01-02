@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity, LuaEntity, LuaGuiElement, LuaPlayer, MapPositionArray } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity, LuaGuiElement, LuaPlayer, MapPosition, MapPositionArray } from "factorio:runtime"
 import expect from "tstl-expect"
 import {
   exportBlueprintBookToFile,
@@ -17,6 +17,8 @@ import { StagedBlueprintSetupEvent } from "../../declarations/bp100-events"
 import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, getCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { ElementWrapper } from "../../lib/test/gui"
+import { getPlayer } from "../../lib/test/misc"
+import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
@@ -26,12 +28,12 @@ let project: Project
 let player: LuaPlayer
 before_each(() => {
   project = createProject("test", 4)
-  player = game.players[1]
+  player = getPlayer()
 })
 
 after_each(() => {
   _deleteAllProjects()
-  game.players[1].cursor_stack?.clear()
+  getPlayer().cursor_stack?.clear()
 })
 
 function createEntity(stage: Stage, pos: MapPositionArray = [0.5, 0.5], name: string = "iron-chest"): LuaEntity {
@@ -43,6 +45,20 @@ function createEntity(stage: Stage, pos: MapPositionArray = [0.5, 0.5], name: st
       raise_built: true,
     }),
   )
+}
+
+function createEntityInEachStage(): void {
+  for (const i of $range(1, project.settings.stageCount())) {
+    createEntity(project.getStage(i)!, [i + 0.5, i + 0.5])
+  }
+}
+
+function getProjectEntity(luaEntity: LuaEntity, stage: StageNumber = 1): ProjectEntity {
+  return project.content.findCompatibleWithLuaEntity(luaEntity, nil, stage)!
+}
+
+function getSortedPositions(entities: { position: MapPosition }[]): MapPosition[] {
+  return entities.map((e) => e.position).sort((a, b) => a.x - b.x)
 }
 
 describe("on_player_setup_blueprint custom event", () => {
@@ -142,18 +158,15 @@ test("takes a single blueprint using stage settings", () => {
   stage.getSettings().stageBlueprintSettings.description.set("Test")
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage, player)
-
-  expect(ret).toBe(false)
+  expect(takeStageBlueprint(stage, player)).toBe(false)
 
   createEntity(stage)
 
-  const ret2 = takeStageBlueprint(stage, player)
-  expect(ret2).toBe(true)
+  expect(takeStageBlueprint(stage, player)).toBe(true)
 
   expect(stack.blueprint_snap_to_grid).toEqual(Pos(2, 3))
   expect(stack.blueprint_position_relative_to_grid).toEqual(Pos(4, 5))
-  expect(stack.label).toEqual(project.settings.getStageName(1))
+  expect(stack.label).toBe(project.settings.getStageName(1))
   expect(stack.blueprint_description).toBe("Test")
 
   const entities = stack.get_blueprint_entities()!
@@ -163,14 +176,14 @@ test("takes a single blueprint using stage settings", () => {
   expect(stack.preview_icons).toMatchTable([{ index: 1, signal: { type: "virtual", name: "signal-1" } }])
 })
 
-describe("customBlueprintName()", () => {
-  test("respects customBlueprintName settings", () => {
+describe("customBlueprintName", () => {
+  test("sets the blueprint label", () => {
     const stage = project.getStage(1)!
     createEntity(stage)
 
     const stack = player.cursor_stack!
     takeStageBlueprint(stage, player)
-    expect(stack.label).toEqual(project.settings.getStageName(1))
+    expect(stack.label).toBe(project.settings.getStageName(1))
 
     stage.getSettings().blueprintOverrideSettings.customBlueprintName.set("")
     takeStageBlueprint(stage, player)
@@ -187,39 +200,44 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const [stage1, stage2, stage3, stage4] = project.getAllStages()
 
   createEntity(stage1) // not included
-  const e1 = createEntity(stage1, [1.5, 1.5]) // included, as has changed in stage 2
-  const e1Proj = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  const e1Stage2 = project.getWorldEntities().getWorldEntity(e1Proj, 2)!
-  e1Stage2.get_inventory(defines.inventory.chest)!.set_bar(3)
-  luaEntityPossiblyUpdated(e1Stage2, nil)
-  const e2 = createEntity(stage2, [2.5, 2.5]) // included
-  const e3 = createEntity(stage3, [3.5, 3.5]) // included
+  const changedInStage2 = createEntity(stage1, [1.5, 1.5])
+  const worldEntityInStage2 = project.getWorldEntities().getWorldEntity(getProjectEntity(changedInStage2), 2)!
+  worldEntityInStage2.get_inventory(defines.inventory.chest)!.set_bar(3)
+  luaEntityPossiblyUpdated(worldEntityInStage2, nil)
+  const addedInStage2 = createEntity(stage2, [2.5, 2.5])
+  const addedInStage3 = createEntity(stage3, [3.5, 3.5])
   createEntity(stage4, [4.5, 4.5]) // not included
 
-  const e4 = createEntity(stage1, [5.5, 5.5], "steel-chest") // included, in additional whitelist
+  const whitelisted = createEntity(stage1, [5.5, 5.5], "steel-chest")
 
-  const e5 = createEntity(stage1, [6.5, 6.5], "iron-chest") // included, has wire-connection with e3
+  const wiredToAddedInStage3 = createEntity(stage1, [6.5, 6.5], "iron-chest")
   getProjectServices(project).mutator.addWireConnection({
-    fromEntity: project.content.findCompatibleWithLuaEntity(e5, nil, 1)!,
-    toEntity: project.content.findCompatibleWithLuaEntity(e3, nil, 3)!,
+    fromEntity: getProjectEntity(wiredToAddedInStage3),
+    toEntity: getProjectEntity(addedInStage3, 3),
     fromId: defines.wire_connector_id.circuit_red,
     toId: defines.wire_connector_id.circuit_red,
   })
 
-  const pole1 = createEntity(stage3, [7.5, 7.5], "small-electric-pole") // included, is in stage 3
-  const pole2 = createEntity(stage1, [8.5, 8.5], "small-electric-pole") // included, has connection with pole1
-  const pole1Project = project.content.findCompatibleWithLuaEntity(pole1, nil, 1)!
-  const pole2Project = project.content.findCompatibleWithLuaEntity(pole2, nil, 1)!
+  const poleInStage3 = createEntity(stage3, [7.5, 7.5], "small-electric-pole")
+  const poleConnectedToStage3 = createEntity(stage1, [8.5, 8.5], "small-electric-pole")
   getProjectServices(project).mutator.addWireConnection({
-    fromEntity: pole1Project,
-    toEntity: pole2Project,
+    fromEntity: getProjectEntity(poleInStage3),
+    toEntity: getProjectEntity(poleConnectedToStage3),
     fromId: defines.wire_connector_id.pole_copper,
     toId: defines.wire_connector_id.pole_copper,
   })
 
   createEntity(stage1, [20.5, 20.5], "small-electric-pole") // not included, no connections
 
-  const includedEntities = [e1, e2, e3, e4, e5, pole1, pole2]
+  const includedEntities = [
+    changedInStage2,
+    addedInStage2,
+    addedInStage3,
+    whitelisted,
+    wiredToAddedInStage3,
+    poleInStage3,
+    poleConnectedToStage3,
+  ]
 
   const stack = player.cursor_stack!
   const overrideSettings = stage3.getSettings().blueprintOverrideSettings
@@ -228,47 +246,38 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   overrideSettings.positionOffset.set(Pos(0, 0))
   overrideSettings.additionalWhitelist.set(newLuaSet("steel-chest"))
 
-  const ret = takeStageBlueprint(stage3, player)
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage3, player)).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(includedEntities.length)
-  expect(entities.map((e) => e.position).sort((a, b) => a.x - b.x)).toEqual(
-    includedEntities.map((e) => e.position).sort((a, b) => a.x - b.x),
-  )
+  expect(getSortedPositions(entities)).toEqual(getSortedPositions(includedEntities))
 })
 
 test("excludes entities from future blueprints when excludeFromFutureBlueprints is set", () => {
   const [stage1, stage2, stage3] = project.getAllStages()
-  const e1 = createEntity(stage1) // should be excluded
+  const inStage1 = createEntity(stage1)
   stage1.getSettings().blueprintOverrideSettings.excludeFromFutureBlueprints.set(true)
-  const e2 = createEntity(stage2, [1.5, 1.5]) // should be included
-  const e3 = createEntity(stage3, [2.5, 2.5]) // should be included
+  const inStage2 = createEntity(stage2, [1.5, 1.5])
+  const inStage3 = createEntity(stage3, [2.5, 2.5])
 
   const stack = player.cursor_stack!
 
-  const ret = takeStageBlueprint(stage3, player)
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage3, player)).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(2)
-  expect(entities.map((e) => e.position).sort((a, b) => a.x - b.x)).toEqual(
-    [e2, e3].map((e) => e.position).sort((a, b) => a.x - b.x),
-  )
+  expect(getSortedPositions(entities)).toEqual(getSortedPositions([inStage2, inStage3]))
 
-  // should still ben in stage1 blueprint
-  const ret2 = takeStageBlueprint(stage1, player)
-  expect(ret2).toBe(true)
+  expect(takeStageBlueprint(stage1, player)).toBe(true)
   const entities2 = stack.get_blueprint_entities()!
   expect(entities2).toHaveLength(1)
-  expect(entities2[0].position).toEqual(e1.position)
+  expect(entities2[0].position).toEqual(inStage1.position)
 })
 
 test("includes entity with only unstaged value when stageLimit is active", () => {
   const [stage1, , stage3] = project.getAllStages()
 
-  const e1 = createEntity(stage1, [0.5, 0.5], "fast-inserter")
-  const projectEntity = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
+  const projectEntity = getProjectEntity(createEntity(stage1, [0.5, 0.5], "fast-inserter"))
   getProjectServices(project).mutator.setEntityUnstagedValue(projectEntity, 3, {
     items: [simpleInsertPlan(defines.inventory.crafter_input, "iron-ore", 0, 10)],
   })
@@ -279,8 +288,7 @@ test("includes entity with only unstaged value when stageLimit is active", () =>
   overrides.snapToGrid.set(Pos(2, 2))
   overrides.positionOffset.set(Pos(0, 0))
 
-  const ret = takeStageBlueprint(stage3, player)
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage3, player)).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
@@ -288,9 +296,7 @@ test("includes entity with only unstaged value when stageLimit is active", () =>
 })
 
 test("creates blueprint book with all stages", () => {
-  for (const i of $range(1, project.settings.stageCount())) {
-    createEntity(project.getStage(i)!, [i + 0.5, i + 0.5])
-  }
+  createEntityInEachStage()
 
   const stack = player.cursor_stack!
   submitProjectBlueprintBookTask(project, player)
@@ -348,7 +354,7 @@ describe("an export survives a reload", () => {
   }).after_reload_mods(() => {
     finishCurrentTask()
 
-    const player = game.players[1]
+    const player = getPlayer()
     const window = player.opened as LuaGuiElement
     const exported = new ElementWrapper(window).find("text-box").element.text
     player.opened = nil
@@ -366,9 +372,7 @@ describe("an export survives a reload", () => {
 })
 
 test("creates blueprint book using template", () => {
-  for (const i of $range(1, project.settings.stageCount())) {
-    createEntity(project.getStage(i)!, [i + 0.5, i + 0.5])
-  }
+  createEntityInEachStage()
   const templateInv = project.settings.blueprintBookTemplate
     .getOrCreate(project, project.settings.projectName.get())
     .get_inventory(defines.inventory.item_main)!
@@ -402,76 +406,63 @@ test("creates blueprint book using template", () => {
   expect(inventory[stageMapping.length].is_deconstruction_item).toBe(true)
 })
 
-test("blueprint with unstaged values includes item requests", () => {
+test("includes item requests from unstaged values", () => {
   const stage2 = project.getStage(2)!
-  const entity = createEntity(stage2, [0.5, 0.5], "fast-inserter")
-
-  // Find the project entity and add unstaged value with item requests
-  const projectEntity = project.content.findCompatibleWithLuaEntity(entity, nil, 1)!
+  const projectEntity = getProjectEntity(createEntity(stage2, [0.5, 0.5], "fast-inserter"))
   const unstagedValue = {
     items: [simpleInsertPlan(defines.inventory.crafter_input, "iron-ore", 0, 10)],
   }
   projectEntity._asMut().setUnstagedValue(2, unstagedValue)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage2, player)
-
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage2, player)).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
   expect(entities[0].name).toBe("fast-inserter")
 
-  // Check that item requests were added to the blueprint entity
   expect(entities[0].items).toBeAny()
   expect(entities[0].items![0].id.name).toBe("iron-ore")
 })
 
 test("excludes entity marked as excludedFromBlueprints", () => {
   const [stage1] = project.getAllStages()
-  const e1 = createEntity(stage1, [0.5, 0.5])
-  const e2 = createEntity(stage1, [1.5, 1.5])
+  const excluded = createEntity(stage1, [0.5, 0.5])
+  const included = createEntity(stage1, [1.5, 1.5])
 
-  const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(e1Project, 1, true)
+  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(getProjectEntity(excluded), 1, true)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage1, player)
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage1, player)).toBe(true)
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
-  expect(entities[0].position).toEqual(e2.position)
+  expect(entities[0].position).toEqual(included.position)
 })
 
 test("exclusion at one stage does not affect other stages", () => {
   const [stage1, stage2] = project.getAllStages()
-  const e1 = createEntity(stage1, [0.5, 0.5])
+  const entity = createEntity(stage1, [0.5, 0.5])
 
-  const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(e1Project, 2, true)
+  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(getProjectEntity(entity), 2, true)
 
   const stack = player.cursor_stack!
-  const ret = takeStageBlueprint(stage1, player)
-  expect(ret).toBe(true)
+  expect(takeStageBlueprint(stage1, player)).toBe(true)
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
-  expect(entities[0].position).toEqual(e1.position)
+  expect(entities[0].position).toEqual(entity.position)
 
-  const ret2 = takeStageBlueprint(stage2, player)
-  expect(ret2).toBe(false)
+  expect(takeStageBlueprint(stage2, player)).toBe(false)
 })
 
 test("does not error when taking empty blueprint", () => {
   const [stage1, stage2] = project.getAllStages()
-  createEntity(stage1) // create entity only in stage 1
+  createEntity(stage1)
   stage1.getSettings().blueprintOverrideSettings.excludeFromFutureBlueprints.set(true)
 
   const stack = player.cursor_stack!
   stage2.getSettings().stageBlueprintSettings.description.set("Test description")
 
-  const ret = takeStageBlueprint(stage2, player)
-
+  expect(takeStageBlueprint(stage2, player)).toBe(false)
   expect(stack.is_blueprint_setup()).toBe(false)
-  expect(ret).toBe(false)
 })

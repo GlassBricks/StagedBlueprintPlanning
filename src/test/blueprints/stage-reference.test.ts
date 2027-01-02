@@ -13,12 +13,14 @@ import {
 } from "../../blueprints/stage-reference"
 import { Prototypes } from "../../constants"
 import { getPlayer } from "../../lib/test/misc"
-import { _deleteAllProjects, createProject } from "../../project/Project"
+import { _deleteAllProjects, createProject, Stage } from "../../project/Project"
 import { temporaryItemStack } from "../test-util"
 
 let player: LuaPlayer
+let stage: Stage
 before_each(() => {
   player = getPlayer()
+  stage = createProject("Test", 3).getStage(2)!
 })
 after_each(() => {
   _deleteAllProjects()
@@ -26,9 +28,6 @@ after_each(() => {
 })
 
 test("creates stage reference with correct properties", () => {
-  const project = createProject("Test", 3)
-  const stage = project.getStage(2)!
-
   const settings = stage.getBlueprintSettingsView()
   settings.icon1.set({
     type: "item",
@@ -57,8 +56,6 @@ test("creates stage reference with correct properties", () => {
 })
 
 test("correctStageReference() deletes stack if stage not found", () => {
-  const project = createProject("Test", 3)
-  const stage = project.getStage(2)!
   const stack = temporaryItemStack()
   createStageReference(stack, stage)
 
@@ -74,8 +71,6 @@ test("correctStageReference() deletes stack if stage not found", () => {
 })
 
 test("correctStageReference() deletes stack if tags are invalid", () => {
-  const project = createProject("Test", 3)
-  const stage = project.getStage(2)!
   const stack = temporaryItemStack()
   createStageReference(stack, stage)
   stack.set_blueprint_entity_tags(1, {})
@@ -87,8 +82,6 @@ test("correctStageReference() deletes stack if tags are invalid", () => {
 })
 
 test("correctStageReference() updates stack if stage changed", () => {
-  const project = createProject("Test", 3)
-  const stage = project.getStage(2)!
   const stack = temporaryItemStack()
   createStageReference(stack, stage)
 
@@ -102,9 +95,6 @@ test("correctStageReference() updates stack if stage changed", () => {
 })
 
 test("corrects stage reference recursively in blueprint books", () => {
-  const project = createProject("Test", 3)
-  const stage = project.getStage(2)!
-
   const book = temporaryItemStack()
   book.set_stack("blueprint-book")
   const inv = book.get_inventory(defines.inventory.item_main)!
@@ -118,9 +108,6 @@ test("corrects stage reference recursively in blueprint books", () => {
 
 describe("opening a stage reference", () => {
   test("opening a broken stage reference deletes it", () => {
-    const project = createProject("Test", 3)
-    const stage = project.getStage(2)!
-    const player = getPlayer()
     // tempInventory does not show up in event when opened
     const stack = player.get_main_inventory()![0]
     createStageReference(stack, stage)

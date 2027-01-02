@@ -3,18 +3,19 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaPlayer, PlayerIndex, SurfaceIndex } from "factorio:runtime"
+import { LuaPlayer, SurfaceIndex } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Pos } from "../../lib/geometry"
+import { getPlayer } from "../../lib/test/misc"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { exitProject, playerCurrentStage, teleportToProject, teleportToStage } from "../../ui/player-current-stage"
 
+let player: LuaPlayer
 before_each(() => {
-  const player = game.players[1]
+  player = getPlayer()
   player.teleport([0, 0], 1 as SurfaceIndex)
 })
 after_all(() => {
-  const player = game.players[1]
   player.teleport([0, 0], 1 as SurfaceIndex)
   _deleteAllProjects()
   player.cursor_stack!.clear()
@@ -22,9 +23,7 @@ after_all(() => {
 
 test("playerCurrentStage()", () => {
   const project = createProject("Test", 3)
-  const player = game.players[1]
-  player.teleport([0, 0], 1 as SurfaceIndex)
-  const currentStage = playerCurrentStage(1 as PlayerIndex)
+  const currentStage = playerCurrentStage(player.index)
   expect(currentStage.get()).toBeNil()
 
   expect(player.surface_index).not.toBe(project.getStage(1)!.getSurface().index)
@@ -59,31 +58,31 @@ test("playerCurrentStage()", () => {
 describe("teleporting to stage/project", () => {
   let project1: Project
   let project2: Project
-  let player: LuaPlayer
   before_all(() => {
     project1 = createProject("Test1", 3)
     project2 = createProject("Test2", 3)
-    player = game.players[1]!
   })
+
   test("teleports to stage", () => {
     teleportToStage(player, project1.getStage(1)!)
     after_ticks(1, () => {
-      expect(project1.getStage(1)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
+      expect(playerCurrentStage(player.index).get()).toBe(project1.getStage(1)!)
       teleportToStage(player, project1.getStage(2)!)
 
       after_ticks(1, () => {
-        expect(project1.getStage(2)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
+        expect(playerCurrentStage(player.index).get()).toBe(project1.getStage(2)!)
       })
     })
   })
-  test("keeps player's position when teleporting from same project", () => {
+
+  test("keeps player's position when teleporting within a project", () => {
     teleportToStage(player, project1.getStage(1)!)
     player.teleport(Pos(5, 10))
     teleportToStage(player, project1.getStage(2)!)
     expect(player.position).toEqual(Pos(5, 10))
   })
 
-  test("remembers last position when teleporting from different project", () => {
+  test("remembers last position when teleporting back from a different project", () => {
     teleportToStage(player, project1.getStage(1)!)
     player.teleport(Pos(5, 10))
     teleportToStage(player, project2.getStage(1)!)
@@ -94,15 +93,15 @@ describe("teleporting to stage/project", () => {
   test("teleports to project", () => {
     teleportToProject(player, project1)
     after_ticks(1, () => {
-      expect(project1.getStage(1)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
+      expect(playerCurrentStage(player.index).get()).toBe(project1.getStage(1)!)
       teleportToProject(player, project2)
       after_ticks(1, () => {
-        expect(project2.getStage(1)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
+        expect(playerCurrentStage(player.index).get()).toBe(project2.getStage(1)!)
       })
     })
   })
 
-  test("teleporting to project remembers last stage and position", () => {
+  test("remembers last stage and position when teleporting to project", () => {
     teleportToStage(player, project1.getStage(2)!)
     player.teleport(Pos(5, 10))
 
