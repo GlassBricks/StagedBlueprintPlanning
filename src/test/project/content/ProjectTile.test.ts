@@ -187,6 +187,16 @@ describe("ProjectTile", () => {
 
       expect(tile.values[1]).toBe("stone-path")
     })
+
+    test("merging stage 1 keeps its value if stage 2 has no other", () => {
+      const tile = createProjectTile()
+      tile.values[1] = "concrete"
+      tile.values[3] = "stone-path"
+
+      tile.mergeStage(1)
+
+      expect(tile.values).toEqual({ [1]: "concrete", [2]: "stone-path" })
+    })
   })
 
   describe("discardStage()", () => {

@@ -6,7 +6,7 @@ import { LuaEntity, LuaRandomGenerator, LuaSurface, SurfaceCreateEntity, UnitNum
 import { CustomInputs, Prototypes } from "../../constants"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { Events } from "../../lib"
-import { Pos, Position } from "../../lib/geometry"
+import { BBox, Pos, Position } from "../../lib/geometry"
 import { _assertCorrect } from "../../project/content/ProjectContent"
 import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
@@ -42,6 +42,13 @@ const entityKinds: { names: string[]; positions: Position[]; directions: defines
 const recipes = ["iron-gear-wheel", "copper-cable", "iron-stick", "none"]
 const qualities = ["normal", "legendary"]
 
+/** Entities can't be on water, so it is blocked where there is one. */
+const tileNames = ["concrete", "stone-path", "water"]
+/** Around and under the entities. */
+const tileArea = BBox.coords(0, -4, 11, 10)
+const maxStages = 5
+const minStages = 3
+
 /** Makes random changes, as a player can, and checks after each that the project and the world match. */
 export class RandomChanges {
   private readonly random: LuaRandomGenerator
@@ -58,6 +65,9 @@ export class RandomChanges {
     "set last stage": () => this.setLastStage(),
     mine: () => this.mine(),
     "force delete": () => this.forceDelete(),
+    "set tile": () => this.setTile(),
+    // Rarer, as it is slow, and undo does not work past it.
+    "change stages": () => (this.random(1, 2) == 1 ? this.changeStages() : nil),
     undo: () => this.undo(),
     redo: () => this.redo(),
   }
@@ -68,6 +78,7 @@ export class RandomChanges {
   ) {
     this.random = game.create_random_generator(seed)
     clearUndoStacks(ctx.player)
+    for (const surface of ctx.surfaces) resetTiles(surface)
   }
 
   /** One round per tick, as some events are only handled in the next tick. */
@@ -124,6 +135,18 @@ export class RandomChanges {
     for (const [stage, surface] of ipairs(surfaces)) {
       this.checkIsAllInProject(stage, surface)
       this.checkUndergroundErrors(stage, surface)
+      this.checkTiles(stage, surface)
+    }
+  }
+
+  private checkTiles(stage: StageNumber, surface: LuaSurface): void {
+    const { tiles } = this.ctx.project.content
+    for (const [x, y] of tileArea.iterateTiles()) {
+      const expected = tiles.get(x, y)?.getTileAtStage(stage)
+      const actual = surface.get_tile(x, y).name
+      // The default tile can be water, if that was there before.
+      const isCorrect = expected != nil ? actual == expected : actual == "water" || !tileNames.includes(actual)
+      if (!isCorrect) error(`Tile at ${x}, ${y} in stage ${stage} is ${actual}, but should be ${expected ?? "default"}`)
     }
   }
 
@@ -304,6 +327,42 @@ export class RandomChanges {
     return description
   }
 
+  private setTile(): string | nil {
+    const stage = this.pickStage()
+    const position = Pos(this.random(0, 10), this.random(-4, 9))
+    const name = this.pick([...tileNames, "none"])
+    // A player can't do this either.
+    if (name == "water" && this.hasEntityAt(this.ctx.surfaces[stage - 1], position)) return nil
+    this.ctx.project.getTileActions().setTileAtStage(position, stage, name == "none" ? nil : name)
+    return `${name} at ${position.x}, ${position.y} in stage ${stage}`
+  }
+
+  private hasEntityAt(surface: LuaSurface, { x, y }: Position): boolean {
+    return surface.count_entities_filtered({ area: [Pos(x, y), Pos(x + 1, y + 1)], collision_mask: "object" }) > 0
+  }
+
+  private changeStages(): string | nil {
+    const { project, player, surfaces } = this.ctx
+    const numStages = surfaces.length
+    const kind = this.pick(["insert", "merge", "discard"])
+    if (numStages == (kind == "insert" ? maxStages : minStages)) return nil
+
+    const stage = this.random(1, kind == "insert" ? numStages + 1 : numStages)
+    player.teleport([4, 11], game.surfaces[1])
+    if (kind == "insert") {
+      project.insertStage(stage)
+    } else {
+      const surface = surfaces[stage - 1]
+      if (kind == "merge") project.mergeStage(stage)
+      else project.discardStage(stage)
+      // In tests, surfaces are used again instead of deleted, which would also remove their undo items.
+      resetTiles(surface)
+      clearUndoStacks(player)
+    }
+    this.ctx.surfaces = project.getAllStages().map((s) => s.getSurface())
+    return `${kind} ${stage}`
+  }
+
   private undo(): string | nil {
     const stack = this.ctx.player.undo_redo_stack
     if (stack.get_undo_item_count() == 0) return nil
@@ -359,6 +418,10 @@ function mockLog(): ErrorLog {
       globals.log = oldLog
     },
   }
+}
+
+function resetTiles(surface: LuaSurface): void {
+  surface.build_checkerboard(tileArea)
 }
 
 function describeEntity(entity: LuaEntity): string {

@@ -19,6 +19,7 @@ Date: ????
     - Fixed that deleting rails under a train, or undoing that, could leave rails behind or lose the train.
     - Fixed several underground belt consistency issues: belts stuck facing the wrong way, refused upgrades still applying to earlier stages, and possible errors when upgrading or discarding a stage.
     - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
+    - Fixed that merging the first stage lost its staged tiles.
     - Fixed that an entity could be moved into stages where another entity was already in the same place.
     - Fixed several "Resync with world" issues: may revert some wire changes, broke updates in other projects, and could break or desync when reloading the game.
     - Fixed a crash when deleting a stage during a long-running action (resync, rebuild all stages, blueprint creation).

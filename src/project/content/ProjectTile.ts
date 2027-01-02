@@ -75,7 +75,9 @@ class ProjectTileImpl implements ProjectTile {
   }
 
   mergeStage(stageNumber: StageNumber): void {
-    if (stageNumber > 1 && this.values[stageNumber] != nil) {
+    if (stageNumber == 1) {
+      this.values[2] ??= this.values[1]
+    } else if (this.values[stageNumber] != nil) {
       const valueAtMerge = this.getTileAtStage(stageNumber)
       this.setTileAtStage(stageNumber - 1, valueAtMerge)
     }
