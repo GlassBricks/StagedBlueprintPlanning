@@ -21,6 +21,7 @@ Date: ????
     - Fixed an error when force deleting overlapping entities from different stages.
     - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
     - Fixed that merging the first stage lost its tiles.
+    - Fixed that after discarding a stage, or changing a tile back, changing that tile in an earlier stage might not apply to later stages.
     - Fixed that discarding a stage could leave tiles under entities that did not match the project.
     - Fixed that "Fill with landfill and water" did not place water over saved tiles, if staged tiles are enabled.
     - Fixed several "Resync with world" issues: it could revert some wire changes, block updates in other projects, and cause desyncs.

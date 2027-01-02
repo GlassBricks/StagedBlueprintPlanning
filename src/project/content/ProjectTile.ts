@@ -39,10 +39,10 @@ class ProjectTileImpl implements InternalProjectTile {
   setTileAtStage(stage: StageNumber, value: string | nil): void {
     if (value != this.getTileAtStage(stage - 1)) {
       this.values[stage] = toDiffValue(value)
-      this.trimDuplicatesAfter(stage, value)
     } else {
       delete this.values[stage]
     }
+    this.trimDuplicatesAfter(stage, value)
   }
 
   private trimDuplicatesAfter(stage: StageNumber, value: string | nil): void {

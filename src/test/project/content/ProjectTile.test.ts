@@ -72,7 +72,19 @@ describe("ProjectTile", () => {
 
       tile.setTileAtStage(1, "stone-path")
 
-      expect(tile.values).toMatchTable({ [1]: "stone-path" })
+      expect(tile.values).toEqual({ [1]: "stone-path" })
+    })
+
+    test("trims a later duplicate when value matches previous", () => {
+      tile.values[1] = "concrete"
+      tile.values[2] = "stone-path"
+      tile.values[3] = "concrete"
+
+      tile.setTileAtStage(2, "concrete")
+      expect(tile.values).toEqual({ [1]: "concrete" })
+
+      tile.setTileAtStage(1, "landfill")
+      expect(tile.getTileAtStage(3)).toBe("landfill")
     })
 
     test("stops trimming at first different value", () => {
@@ -82,7 +94,7 @@ describe("ProjectTile", () => {
 
       tile.setTileAtStage(1, "stone-path")
 
-      expect(tile.values).toMatchTable({ [1]: "stone-path", [5]: "landfill" })
+      expect(tile.values).toEqual({ [1]: "stone-path", [5]: "landfill" })
     })
 
     test("sets nil value using a nil placeholder", () => {
@@ -122,7 +134,7 @@ describe("ProjectTile", () => {
 
       tile.insertStage(3)
 
-      expect(tile.values).toMatchTable({ [2]: "concrete", [5]: "stone-path" })
+      expect(tile.values).toEqual({ [2]: "concrete", [5]: "stone-path" })
     })
 
     test("does not affect stages before insertion point", () => {
@@ -143,7 +155,7 @@ describe("ProjectTile", () => {
 
       tile.mergeStage(2)
 
-      expect(tile.values).toMatchTable({ [1]: "stone-path", [3]: "landfill" })
+      expect(tile.values).toEqual({ [1]: "stone-path", [3]: "landfill" })
     })
 
     test("merges stage 2 into stage 1", () => {
@@ -173,7 +185,7 @@ describe("ProjectTile", () => {
 
       tile.discardStage(2)
 
-      expect(tile.values).toMatchTable({ [1]: "concrete", [3]: "landfill" })
+      expect(tile.values).toEqual({ [1]: "concrete", [3]: "landfill" })
     })
 
     test("trims duplicates after discard", () => {
@@ -183,7 +195,7 @@ describe("ProjectTile", () => {
 
       tile.discardStage(2)
 
-      expect(tile.values).toMatchTable({ [1]: "concrete" })
+      expect(tile.values).toEqual({ [1]: "concrete" })
     })
 
     test("handles discarding stage 1", () => {
@@ -192,7 +204,7 @@ describe("ProjectTile", () => {
 
       tile.discardStage(1)
 
-      expect(tile.values).toMatchTable({ [1]: "stone-path" })
+      expect(tile.values).toEqual({ [1]: "stone-path" })
     })
   })
 })
