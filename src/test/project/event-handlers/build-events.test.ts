@@ -7,6 +7,16 @@ import { pos, setupEventHandlerTests } from "./_test-setup"
 import direction = defines.direction
 
 const ctx = setupEventHandlerTests()
+const worldEdits = () => ctx.getProject().getWorldEdits()
+
+/** Its build event is not counted as a call. */
+function createInserter(): LuaEntity {
+  const entity = ctx
+    .getSurface()
+    .create_entity({ name: "inserter", position: pos, raise_built: true, force: "player" })!
+  mock.clear(worldEdits())
+  return entity
+}
 
 describe("add", () => {
   test("player built entity", () => {
@@ -24,7 +34,7 @@ describe("add", () => {
       name: "iron-chest",
     })[0]
     expect(entity).toBeAny()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
 
     after_ticks(1, () => {
       ctx.assertUndoesRecords(1)
@@ -41,11 +51,11 @@ describe("delete", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getWorldEdits())
+    mock.clear(worldEdits())
   })
   test("player mined entity", () => {
     ctx.getPlayer().mine_entity(entity, true)
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 })
 
@@ -56,13 +66,7 @@ test.each([
 ])("fast replace to $label", ({ rotate, upgrade }) => {
   const surface = ctx.getSurface()
   const player = ctx.getPlayer()
-  const entity: LuaEntity = surface.create_entity({
-    name: "inserter",
-    position: pos,
-    raise_built: true,
-    force: "player",
-  })!
-  mock.clear(ctx.getProject().getWorldEdits())
+  const entity = createInserter()
   const newType = upgrade ? "fast-inserter" : "inserter"
   assert(
     surface.can_fast_replace({
@@ -80,7 +84,7 @@ test.each([
   expect(newEntity).toBeAny()
 
   expect(entity.valid).toBe(false)
-  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
+  expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
 })
 
 test("fast replacing an underground belt updates it and its pair", () => {
@@ -93,7 +97,6 @@ test("fast replacing an underground belt updates it and its pair", () => {
     position: pos,
     force: "player",
   })!
-  expect(u1).toBeAny()
   const u2 = surface.create_entity({
     name: "underground-belt",
     direction: direction.east,
@@ -101,7 +104,6 @@ test("fast replacing an underground belt updates it and its pair", () => {
     position: Pos.plus(u1.position, Pos(1, 0)),
     force: "player",
   })!
-  expect(u2).toBeAny()
   const pos1 = u1.position
   const pos2 = u2.position
 
@@ -117,24 +119,18 @@ test("fast replacing an underground belt updates it and its pair", () => {
   const newU2 = surface.find_entity("fast-underground-belt", pos2)!
   expect(newU2).toBeAny()
 
-  expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
-  expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
+  expect(worldEdits().onEntityCreated).not.toHaveBeenCalled()
+  expect(worldEdits().onEntityDeleted).not.toHaveBeenCalled()
 
-  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU1, 1, expect._, 1)
-  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU2, 1, expect._, 1)
+  expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU1, 1, expect._, 1)
+  expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU2, 1, expect._, 1)
   ctx.setExpectedNumCalls(2)
 })
 
 describe("fast replace, as a held delete and a build", () => {
   let entity: LuaEntity
   before_each(() => {
-    entity = ctx.getSurface().create_entity({
-      name: "inserter",
-      position: pos,
-      raise_built: true,
-      force: "player",
-    })!
-    mock.clear(ctx.getProject().getWorldEdits())
+    entity = createInserter()
   })
 
   function fakeMine(): void {
@@ -160,8 +156,8 @@ describe("fast replace, as a held delete and a build", () => {
     entity.order_upgrade({ force: "player", target: "fast-inserter", player: ctx.getPlayer() })
     expect(entity.valid).toBe(false)
     const newEntity = ctx.getSurface().find_entity("fast-inserter", position)!
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
+    expect(worldEdits().onEntityDeleted).not.toHaveBeenCalled()
   })
 
   test("a build in another stage does not match a held delete", () => {
@@ -171,16 +167,16 @@ describe("fast replace, as a held delete and a build", () => {
 
     fakeMine()
     const newEntity = fakeBuild(stage2, position)
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newEntity, 2, 1)
+    expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(newEntity, 2, 1)
     ctx.setExpectedNumCalls(2)
   })
 
   test("a held delete goes through by the next tick if nothing is built", () => {
     fakeMine()
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityDeleted).not.toHaveBeenCalled()
     after_ticks(1, () => {
-      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
     })
   })
 
@@ -200,7 +196,7 @@ describe("fast replace, as a held delete and a build", () => {
       flip_horizontal: false,
       mirror: false,
     })
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 })
 
@@ -208,6 +204,9 @@ describe("belt dragging", () => {
   const surface = () => ctx.getSurface()
   const player = () => ctx.getPlayer()
 
+  function createBelt(): LuaEntity {
+    return surface().create_entity({ name: "transport-belt", position: pos, force: "player" })!
+  }
   function fakeNoopDrag(belt: LuaEntity): void {
     Events.raiseFakeEventNamed("on_pre_build", {
       player_index: player().index,
@@ -221,66 +220,49 @@ describe("belt dragging", () => {
     })
   }
   test("building over existing belt does not call anything", () => {
-    const belt = surface().create_entity({
-      name: "transport-belt",
-      position: pos,
-      force: "player",
-    })!
+    const belt = createBelt()
     player().cursor_stack!.set_stack("transport-belt")
 
     fakeNoopDrag(belt)
 
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(worldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityCreated).not.toHaveBeenCalled()
 
     const pos2 = Pos.add(pos, 0, 1)
     player().build_from_cursor({ position: pos2, direction: belt.direction })
     const newBelt = surface().find_entity("transport-belt", pos2)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
   })
 
   test("fast replace with a belt in a different direction", () => {
-    const belt = surface().create_entity({
-      name: "transport-belt",
-      position: pos,
-      force: "player",
-    })!
-    expect(belt).toBeAny()
+    createBelt()
     player().cursor_stack!.set_stack("transport-belt")
 
     player().build_from_cursor({ position: pos, direction: direction.east })
     const newBelt = surface().find_entity("transport-belt", pos)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, 0, 1)
+    expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, 0, 1)
   })
 
   test("drag over existing followed by mine", () => {
-    const belt = surface().create_entity({
-      name: "transport-belt",
-      position: pos,
-      force: "player",
-    })!
+    const belt = createBelt()
     player().cursor_stack!.set_stack("transport-belt")
 
     fakeNoopDrag(belt)
     player().mine_entity(belt)
 
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(worldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(worldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 
   test("drag over existing followed by fast replace on same belt", () => {
-    const belt = surface().create_entity({
-      name: "transport-belt",
-      position: pos,
-      force: "player",
-    })!
+    const belt = createBelt()
     const pos1 = belt.position
     player().cursor_stack!.set_stack("transport-belt")
     fakeNoopDrag(belt)
@@ -289,17 +271,13 @@ describe("belt dragging", () => {
     const newBelt = surface().find_entity("fast-transport-belt", pos1)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
+    expect(worldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
   })
 
   test("drag over existing followed by fast replace on different belt", () => {
-    const belt = surface().create_entity({
-      name: "transport-belt",
-      position: pos,
-      force: "player",
-    })!
+    const belt = createBelt()
     const pos1 = belt.position
     const pos2 = Pos.plus(pos1, Pos(0, 1))
     surface().create_entity({
@@ -312,9 +290,9 @@ describe("belt dragging", () => {
     player().build_from_cursor({ position: pos2, direction: belt.direction })
     const newBelt = surface().find_entity("transport-belt", pos2)!
 
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
+    expect(worldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
   })
 
   test("fast replace belts with an underground belt: deletes each belt, and adds the underground belt", () => {
@@ -325,39 +303,40 @@ describe("belt dragging", () => {
         force: "player",
       })
     }
-    const u1 = surface().create_entity({
-      name: "underground-belt",
-      position: Pos(0.5, 0.5),
-      direction: defines.direction.north,
-      type: "output",
-      force: "player",
-      fast_replace: true,
-    })
-    expect(u1).toBeAny()
+    assert(
+      surface().create_entity({
+        name: "underground-belt",
+        position: Pos(0.5, 0.5),
+        direction: defines.direction.north,
+        type: "output",
+        force: "player",
+        fast_replace: true,
+      }),
+    )
     player().cursor_stack!.set_stack("underground-belt")
     player().build_from_cursor({ position: Pos(0.5, 5.5), direction: defines.direction.north })
 
     const underground = surface().find_entity("underground-belt", Pos(0.5, 5.5))!
 
-    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(underground, 1, 1)
-    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledTimes(5)
+    expect(worldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(underground, 1, 1)
+    expect(worldEdits().onEntityDeleted).toHaveBeenCalledTimes(5)
     ctx.setExpectedNumCalls(6)
   })
 
-  function fakeUndergroundDrag(u1: LuaEntity, dir: defines.direction) {
+  function fakeUndergroundDrag(u1: LuaEntity, beltDirection: defines.direction) {
     Events.raiseFakeEventNamed("on_pre_build", {
       player_index: player().index,
       position: u1.position,
       created_by_moving: true,
-      direction: dir,
+      direction: beltDirection,
       build_mode: defines.build_mode.normal,
       flip_vertical: false,
       flip_horizontal: false,
       mirror: false,
     })
   }
-  describe("rotate underground by dragging calls onUndergroundBeltDragRotated", () => {
+  describe("dragging a belt over an underground belt", () => {
     let belt: LuaEntity
     let u1: LuaEntity
 
@@ -367,7 +346,6 @@ describe("belt dragging", () => {
         position: Pos(0, 0.5),
         force: "player",
       })!
-      expect(belt).toBeAny()
 
       u1 = surface().create_entity({
         name: "underground-belt",
@@ -376,46 +354,45 @@ describe("belt dragging", () => {
         type: "output",
         force: "player",
       })!
-      expect(u1).toBeAny()
       player().cursor_stack!.set_stack("transport-belt")
     })
 
-    test("rotates underground by dragging", () => {
+    test("calls onUndergroundBeltDragRotated", () => {
       fakeNoopDrag(belt)
       fakeUndergroundDrag(u1, belt.direction)
 
-      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).toHaveBeenCalledWith(u1, 1, 1)
+      expect(worldEdits().onUndergroundBeltDragRotated).toHaveBeenCalledWith(u1, 1, 1)
     })
 
-    test("does not count if wrong direction", () => {
+    test("does not count as a rotation if wrong direction", () => {
       fakeNoopDrag(belt)
       fakeUndergroundDrag(u1, oppositedirection(belt.direction))
 
-      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(worldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
       ctx.setExpectedNumCalls(0)
     })
-    test("does not count if fast replaced with a belt", () => {
+    test("does not count as a rotation if fast replaced with a belt", () => {
       const position = u1.position
       player().build_from_cursor({
         position,
         direction: u1.direction,
       })
-      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
-      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(worldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
       const newBelt = surface().find_entity("transport-belt", position)!
-      expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+      expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
       ctx.setExpectedNumCalls(2)
     })
-    test("does not count if fast replaced with a belt sideways", () => {
+    test("does not count as a rotation if fast replaced with a belt sideways", () => {
       const position = u1.position
       player().build_from_cursor({
         position,
         direction: belt.direction + 2,
       })
-      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
-      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(worldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
       const newBelt = surface().find_entity("transport-belt", position)!
-      expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+      expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
       ctx.setExpectedNumCalls(2)
     })
   })

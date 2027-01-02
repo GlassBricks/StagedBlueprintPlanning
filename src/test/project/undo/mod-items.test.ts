@@ -7,6 +7,7 @@ import { LuaEntity, LuaPlayer, SurfaceIndex } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Constants, Prototypes } from "../../../constants"
 import { getPlayerData } from "../../../lib"
+import { getPlayer } from "../../../lib/test/misc"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { _deleteAllProjects, createProject, Project } from "../../../project/Project"
@@ -23,7 +24,7 @@ let project: Project
 let undone: UndoRecord[]
 
 before_each(() => {
-  player = game.players[1]
+  player = getPlayer()
   clearUndoStacks(player)
   project = createProject("Test", 1)
   undone = []

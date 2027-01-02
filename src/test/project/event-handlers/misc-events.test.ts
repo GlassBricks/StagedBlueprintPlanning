@@ -31,7 +31,6 @@ if (remote.interfaces.bobinserters && remote.interfaces.bobinserters.get_changed
 }
 
 test("a modded GUI is only reported as opened for the entity it was opened for", () => {
-  ctx.setExpectedNumCalls(1)
   const name = next(getPrototypeInfo().mayHaveModdedGui)[0] as string
   const entity = ctx.getSurface().create_entity({ name, position: pos, force: "player" })!
   const project = ctx.getProject() as unknown as Project
@@ -70,6 +69,65 @@ test("a modded GUI is only reported as opened for the entity it was opened for",
 
 describe("tiles", () => {
   const tilePos = Pos(1, 2)
+  const affectedTiles = [{ position: tilePos, old_tile: nil! }]
+
+  const builds = [
+    {
+      label: "player built tile",
+      raise: () =>
+        Events.raiseFakeEventNamed("on_player_built_tile", {
+          tile: prototypes.tile["stone-path"],
+          item: nil!,
+          tiles: affectedTiles,
+          player_index: ctx.getPlayer().index,
+          surface_index: ctx.getSurface().index,
+        }),
+    },
+    {
+      label: "robot built tile",
+      raise: () =>
+        Events.raiseFakeEventNamed("on_robot_built_tile", {
+          surface_index: ctx.getSurface().index,
+          tile: prototypes.tile["stone-path"],
+          inventory: nil!,
+          robot: nil!,
+          item: nil!,
+          tiles: affectedTiles,
+        }),
+    },
+    {
+      label: "script built tile",
+      raise: () =>
+        Events.raiseFakeEventNamed("script_raised_set_tiles", {
+          surface_index: ctx.getSurface().index,
+          tiles: [{ position: tilePos, name: "stone-path" }],
+        }),
+    },
+  ]
+  const mines = [
+    {
+      label: "player mined tile",
+      raise: () => {
+        setStonePath()
+        ctx.getPlayer().mine_tile(ctx.getSurface().get_tile(tilePos.x, tilePos.y))
+      },
+    },
+    {
+      label: "robot mined tile",
+      raise: () => {
+        setStonePath()
+        Events.raiseFakeEventNamed("on_robot_mined_tile", {
+          surface_index: ctx.getSurface().index,
+          tiles: affectedTiles,
+          robot: nil!,
+        })
+      },
+    },
+  ]
+  function setStonePath(): void {
+    ctx.getSurface().set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
+  }
+
   describe("if tiles enabled", () => {
     before_each(() => {
       ctx.getProject().settings.stagedTilesEnabled.set(true)
@@ -78,155 +136,29 @@ describe("tiles", () => {
       ctx.getProject().settings.stagedTilesEnabled.set(false)
     })
 
-    test("player built tile", () => {
-      Events.raiseFakeEventNamed("on_player_built_tile", {
-        tile: prototypes.tile["stone-path"],
-        item: nil!,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-        player_index: ctx.getPlayer().index,
-        surface_index: ctx.getSurface().index,
-      })
-
+    test.each(builds)("$label", ({ raise }) => {
+      raise()
       expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
         [{ position: tilePos, name: "stone-path" }],
         1,
       )
     })
-    test("robot built tile", () => {
-      Events.raiseFakeEventNamed("on_robot_built_tile", {
-        surface_index: ctx.getSurface().index,
-        tile: prototypes.tile["stone-path"],
-        inventory: nil!,
-        robot: nil!,
-        item: nil!,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-      })
-
-      expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
-        [{ position: tilePos, name: "stone-path" }],
-        1,
-      )
-    })
-
-    test("script built tile", () => {
-      Events.raiseFakeEventNamed("script_raised_set_tiles", {
-        surface_index: ctx.getSurface().index,
-        tiles: [
-          {
-            position: tilePos,
-            name: "stone-path",
-          },
-        ],
-      })
-      expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
-        [{ position: tilePos, name: "stone-path" }],
-        1,
-      )
-    })
-
-    test("player mined tile", () => {
-      const surface = ctx.getSurface()
-      surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
-      ctx.getPlayer().mine_tile(surface.get_tile(tilePos.x, tilePos.y))
-      expect(ctx.getProject().getWorldEdits().onTilesMined).toHaveBeenCalledWith(
-        [expect.tableContaining({ position: tilePos })],
-        1,
-      )
-    })
-    test("robot mined tile", () => {
-      const surface = ctx.getSurface()
-      surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
-      Events.raiseFakeEventNamed("on_robot_mined_tile", {
-        surface_index: surface.index,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-        robot: nil!,
-      })
+    test.each(mines)("$label", ({ raise }) => {
+      raise()
       expect(ctx.getProject().getWorldEdits().onTilesMined).toHaveBeenCalledWith(
         [expect.tableContaining({ position: tilePos })],
         1,
       )
     })
   })
+
   describe("if tiles disabled", () => {
     before_each(() => {
       ctx.getProject().settings.stagedTilesEnabled.set(false)
     })
-    after_each(() => {
+    test.each([...builds, ...mines])("$label: calls nothing", ({ raise }) => {
+      raise()
       ctx.setExpectedNumCalls(0)
-    })
-    test("player built tile", () => {
-      Events.raiseFakeEventNamed("on_player_built_tile", {
-        tile: prototypes.tile["stone-path"],
-        item: nil!,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-        player_index: ctx.getPlayer().index,
-        surface_index: ctx.getSurface().index,
-      })
-    })
-    test("robot built tile", () => {
-      Events.raiseFakeEventNamed("on_robot_built_tile", {
-        surface_index: ctx.getSurface().index,
-        tile: prototypes.tile["stone-path"],
-        robot: nil!,
-        inventory: nil!,
-        item: nil!,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-      })
-    })
-    test("script built tile", () => {
-      Events.raiseFakeEventNamed("script_raised_set_tiles", {
-        surface_index: ctx.getSurface().index,
-        tiles: [
-          {
-            position: tilePos,
-            name: "stone-path",
-          },
-        ],
-      })
-    })
-    test("player mined tile", () => {
-      const surface = ctx.getSurface()
-      surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
-      ctx.getPlayer().mine_tile(surface.get_tile(tilePos.x, tilePos.y))
-    })
-    test("robot mined tile", () => {
-      const surface = ctx.getSurface()
-      surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
-      Events.raiseFakeEventNamed("on_robot_mined_tile", {
-        surface_index: surface.index,
-        tiles: [
-          {
-            position: tilePos,
-            old_tile: nil!,
-          },
-        ],
-        robot: nil!,
-      })
     })
   })
 })

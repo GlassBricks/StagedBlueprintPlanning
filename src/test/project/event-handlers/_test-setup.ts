@@ -1,6 +1,7 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Pos } from "../../../lib/geometry"
+import { getPlayer } from "../../../lib/test/misc"
 import { PlayerEdits, WorldEdits } from "../../../project/actions"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
@@ -24,7 +25,6 @@ export interface EventHandlerTestContext {
   getProject(): MockedActionsProject
   getSurface(): LuaSurface
   getPlayer(): LuaPlayer
-  getExpectedNumCalls(): number
   setExpectedNumCalls(n: number): void
   /** Until the end of the test, the action returns a new undo record each time. */
   stubRecords(action: RecordingAction): void
@@ -43,7 +43,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   let undo: mock.MockedObject<ProjectMutator>["undo"]
 
   before_all(() => {
-    player = game.players[1]
+    player = getPlayer()
     const realProject = createProject("Test", 2)
     const worldEdits = realProject.getWorldEdits()
     fStubClass(worldEdits)
@@ -56,19 +56,15 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     surface = project.getStage(1)!.getSurface()
     player.teleport(pos, surface)
   })
-  before_each(() => {
-    mock.clear(project.getWorldEdits())
-    mock.clear(project.getPlayerEdits())
-    undo.clear()
-    player.teleport(pos, surface)
-  })
   after_all(() => {
     _deleteAllProjects()
   })
 
   before_each(() => {
+    player.teleport(pos, surface)
     _resetState()
     expectedNumCalls = 1
+    records = []
     surface.find_entities().forEach((e) => e.destroy())
     project.getWorldEdits().onEntityPossiblyUpdated.returns({} as any)
     mock.clear(project.getWorldEdits())
@@ -99,9 +95,6 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     }
   })
 
-  before_each(() => {
-    records = []
-  })
   function makeRecord(): UndoRecord {
     const entity = (records.length + 1) as EntityId
     return { kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }
@@ -111,7 +104,6 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     getProject: () => project,
     getSurface: () => surface,
     getPlayer: () => player,
-    getExpectedNumCalls: () => expectedNumCalls,
     setExpectedNumCalls: (n: number) => {
       expectedNumCalls = n
     },

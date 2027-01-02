@@ -4,32 +4,33 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import expect from "tstl-expect"
-import { createProjectTile } from "../../../project/content/ProjectTile"
+import { createProjectTile, InternalProjectTile } from "../../../project/content/ProjectTile"
 import { newNilPlaceholder } from "../../../utils/diff-value"
 
 describe("ProjectTile", () => {
+  let tile: InternalProjectTile
+  before_each(() => {
+    tile = createProjectTile()
+  })
+
   describe("getTileAtStage()", () => {
     test("returns value at exact stage", () => {
-      const tile = createProjectTile()
       tile.values[2] = "concrete"
       expect(tile.getTileAtStage(2)).toBe("concrete")
     })
 
     test("returns propagated value from earlier stage", () => {
-      const tile = createProjectTile()
       tile.values[2] = "concrete"
       expect(tile.getTileAtStage(3)).toBe("concrete")
       expect(tile.getTileAtStage(10)).toBe("concrete")
     })
 
     test("returns nil before first stage", () => {
-      const tile = createProjectTile()
       tile.values[2] = "concrete"
       expect(tile.getTileAtStage(1)).toBeNil()
     })
 
     test("returns nil when value is a nil placeholder", () => {
-      const tile = createProjectTile()
       tile.values[2] = "concrete"
       tile.values[4] = newNilPlaceholder()
       expect(tile.getTileAtStage(4)).toBeNil()
@@ -37,7 +38,6 @@ describe("ProjectTile", () => {
     })
 
     test("handles value changes across stages", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = "stone-path"
       expect(tile.getTileAtStage(1)).toBe("concrete")
@@ -49,7 +49,6 @@ describe("ProjectTile", () => {
 
   describe("setTileAtStage()", () => {
     test("sets value and creates entry", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
 
       tile.setTileAtStage(3, "stone-path")
@@ -58,7 +57,6 @@ describe("ProjectTile", () => {
     })
 
     test("removes redundant entry when value matches previous", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = "stone-path"
 
@@ -68,7 +66,6 @@ describe("ProjectTile", () => {
     })
 
     test("trims duplicate values after changed stage", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = "stone-path"
       tile.values[5] = "stone-path"
@@ -79,7 +76,6 @@ describe("ProjectTile", () => {
     })
 
     test("stops trimming at first different value", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = "stone-path"
       tile.values[5] = "landfill"
@@ -90,7 +86,6 @@ describe("ProjectTile", () => {
     })
 
     test("sets nil value using a nil placeholder", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
 
       tile.setTileAtStage(3, nil)
@@ -100,7 +95,6 @@ describe("ProjectTile", () => {
     })
 
     test("removes nil entry when previous stage was already nil", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = newNilPlaceholder()
 
@@ -112,12 +106,10 @@ describe("ProjectTile", () => {
 
   describe("isEmpty()", () => {
     test("returns true for empty tile", () => {
-      const tile = createProjectTile()
       expect(tile.isEmpty()).toBe(true)
     })
 
     test("returns false when tile has values", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       expect(tile.isEmpty()).toBe(false)
     })
@@ -125,7 +117,6 @@ describe("ProjectTile", () => {
 
   describe("insertStage()", () => {
     test("shifts all stages at or after insertion point", () => {
-      const tile = createProjectTile()
       tile.values[2] = "concrete"
       tile.values[4] = "stone-path"
 
@@ -135,7 +126,6 @@ describe("ProjectTile", () => {
     })
 
     test("does not affect stages before insertion point", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[4] = "stone-path"
 
@@ -145,9 +135,8 @@ describe("ProjectTile", () => {
     })
   })
 
-  describe("deleteStage()", () => {
+  describe("mergeStage()", () => {
     test("merges stage value with previous and shifts", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[2] = "stone-path"
       tile.values[4] = "landfill"
@@ -157,8 +146,7 @@ describe("ProjectTile", () => {
       expect(tile.values).toMatchTable({ [1]: "stone-path", [3]: "landfill" })
     })
 
-    test("handles deleting stage 1 by merging stage 2", () => {
-      const tile = createProjectTile()
+    test("merges stage 2 into stage 1", () => {
       tile.values[1] = "concrete"
       tile.values[2] = "stone-path"
 
@@ -168,7 +156,6 @@ describe("ProjectTile", () => {
     })
 
     test("merging stage 1 keeps its value if stage 2 has no other", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[3] = "stone-path"
 
@@ -180,7 +167,6 @@ describe("ProjectTile", () => {
 
   describe("discardStage()", () => {
     test("discards stage value without merging", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[2] = "stone-path"
       tile.values[4] = "landfill"
@@ -191,20 +177,16 @@ describe("ProjectTile", () => {
     })
 
     test("trims duplicates after discard", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[2] = "stone-path"
       tile.values[3] = "concrete"
 
       tile.discardStage(2)
 
-      // After discarding stage 2, stage 3 becomes stage 2 with "concrete"
-      // setTileAtStage should trim this duplicate
       expect(tile.values).toMatchTable({ [1]: "concrete" })
     })
 
     test("handles discarding stage 1", () => {
-      const tile = createProjectTile()
       tile.values[1] = "concrete"
       tile.values[2] = "stone-path"
 

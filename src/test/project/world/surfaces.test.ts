@@ -3,14 +3,20 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { MapGenSettings } from "factorio:runtime"
+import { LuaSurface, MapGenSettings } from "factorio:runtime"
 import expect from "tstl-expect"
 import { asMutable, deepCopy, Mutable } from "../../../lib"
 import { applySurfaceSettings, readSurfaceSettings, type SurfaceSettings } from "../../../project/world/surfaces"
 
-test("applySurfaceSettings() applies settings with planet", () => {
-  const surface = game.create_surface("test-surface")
+let surface: LuaSurface
+before_each(() => {
+  surface = game.create_surface("test-surface")
+})
+after_each(() => {
+  game.delete_surface(surface)
+})
 
+test("applySurfaceSettings() applies settings with planet", () => {
   const nauvis = prototypes.space_location["nauvis"]
   const mapGenSettings: Mutable<MapGenSettings> = asMutable(deepCopy(nauvis.map_gen_settings!))
   mapGenSettings.seed = 99999
@@ -35,12 +41,9 @@ test("applySurfaceSettings() applies settings with planet", () => {
   for (const [propertyName, expectedValue] of pairs(nauvisProps)) {
     expect(surface.get_property(propertyName)).toBe(expectedValue)
   }
-
-  game.delete_surface(surface)
 })
 
 test("readSurfaceSettings() reads settings from surface without planet", () => {
-  const surface = game.create_surface("test-surface")
   surface.generate_with_lab_tiles = false
   const mapGenSettings: Mutable<MapGenSettings> = asMutable(deepCopy(game.default_map_gen_settings))
   mapGenSettings.seed = 12345
@@ -51,17 +54,12 @@ test("readSurfaceSettings() reads settings from surface without planet", () => {
   expect(settings.generate_with_lab_tiles).toBe(false)
   expect(settings.map_gen_settings!.seed).toBe(12345)
   expect(settings.planet).toBeNil()
-
-  game.delete_surface(surface)
 })
 
 test("readSurfaceSettings() returns nil map_gen_settings for lab tiles", () => {
-  const surface = game.create_surface("test-surface")
   surface.generate_with_lab_tiles = true
 
   const settings = readSurfaceSettings(surface)
 
   expect(settings.map_gen_settings).toBeNil()
-
-  game.delete_surface(surface)
 })

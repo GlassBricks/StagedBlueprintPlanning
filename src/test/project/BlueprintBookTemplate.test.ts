@@ -41,9 +41,8 @@ test("get() sets label to projectName", () => {
   const project = createProject("Test", 2)
   const template = project.settings.blueprintBookTemplate
   template.getOrCreate(project, "Test")
-  const book = template.get("New Name")
-  expect(book).toBeAny()
-  expect(book!.label).toBe("New Name")
+  const book = template.get("New Name")!
+  expect(book.label).toBe("New Name")
 })
 
 test("getOrCreate() makes a new book if the old one was deleted", () => {

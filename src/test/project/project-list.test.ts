@@ -1,5 +1,6 @@
 import expect, { mock, MockNoSelf } from "tstl-expect"
-import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { GlobalEvent } from "../../lib/event/GlobalEvent"
+import { _deleteAllProjects, createProject, ProjectId } from "../../project/Project"
 import {
   getAllProjects,
   getProjectById,
@@ -14,32 +15,33 @@ after_each(() => {
   _deleteAllProjects()
 })
 
+function listenTo<A extends any[]>(event: GlobalEvent<A>): MockNoSelf<(...args: A) => void> {
+  const listener: MockNoSelf<(...args: A) => void> = mock.fnNoSelf()
+  event.addListener(listener)
+  after_test(() => event.removeListener(listener))
+  return listener
+}
+
 describe("addProject()", () => {
   test("appends to list and fires projectCreated", () => {
-    const listener: MockNoSelf<(project: Project) => void> = mock.fnNoSelf()
-    projectCreated.addListener(listener)
+    const listener = listenTo(projectCreated)
 
     const project = createProject("Test", 1)
 
     expect(listener).toHaveBeenCalledWith(project)
     expect(getAllProjects()).toContain(project)
-
-    projectCreated.removeListener(listener)
   })
 })
 
 describe("removeProject()", () => {
   test("removes from list and fires projectDeleted", () => {
-    const listener: MockNoSelf<(project: Project) => void> = mock.fnNoSelf()
-    projectDeleted.addListener(listener)
+    const listener = listenTo(projectDeleted)
 
     const project = createProject("Test", 1)
     project.delete()
 
     expect(listener).toHaveBeenCalledWith(project)
     expect(getAllProjects()).not.toContain(project)
-
-    projectDeleted.removeListener(listener)
   })
 })
 
@@ -64,14 +66,13 @@ describe("getProjectById()", () => {
 
   test("returns nil for missing id", () => {
     createProject("Test", 1)
-    expect(getProjectById(999 as any)).toBeNil()
+    expect(getProjectById(999 as ProjectId)).toBeNil()
   })
 })
 
 describe("moveProjectUp()", () => {
   test("swaps with previous and fires projectsReordered", () => {
-    const listener: MockNoSelf<(p1: Project, p2: Project) => void> = mock.fnNoSelf()
-    projectsReordered.addListener(listener)
+    const listener = listenTo(projectsReordered)
 
     const p1 = createProject("A", 1)
     const p2 = createProject("B", 1)
@@ -82,8 +83,6 @@ describe("moveProjectUp()", () => {
     expect(getAllProjects()[0]).toBe(p2)
     expect(getAllProjects()[1]).toBe(p1)
     expect(listener).toHaveBeenCalledWith(p2, p1)
-
-    projectsReordered.removeListener(listener)
   })
 
   test("returns false at start of list", () => {
@@ -96,8 +95,7 @@ describe("moveProjectUp()", () => {
 
 describe("moveProjectDown()", () => {
   test("swaps with next and fires projectsReordered", () => {
-    const listener: MockNoSelf<(p1: Project, p2: Project) => void> = mock.fnNoSelf()
-    projectsReordered.addListener(listener)
+    const listener = listenTo(projectsReordered)
 
     const p1 = createProject("A", 1)
     const p2 = createProject("B", 1)
@@ -108,8 +106,6 @@ describe("moveProjectDown()", () => {
     expect(getAllProjects()[0]).toBe(p2)
     expect(getAllProjects()[1]).toBe(p1)
     expect(listener).toHaveBeenCalledWith(p2, p1)
-
-    projectsReordered.removeListener(listener)
   })
 
   test("returns false at end of list", () => {

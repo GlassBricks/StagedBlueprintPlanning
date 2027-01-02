@@ -17,12 +17,31 @@ import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage, resyncWithWorld } from "../../project/stage-operations"
+import { ProjectMutator } from "../../project/world/ProjectMutator"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
 import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
+
+let mutator: ProjectMutator
+before_each(() => {
+  mutator = getProjectServices(ctx.project).mutator
+})
+
+function assertAllInsertersInProject(): void {
+  for (const stage of $range(1, ctx.project.settings.stageCount())) {
+    const entitiesOnSurface = ctx.surfaces[stage - 1].find_entities_filtered({ type: "inserter" })
+    for (const worldEntity of entitiesOnSurface) {
+      if (isPreviewEntity(worldEntity)) continue
+      const projectEntity = ctx.project.content.findCompatibleWithLuaEntity(worldEntity, nil, stage)
+      expect(projectEntity)
+        .comment(`Entity ${worldEntity.name} at ${worldEntity.position.x},${worldEntity.position.y} on stage ${stage}`)
+        .toBeAny()
+    }
+  }
+}
 
 test.each([
   "straight-rail",
@@ -31,8 +50,7 @@ test.each([
   "curved-rail-b",
   "legacy-curved-rail",
   "legacy-straight-rail",
-])("creates %s with correct previews", (name) => {
-  const pos = Pos(10.5, 10.5)
+])("creates %s in all stages", (name) => {
   const entity = ctx.buildEntity(3, { name, position: pos })
   const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
   expect(entity.position).toEqual(worldEntity.position)
@@ -47,10 +65,8 @@ test("rebuildStage()", () => {
     position: pos.add(3, 0),
     direction: direction.west,
   })
-  expect(getProjectServices(ctx.project).mutator.setEntityLastStage(entityPastLastStage, 1)[0]).toEqual(
-    StageMoveResult.Updated,
-  )
-  getProjectServices(ctx.project).mutator.applyEntityUpgrade(entityPresent, 4, { name: "bulk-inserter" })
+  expect(mutator.setEntityLastStage(entityPastLastStage, 1)[0]).toEqual(StageMoveResult.Updated)
+  mutator.applyEntityUpgrade(entityPresent, 4, { name: "bulk-inserter" })
   ctx.assertEntityCorrect(entityPresent, false)
 
   for (const stage of $range(1, 6)) {
@@ -64,7 +80,7 @@ test("rebuildStage()", () => {
 
 test("merging stage 1 keeps an entity that is only in stage 1", () => {
   const entity = ctx.buildEntity(1)
-  getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 1)
+  mutator.setEntityLastStage(entity, 1)
   ctx.project.mergeStage(1)
   expect(entity.lastStage).toBe(1)
   ctx.assertEntityCorrect(entity, false)
@@ -72,10 +88,10 @@ test("merging stage 1 keeps an entity that is only in stage 1", () => {
 
 test("refreshing one stage does not change later stages", () => {
   const entity = ctx.buildEntity(1)
-  getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
+  mutator.setEntityLastStage(entity, 4)
   const laterEntity = ctx.wp.getWorldEntity(entity, 3)!
   laterEntity.inserter_stack_size_override = 3
-  getProjectServices(ctx.project).mutator.markDirty(entity, 2)
+  mutator.markDirty(entity, 2)
   expect(laterEntity.inserter_stack_size_override).toBe(3)
 })
 
@@ -134,7 +150,10 @@ describe("map gen settings", () => {
 })
 
 describe("stage deletion", () => {
-  function createBaseEntities() {
+  function createTestEntities() {
+    const entityBeforeWithDiff = ctx.buildEntity<InserterBlueprintEntity>(2, { name: "inserter", position: pos })
+    mutator.setEntityProp(entityBeforeWithDiff, 3, "override_stack_size", 3)
+
     const entityAtStage = ctx.buildEntity(3, {
       name: "inserter",
       position: pos.add(1, 0),
@@ -149,49 +168,13 @@ describe("stage deletion", () => {
       name: "inserter",
       position: pos.add(3, 0),
     })
-    getProjectServices(ctx.project).mutator.setEntityLastStage(entityWithLastStage, 3)
+    mutator.setEntityLastStage(entityWithLastStage, 3)
 
-    return { entityAtStage, entityAfterStage, entityWithLastStage }
-  }
-
-  function createTestEntitiesForMerge() {
-    const entityBeforeWithDiff = ctx.buildEntity<InserterBlueprintEntity>(2, {
-      name: "inserter",
-      position: pos.add(0, 0),
-    })
-    getProjectServices(ctx.project).mutator.setEntityProp(entityBeforeWithDiff, 3, "override_stack_size", 3)
-
-    return { entityBeforeWithDiff, ...createBaseEntities() }
-  }
-
-  function createTestEntitiesForDiscard() {
-    const entityBeforeWithDiff = ctx.buildEntity<InserterBlueprintEntity>(2, {
-      name: "inserter",
-      position: pos.add(0, 0),
-    })
-    getProjectServices(ctx.project).mutator.setEntityProp(entityBeforeWithDiff, 3, "override_stack_size", 3)
-    getProjectServices(ctx.project).mutator.setEntityProp(entityBeforeWithDiff, 4, "override_stack_size", 4)
-
-    return { entityBeforeWithDiff, ...createBaseEntities() }
-  }
-
-  function assertAllInsertersInProject() {
-    for (const stage of $range(1, ctx.project.settings.stageCount())) {
-      const entitiesOnSurface = ctx.surfaces[stage - 1].find_entities_filtered({ type: "inserter" })
-      for (const worldEntity of entitiesOnSurface) {
-        if (isPreviewEntity(worldEntity)) continue
-        const projectEntity = ctx.project.content.findCompatibleWithLuaEntity(worldEntity, nil, stage)
-        expect(projectEntity)
-          .comment(
-            `Entity ${worldEntity.name} at ${worldEntity.position.x},${worldEntity.position.y} on stage ${stage}`,
-          )
-          .toBeAny()
-      }
-    }
+    return { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage }
   }
 
   test("merging stage 3 updates entities", () => {
-    const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } = createTestEntitiesForMerge()
+    const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } = createTestEntities()
 
     ctx.project.mergeStage(3)
 
@@ -218,8 +201,8 @@ describe("stage deletion", () => {
   })
 
   test("discarding stage 3 updates entities", () => {
-    const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } =
-      createTestEntitiesForDiscard()
+    const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } = createTestEntities()
+    mutator.setEntityProp(entityBeforeWithDiff, 4, "override_stack_size", 4)
 
     ctx.project.discardStage(3)
 
@@ -255,7 +238,7 @@ describe("stage deletion", () => {
 test("discarding the first stage of an underground updates its pair, which has a last stage", () => {
   const middle = ctx.buildEntity(3, { name: "underground-belt", type: "output", position: pos.add(1, 0) })
   const left = ctx.buildEntity(1, { name: "underground-belt", type: "input", position: pos })
-  getProjectServices(ctx.project).mutator.setEntityLastStage(left, 6)
+  mutator.setEntityLastStage(left, 6)
   expect(ctx.wp.getWorldEntity(left, 4)!.underground_belt_neighbour).toEqual(ctx.wp.getWorldEntity(middle, 4))
 
   ctx.project.discardStage(3)
@@ -270,7 +253,6 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
   const buildPole = (x: number) =>
     ctx.buildEntity(1, { name: "medium-electric-pole", position: polePosition.add(x, 0) })
   const [left, middle, right] = [buildPole(0), buildPole(4), buildPole(8)]
-  const { mutator } = getProjectServices(ctx.project)
   mutator.setEntityFirstStage(middle, 3)
   for (const connection of left.wireConnections?.get(right) ?? new LuaSet()) mutator.removeWireConnection(connection)
   expect(left.wireConnections?.get(right)).toBeNil()
@@ -280,8 +262,8 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
   const inserter = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
   applyDiffViaWorld(ctx.wp, inserter, 3, (entity) => (entity.inserter_stack_size_override = 2))
   const tilePosition = { x: 2, y: 3 }
-  getProjectServices(ctx.project).mutator.setTileAtStage(tilePosition, 1, "concrete")
-  getProjectServices(ctx.project).mutator.setTileAtStage(tilePosition, 3, "stone-path")
+  mutator.setTileAtStage(tilePosition, 1, "concrete")
+  mutator.setTileAtStage(tilePosition, 3, "stone-path")
 
   ctx.project.discardStage(3)
 
@@ -297,7 +279,6 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
 
 test("discarding a stage keeps a tile that an entity blocks in a later stage, in the project too", () => {
   const position = { x: 2, y: 3 }
-  const { mutator } = getProjectServices(ctx.project)
   mutator.setTileAtStage(position, 1, "water")
   mutator.setTileAtStage(position, 3, "stone-path")
   ctx.buildEntity(5, { name: "iron-chest", position: { x: 2.5, y: 3.5 } })
@@ -311,7 +292,6 @@ test("discarding a stage keeps a tile that an entity blocks in a later stage, in
 })
 
 test("discarding the last stage, with a tile changed in it", () => {
-  const { mutator } = getProjectServices(ctx.project)
   mutator.setTileAtStage({ x: 2, y: 3 }, 1, "concrete")
   mutator.setTileAtStage({ x: 2, y: 3 }, 6, "stone-path")
   ctx.project.discardStage(6)
@@ -320,25 +300,7 @@ test("discarding the last stage, with a tile changed in it", () => {
 })
 
 describe("stage insertion", () => {
-  function assertAllInsertersInProject() {
-    for (const stage of $range(1, ctx.project.settings.stageCount())) {
-      const entitiesOnSurface = ctx.surfaces[stage - 1].find_entities_filtered({ type: "inserter" })
-      for (const worldEntity of entitiesOnSurface) {
-        if (isPreviewEntity(worldEntity)) continue
-        const projectEntity = ctx.project.content.findCompatibleWithLuaEntity(worldEntity, nil, stage)
-        expect(projectEntity)
-          .comment(
-            `Entity ${worldEntity.name} at ${worldEntity.position.x},${worldEntity.position.y} on stage ${stage}`,
-          )
-          .toBeAny()
-      }
-    }
-  }
-
-  function setLastStageViaDeconstructTool(
-    entity: import("../../project/content/ProjectEntity").ProjectEntity,
-    atStage: import("../../project/content/ProjectEntity").StageNumber,
-  ) {
+  function setLastStageViaDeconstructTool(entity: ProjectEntity, atStage: StageNumber) {
     ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, atStage)!])
   }
 
@@ -398,6 +360,11 @@ describe("stage insertion", () => {
 })
 
 describe("resyncWithWorld()", () => {
+  function resync(): void {
+    resyncWithWorld(ctx.project)
+    runEntireCurrentTask()
+  }
+
   test("discovers new entities and reads updates from world", () => {
     const entity1 = ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
     ctx.assertEntityCorrect(entity1, false)
@@ -414,18 +381,16 @@ describe("resyncWithWorld()", () => {
     ctx.wp.getWorldEntity(entity1, 3)!.inserter_stack_size_override = 3
     unregisteredEntity.clone({ position: entity2Pos, surface: ctx.surfaces[2] })!.inserter_stack_size_override = 5
 
-    resyncWithWorld(ctx.project)
-    runEntireCurrentTask()
+    resync()
 
     expect(entity1.stageDiffs).toMatchTable({ 3: { override_stack_size: 3 } })
 
-    const entity2 = ctx.project.content.findCompatibleEntity("inserter", entity2Pos, nil, 1)
-    expect(entity2).toBeAny()
-    expect(entity2!.firstStage).toBe(1)
-    expect(entity2!.stageDiffs).toMatchTable({ 3: { override_stack_size: 5 } })
+    const entity2 = ctx.project.content.findCompatibleEntity("inserter", entity2Pos, nil, 1)!
+    expect(entity2.firstStage).toBe(1)
+    expect(entity2.stageDiffs).toMatchTable({ 3: { override_stack_size: 5 } })
 
     ctx.assertEntityCorrect(entity1, false)
-    ctx.assertEntityCorrect(entity2!, false)
+    ctx.assertEntityCorrect(entity2, false)
   })
 
   test("adding an entity does not overwrite a different value in a later stage before it is read", () => {
@@ -436,8 +401,7 @@ describe("resyncWithWorld()", () => {
       luaEntity.inserter_stack_size_override = stackSize
     }
 
-    resyncWithWorld(ctx.project)
-    runEntireCurrentTask()
+    resync()
 
     const entity = ctx.project.content.findCompatibleEntity("inserter", position, nil, 1)!
     expect(entity.stageDiffs).toEqual({ 2: { override_stack_size: 2 }, 3: { override_stack_size: 3 } })
@@ -456,8 +420,7 @@ describe("resyncWithWorld()", () => {
     const worldPole = ctx.surfaces[0].create_entity({ name: "small-electric-pole", position, force: "player" })!
     worldPole.get_wire_connector(circuit_red, true).connect_to(worldChest.get_wire_connector(circuit_red, true), false)
 
-    resyncWithWorld(ctx.project)
-    runEntireCurrentTask()
+    resync()
 
     const pole = ctx.project.content.findCompatibleEntity("small-electric-pole", position, nil, 1)!
     expect(chest.firstValue).toMatchTable({ bar: 4 })
@@ -484,17 +447,13 @@ describe("resyncWithWorld()", () => {
         ctx.wp.getWorldEntity(pole2, stage)!.get_wire_connector(circuit_red, true),
       ]
     }
-    function resync(): void {
-      resyncWithWorld(ctx.project)
-      runEntireCurrentTask()
-    }
     function hasRedWire(): boolean {
       const connections = pole1.wireConnections?.get(pole2)
       return connections != nil && Object.keys(connections).some(({ fromId }) => fromId == circuit_red)
     }
 
     test("keeps, and restores, a wire that is missing in one stage", () => {
-      getProjectServices(ctx.project).mutator.addWireConnection(wire())
+      mutator.addWireConnection(wire())
       const [from, to] = getWorldWire(2)
       expect(from.disconnect_from(to)).toBe(true)
       resync()
@@ -503,7 +462,7 @@ describe("resyncWithWorld()", () => {
     })
 
     test("removes a wire that is in no stage", () => {
-      getProjectServices(ctx.project).mutator.addWireConnection(wire())
+      mutator.addWireConnection(wire())
       for (const stage of $range(1, 6)) {
         const [from, to] = getWorldWire(stage)
         expect(from.disconnect_from(to)).toBe(true)
@@ -522,8 +481,8 @@ describe("resyncWithWorld()", () => {
     })
 
     test("keeps a wire if its ends are never in the world together", () => {
-      getProjectServices(ctx.project).mutator.addWireConnection(wire())
-      getProjectServices(ctx.project).mutator.setEntityFirstStage(pole2, 4)
+      mutator.addWireConnection(wire())
+      mutator.setEntityFirstStage(pole2, 4)
       for (const stage of $range(4, 6)) ctx.wp.getWorldEntity(pole2, stage)!.destroy()
       resync()
       expect(hasRedWire()).toBe(true)

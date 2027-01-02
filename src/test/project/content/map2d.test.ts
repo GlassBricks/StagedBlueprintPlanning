@@ -12,83 +12,83 @@ interface Foo {
 }
 
 describe("LinkedMap2D", () => {
-  let lMap2D: LinkedMap2D<Foo>
+  let map: LinkedMap2D<Foo>
 
   before_each(() => {
-    lMap2D = newLinkedMap2d()
+    map = newLinkedMap2d()
   })
 
   test("add and get", () => {
-    lMap2D.add(1, 1, ["a"])
-    expect(lMap2D.get(1, 1)).toEqual(["a"])
+    map.add(1, 1, ["a"])
+    expect(map.get(1, 1)).toEqual(["a"])
   })
 
   test("add and get multiple", () => {
-    lMap2D.add(1, 1, ["a"])
-    lMap2D.add(1, 1, ["b"])
-    expect(lMap2D.get(1, 1)).toEqual({
+    map.add(1, 1, ["a"])
+    map.add(1, 1, ["b"])
+    expect(map.get(1, 1)).toEqual({
       [1]: "b",
       _next: ["a"],
     })
   })
 
   test("add in multiple coords", () => {
-    lMap2D.add(1, 1, ["a"])
-    lMap2D.add(2, 2, ["b"])
-    expect(lMap2D.get(1, 1)).toEqual(["a"])
-    expect(lMap2D.get(2, 2)).toEqual(["b"])
+    map.add(1, 1, ["a"])
+    map.add(2, 2, ["b"])
+    expect(map.get(1, 1)).toEqual(["a"])
+    expect(map.get(2, 2)).toEqual(["b"])
   })
 
   test("remove and get first", () => {
-    const va: Foo = ["a"]
-    lMap2D.add(1, 1, va)
-    lMap2D.add(1, 1, ["b"])
-    lMap2D.delete(1, 1, va)
-    expect(lMap2D.get(1, 1)).toEqual(["b"])
+    const valueA: Foo = ["a"]
+    map.add(1, 1, valueA)
+    map.add(1, 1, ["b"])
+    map.delete(1, 1, valueA)
+    expect(map.get(1, 1)).toEqual(["b"])
   })
 
   test("remove and get second", () => {
-    const va: Foo = ["a"]
-    lMap2D.add(1, 1, ["b"])
-    lMap2D.add(1, 1, va)
-    expect(va._next).toBeAny()
-    lMap2D.delete(1, 1, va)
-    expect(va._next).toBeNil()
-    expect(lMap2D.get(1, 1)).toEqual(["b"])
+    const valueA: Foo = ["a"]
+    map.add(1, 1, ["b"])
+    map.add(1, 1, valueA)
+    expect(valueA._next).toBeAny()
+    map.delete(1, 1, valueA)
+    expect(valueA._next).toBeNil()
+    expect(map.get(1, 1)).toEqual(["b"])
   })
 
   test("three elements, removing second", () => {
-    const vb: Foo = ["b"]
-    lMap2D.add(1, 1, ["a"])
-    lMap2D.add(1, 1, vb)
-    lMap2D.add(1, 1, ["c"])
-    lMap2D.delete(1, 1, vb)
-    expect(lMap2D.get(1, 1)).toEqual({
+    const valueB: Foo = ["b"]
+    map.add(1, 1, ["a"])
+    map.add(1, 1, valueB)
+    map.add(1, 1, ["c"])
+    map.delete(1, 1, valueB)
+    expect(map.get(1, 1)).toEqual({
       [1]: "c",
       _next: ["a"],
     })
-    expect(vb._next).toBeNil()
+    expect(valueB._next).toBeNil()
   })
 
   test("removes empty entries", () => {
-    const va = ["a"]
-    lMap2D.add(1, 1, va)
-    lMap2D.delete(1, 1, va)
-    expect(lMap2D).toEqual({})
+    const valueA = ["a"]
+    map.add(1, 1, valueA)
+    map.delete(1, 1, valueA)
+    expect(map).toEqual({})
   })
 
   test("removes empty from multiple values", () => {
-    const va = ["a"]
-    const vb = ["b"]
-    lMap2D.add(1, 1, va)
-    lMap2D.add(1, 1, vb)
-    lMap2D.delete(1, 1, va)
-    lMap2D.delete(1, 1, vb)
-    expect(lMap2D).toEqual({})
+    const valueA = ["a"]
+    const valueB = ["b"]
+    map.add(1, 1, valueA)
+    map.add(1, 1, valueB)
+    map.delete(1, 1, valueA)
+    map.delete(1, 1, valueB)
+    expect(map).toEqual({})
   })
 })
 
-describe("map2d", () => {
+describe("Map2D", () => {
   let map: Map2D<string>
 
   before_each(() => {

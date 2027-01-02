@@ -48,13 +48,13 @@ before_each(() => {
 })
 
 function createEntity(stage: StageNumber, params?: Partial<SurfaceCreateEntity>) {
-  const entity = surfaces[stage - 1].create_entity({
-    name: "stone-furnace",
-    position: Pos(1, 1),
-    ...params,
-  })
-  assert(entity, "entity created")
-  return entity!
+  return assert(
+    surfaces[stage - 1].create_entity({
+      name: "stone-furnace",
+      position: Pos(1, 1),
+      ...params,
+    }),
+  )
 }
 function createPreview(stage: StageNumber, params: Partial<SurfaceCreateEntity> = {}) {
   return assert(
@@ -82,7 +82,7 @@ describe("error highlights", () => {
   test("creates highlight when world entity missing", () => {
     removeInStage(2)
     entityHighlights.updateAllHighlights(entity)
-    expect(es().get(entity, "errorOutline", 2)!).toBeAny()
+    expect(es().get(entity, "errorOutline", 2)).toBeAny()
   })
   test("deletes highlight when entity revived", () => {
     removeInStage(2)
@@ -95,19 +95,13 @@ describe("error highlights", () => {
   test.each<[readonly number[]]>([[[2]], [[2, 3]], [[2, 4]], [[3]]])(
     "creates indicator in other stages, %s",
     (stages) => {
-      const stageSet = new LuaSet()
-      for (const stage of stages) {
-        removeInStage(stage)
-        stageSet.add(stage)
-      }
+      for (const stage of stages) removeInStage(stage)
       entityHighlights.updateAllHighlights(entity)
 
       for (let i = 1; i < 5; i++) {
-        if (stageSet.has(i)) {
-          expect(es().get(entity, "errorElsewhereIndicator", i)).toBeNil()
-        } else {
-          expect(es().get(entity, "errorElsewhereIndicator", i)).toBeAny()
-        }
+        const indicator = es().get(entity, "errorElsewhereIndicator", i)
+        if (stages.includes(i)) expect(indicator).toBeNil()
+        else expect(indicator).toBeAny()
       }
     },
   )
@@ -125,34 +119,21 @@ describe("error highlights", () => {
     for (let i = 1; i <= 5; i++) expect(es().get(entity, "errorElsewhereIndicator", i)).toBeNil()
   })
 
-  test("does nothing if created in lower than first stage", () => {
+  test("shows no error below the first stage", () => {
     entityHighlights.updateAllHighlights(entity)
     expect(es().get(entity, "errorOutline", 1)).toBeNil()
   })
 })
 describe("undergrounds", () => {
-  before_each(() => {
-    surfaces.forEach((s) => s.find_entities().forEach((e) => e.destroy()))
-  })
   test("creates error highlight if underground in wrong direction", () => {
     const pos = Pos(1.5, 1.5)
     const undergroundEntity = newProjectEntity(
-      {
-        name: "underground-belt",
-        type: "input",
-      },
+      { name: "underground-belt", type: "input" },
       pos,
       defines.direction.east,
       2,
     )
-    wp().adopt(
-      undergroundEntity,
-      1,
-      createPreview(1, {
-        name: "underground-belt",
-        position: pos,
-      }),
-    )
+    wp().adopt(undergroundEntity, 1, createPreview(1, { name: "underground-belt", position: pos }))
     for (const i of $range(2, 5)) {
       wp().adopt(
         undergroundEntity,
@@ -173,7 +154,7 @@ describe("undergrounds", () => {
 
 describe("config changed highlight", () => {
   before_each(() => {
-    for (const i of $range(1, 5)) wp().adopt(entity, i, createEntity(i))
+    for (const i of $range(1, 5)) addInStage(i)
   })
   function setAt(stage: StageNumber) {
     assert(stage >= 2)
@@ -257,8 +238,8 @@ describe("stage delete highlights", () => {
   })
 })
 
-describe("stage request highlights", () => {
-  test("sets highlight when stage is requested", () => {
+describe("item request highlights", () => {
+  test("sets highlight when an item is requested", () => {
     entity._asMut().setUnstagedValue(3, {
       items: [simpleInsertPlan(defines.inventory.item_main, "iron-plate", 0)],
     })

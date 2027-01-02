@@ -71,8 +71,6 @@ function makeGrid(pattern: string[]): { W: number; H: number; required: LuaSet<s
 }
 
 function verifyConnectivity(filled: LuaSet<string>): void {
-  if (filled.isEmpty()) return
-
   const firstKey = first(filled)
   if (firstKey == nil) return
 
@@ -112,21 +110,14 @@ function verifyNoHoles(W: number, H: number, filled: LuaSet<string>): void {
     }
   }
 
-  const boundaryEmpty = new LuaSet<string>()
+  const reachable = new LuaSet<string>()
+  const queue: string[] = []
   for (const k of empty) {
     const [x, y] = keyToPos(k)
     if (x == 0 || x == W - 1 || y == 0 || y == H - 1) {
-      boundaryEmpty.add(k)
+      reachable.add(k)
+      queue.push(k)
     }
-  }
-
-  const reachable = new LuaSet<string>()
-  for (const k of boundaryEmpty) {
-    reachable.add(k)
-  }
-  const queue: string[] = []
-  for (const k of boundaryEmpty) {
-    queue.push(k)
   }
 
   let qi = 0
@@ -153,31 +144,31 @@ function verifyNoHoles(W: number, H: number, filled: LuaSet<string>): void {
 }
 
 describe("solveSteinerErosion()", () => {
-  const testCases = [
+  test.each<{ name: string; pattern: string[]; expectedTiles?: number; expectedMaxTiles?: number }>([
     {
       name: "empty required set",
       pattern: ["...", "...", "..."],
-      expectedResult: 0,
+      expectedTiles: 0,
     },
     {
       name: "single required tile",
       pattern: ["...", ".R.", "..."],
-      expectedResult: 1,
+      expectedTiles: 1,
     },
     {
       name: "two adjacent tiles horizontally",
       pattern: ["...", "RR.", "..."],
-      expectedResult: 2,
+      expectedTiles: 2,
     },
     {
       name: "two adjacent tiles vertically",
       pattern: ["...", ".R.", ".R."],
-      expectedResult: 2,
+      expectedTiles: 2,
     },
     {
       name: "two adjacent tiles diagonally",
       pattern: ["...", ".R.", "R.."],
-      expectedResult: 2,
+      expectedTiles: 2,
     },
     {
       name: "L-shaped required tiles",
@@ -222,56 +213,50 @@ describe("solveSteinerErosion()", () => {
     {
       name: "boundary tiles top-left",
       pattern: ["R...", "....", "....", "...."],
-      expectedResult: 1,
+      expectedTiles: 1,
     },
     {
       name: "boundary tiles bottom-right",
       pattern: ["....", "....", "....", "...R"],
-      expectedResult: 1,
+      expectedTiles: 1,
     },
     {
       name: "all tiles required",
       pattern: ["RRR", "RRR", "RRR"],
-      expectedResult: 9,
+      expectedTiles: 9,
     },
     {
       name: "required tiles with hole",
       pattern: ["RRRR", "R..R", "R..R", "RRRR"],
-      expectedResult: 16,
+      expectedTiles: 16,
     },
     {
       name: "already optimal layout horizontal line",
       pattern: [".....", ".RRR.", "....."],
-      expectedResult: 3,
+      expectedTiles: 3,
     },
     {
       name: "already optimal layout vertical line",
       pattern: ["...", ".R.", ".R.", ".R.", "..."],
-      expectedResult: 3,
+      expectedTiles: 3,
     },
-  ]
+  ])("$name", ({ pattern, expectedTiles, expectedMaxTiles }) => {
+    const { W, H, required } = makeGrid(pattern)
+    const result = solveSteinerErosion(W, H, required)
 
-  for (const testCase of testCases) {
-    test(testCase.name, () => {
-      const { W, H, required } = makeGrid(testCase.pattern)
-      const result = solveSteinerErosion(W, H, required)
+    if (expectedTiles != nil) {
+      expect(table_size(result)).toBe(expectedTiles)
+    } else {
+      expect(table_size(result)).toBeLessThanOrEqual(expectedMaxTiles!)
+    }
 
-      if (testCase.expectedResult != nil) {
-        expect(table_size(result)).toBe(testCase.expectedResult)
-      } else if (testCase.expectedMaxTiles != nil) {
-        expect(table_size(result)).toBeLessThanOrEqual(testCase.expectedMaxTiles)
-      }
+    for (const tile of required) {
+      expect(result.has(tile)).toBe(true)
+    }
 
-      for (const tile of required) {
-        expect(result.has(tile)).toBe(true)
-      }
-
-      if (table_size(result) > 0) {
-        verifyConnectivity(result)
-        verifyNoHoles(W, H, result)
-      }
-    })
-  }
+    verifyConnectivity(result)
+    verifyNoHoles(W, H, result)
+  })
 })
 
 describe("visualize()", () => {

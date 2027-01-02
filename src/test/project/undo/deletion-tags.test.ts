@@ -6,6 +6,7 @@ import { AnyBasic, LuaEntity, Tags } from "factorio:runtime"
 import expect from "tstl-expect"
 import { InserterEntity } from "../../../entity/Entity"
 import { Pos } from "../../../lib/geometry"
+import { getPlayer } from "../../../lib/test/misc"
 import { EntityId, newProjectEntity, ProjectEntity } from "../../../project/content/ProjectEntity"
 import { DeleteRecord } from "../../../project/content/undo-record"
 import { ProjectId } from "../../../project/Project"
@@ -29,7 +30,7 @@ describe("encoding a deletion", () => {
 
   /** Factorio changes some tables when it stores a tag. */
   function throughUndoStack(tag: unknown): Tags {
-    const player = game.players[1]
+    const player = getPlayer()
     createInserter().destroy({ player, undo_index: 0 })
     const stack = player.undo_redo_stack
     stack.set_undo_tag(1, 1, DeletionTagName, tag as AnyBasic)

@@ -3,16 +3,14 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, ScriptRaisedBuiltEvent, ScriptRaisedDestroyEvent } from "factorio:runtime"
 import expect from "tstl-expect"
 import { AssemblingMachineEntity, Entity } from "../../../entity/Entity"
 import { getRegisteredProjectEntity, registerEntity } from "../../../entity/registration"
-import { deepCompare, deepCopy, Events, shallowCopy } from "../../../lib"
+import { deepCompare, deepCopy, shallowCopy } from "../../../lib"
 import { Pos } from "../../../lib/geometry"
 import { InternalProjectEntity, newProjectEntity } from "../../../project/content/ProjectEntity"
 import { getEntityDiff } from "../../../project/content/stage-diff"
 import { newNilPlaceholder } from "../../../utils/diff-value"
-
 import { createRollingStock } from "../../entity/createRollingStock"
 
 interface InserterEntity extends Entity {
@@ -21,33 +19,6 @@ interface InserterEntity extends Entity {
   override_stack_size?: number
   filter_mode?: "whitelist" | "blacklist"
 }
-
-let events: (ScriptRaisedBuiltEvent | ScriptRaisedDestroyEvent)[] = []
-let running = false
-before_each(() => {
-  events = []
-  running = true
-})
-after_each(() => {
-  running = false
-})
-Events.script_raised_built((e) => {
-  if (running) events.push(e)
-})
-Events.script_raised_destroy((e) => {
-  if (running) {
-    events.push({
-      name: e.name,
-      entity: {
-        name: e.entity.name,
-        position: e.entity.position,
-        direction: e.entity.direction,
-      } as LuaEntity,
-      mod_name: e.mod_name,
-      tick: e.tick,
-    })
-  }
-})
 
 let entity: InserterEntity
 let projectEntity: InternalProjectEntity<InserterEntity>
@@ -98,16 +69,16 @@ test("isPastLastStage()", () => {
   expect(projectEntity.isPastLastStage(6)).toBe(false)
 })
 
-test("isRollingStock()", () => {
+test("isMovable()", () => {
   expect(projectEntity.isMovable()).toBe(false)
-  const projectEntity2 = newProjectEntity({ name: "locomotive" }, Pos(0, 0), 0, 2)
-  expect(projectEntity2.isMovable()).toBe(true)
+  const locomotive = newProjectEntity({ name: "locomotive" }, Pos(0, 0), 0, 2)
+  expect(locomotive.isMovable()).toBe(true)
 })
 
 test("isUndergroundBelt()", () => {
   expect(projectEntity.isUndergroundBelt()).toBe(false)
-  const projectEntity2 = newProjectEntity({ name: "underground-belt" }, Pos(0, 0), 0, 2)
-  expect(projectEntity2.isUndergroundBelt()).toBe(true)
+  const undergroundBelt = newProjectEntity({ name: "underground-belt" }, Pos(0, 0), 0, 2)
+  expect(undergroundBelt.isUndergroundBelt()).toBe(true)
 })
 
 test("hasStageDiff()", () => {
@@ -184,7 +155,7 @@ describe("getValueAtStage()", () => {
     expect(projectEntity.getPropAtStage(1, "filter_mode")).toEqual([nil, 2])
   })
 
-  test("getNameAtStage()", () => {
+  test("getUpgradeAtStage()", () => {
     projectEntity._applyDiffAtStage(4, { name: "bulk-inserter" })
     projectEntity._applyDiffAtStage(3, { quality: "uncommon" })
     expect(projectEntity.getUpgradeAtStage(1)).toEqual({ name: "fast-inserter" })
@@ -210,7 +181,7 @@ describe.each([
   [6, 6],
   [7, 7],
   [8, 8],
-])("iterateValues from %s to %s", (start, end) => {
+])("iterateValues() from %s to %s", (start, end) => {
   test.each([
     { label: "with stage diffs", withDiff: true },
     { label: "without stage diffs", withDiff: false },
@@ -236,7 +207,7 @@ describe.each([
     expect(result).toEqual(expected)
   })
 })
-test("iterateValues() returns nothing if end > start", () => {
+test("iterateValues() returns nothing if start > end", () => {
   const result = []
   for (const [stage, entity] of projectEntity.iterateValues(4, 2)) {
     result[stage] = entity
@@ -422,20 +393,20 @@ describe("moving stage diff props", () => {
     expect(projectEntity.getValueAtStage(3)).toEqual(entity)
     expect(projectEntity.hasStageDiff()).toBe(false)
   })
-  test("returns false if no diff", () => {
+  test("resetValue() returns false if no diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
     projectEntity._applyDiffAtStage(4, { override_stack_size: 3 })
     expect(projectEntity.resetValue(3)).toBe(false)
   })
 
-  test("moveDiffDown() applies to first value", () => {
+  test("moveValueDown() applies to first value", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
     projectEntity._applyDiffAtStage(3, { override_stack_size: 3 })
     expect(projectEntity.moveValueDown(3)).toBe(1)
     expect(projectEntity.firstValue).toEqual({ ...entity, override_stack_size: 3 })
     expect(projectEntity.hasStageDiff()).toBe(false)
   })
-  test("moveDiffDown() applies to next lower stage with diff", () => {
+  test("moveValueDown() applies to next lower stage with diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
     projectEntity._applyDiffAtStage(3, { override_stack_size: 3 })
     projectEntity._applyDiffAtStage(4, { override_stack_size: 4 })
@@ -444,7 +415,7 @@ describe("moving stage diff props", () => {
     expect(projectEntity.hasStageDiff(4)).toBe(false)
   })
 
-  test("moveDiffDown() returns nil if no diff", () => {
+  test("moveValueDown() returns nil if no diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 1)
     projectEntity._applyDiffAtStage(4, { override_stack_size: 3 })
     expect(projectEntity.moveValueDown(3)).toBeNil()
@@ -452,7 +423,6 @@ describe("moving stage diff props", () => {
 
   test("resetProp() removes prop from stage diff", () => {
     const projectEntity = newProjectEntity(entity, Pos(0, 0), 0, 2)
-    // is override_stack_size at stage 2
     projectEntity._applyDiffAtStage(3, { override_stack_size: 3 })
     projectEntity.resetProp(3, "override_stack_size")
     expect(projectEntity.getValueAtStage(3)).toEqual(entity)
@@ -572,7 +542,7 @@ describe("setFirstStage()", () => {
   })
 })
 
-describe("trySetLastStage()", () => {
+describe("setLastStage()", () => {
   test("sets last stage", () => {
     projectEntity.setLastStage(5)
     expect(projectEntity.lastStage).toBe(5)
@@ -611,8 +581,6 @@ describe("rolling stock", () => {
     expect(projectEntity.getValueAtStage(1)).toBeNil()
     expect(projectEntity.getValueAtStage(2)).toEqual(projectEntity.firstValue)
     expect(projectEntity.getValueAtStage(3)).toBeNil()
-
-    // expect(projectEntity.inFirstStageOnly()).toBe(true)
     expect(projectEntity.lastStage).toBe(2)
   })
   test("apply stage diff ignores orientation changes", () => {
@@ -688,7 +656,7 @@ describe("get/set properties", () => {
 })
 
 describe("inserting/deleting stages", () => {
-  test("inserting stage after base", () => {
+  test("inserting stage after firstStage", () => {
     const entity = newProjectEntity({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 1)
     entity.setProperty("foo", 2, "bar2")
     entity.setProperty("foo", 3, "bar3")
@@ -747,15 +715,7 @@ describe("inserting/deleting stages", () => {
   })
 
   test("deleting stage after firstStage", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      1,
-    )
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 1)
     entity.setProperty("foo", 2, "bar2")
     entity.setProperty("foo", 3, "bar3")
     entity.setProperty("foo", 4, "bar4")
@@ -779,47 +739,23 @@ describe("inserting/deleting stages", () => {
     })
   })
 
-  test("deleting stage before base", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      3,
-    )
+  test("deleting stage before firstStage", () => {
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 3)
 
     entity.mergeStage(2)
     expect(entity.firstStage).toBe(2)
   })
 
   test("deleting stage after last stage", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      3,
-    )
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 3)
     entity.setLastStage(4)
 
     entity.mergeStage(5)
     expect(entity.lastStage).toBe(4)
   })
 
-  test("deleting stage right after base applies stage diffs to first entity", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      1,
-    )
+  test("deleting stage right after firstStage applies its stage diffs to first value", () => {
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 1)
     entity._applyDiffAtStage(2, { override_stack_size: 2 })
     const value = entity.getValueAtStage(2)
 
@@ -828,15 +764,7 @@ describe("inserting/deleting stages", () => {
   })
 
   test("deleting stage 1 merges with stage 2 instead", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      1,
-    )
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 1)
     entity._applyDiffAtStage(2, { override_stack_size: 2 })
     entity._applyDiffAtStage(3, { override_stack_size: 3 })
 
@@ -861,15 +789,7 @@ describe("inserting/deleting stages", () => {
   })
 
   test("deleting stage 1 sets stage 1 properties to stage 2 properties", () => {
-    const entity = newProjectEntity<InserterEntity>(
-      {
-        name: "fast-inserter",
-        override_stack_size: 1,
-      },
-      Pos(0, 0),
-      0,
-      1,
-    )
+    const entity = newProjectEntity<InserterEntity>({ name: "fast-inserter", override_stack_size: 1 }, Pos(0, 0), 0, 1)
     expect(entity.setProperty("foo", 1, "bar1")).toBe(true)
     expect(entity.setProperty("foo", 1, "bar1")).toBe(false) // setting to same value
     expect(entity.setProperty("foo", 2, "bar2")).toBe(true)

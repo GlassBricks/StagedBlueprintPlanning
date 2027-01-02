@@ -20,7 +20,6 @@ before_each(() => {
   content = newProjectContent()
   mutator = new ContentMutator(content)
 })
-// describe.each([defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west])(
 describe.each([direction.north, direction.west])("findUndergroundPair(), direction %s", (direction) => {
   function createUnderground(location: number, type: "input" | "output", stage: StageNumber) {
     const underground = newProjectEntity<UndergroundBeltEntity>(
@@ -40,8 +39,8 @@ describe.each([direction.north, direction.west])("findUndergroundPair(), directi
     const pair = findUndergroundPair(content, u1, stage)
     expect(pair).toEqual(expectedPair)
     if (expectedPair) {
-      const pairPair = findUndergroundPair(content, expectedPair, stage)
-      expect(pairPair).toEqual(u1)
+      const pairOfPair = findUndergroundPair(content, expectedPair, stage)
+      expect(pairOfPair).toEqual(u1)
     }
   }
 
@@ -116,7 +115,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair(), directi
     checkPair(u1, u2, 1)
   })
 
-  test("must match type", () => {
+  test("does not match a belt with another name", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "output", 1)
     u2._applyDiffAtStage(1, { name: "fast-underground-belt" })
@@ -154,13 +153,11 @@ describe.each([direction.north, direction.west])("findUndergroundPair(), directi
     expect(content.findUndergroundsInLine(u1, 2)).toEqual([u2, u3])
   })
 
-  test("with name argument", () => {
+  test("matches the name argument instead of the name of the belt", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "output", 1)
     u2.applyUpgradeAtStage(1, { name: "fast-underground-belt" })
-    const pair = findUndergroundPair(content, u1, 1)
-    expect(pair).toBeNil()
-    const pair2 = findUndergroundPair(content, u1, 1, "fast-underground-belt")
-    expect(pair2).toEqual(u2)
+    expect(findUndergroundPair(content, u1, 1)).toBeNil()
+    expect(findUndergroundPair(content, u1, 1, "fast-underground-belt")).toEqual(u2)
   })
 })

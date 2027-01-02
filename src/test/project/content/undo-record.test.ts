@@ -609,19 +609,29 @@ describe("undoing a settings edit", () => {
     before = getStagedData(entity)
   })
 
-  const edits: Record<string, [fromStage: StageNumber, edit: () => SettingsRecord | nil]> = {
-    "resetting a property": [3, () => mutator.resetEntityProp(entity, 3, "label")],
-    "resetting a property to nil": [3, () => mutator.resetEntityProp(entity, 3, "filter")],
-    "resetting all": [3, () => mutator.resetEntityValue(entity, 3)],
-    "moving a property to the first stage": [1, () => mutator.moveEntityPropDown(entity, 3, "label")],
-    "moving a removed property down": [1, () => mutator.moveEntityPropDown(entity, 3, "bar")],
-    "moving a property to a stage without a diff of it": [3, () => mutator.moveEntityPropDown(entity, 5, "condition")],
-    "moving a property that makes both diffs redundant": [3, () => mutator.moveEntityPropDown(entity, 5, "label")],
-    "moving all to the first stage": [1, () => mutator.moveEntityValueDown(entity, 3)],
-    "moving all to an earlier diff": [3, () => mutator.moveEntityValueDown(entity, 5)],
-  }
-  describe.each(Object.keys(edits))("after %s", (name) => {
-    const [fromStage, edit] = edits[name]
+  describe.each<{ label: string; fromStage: StageNumber; edit: () => SettingsRecord | nil }>([
+    { label: "resetting a property", fromStage: 3, edit: () => mutator.resetEntityProp(entity, 3, "label") },
+    { label: "resetting a property to nil", fromStage: 3, edit: () => mutator.resetEntityProp(entity, 3, "filter") },
+    { label: "resetting all", fromStage: 3, edit: () => mutator.resetEntityValue(entity, 3) },
+    {
+      label: "moving a property to the first stage",
+      fromStage: 1,
+      edit: () => mutator.moveEntityPropDown(entity, 3, "label"),
+    },
+    { label: "moving a removed property down", fromStage: 1, edit: () => mutator.moveEntityPropDown(entity, 3, "bar") },
+    {
+      label: "moving a property to a stage without a diff of it",
+      fromStage: 3,
+      edit: () => mutator.moveEntityPropDown(entity, 5, "condition"),
+    },
+    {
+      label: "moving a property that makes both diffs redundant",
+      fromStage: 3,
+      edit: () => mutator.moveEntityPropDown(entity, 5, "label"),
+    },
+    { label: "moving all to the first stage", fromStage: 1, edit: () => mutator.moveEntityValueDown(entity, 3) },
+    { label: "moving all to an earlier diff", fromStage: 3, edit: () => mutator.moveEntityValueDown(entity, 5) },
+  ])("after $label", ({ fromStage, edit }) => {
     let record: SettingsRecord
     before_each(() => {
       record = assert(edit())

@@ -94,51 +94,127 @@ describe("ContentMutator", () => {
       observer.onEntityChanged.clear()
     })
 
-    test.each<[name: string, fromStage: StageNumber, result: unknown, write: () => unknown]>([
-      ["changeEntityPosition", 2, true, () => mutator.changeEntityPosition(entity, { x: 5, y: 5 })],
-      ["setEntityDirection", 2, nil, () => mutator.setEntityDirection(entity, defines.direction.east)],
-      ["setEntityFirstStage, down", 1, StageMoveResult.Updated, () => mutator.setEntityFirstStage(entity, 1)[0]],
-      ["setEntityFirstStage, up", 2, StageMoveResult.Updated, () => mutator.setEntityFirstStage(entity, 3)[0]],
-      ["adjustEntityValue", 3, true, () => mutator.adjustEntityValue(entity, 3, { name: "bulk-inserter" })],
-      ["setEntityProp", 3, true, () => mutator.setEntityProp(entity, 3, "name", "bulk-inserter")],
-      ["applyEntityUpgrade", 3, true, () => mutator.applyEntityUpgrade(entity, 3, { name: "bulk-inserter" })],
-      ["resetEntityValue", 4, 4, () => mutator.resetEntityValue(entity, 4)?.stage],
-      ["resetEntityProp", 4, 4, () => mutator.resetEntityProp(entity, 4, "name")?.stage],
-      ["moveEntityValueDown", 2, 2, () => mutator.moveEntityValueDown(entity, 4)?.stage],
-      ["moveEntityPropDown", 2, 2, () => mutator.moveEntityPropDown(entity, 4, "name")?.stage],
-      ["setEntityUnstagedValue", 3, true, () => mutator.setEntityUnstagedValue(entity, 3, { _forTest: "bar" })],
-      ["setInserterPositions", 2, nil, () => mutator.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 })],
-    ])("%s: fires from stage %d", (_, fromStage, result, write) => {
+    test.each<{ label: string; fromStage: StageNumber; result: unknown; write: () => unknown }>([
+      {
+        label: "changeEntityPosition()",
+        fromStage: 2,
+        result: true,
+        write: () => mutator.changeEntityPosition(entity, { x: 5, y: 5 }),
+      },
+      {
+        label: "setEntityDirection()",
+        fromStage: 2,
+        result: nil,
+        write: () => mutator.setEntityDirection(entity, defines.direction.east),
+      },
+      {
+        label: "setEntityFirstStage(), down",
+        fromStage: 1,
+        result: StageMoveResult.Updated,
+        write: () => mutator.setEntityFirstStage(entity, 1)[0],
+      },
+      {
+        label: "setEntityFirstStage(), up",
+        fromStage: 2,
+        result: StageMoveResult.Updated,
+        write: () => mutator.setEntityFirstStage(entity, 3)[0],
+      },
+      {
+        label: "adjustEntityValue()",
+        fromStage: 3,
+        result: true,
+        write: () => mutator.adjustEntityValue(entity, 3, { name: "bulk-inserter" }),
+      },
+      {
+        label: "setEntityProp()",
+        fromStage: 3,
+        result: true,
+        write: () => mutator.setEntityProp(entity, 3, "name", "bulk-inserter"),
+      },
+      {
+        label: "applyEntityUpgrade()",
+        fromStage: 3,
+        result: true,
+        write: () => mutator.applyEntityUpgrade(entity, 3, { name: "bulk-inserter" }),
+      },
+      { label: "resetEntityValue()", fromStage: 4, result: 4, write: () => mutator.resetEntityValue(entity, 4)?.stage },
+      {
+        label: "resetEntityProp()",
+        fromStage: 4,
+        result: 4,
+        write: () => mutator.resetEntityProp(entity, 4, "name")?.stage,
+      },
+      {
+        label: "moveEntityValueDown()",
+        fromStage: 2,
+        result: 2,
+        write: () => mutator.moveEntityValueDown(entity, 4)?.stage,
+      },
+      {
+        label: "moveEntityPropDown()",
+        fromStage: 2,
+        result: 2,
+        write: () => mutator.moveEntityPropDown(entity, 4, "name")?.stage,
+      },
+      {
+        label: "setEntityUnstagedValue()",
+        fromStage: 3,
+        result: true,
+        write: () => mutator.setEntityUnstagedValue(entity, 3, { _forTest: "bar" }),
+      },
+      {
+        label: "setInserterPositions()",
+        fromStage: 2,
+        result: nil,
+        write: () => mutator.setInserterPositions(entity, { x: 1, y: 0 }, { x: -1, y: 0 }),
+      },
+    ])("$label: fires from stage $fromStage", ({ fromStage, result, write }) => {
       expect(write()).toEqual(result)
       expect(observer.onEntityChanged).toHaveBeenCalledTimes(1)
       expect(observer.onEntityChanged).toHaveBeenCalledWith(entity, fromStage)
     })
 
-    test.each<[name: string, result: unknown, write: () => unknown]>([
-      ["changeEntityPosition", false, () => mutator.changeEntityPosition(entity, { x: 0, y: 0 })],
-      ["adjustEntityValue", false, () => mutator.adjustEntityValue(entity, 3, { name: "inserter" })],
-      ["setEntityProp", false, () => mutator.setEntityProp(entity, 3, "name", "inserter")],
-      ["applyEntityUpgrade", false, () => mutator.applyEntityUpgrade(entity, 3, { name: "inserter" })],
-      ["resetEntityValue", nil, () => mutator.resetEntityValue(entity, 3)],
-      ["resetEntityProp", nil, () => mutator.resetEntityProp(entity, 3, "name")],
-      ["moveEntityValueDown", nil, () => mutator.moveEntityValueDown(entity, 3)],
-      ["moveEntityPropDown", nil, () => mutator.moveEntityPropDown(entity, 3, "name")],
-      ["setEntityUnstagedValue", false, () => mutator.setEntityUnstagedValue(entity, 4, { _forTest: "bar" })],
-    ])("%s: does not fire if nothing changed", (_, result, write) => {
+    test.each<{ label: string; result: unknown; write: () => unknown }>([
+      {
+        label: "changeEntityPosition()",
+        result: false,
+        write: () => mutator.changeEntityPosition(entity, { x: 0, y: 0 }),
+      },
+      {
+        label: "adjustEntityValue()",
+        result: false,
+        write: () => mutator.adjustEntityValue(entity, 3, { name: "inserter" }),
+      },
+      { label: "setEntityProp()", result: false, write: () => mutator.setEntityProp(entity, 3, "name", "inserter") },
+      {
+        label: "applyEntityUpgrade()",
+        result: false,
+        write: () => mutator.applyEntityUpgrade(entity, 3, { name: "inserter" }),
+      },
+      { label: "resetEntityValue()", result: nil, write: () => mutator.resetEntityValue(entity, 3) },
+      { label: "resetEntityProp()", result: nil, write: () => mutator.resetEntityProp(entity, 3, "name") },
+      { label: "moveEntityValueDown()", result: nil, write: () => mutator.moveEntityValueDown(entity, 3) },
+      { label: "moveEntityPropDown()", result: nil, write: () => mutator.moveEntityPropDown(entity, 3, "name") },
+      {
+        label: "setEntityUnstagedValue()",
+        result: false,
+        write: () => mutator.setEntityUnstagedValue(entity, 4, { _forTest: "bar" }),
+      },
+    ])("$label: does not fire if nothing changed", ({ result, write }) => {
       expect(write()).toEqual(result)
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
     })
   })
 
   describe("setEntityLastStage()", () => {
-    test("fires onEntityLastStageChanged with old last stage", () => {
+    test("fires onEntityLastStageChanged with nil if there was no last stage", () => {
       const entity = makeEntity()
       mutator.addEntity(entity)
       mutator.setEntityLastStage(entity, 5)
       expect(observer.onEntityLastStageChanged).toHaveBeenCalledWith(entity, nil)
     })
 
-    test("preserves old last stage value", () => {
+    test("fires onEntityLastStageChanged with the old last stage", () => {
       const entity = makeEntity()
       mutator.addEntity(entity)
       mutator.setEntityLastStage(entity, 5)

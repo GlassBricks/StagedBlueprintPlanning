@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintInsertPlan, EntitySearchFilters, EventData, LuaEntity, LuaSurface } from "factorio:runtime"
+import { BlueprintInsertPlan, EntitySearchFilters, LuaEntity, LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Prototypes } from "../../../constants"
 import { Entity, UndergroundBeltEntity } from "../../../entity/Entity"
@@ -70,35 +70,35 @@ const excludeFromFind: string[] = ["highlight-box"]
 const neighborValue = { name: "wooden-chest" }
 const neighborPos = Pos(0.5, 3.5)
 
-function findFirst(i: StageNumber, filters: EntitySearchFilters): LuaEntity {
-  return surfaces[i - 1].find_entities_filtered(filters).filter((entity) => entity.name != neighborValue.name)[0]
+function findFirst(stage: StageNumber, filters: EntitySearchFilters): LuaEntity {
+  return surfaces[stage - 1].find_entities_filtered(filters).filter((entity) => entity.name != neighborValue.name)[0]
 }
-function findPreviewEntity(i: StageNumber): LuaEntity {
-  return findFirst(i, { type: ["simple-entity-with-owner", "rail-remnants"] })
+function findPreviewEntity(stage: StageNumber): LuaEntity {
+  return findFirst(stage, { type: ["simple-entity-with-owner", "rail-remnants"] })
 }
-function findMainEntity(i: StageNumber): LuaEntity {
-  return findFirst(i, { type: ["simple-entity-with-owner", "rail-remnants", ...excludeFromFind], invert: true })
+function findMainEntity(stage: StageNumber): LuaEntity {
+  return findFirst(stage, { type: ["simple-entity-with-owner", "rail-remnants", ...excludeFromFind], invert: true })
 }
-function findAnyEntity(i: StageNumber): LuaEntity | nil {
-  return findFirst(i, { type: excludeFromFind, invert: true })
-}
-
-function assertNothingPresent(i: StageNumber): void {
-  if (i <= 0 || i > surfaces.length) return
-  expect(findAnyEntity(i)).toBeNil()
-  expect(wp().getWorldOrPreviewEntity(entity, i)).toBeNil()
-}
-function assertHasPreview(i: StageNumber): void {
-  expect(findMainEntity(i)).toBeNil()
-  expect(findPreviewEntity(i)).toBeAny().and.toEqual(wp().getWorldOrPreviewEntity(entity, i))
+function findAnyEntity(stage: StageNumber): LuaEntity | nil {
+  return findFirst(stage, { type: excludeFromFind, invert: true })
 }
 
-function assertEntityCorrect(i: StageNumber): LuaEntity {
-  const worldEntity = expect(findMainEntity(i)).toBeAny().getValue()
+function assertNothingPresent(stage: StageNumber): void {
+  if (stage <= 0 || stage > surfaces.length) return
+  expect(findAnyEntity(stage)).toBeNil()
+  expect(wp().getWorldOrPreviewEntity(entity, stage)).toBeNil()
+}
+function assertHasPreview(stage: StageNumber): void {
+  expect(findMainEntity(stage)).toBeNil()
+  expect(findPreviewEntity(stage)).toBeAny().and.toEqual(wp().getWorldOrPreviewEntity(entity, stage))
+}
+
+function assertEntityCorrect(stage: StageNumber): LuaEntity {
+  const worldEntity = expect(findMainEntity(stage)).toBeAny().getValue()
   const value = saveEntity(worldEntity)[0] as TestEntity & { control_behavior?: unknown }
   // Factorio gives one to each inserter with a wire.
   delete value.control_behavior
-  const valueAtStage = entity.getValueAtStage(i)
+  const valueAtStage = entity.getValueAtStage(stage)
   expect(valueAtStage).toEqual(value)
   expect(entity.direction).toBe(worldEntity.direction)
   return worldEntity
@@ -142,10 +142,7 @@ describe("building an entity", () => {
         project.surfaces.getSurface(3)!,
         entity.position,
         entity.direction,
-        {
-          name: "inserter",
-          override_stack_size: 3,
-        } as TestEntity,
+        { name: "inserter", override_stack_size: 3 } as TestEntity,
         nil,
       )!
       project.mutator.adopt(entity, 3, luaEntity)
@@ -156,11 +153,10 @@ describe("building an entity", () => {
     assertDestructible(assertEntityCorrect(4), false)
   })
 
-  test("handles entity moving up", () => {
+  test("shows a preview below a raised first stage", () => {
     project.mutator.addEntity(entity)
     project.mutator.setEntityFirstStage(entity, 2)
 
-    expect(findMainEntity(1)).toBeNil()
     assertHasPreview(1)
     assertDestructible(assertEntityCorrect(2), true)
     assertDestructible(assertEntityCorrect(3), false)
@@ -740,11 +736,9 @@ describe("underground pair", () => {
       direction: defines.direction.west,
       force: "player",
     })!
-    assert(leftWorldEntity)
     middleUg = newProjectEntity({ name: "underground-belt", type: "input" }, Pos(0.5, 0.5), defines.direction.east, 1)
     project.mutator.addEntity(middleUg)
     const middleWorldEntity = wp().getWorldEntity(middleUg, 1)!
-    assert(middleWorldEntity)
 
     rightUg = newProjectEntity({ name: "underground-belt", type: "output" }, Pos(1.5, 0.5), defines.direction.east, 1)
     project.mutator.addEntity(rightUg)
@@ -759,7 +753,7 @@ describe("underground pair", () => {
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeNil()
   })
-  test("bug: deleteWorldEntities() on underground belt does not crash if is preview", () => {
+  test("deleting an underground belt connects its pair to another one in the world, without an error", () => {
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
       underground_belt_neighbour: leftWorldEntity,
@@ -1010,7 +1004,6 @@ describe("circuit wires", () => {
   let entity1: ProjectEntity
   let entity2: ProjectEntity
   before_each(() => {
-    game.surfaces[1].find_entities().forEach((e) => e.destroy())
     entity1 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 6), 0, 1)
     entity2 = newProjectEntity({ name: "arithmetic-combinator" }, Pos(5.5, 8), 0, 1)
     project.mutator.addEntity(entity1)
@@ -1085,99 +1078,76 @@ describe("circuit wires", () => {
 })
 
 describe("tiles", () => {
+  const position = { x: 0, y: 0 }
+  const tileIn = (stage: StageNumber) => project.surfaces.getSurface(stage)!.get_tile(0, 0).name
+  const contentTileIn = (stage: StageNumber) => project.content.tiles.get(0, 0)?.getTileAtStage(stage)
+  function setWorldTiles(name: string): void {
+    for (const stage of $range(1, 4)) {
+      project.surfaces.getSurface(stage)!.set_tiles([{ position, name }], true, false)
+    }
+  }
+  const buildChest = (stage: StageNumber) =>
+    assert(project.surfaces.getSurface(stage)!.create_entity({ name: "iron-chest", position: { x: 0.5, y: 0.5 } }))
+
   before_each(() => {
-    for (const s of surfaces) {
-      s.build_checkerboard(BBox.coords(-2, -2, 2, 2))
-    }
+    for (const surface of surfaces) surface.build_checkerboard(BBox.coords(-2, -2, 2, 2))
+    setWorldTiles("lab-white")
   })
-  let running = false
-  let events: EventData[] = []
-  before_each(() => {
-    running = true
-  })
-  Events.script_raised_set_tiles((e) => {
-    if (running) {
-      events.push(e)
-    }
-  })
-  after_each(() => {
-    running = false
-    events = []
-  })
-  describe("tiles", () => {
-    const position = { x: 0, y: 0 }
-    const tileIn = (stage: StageNumber) => project.surfaces.getSurface(stage)!.get_tile(0, 0).name
-    const contentTileIn = (stage: StageNumber) => project.content.tiles.get(0, 0)?.getTileAtStage(stage)
-    function setWorldTiles(name: string): void {
-      for (const stage of $range(1, 4)) {
-        project.surfaces.getSurface(stage)!.set_tiles([{ position, name }], true, false)
-      }
-    }
-    const buildChest = (stage: StageNumber) =>
-      assert(project.surfaces.getSurface(stage)!.create_entity({ name: "iron-chest", position: { x: 0.5, y: 0.5 } }))
 
-    before_each(() => setWorldTiles("lab-white"))
+  test("updates the tile from the changed stage", () => {
+    project.mutator.setTileAtStage(position, 2, "concrete")
+    expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "concrete"])
+  })
 
-    test("updates the tile from the changed stage", () => {
+  test("updates the world when the transaction ends", () => {
+    project.mutator.transaction(() => {
       project.mutator.setTileAtStage(position, 2, "concrete")
-      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "concrete"])
+      expect(tileIn(2)).toBe("lab-white")
     })
+    expect(tileIn(2)).toBe("concrete")
+  })
 
-    test("updates the world when the transaction ends", () => {
-      project.mutator.transaction(() => {
-        project.mutator.setTileAtStage(position, 2, "concrete")
-        expect(tileIn(2)).toBe("lab-white")
-      })
-      expect(tileIn(2)).toBe("concrete")
-    })
+  test("resets to the default tile", () => {
+    project.mutator.setTileAtStage(position, 2, "concrete")
+    project.mutator.setTileAtStage(position, 4, nil)
+    expect([2, 3].map((stage) => tileIn(stage))).toEqual(["concrete", "concrete"])
+    expect(tileIn(4)).not.toBe("concrete")
+  })
 
-    test("resets to the default tile", () => {
-      project.mutator.setTileAtStage(position, 2, "concrete")
-      project.mutator.setTileAtStage(position, 4, nil)
-      expect([2, 3].map((stage) => tileIn(stage))).toEqual(["concrete", "concrete"])
-      expect(tileIn(4)).not.toBe("concrete")
-    })
+  test("resetStage() updates the tile in only that stage", () => {
+    project.mutator.setTileAtStage(position, 2, "concrete")
+    setWorldTiles("lab-white")
+    wp().resetStage(2)
+    expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "lab-white", "lab-white"])
+  })
 
-    test("resetStage() updates the tile in only that stage", () => {
-      project.mutator.setTileAtStage(position, 2, "concrete")
-      setWorldTiles("lab-white")
-      wp().resetStage(2)
-      expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "lab-white", "lab-white"])
-    })
+  test("keeps a tile that an entity blocks in a later stage, in the content too", () => {
+    project.mutator.setTileAtStage(position, 1, "concrete")
+    buildChest(2)
+    project.mutator.setTileAtStage(position, 1, "water")
+    expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "concrete"])
+    expect([1, 2, 3].map((stage) => contentTileIn(stage))).toEqual(["water", "concrete", "concrete"])
+  })
 
-    test("keeps a tile that an entity blocks in a later stage, in the content too", () => {
-      project.mutator.setTileAtStage(position, 1, "concrete")
-      buildChest(2)
+  test("a blocked tile does not stop changes in later stages of the same transaction", () => {
+    project.mutator.setTileAtStage(position, 1, "concrete")
+    buildChest(2)
+    project.mutator.transaction(() => {
       project.mutator.setTileAtStage(position, 1, "water")
-      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "concrete"])
-      expect([1, 2, 3].map((stage) => contentTileIn(stage))).toEqual(["water", "concrete", "concrete"])
+      project.mutator.setTileAtStage(position, 3, "stone-path")
     })
+    expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "stone-path", "stone-path"])
+    expect([1, 2, 3, 4].map((stage) => contentTileIn(stage))).toEqual(["water", "concrete", "stone-path", "stone-path"])
+  })
 
-    test("a blocked tile does not stop changes in later stages of the same transaction", () => {
-      project.mutator.setTileAtStage(position, 1, "concrete")
-      buildChest(2)
-      project.mutator.transaction(() => {
-        project.mutator.setTileAtStage(position, 1, "water")
-        project.mutator.setTileAtStage(position, 3, "stone-path")
-      })
-      expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["water", "concrete", "stone-path", "stone-path"])
-      expect([1, 2, 3, 4].map((stage) => contentTileIn(stage))).toEqual([
-        "water",
-        "concrete",
-        "stone-path",
-        "stone-path",
-      ])
+  test("an entity deleted in the same transaction does not block a tile", () => {
+    const chest = newProjectEntity({ name: "iron-chest" }, Pos(0.5, 0.5), 0, 2)
+    project.mutator.setTileAtStage(position, 1, "concrete")
+    project.mutator.addEntity(chest)
+    project.mutator.transaction(() => {
+      project.mutator.setTileAtStage(position, 1, "water")
+      project.mutator.deleteEntity(chest)
     })
-
-    test("an entity deleted in the same transaction does not block a tile", () => {
-      const chest = newProjectEntity({ name: "iron-chest" }, Pos(0.5, 0.5), 0, 2)
-      project.mutator.setTileAtStage(position, 1, "concrete")
-      project.mutator.addEntity(chest)
-      project.mutator.transaction(() => {
-        project.mutator.setTileAtStage(position, 1, "water")
-        project.mutator.deleteEntity(chest)
-      })
-      expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "water", "water"])
-    })
+    expect([1, 2, 3].map((stage) => tileIn(stage))).toEqual(["water", "water", "water"])
   })
 })

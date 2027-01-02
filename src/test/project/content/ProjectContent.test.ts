@@ -236,9 +236,9 @@ describe("undoing a delete", () => {
   })
 })
 
-describe("findCompatible()", () => {
+describe("findCompatibleEntity()", () => {
   test("matches name and direction", () => {
-    const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
     mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 1)).toBe(entity)
@@ -252,33 +252,29 @@ describe("findCompatible()", () => {
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 3)).toBeNil()
   })
 
-  test.each(["12", "21"])("if multiple matches, finds one with smallest firstStage, order %s", (o) => {
-    const e1 = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    e1.setLastStage(2)
-    const e2 = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 3)
-    e2.setLastStage(4)
+  test.each([
+    { label: "earlier added first", laterFirst: false },
+    { label: "later added first", laterFirst: true },
+  ])("if multiple matches, finds the one with the smallest firstStage, $label", ({ laterFirst }) => {
+    const earlier = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+    earlier.setLastStage(2)
+    const later = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 3)
+    later.setLastStage(4)
+    for (const entity of laterFirst ? [later, earlier] : [earlier, later]) mutator.addEntity(entity)
 
-    if (o == "21") {
-      mutator.addEntity(e2)
-      mutator.addEntity(e1)
-    } else {
-      mutator.addEntity(e1)
-      mutator.addEntity(e2)
-    }
-
-    expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 2)).toBe(e1)
-    expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 3)).toBe(e2)
+    expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 2)).toBe(earlier)
+    expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, defines.direction.north, 3)).toBe(later)
   })
 
   test("if direction is nil, matches any direction", () => {
-    const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, defines.direction.east, 1)
+    const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, defines.direction.east, 1)
     mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("foo", { x: 0, y: 0 }, nil, 1)).toBe(entity)
   })
 
   test("matches if different name in same category", () => {
-    const entity: ProjectEntity = newProjectEntity({ name: "assembling-machine-1" }, { x: 0, y: 0 }, 0, 1)
+    const entity = newProjectEntity({ name: "assembling-machine-1" }, { x: 0, y: 0 }, 0, 1)
     mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("assembling-machine-2", { x: 0, y: 0 }, defines.direction.north, 1)).toBe(
@@ -287,12 +283,7 @@ describe("findCompatible()", () => {
   })
 
   test("if direction is nil, matches same category and any direction", () => {
-    const entity: ProjectEntity = newProjectEntity(
-      { name: "assembling-machine-1" },
-      { x: 0, y: 0 },
-      defines.direction.east,
-      1,
-    )
+    const entity = newProjectEntity({ name: "assembling-machine-1" }, { x: 0, y: 0 }, defines.direction.east, 1)
     mutator.addEntity(entity)
 
     expect(content.findCompatibleEntity("assembling-machine-2", { x: 0, y: 0 }, nil, 1)).toBe(entity)
@@ -308,13 +299,13 @@ describe("findCompatible()", () => {
   })
 })
 
-test("finds exact entity match by lua entity and position", () => {
-  const entity: ProjectEntity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
+test("findEntityExact() matches by LuaEntity and position", () => {
+  const entity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
   const luaEntity = assert(surfaces[0].create_entity({ name: "stone-furnace", position: { x: 0, y: 0 } }))
   mutator.addEntity(entity)
   const lookup: WorldEntityLookup = {
-    getWorldOrPreviewEntity: (_e, _s) => (_e == entity && _s == 2 ? luaEntity : nil),
-    getWorldEntity: (_e, _s) => (_e == entity && _s == 2 ? luaEntity : nil),
+    getWorldOrPreviewEntity: (e, stage) => (e == entity && stage == 2 ? luaEntity : nil),
+    getWorldEntity: (e, stage) => (e == entity && stage == 2 ? luaEntity : nil),
     hasErrorAt: () => false,
   }
   expect(content.findEntityExact(luaEntity, luaEntity.position, 2, lookup)).toBe(entity)
@@ -339,7 +330,7 @@ describe("findCompatibleWithLuaEntity()", () => {
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
 
-  test("matches opposite direction if pasteRotatableType is rectangular", () => {
+  test("matches opposite direction if rotation type is Flippable", () => {
     assert(getPrototypeRotationType("boiler") == RotationType.Flippable)
     const entity = newProjectEntity({ name: "boiler" }, { x: 0.5, y: 0 }, defines.direction.north, 1)
 
@@ -351,18 +342,10 @@ describe("findCompatibleWithLuaEntity()", () => {
     expect(content.findCompatibleWithLuaEntity(luaEntity, nil, 1)).toBe(entity)
   })
 
-  test("matches any direction if pasteRotatableType is square", () => {
+  test("matches any direction if rotation type is AnyDirection", () => {
     assert(getPrototypeRotationType("assembling-machine-1") == RotationType.AnyDirection)
 
-    const entity = newProjectEntity(
-      { name: "assembling-machine-2" },
-      {
-        x: 0.5,
-        y: 0.5,
-      },
-      defines.direction.north,
-      1,
-    )
+    const entity = newProjectEntity({ name: "assembling-machine-2" }, { x: 0.5, y: 0.5 }, defines.direction.north, 1)
     const luaEntity = assert(
       surfaces[0].create_entity({
         name: "assembling-machine-1",
@@ -395,10 +378,7 @@ describe("findCompatibleWithLuaEntity()", () => {
     }
     const projectEntity = newProjectEntity(
       { name: "underground-belt", type: "input" },
-      {
-        x: 0,
-        y: 0,
-      },
+      { x: 0, y: 0 },
       defines.direction.west,
       1,
     )
@@ -410,53 +390,41 @@ describe("findCompatibleWithLuaEntity()", () => {
 
   test("rolling stock only matches if is exact same entity", () => {
     const entity = newProjectEntity({ name: "locomotive" }, { x: 0, y: 0 }, 0, 1)
-    const [a1, a2] = createRollingStocks(surfaces[0], "locomotive", "locomotive")
+    const [locomotive, otherLocomotive] = createRollingStocks(surfaces[0], "locomotive", "locomotive")
     mutator.addEntity(entity)
-    registerEntity(a1, entity)
+    registerEntity(locomotive, entity)
 
-    expect(content.findCompatibleWithLuaEntity(a1, nil, 1)).toBe(entity)
-    expect(content.findCompatibleWithLuaEntity(a2, nil, 1)).toBeNil()
-    expect(content.findCompatibleWithLuaEntity(a1, nil, 2)).toBe(entity)
+    expect(content.findCompatibleWithLuaEntity(locomotive, nil, 1)).toBe(entity)
+    expect(content.findCompatibleWithLuaEntity(otherLocomotive, nil, 1)).toBeNil()
+    expect(content.findCompatibleWithLuaEntity(locomotive, nil, 2)).toBe(entity)
   })
 
   test("rails at same position but opposite direction are treated different only if diagonal", () => {
-    const entity1: ProjectEntity = newProjectEntity(
-      { name: "straight-rail" },
-      { x: 1, y: 1 },
-      defines.direction.northeast,
-      1,
-    )
-    const entity2: ProjectEntity = newProjectEntity(
-      { name: "straight-rail" },
-      { x: 1, y: 1 },
-      defines.direction.north,
-      1,
-    )
-    const luaEntity1 = assert(
+    const diagonal = newProjectEntity({ name: "straight-rail" }, { x: 1, y: 1 }, defines.direction.northeast, 1)
+    const orthogonal = newProjectEntity({ name: "straight-rail" }, { x: 1, y: 1 }, defines.direction.north, 1)
+    const luaDiagonal = assert(
       surfaces[0].create_entity({
         name: "straight-rail",
         position: { x: 1, y: 1 },
         direction: defines.direction.southwest,
       }),
     )
-    const luaEntity2 = assert(
+    const luaOrthogonal = assert(
       surfaces[0].create_entity({
         name: "straight-rail",
         position: { x: 1, y: 1 },
         direction: defines.direction.south,
       }),
     )
-    mutator.addEntity(entity1)
-    mutator.addEntity(entity2)
-    // diagonal, so should have no match
-    expect(content.findCompatibleWithLuaEntity(luaEntity1, nil, 1)).toBeNil()
-    // orthogonal, so should have a match
-    expect(content.findCompatibleWithLuaEntity(luaEntity2, nil, 1)).toBe(entity2)
+    mutator.addEntity(diagonal)
+    mutator.addEntity(orthogonal)
+    expect(content.findCompatibleWithLuaEntity(luaDiagonal, nil, 1)).toBeNil()
+    expect(content.findCompatibleWithLuaEntity(luaOrthogonal, nil, 1)).toBe(orthogonal)
   })
 })
 
-test("changes entity position and updates internal index", () => {
-  const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
+test("changeEntityPosition() updates the position and the index", () => {
+  const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   mutator.addEntity(entity)
   mutator.changeEntityPosition(entity, { x: 1, y: 1 })
   expect(entity.position.x).toBe(1)
@@ -464,7 +432,7 @@ test("changes entity position and updates internal index", () => {
   expect(content.findCompatibleEntity("foo", { x: 1, y: 1 }, defines.direction.north, 1)).toBe(entity)
 })
 
-test("inserts stage for all entities and tiles", () => {
+test("insertStage() inserts stage for all entities and tiles", () => {
   const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()
@@ -477,7 +445,7 @@ test("inserts stage for all entities and tiles", () => {
   expect(tile.insertStage).toHaveBeenCalledWith(2)
 })
 
-test("deletes stage for all entities and tiles", () => {
+test("mergeStage() merges stage for all entities and tiles", () => {
   const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   const pos = { x: 1, y: 2 }
   const tile = createProjectTile()

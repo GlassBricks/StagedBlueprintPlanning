@@ -62,9 +62,9 @@ function expectFirstStages(...stages: number[]): void {
   expect(entities.map((entity) => entity.firstStage)).toEqual(stages)
 }
 
-function expectLastStages(stage1: number | nil, stage2: number | nil): void {
-  expect(entities[0].lastStage).toBe(stage1)
-  expect(entities[1].lastStage).toBe(stage2)
+function expectLastStages(lastStage1: number | nil, lastStage2: number | nil): void {
+  expect(entities[0].lastStage).toBe(lastStage1)
+  expect(entities[1].lastStage).toBe(lastStage2)
 }
 
 const pastLastStage: ShownMessage = [[L_Interaction.CannotMovePastLastStage], true]
@@ -238,7 +238,7 @@ describe("repair()", () => {
   })
 })
 
-describe.each(["resetProp", "movePropDown"] as const)("%s", (method) => {
+describe.each(["resetProp", "movePropDown"] as const)("%s()", (method) => {
   test.each(["override_stack_size", true] as const)("of %s is one gesture", (prop) => {
     const entity = entities[0] as ProjectEntity<InserterEntity>
     mutator.setEntityProp(entity, 4, "override_stack_size", 2)
@@ -252,7 +252,7 @@ describe.each(["resetProp", "movePropDown"] as const)("%s", (method) => {
 })
 
 test.each(["resetVehicleLocation", "setVehicleLocationHere"] as const)(
-  "%s updates the world once for a whole train",
+  "%s() updates the world once for a whole train",
   (method) => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
     const train = carriages.map((carriage) => raiseBuilt<MovableEntity>(carriage))

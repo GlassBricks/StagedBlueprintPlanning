@@ -10,31 +10,31 @@ import { getProjectById, projectCreated, projectDeleted, stageAdded, stageDelete
 import { getProjectServices } from "../../project/project-services"
 import { getCurrentValues } from "../../utils/properties-obj"
 
-let createdListener: MockNoSelf<AnySelflessFun>
-let deletedListener: MockNoSelf<AnySelflessFun>
+let projectCreatedListener: MockNoSelf<AnySelflessFun>
+let projectDeletedListener: MockNoSelf<AnySelflessFun>
 let stageAddedListener: MockNoSelf<AnySelflessFun>
 let stageDeletedListener: MockNoSelf<AnySelflessFun>
 before_each(() => {
-  createdListener = mock.fnNoSelf()
-  deletedListener = mock.fnNoSelf()
-  projectCreated.addListener(createdListener)
-  projectDeleted.addListener(deletedListener)
+  projectCreatedListener = mock.fnNoSelf()
+  projectDeletedListener = mock.fnNoSelf()
+  projectCreated.addListener(projectCreatedListener)
+  projectDeleted.addListener(projectDeletedListener)
   stageAddedListener = mock.fnNoSelf()
   stageDeletedListener = mock.fnNoSelf()
   stageAdded.addListener(stageAddedListener)
   stageDeleted.addListener(stageDeletedListener)
 })
 after_each(() => {
-  projectCreated.removeListener(createdListener)
-  projectDeleted.removeListener(deletedListener)
+  projectCreated.removeListener(projectCreatedListener)
+  projectDeleted.removeListener(projectDeletedListener)
   stageAdded.removeListener(stageAddedListener)
   stageDeleted.removeListener(stageDeletedListener)
   _deleteAllProjects()
 })
 
-test("project created fires projectCreated event", () => {
+test("creating project fires projectCreated event", () => {
   const project = createProject("Mock", 0)
-  expect(createdListener).toHaveBeenCalledWith(project)
+  expect(projectCreatedListener).toHaveBeenCalledWith(project)
 })
 
 test("getProjectById()", () => {
@@ -44,8 +44,8 @@ test("getProjectById()", () => {
 
 test("getStageAtSurface()", () => {
   const project = createProject("Mock", 2)
-  const stage1 = project.getStage(1)!,
-    stage2 = project.getStage(2)!
+  const stage1 = project.getStage(1)!
+  const stage2 = project.getStage(2)!
   expect(getStageAtSurface(stage1.getSurface().index)).toBe(stage1)
   expect(getStageAtSurface(stage2.getSurface().index)).toBe(stage2)
 })
@@ -66,7 +66,7 @@ describe("deletion", () => {
   test("fires projectDeleted event", () => {
     const project = createProject("Mock", 0)
     project.delete()
-    expect(deletedListener).toHaveBeenCalledWith(project)
+    expect(projectDeletedListener).toHaveBeenCalledWith(project)
   })
 })
 

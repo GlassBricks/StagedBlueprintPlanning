@@ -9,6 +9,8 @@ import { Events } from "../../../lib"
 import { BBox, Pos } from "../../../lib/geometry"
 import { setTiles, setTilesAndCheckerboard, setTilesAndWater } from "../../../project/world/set-tiles"
 
+const bbox = BBox.around({ x: 0, y: 0 }, 10)
+
 let surface: LuaSurface
 before_each(() => {
   surface = game.surfaces[1]
@@ -16,7 +18,6 @@ before_each(() => {
   surface.find_entities().forEach((entity) => entity.destroy())
 })
 
-const bbox = BBox.around({ x: 0, y: 0 }, 10)
 after_each(() => {
   surface.build_checkerboard(bbox.expand(20))
   surface.find_entities().forEach((entity) => entity.destroy())
@@ -29,6 +30,16 @@ Events.script_raised_set_tiles(() => {
 before_each(() => {
   eventCount = 0
 })
+
+function createChestAtOrigin(): void {
+  assert(surface.create_entity({ name: "iron-chest", position: { x: 0.5, y: 0.5 } }))
+}
+
+function expectOriginNotFree(freeTiles: unknown): void {
+  expect(freeTiles).not.toContainEqual(expect.tableContaining({ position: { x: 0, y: 0 } }))
+  expect(freeTiles).toContainEqual(expect.tableContaining({ position: { x: 0, y: 1 } }))
+}
+
 test("setTiles()", () => {
   const result = setTiles(surface, bbox, "stone-path")
   expect(result).toBe(true)
@@ -43,12 +54,7 @@ test("setTiles()", () => {
 test("setTilesAndWater()", () => {
   setTiles(surface, bbox, "lab-white")
   eventCount = 0
-  assert(
-    surface.create_entity({
-      name: "iron-chest",
-      position: { x: 0.5, y: 0.5 },
-    }),
-  )
+  createChestAtOrigin()
 
   const [result, freeTiles] = setTilesAndWater(surface, bbox, "stone-path")
   expect(result).toBe(true)
@@ -58,33 +64,19 @@ test("setTilesAndWater()", () => {
       name: expectedTile,
     })
   }
-  expect(freeTiles).not.toContainEqual(
-    expect.tableContaining({
-      position: { x: 0, y: 0 },
-    }),
-  )
-  expect(freeTiles).toContainEqual(
-    expect.tableContaining({
-      position: { x: 0, y: 1 },
-    }),
-  )
+  expectOriginNotFree(freeTiles)
 
   expect(eventCount).toBe(1)
 })
 
-test("setTilesAndWater() with nonexistent tile", () => {
+test("setTilesAndWater() returns false for a nonexistent tile", () => {
   const result = setTilesAndWater(surface, bbox, "this doesn't exist")
   expect(result).toEqual([false])
 })
 
 test("setTilesAndCheckerboard()", () => {
   setTiles(surface, bbox, "lab-white")
-  assert(
-    surface.create_entity({
-      name: "iron-chest",
-      position: { x: 0.5, y: 0.5 },
-    }),
-  )
+  createChestAtOrigin()
   eventCount = 0
 
   const [result, freeTiles] = setTilesAndCheckerboard(surface, bbox, "stone-path")
@@ -101,16 +93,7 @@ test("setTilesAndCheckerboard()", () => {
     }
   }
 
-  expect(freeTiles).not.toContainEqual(
-    expect.tableContaining({
-      position: { x: 0, y: 0 },
-    }),
-  )
-  expect(freeTiles).toContainEqual(
-    expect.tableContaining({
-      position: { x: 0, y: 1 },
-    }),
-  )
+  expectOriginNotFree(freeTiles)
 
   expect(eventCount).toBe(1)
 })

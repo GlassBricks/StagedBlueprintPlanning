@@ -12,6 +12,7 @@ import { InternalProjectContent, newProjectContent } from "../../../project/cont
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { ProjectWireConnection, wireConnectionEquals } from "../../../project/content/wire-connection"
 import { WorldEntityLookup } from "../../../project/content/WorldEntityLookup"
+import { updateWireConnectionsAtStage } from "../../../project/world/wires"
 
 let content: InternalProjectContent
 let mutator: ContentMutator
@@ -37,6 +38,10 @@ const mockWorldEntityLookup: WorldEntityLookup = {
   hasErrorAt: () => false,
 }
 
+function updateWires(entity: ProjectEntity): void {
+  updateWireConnectionsAtStage(content, entity, 1, mockWorldEntityLookup)
+}
+
 before_each(() => {
   content = newProjectContent()
   mutator = new ContentMutator(content)
@@ -44,8 +49,6 @@ before_each(() => {
   surface.find_entities().forEach((e) => e.destroy())
   worldEntities = new LuaMap()
 })
-
-import Wires = require("../../../project/world/wires")
 
 describe("circuit wires", () => {
   let luaEntity1: LuaEntity
@@ -108,7 +111,7 @@ describe("circuit wires", () => {
     test("removes wires", () => {
       addWire1()
       addWire2()
-      Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
+      updateWires(entity1)
       for (const [, connector] of pairs(luaEntity1.get_wire_connectors(false))) {
         expect(connector.connection_count).toBe(0)
       }
@@ -120,33 +123,32 @@ describe("circuit wires", () => {
     }
     test("adds wires", () => {
       mutator.addWireConnection(getExpectedWire1())
-      Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
+      updateWires(entity1)
       assertWire1Matches()
     })
     test("updates wires", () => {
       addWire1()
       addWire2()
       mutator.addWireConnection(getExpectedWire1())
-      Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
+      updateWires(entity1)
       assertWire1Matches()
     })
-    test("ignores entities not in the project", () => {
-      addWire1() // entity1 -> entity2
+    test("keeps wires to entities not in the project", () => {
+      addWire1()
       mutator.deleteEntity(entity2)
-      Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
-      // wire should still be there
+      updateWires(entity1)
       assertWire1Matches()
     })
 
     test("updates wire connected to itself", () => {
-      const wire1 = {
+      const wire = {
         fromEntity: entity1,
         toEntity: entity1,
         fromId: defines.wire_connector_id.combinator_input_red,
         toId: defines.wire_connector_id.combinator_output_red,
       }
-      mutator.addWireConnection(wire1)
-      Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
+      mutator.addWireConnection(wire)
+      updateWires(entity1)
 
       expect(
         luaEntity1.get_wire_connector(defines.wire_connector_id.combinator_input_red, true).connections[0].target,
@@ -155,16 +157,16 @@ describe("circuit wires", () => {
   })
 
   describe("saving wire connections", () => {
-    test.each<[number[], number[], string]>([
-      [[1, 2], [1, 2], "no change"],
-      [[1], [1, 2], "add"],
-      [[], [1, 2], "add2"],
-      [[1, 2], [1], "remove"],
-      [[1], [2], "add and remove"],
-      [[1, 2], [], "remove 2"],
-      [[1], [1, 3], "add different"],
-      [[1, 2], [1, 3], "mixed"],
-    ])("diff: %s -> %s: %s", (existing, world) => {
+    test.each<{ label: string; existing: number[]; world: number[] }>([
+      { label: "no change", existing: [1, 2], world: [1, 2] },
+      { label: "add", existing: [1], world: [1, 2] },
+      { label: "add 2", existing: [], world: [1, 2] },
+      { label: "remove", existing: [1, 2], world: [1] },
+      { label: "add and remove", existing: [1], world: [2] },
+      { label: "remove 2", existing: [1, 2], world: [] },
+      { label: "add different", existing: [1], world: [1, 3] },
+      { label: "mixed", existing: [1, 2], world: [1, 3] },
+    ])("$label: $existing -> $world", ({ existing, world }) => {
       const wires = [getExpectedWire1(), getExpectedWire2(), getExpectedWire3()]
       for (const number of existing) mutator.addWireConnection(wires[number - 1])
       for (const number of world) [addWire1, addWire2, addWire3][number - 1]()
@@ -183,12 +185,8 @@ describe("circuit wires", () => {
 describe("power switch connections", () => {
   let pole: LuaEntity
   let powerSwitch: LuaEntity
-  let poleEntity: ProjectEntity<{
-    name: string
-  }>
-  let powerSwitchEntity: ProjectEntity<{
-    name: string
-  }>
+  let poleEntity: ProjectEntity
+  let powerSwitchEntity: ProjectEntity
   before_each(() => {
     pole = surface.create_entity({ name: "medium-electric-pole", position: { x: 5.5, y: 5.5 } })!
     powerSwitch = surface.create_entity({ name: "power-switch", position: { x: 6, y: 7 } })!
@@ -201,16 +199,16 @@ describe("power switch connections", () => {
   })
 
   describe.each(["pole", "power switch"])("from %s", (from) => {
+    let fromEntity: ProjectEntity
+    before_each(() => {
+      fromEntity = from == "pole" ? poleEntity : powerSwitchEntity
+    })
+
     test("removes wires", () => {
       pole
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
-      Wires.updateWireConnectionsAtStage(
-        content,
-        from == "pole" ? poleEntity : powerSwitchEntity,
-        1,
-        mockWorldEntityLookup,
-      )
+      updateWires(fromEntity)
       for (const [, connector] of pairs(pole.get_wire_connectors(false))) {
         expect(connector.connections).toEqual([])
       }
@@ -227,12 +225,7 @@ describe("power switch connections", () => {
         toId: defines.wire_connector_id.power_switch_right_copper,
       })
 
-      Wires.updateWireConnectionsAtStage(
-        content,
-        from == "pole" ? poleEntity : powerSwitchEntity,
-        1,
-        mockWorldEntityLookup,
-      )
+      updateWires(fromEntity)
       expect(pole.get_wire_connector(defines.wire_connector_id.pole_copper, true).connections[0].target).toEqual(
         powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true),
       )
@@ -250,12 +243,7 @@ describe("power switch connections", () => {
         toId: defines.wire_connector_id.pole_copper,
       })
 
-      Wires.updateWireConnectionsAtStage(
-        content,
-        from == "pole" ? poleEntity : powerSwitchEntity,
-        1,
-        mockWorldEntityLookup,
-      )
+      updateWires(fromEntity)
       expect(pole.get_wire_connector(defines.wire_connector_id.pole_copper, true).connections[0].target).toEqual(
         powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true),
       )
@@ -265,32 +253,23 @@ describe("power switch connections", () => {
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
 
-      const hasDiff = saveWireConnections(
-        mutator,
-        from == "pole" ? poleEntity : powerSwitchEntity,
-        1,
-        mockWorldEntityLookup,
-      )
+      const hasDiff = saveWireConnections(mutator, fromEntity, 1, mockWorldEntityLookup)
       expect(hasDiff).toBe(true)
       const connections = poleEntity.wireConnections?.get(powerSwitchEntity)
-      const connection = Object.keys(connections ?? newLuaSet())
-      expect(connection).toHaveLength(1)
-
-      if (
-        !wireConnectionEquals(connection[0] as any, {
-          fromEntity: poleEntity,
-          toEntity: powerSwitchEntity,
-          fromId: defines.wire_connector_id.pole_copper,
-          toId: defines.wire_connector_id.power_switch_right_copper,
-        })
-      ) {
-        expect(connection[0]).toBe("does not match")
+      const savedWires = Object.keys(connections ?? new LuaSet<ProjectWireConnection>())
+      expect(savedWires).toHaveLength(1)
+      const expectedWire: ProjectWireConnection = {
+        fromEntity: poleEntity,
+        toEntity: powerSwitchEntity,
+        fromId: defines.wire_connector_id.pole_copper,
+        toId: defines.wire_connector_id.power_switch_right_copper,
       }
+      expect(wireConnectionEquals(savedWires[0], expectedWire)).toBe(true)
       expect(powerSwitchEntity.wireConnections?.get(poleEntity)).toEqual(connections)
     })
   })
 
-  test("removes connection if connected to different but not existing pole", () => {
+  test("removes a wire to another pole, if the expected pole is not in the world", () => {
     const pole2 = surface.create_entity({ name: "medium-electric-pole", position: { x: 5.5, y: 6.5 } })!
     const pole2Entity = newProjectEntity({ name: "medium-electric-pole" }, pole2.position, 0, 1)
     setWorldEntity(pole2Entity, 1, pole2)
@@ -309,7 +288,7 @@ describe("power switch connections", () => {
     setWorldEntity(poleEntity, 1, nil)
     pole.destroy()
 
-    Wires.updateWireConnectionsAtStage(content, powerSwitchEntity, 1, mockWorldEntityLookup)
+    updateWires(powerSwitchEntity)
     expect(pole2.get_wire_connector(defines.wire_connector_id.pole_copper, true).connections).toEqual([])
   })
 })

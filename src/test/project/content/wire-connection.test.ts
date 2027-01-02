@@ -5,6 +5,7 @@
 
 import expect from "tstl-expect"
 import { shallowCopy } from "../../../lib"
+import { ProjectEntity } from "../../../project/content/ProjectEntity"
 import {
   getDirectionalInfo,
   ProjectWireConnection,
@@ -12,25 +13,25 @@ import {
   wireConnectionMatches,
 } from "../../../project/content/wire-connection"
 
-test("wireConnectionEquals()", () => {
-  const entityA = {} as any
-  const entityB = {} as any
+const entityA = {} as ProjectEntity
+const entityB = {} as ProjectEntity
 
-  const wireConnectionA: ProjectWireConnection = {
+test("wireConnectionEquals()", () => {
+  const connection: ProjectWireConnection = {
     fromEntity: entityA,
     fromId: defines.wire_connector_id.circuit_red,
     toEntity: entityB,
     toId: defines.wire_connector_id.circuit_green,
   }
-  const identical = shallowCopy(wireConnectionA)
-  const wireConnectionB: ProjectWireConnection = {
+  const identical = shallowCopy(connection)
+  const reversed: ProjectWireConnection = {
     toEntity: entityA,
     toId: defines.wire_connector_id.circuit_red,
     fromEntity: entityB,
     fromId: defines.wire_connector_id.circuit_green,
   }
-  expect(wireConnectionEquals(wireConnectionA, identical)).toBe(true)
-  expect(wireConnectionEquals(wireConnectionA, wireConnectionB)).toBe(true)
+  expect(wireConnectionEquals(connection, identical)).toBe(true)
+  expect(wireConnectionEquals(connection, reversed)).toBe(true)
 
   const different: ProjectWireConnection = {
     toEntity: entityA,
@@ -38,26 +39,23 @@ test("wireConnectionEquals()", () => {
     fromEntity: entityA,
     fromId: defines.wire_connector_id.circuit_red,
   }
-  expect(wireConnectionEquals(wireConnectionA, different)).toBe(false)
-  expect(wireConnectionEquals(wireConnectionB, different)).toBe(false)
+  expect(wireConnectionEquals(connection, different)).toBe(false)
+  expect(wireConnectionEquals(reversed, different)).toBe(false)
 })
 
 test("getDirectionalInfo()", () => {
-  const entityA = {} as any
-  const entityB = {} as any
-
-  const wireConnectionA: ProjectWireConnection = {
+  const connection: ProjectWireConnection = {
     fromEntity: entityA,
     fromId: defines.wire_connector_id.circuit_red,
     toEntity: entityB,
     toId: defines.wire_connector_id.combinator_output_red,
   }
-  expect(getDirectionalInfo(wireConnectionA, entityA)).toEqual([
+  expect(getDirectionalInfo(connection, entityA)).toEqual([
     entityB,
     defines.wire_connector_id.circuit_red,
     defines.wire_connector_id.combinator_output_red,
   ])
-  expect(getDirectionalInfo(wireConnectionA, entityB)).toEqual([
+  expect(getDirectionalInfo(connection, entityB)).toEqual([
     entityA,
     defines.wire_connector_id.combinator_output_red,
     defines.wire_connector_id.circuit_red,
@@ -65,9 +63,6 @@ test("getDirectionalInfo()", () => {
 })
 
 test("wireConnectionMatches()", () => {
-  const entityA = {} as any
-  const entityB = {} as any
-
   const connection: ProjectWireConnection = {
     fromEntity: entityA,
     fromId: 0,
