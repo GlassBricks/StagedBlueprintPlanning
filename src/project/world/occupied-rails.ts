@@ -38,7 +38,17 @@ export function destroyRailIfOccupied(luaEntity: LuaEntity): ProjectEntity[] {
   // Factorio itself destroys the carriages on an elevated rail, without an event that tells whose change this was.
   const destroyed = carriages.filter((carriage) => !carriage.luaEntity.valid)
   for (const { unitNumber } of destroyed) unregisterEntity(unitNumber)
-  return destroyed.map((carriage) => carriage.projectEntity).filter((entity) => entity != nil)
+  return getProjectEntities(destroyed)
+}
+
+/** The project entities of the carriages that are destroyed if the rail is. */
+export function findCarriagesOnRail(luaEntity: LuaEntity): ProjectEntity[] {
+  if (!railTypes.has(luaEntity.type)) return []
+  return getProjectEntities(getCarriagesNearestFirst(luaEntity))
+}
+
+function getProjectEntities(carriages: Carriage[]): ProjectEntity[] {
+  return carriages.map((carriage) => carriage.projectEntity).filter((entity) => entity != nil)
 }
 
 function getCarriagesNearestFirst(rail: LuaEntity): Carriage[] {

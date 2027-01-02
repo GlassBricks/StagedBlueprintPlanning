@@ -20,8 +20,6 @@
 
 **Dirty mark**: A note that the world at one project entity and stage may not match the content, to be repaired at the next **flush**. _Avoid_: suspect, refresh request
 
-**Missing mark**: A note that the world entity at one project entity and stage is gone and should stay gone.
-
 **Bridge**: A wire that Factorio makes between two neighbours of a power pole when that pole is removed. No other type of entity causes it. _Avoid_: auto-connection
 
 ## Undo

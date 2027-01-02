@@ -30,22 +30,6 @@ if (remote.interfaces.bobinserters && remote.interfaces.bobinserters.get_changed
   })
 }
 
-test("clearing a surface marks its entities as missing", () => {
-  ctx.setExpectedNumCalls(0)
-  const project = ctx.getProject() as unknown as Project
-  const entity = newProjectEntity({ name: "iron-chest" }, pos, 0, 1)
-  const { mutator, worldPresentation } = getProjectServices(project)
-  mutator.addEntity(entity)
-  after_test(() => mutator.deleteEntity(entity))
-  expect(worldPresentation.getWorldEntity(entity, 1)).toBeAny()
-
-  Events.raiseFakeEventNamed("on_surface_cleared", { surface_index: ctx.getSurface().index })
-
-  expect(worldPresentation.getWorldEntity(entity, 1)).toBeNil()
-  expect(worldPresentation.getWorldOrPreviewEntity(entity, 1)).toBeAny()
-  expect(worldPresentation.getWorldEntity(entity, 2)).toBeAny()
-})
-
 test("a modded GUI is only reported as opened for the entity it was opened for", () => {
   ctx.setExpectedNumCalls(1)
   const name = next(getPrototypeInfo().mayHaveModdedGui)[0] as string

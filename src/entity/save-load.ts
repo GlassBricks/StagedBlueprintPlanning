@@ -328,7 +328,10 @@ export function createEntity(
     assume<CarBlueprintEntity>(value)
     insertEquipment(luaEntity, value.grid)
   }
+  const versionBeforeEvent = entityVersion
   raise_script_built({ entity: luaEntity })
+  // The event led to another entity being built, whose values are now in the reused parameters.
+  if (entityVersion != versionBeforeEvent) entityVersion++
   if (luaEntity.valid) return luaEntity
 }
 

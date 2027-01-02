@@ -158,25 +158,16 @@ describe("marks", () => {
     expect(flushes).toEqual([[[entity, { marks: marksOf([3, StageMark.Dirty], [2, StageMark.Dirty]) }]]])
   })
 
-  test.each<[weaker: StageMark, stronger: StageMark]>([
-    [StageMark.Dirty, StageMark.Missing],
-    [StageMark.Dirty, StageMark.Rebuild],
-    [StageMark.Missing, StageMark.Rebuild],
-  ])("weaker mark %s gives way to %s, whichever comes first", (weaker, stronger) => {
+  test.each([
+    ["markDirty", "markForRebuild"],
+    ["markForRebuild", "markDirty"],
+  ] as const)("%s, then %s: is rebuilt", (first, second) => {
     const entity = addEntity()
-    const markers = {
-      [StageMark.Dirty]: () => mutator.markDirty(entity, 2),
-      [StageMark.Missing]: () => mutator.markMissing(entity, 2),
-      [StageMark.Rebuild]: () => mutator.markForRebuild(entity, 2),
-    }
-    for (const order of [
-      [weaker, stronger],
-      [stronger, weaker],
-    ]) {
-      flushes = []
-      mutator.transaction(() => order.forEach((mark) => markers[mark]()))
-      expect(flushes).toEqual([[[entity, { marks: marksOf([2, stronger]) }]]])
-    }
+    mutator.transaction(() => {
+      mutator[first](entity, 2)
+      mutator[second](entity, 2)
+    })
+    expect(flushes).toEqual([[[entity, { marks: marksOf([2, StageMark.Rebuild]) }]]])
   })
 
   test("dirty without a stage: every stage", () => {

@@ -26,6 +26,7 @@ import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
 import { getFirstOutdatedStage } from "./changed-stages"
+import { hasDiedRepeatedly } from "./deaths-this-tick"
 import { EntityHighlights } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
@@ -172,7 +173,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     this.entityStorage.deleteAllOfType(entity, "worldOrPreviewEntity")
   }
 
-  /** The carriages in the way become missing, if they are still in the content. */
+  /** The carriages in the way become previews, if they are still in the content. */
   private destroyIfOccupiedRail(entity: ProjectEntity, stage: StageNumber): void {
     const worldEntity = this.getWorldEntity(entity, stage)
     if (!worldEntity) return
@@ -237,8 +238,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     if (lastStageChanged) this.destroyStagesPastLast(entity, oldLastStage)
     if (!marks) return
     for (const [stage, mark] of marks) {
-      const isOutdated = mark == StageMark.Rebuild || (mark == StageMark.Missing && this.getWorldEntity(entity, stage))
-      if (isOutdated) this.destroyWorldOrPreviewEntity(entity, stage)
+      if (mark == StageMark.Rebuild) this.destroyWorldOrPreviewEntity(entity, stage)
     }
   }
 
@@ -254,14 +254,14 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     const startStage = getFirstOutdatedStage(update)
     const lastStage = entity.lastStageWith(this.settings)
     const { marks } = update
-    if (startStage && startStage <= lastStage) this.updateWorldEntitiesInRange(entity, startStage, lastStage, marks)
+    if (startStage && startStage <= lastStage) this.updateWorldEntitiesInRange(entity, startStage, lastStage)
 
     if (!marks) return
     for (const [stage] of marks) {
       const isUpdated = startStage != nil && startStage <= stage && stage <= lastStage
       if (isUpdated) continue
       if (entity.isUndergroundBelt()) forceUndergroundType(entity, stage, this)
-      this.updateStage(entity, stage, marks)
+      this.updateStage(entity, stage)
     }
   }
 
@@ -303,13 +303,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     entity.destructible = false
   }
 
-  /** Makes a preview where the entity is marked as missing. */
-  private updateWorldEntitiesInRange(
-    entity: ProjectEntity,
-    startStage: StageNumber,
-    endStage: StageNumber,
-    marks?: ReadonlyLuaMap<StageNumber, StageMark>,
-  ): void {
+  private updateWorldEntitiesInRange(entity: ProjectEntity, startStage: StageNumber, endStage: StageNumber): void {
     assert(startStage >= 1)
     const { firstStage, direction } = entity
     const previewDirection = entity.getPreviewDirection()
@@ -338,7 +332,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
       changedSinceLastBuilt ||= diffChanged || !deepCompare(lastUnstagedValue, unstagedValue)
       lastUnstagedValue = unstagedValue
 
-      if (value != nil && marks?.get(stage) != StageMark.Missing) {
+      if (value != nil && (existingNormalEntity || !hasDiedRepeatedly(entity, stage))) {
         let luaEntity: LuaEntity | nil
         if (existingNormalEntity) {
           luaEntity = updateEntity(existingNormalEntity, value, unstagedValue, direction, changedSinceLastBuilt)
@@ -352,6 +346,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
           this.replaceWorldOrPreviewEntity(entity, stage, luaEntity)
           continue
         }
+        // Another script killed it as it was built, and it was then built again.
+        if (this.getWorldEntity(entity, stage)) continue
       }
 
       const entityName = (value ?? entity.firstValue).name
@@ -371,11 +367,11 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
   }
 
   /** Does not update wires or highlights. */
-  private updateStage(entity: ProjectEntity, stage: StageNumber, marks?: ReadonlyLuaMap<StageNumber, StageMark>): void {
+  private updateStage(entity: ProjectEntity, stage: StageNumber): void {
     if (entity.isPastLastStage(stage)) {
       this.destroyWorldOrPreviewEntity(entity, stage)
-    } else if (entity.isInStage(stage) && marks?.get(stage) != StageMark.Missing) {
-      this.updateWorldEntitiesInRange(entity, stage, stage, marks)
+    } else if (entity.isInStage(stage)) {
+      this.updateWorldEntitiesInRange(entity, stage, stage)
     } else {
       this.updatePreviewEntity(entity, stage)
     }

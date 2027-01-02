@@ -4,6 +4,7 @@
 
 import { LocalisedString } from "factorio:runtime"
 import { getPrototypeInfo } from "../entity/prototype-info"
+import { unregisterEntitiesOnSurface } from "../entity/registration"
 import { RegisterClass } from "../lib"
 import { EnumeratedItemsTask, submitTask } from "../lib/task"
 import { L_GuiTasks } from "../locale"
@@ -55,11 +56,14 @@ export function readTiles(project: Project): void {
 export function onSurfaceCleared(stage: Stage): void {
   const { content } = stage.project
   const { mutator } = getProjectServices(stage.project)
-  mutator.transaction(() => {
-    for (const entity of content.allEntities()) mutator.markMissing(entity, stage.stageNumber)
-  })
+  const surface = stage.getSurface()
+  unregisterEntitiesOnSurface(surface.index)
+  // First, as entities can only be built in generated chunks.
   const area = content.computeBoundingBox()
-  if (area) prepareArea(stage.getSurface(), area)
+  if (area) prepareArea(surface, area)
+  mutator.transaction(() => {
+    for (const entity of content.allEntities()) mutator.markDirty(entity, stage.stageNumber)
+  })
 }
 
 export function setAllEntitiesDisabled(stage: Stage, disabled: boolean): void {

@@ -24,6 +24,8 @@ import {
 import { DeleteRecord, FirstStageRecord } from "../content/undo-record"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
+import { recordDeath } from "../world/deaths-this-tick"
+import { findCarriagesOnRail } from "../world/occupied-rails"
 import { ProjectMutator } from "../world/ProjectMutator"
 import { EntityUpdateResult } from "./entity-update-result"
 import { createNotification, notifyIfMoveError, notifyIfUpdateError, notifyMovedFromStage } from "./notifications"
@@ -444,13 +446,21 @@ export class WorldEdits {
   // === Other events ===
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
-    const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
+    // Exact, as a preview can have another direction than its entity, such as for rail supports.
+    const existing = this.content.findEntityExact(previewEntity, previewEntity.position, stage, this.world)
     if (existing) this.mutator.markDirty(existing, stage)
   }
 
-  onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {
+  onEntityDied(entity: LuaEntity, stage: StageNumber): void {
     const projectEntity = this.content.findCompatibleWithLuaEntity(entity, nil, stage)
-    if (projectEntity) this.mutator.markMissing(projectEntity, stage)
+    if (!projectEntity) return
+    recordDeath(projectEntity, stage)
+    this.mutator.transaction(() => {
+      // So that it is out of the way. If it dies while it is being built, it is not known as the world entity yet.
+      this.mutator.adopt(projectEntity, stage, entity)
+      this.mutator.markForRebuild(projectEntity, stage)
+      for (const carriage of findCarriagesOnRail(entity)) this.mutator.markDirty(carriage, stage)
+    })
   }
 
   // === Staged info / value ===

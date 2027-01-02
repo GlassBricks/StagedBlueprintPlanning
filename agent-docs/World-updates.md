@@ -10,6 +10,8 @@ Design and reasons: `adr/0002-update-the-world-once-per-transaction.md`. After c
 ## Intended behavior
 
 - Wires are the same in all stages.
+- An entity has an error only where the mod tried to build it and could not, or where an underground belt is of the wrong type. An entity that dies, or whose surface is cleared, is built again.
+- An entity that dies twice in one tick at the same stage counts as one that can't be built, until the next tick. Otherwise, a script that kills it each time would never end.
 - A changed tile is always placed in the first stage where it changed, even under an entity. In later stages, an entity blocks a tile that it can't be on. The tile that is there then stays, and becomes that stage's tile in the content.
 - Undoing a pole's removal keeps the bridge that the removal made, as Factorio's undo does.
 
@@ -17,4 +19,4 @@ Design and reasons: `adr/0002-update-the-world-once-per-transaction.md`. After c
 
 - "Resync with world" does not pick up a wire removed in only some stages.
 - Separate trains that touch are coupled when a stage is rebuilt, as couplings are not saved.
-- Undoing a rail deletion does not bring back carriages that went missing. The cleanup tool does.
+- Undoing a rail deletion does not build the carriages again that lost their rails. The cleanup tool does.

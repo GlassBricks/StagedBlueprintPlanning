@@ -8,6 +8,7 @@ import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { saveEntity } from "../../entity/save-load"
+import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { runEntireCurrentTask } from "../../lib/task"
 import { InserterProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
@@ -21,6 +22,11 @@ import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
+
+function kill(worldEntity: LuaEntity): void {
+  worldEntity.destructible = true
+  expect(worldEntity.die()).toBe(true)
+}
 
 describe.each([
   ["transport-belt", "fast-transport-belt", false, false],
@@ -68,12 +74,12 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("is correct when entity dies", () => {
+  test.each([3, 4])("is built again at once when it dies at stage %s", (stage) => {
     const entity = buildEntity(3)
-    const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
-    worldEntity.destructible = true
-    worldEntity.die()
-    ctx.assertEntityCorrect(entity, 4)
+    const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+    kill(worldEntity)
+    expect(worldEntity.valid).toBe(false)
+    ctx.assertEntityCorrect(entity, false)
   })
 
   test("has error when entity cannot be placed at some stage", () => {
@@ -83,7 +89,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, 4)
   })
 
-  test("can fix missing entity with the cleanup tool", () => {
+  test("can fix an entity that could not be built with the cleanup tool", () => {
     const blocker = createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     blocker.destroy()
@@ -142,9 +148,10 @@ describe.each([
     })
     test("first stage, with an error", () => {
       const entity = buildEntity(2)
-      const worldEntity = ctx.wp.getWorldEntity(entity, 2)!
-      worldEntity.destructible = true
-      worldEntity.die()
+      ctx.wp.getWorldEntity(entity, 2)!.destroy()
+      const blocker = createEntity(2, { name: "stone-wall" })
+      getProjectServices(ctx.project).mutator.markDirty(entity, 2)
+      blocker.destroy()
       expect(ctx.wp.hasErrorAt(entity, 2)).toBe(true)
       getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 3)
       ctx.assertEntityCorrect(entity, false)
@@ -487,6 +494,98 @@ describe("mined at a later stage", () => {
     for (const oldEntity of oldEntities) expect(oldEntity.valid).toBe(false)
     after_ticks(2, () => {
       for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+    })
+  })
+})
+
+describe("an entity that dies", () => {
+  /** Only for the entities that the mod builds. */
+  let onBuilt: ((entity: LuaEntity) => void) | nil
+  Events.script_raised_built((e) => onBuilt?.(e.entity))
+  after_each(() => {
+    onBuilt = nil
+  })
+  function useCleanupTool(entity: ProjectEntity, stage: StageNumber): void {
+    ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, stage)!])
+  }
+
+  test("leaves no corpse or ghost behind", () => {
+    const force = game.forces.player
+    const oldValue = force.create_ghost_on_entity_death
+    force.create_ghost_on_entity_death = true
+    after_test(() => {
+      force.create_ghost_on_entity_death = oldValue
+    })
+    const entity = ctx.buildEntity(3, { name: "assembling-machine-2" })
+    kill(ctx.wp.getWorldEntity(entity, 4)!)
+    after_ticks(2, () => {
+      const type = ["corpse", "entity-ghost", "explosion"]
+      expect(ctx.surfaces[3].find_entities_filtered({ type })).toEqual([])
+      ctx.assertEntityCorrect(entity, false)
+    })
+  })
+
+  test("gets its wires back, without new ones between its neighbours", () => {
+    const poles = [0, 3, 6].map((x) => {
+      ctx.buildByHand(1, "medium-electric-pole", pos.add(x, 0))
+      return ctx.project.content.findCompatibleEntity("medium-electric-pole", pos.add(x, 0), 0, 1)!
+    })
+    for (const pole of poles) ctx.assertEntityCorrect(pole, false)
+    kill(ctx.wp.getWorldEntity(poles[1], 2)!)
+    for (const pole of poles) ctx.assertEntityCorrect(pole, false)
+  })
+
+  test("a pair of underground belts: both are built again", () => {
+    const args = { name: "underground-belt", direction: direction.east }
+    const left = ctx.buildEntity(2, { ...args, type: "input" })
+    const right = ctx.buildEntity(2, { ...args, type: "output", position: pos.add(2, 0) })
+    for (const belt of [left, right]) kill(ctx.wp.getWorldEntity(belt, 4)!)
+    for (const belt of [left, right]) ctx.assertEntityCorrect(belt, false)
+  })
+
+  test("as another script kills it when it is built: is built a second time", () => {
+    let numBuilt = 0
+    onBuilt = (worldEntity) => {
+      if (worldEntity.surface != ctx.surfaces[3]) return
+      numBuilt++
+      if (numBuilt == 1) kill(worldEntity)
+    }
+    const entity = ctx.buildEntity(3)
+    expect(numBuilt).toBe(2)
+    ctx.assertEntityCorrect(entity, false)
+  })
+
+  test("as another script kills it each time it is built: shows an error, until the cleanup tool is used", () => {
+    onBuilt = (worldEntity) => {
+      if (worldEntity.surface == ctx.surfaces[3]) kill(worldEntity)
+    }
+    const entity = ctx.buildEntity(3)
+    ctx.assertEntityCorrect(entity, 4)
+    onBuilt = nil
+    after_ticks(1, () => {
+      useCleanupTool(entity, 4)
+      ctx.assertEntityCorrect(entity, false)
+    })
+  })
+
+  test("as another script kills until nothing is left: shows an error", () => {
+    const entity = ctx.buildEntity(3)
+    const findAlive = () => ctx.surfaces[3].find_entities_filtered({ name: "inserter" })[0] as LuaEntity | nil
+    let numKilled = 0
+    for (let alive = findAlive(); alive && numKilled < 10; alive = findAlive()) {
+      kill(alive)
+      numKilled++
+    }
+    expect(numKilled).toBe(2)
+    ctx.assertEntityCorrect(entity, 4)
+  })
+
+  test("in several ticks: is built again each time", () => {
+    const entity = ctx.buildEntity(3)
+    on_tick((tick) => {
+      if (tick > 3) return done()
+      kill(ctx.wp.getWorldEntity(entity, 4)!)
+      ctx.assertEntityCorrect(entity, false)
     })
   })
 })

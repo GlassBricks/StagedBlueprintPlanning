@@ -65,6 +65,7 @@ export class RandomChanges {
     "set last stage": () => this.setLastStage(),
     mine: () => this.mine(),
     "force delete": () => this.forceDelete(),
+    kill: () => this.kill(),
     "set tile": () => this.setTile(),
     // Rarer, as it is slow, and undo does not work past it.
     "change stages": () => (this.random(1, 2) == 1 ? this.changeStages() : nil),
@@ -239,6 +240,14 @@ export class RandomChanges {
     if (!worldEntity || !worldEntity.rotatable) return nil
     const description = `${describeEntity(worldEntity)} in stage ${stage}`
     return worldEntity.rotate({ by_player: this.ctx.player }) ? description : nil
+  }
+
+  private kill(): string | nil {
+    const [, stage, worldEntity] = this.pickWorldEntity()
+    if (!worldEntity) return nil
+    const description = `${describeEntity(worldEntity)} in stage ${stage}`
+    worldEntity.destructible = true
+    return worldEntity.die() ? description : nil
   }
 
   private changeSettings(): string | nil {

@@ -338,7 +338,7 @@ describe("deleting rails under a train", () => {
     }
   })
 
-  test("only the rails under one carriage: it goes missing, and stays in the project", () => {
+  test("only the rails under one carriage: it becomes an error, and stays in the project", () => {
     const [locomotive, wagon1, wagon2] = buildTrain(3)
     const deletedRails = getRails().filter((rail) => math.abs(rail.position.x - wagon1.position.x) <= 1)
     expect(deletedRails.length).toBeGreaterThan(0)
@@ -359,7 +359,7 @@ describe("deleting rails under a train", () => {
     })
   })
 
-  test("all rails: all carriages go missing", () => {
+  test("all rails: all carriages become errors", () => {
     const train = buildTrain(3)
     forceDelete(getRails())
     expect(getRails()).toEqual([])
@@ -385,7 +385,7 @@ describe("deleting rails under a train", () => {
     return ctx.project.content.allEntities().find((entity) => entity.isMovable())!
   }
 
-  test("an elevated rail: the wagon goes missing, and stays in the project", () => {
+  test("an elevated rail: the wagon becomes an error, and stays in the project", () => {
     const wagon = pasteWagonOnElevatedCurve()
     const [luaRail] = ctx.wp.getWorldEntity(wagon, 1)!.train!.get_rails()
     const rail = ctx.project.content.findCompatibleWithLuaEntity(luaRail, nil, 1)!
@@ -404,6 +404,39 @@ describe("deleting rails under a train", () => {
     after_ticks(2, () => {
       expect(ctx.project.content.hasEntity(wagon)).toBe(true)
       ctx.assertEntityCorrect(wagon, false)
+    })
+  })
+
+  test("an elevated rail that dies, with the wagon on it: both are built again", () => {
+    const wagon = pasteWagonOnElevatedCurve()
+    const [luaRail] = ctx.wp.getWorldEntity(wagon, 1)!.train!.get_rails()
+    const rail = ctx.project.content.findCompatibleWithLuaEntity(luaRail, nil, 1)!
+    luaRail.destructible = true
+    expect(luaRail.die()).toBe(true)
+    expect(luaRail.valid).toBe(false)
+    after_ticks(2, () => {
+      ctx.assertEntityCorrect(rail, false)
+      ctx.assertEntityCorrect(wagon, false)
+    })
+  })
+
+  test.each([
+    ["ground", true],
+    ["ground", false],
+    ["elevated", true],
+    ["elevated", false],
+  ] as const)("a train on %s rails is built again when the surface is cleared, lab tiles: %s", (layer, lab) => {
+    if (layer == "ground") buildTrain(3)
+    else pasteWagonOnElevatedCurve()
+    const entities = ctx.project.content.allEntities()
+    surface().generate_with_lab_tiles = lab
+    after_test(() => {
+      surface().generate_with_lab_tiles = true
+      surface().clear()
+    })
+    surface().clear()
+    after_ticks(lab ? 2 : 60, () => {
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
     })
   })
 

@@ -53,6 +53,18 @@ before_each(() => {
   )
 })
 
+/** Puts a wall in the place of the world entity, so that it can't be built. Returns the wall. */
+function blockAt(entity: ProjectEntity, stage: StageNumber): LuaEntity {
+  wp().getWorldEntity(entity, stage)?.destroy()
+  const surface = project.surfaces.getSurface(stage)!
+  return surface.create_entity({ name: "stone-wall", position: entity.position, force: "player" })!
+}
+function causeErrorAt(entity: ProjectEntity, stage: StageNumber): void {
+  const blocker = blockAt(entity, stage)
+  project.mutator.markDirty(entity, stage)
+  blocker.destroy()
+}
+
 const excludeFromFind: string[] = ["highlight-box"]
 /** Only used for wires, so not found below. */
 const neighborValue = { name: "wooden-chest" }
@@ -469,11 +481,11 @@ describe("onFlush()", () => {
     for (const each of [entity, other]) expect(wp().getWorldEntity(each, 2)).toBeAny()
   })
 
-  test("missing: shows a preview with an error, and leaves the other stages alone", () => {
+  test("dirty, but can't be built: shows a preview with an error, and leaves the other stages alone", () => {
     entity._asMut().applyUpgradeAtStage(2, { name: "fast-inserter" })
     addWithMissingWires()
     setWorldStackSizes(9)
-    project.mutator.markMissing(entity, 2)
+    causeErrorAt(entity, 2)
     assertHasPreview(2)
     expect(findPreviewEntity(2).name).toBe(Prototypes.PreviewEntityPrefix + "fast-inserter")
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([2])
@@ -481,27 +493,18 @@ describe("onFlush()", () => {
   })
 
   describe("a marked stage that is updated anyway", () => {
-    test("missing: is not rebuilt, and the stages after it still get the change", () => {
+    test("can't be built: the stages after it still get the change", () => {
       mutator.addEntity(entity)
       // The next update must not use the settings of this one.
       mutator.addEntity(newProjectEntity({ name: "inserter", override_stack_size: 7 }, Pos(2.5, 0.5), 0, 1))
+      blockAt(entity, 2)
       transaction(() => {
         setStackSize(2, 2)
-        project.mutator.markMissing(entity, 2)
+        project.mutator.markDirty(entity, 2)
       })
       expect(wp().getWorldEntity(entity, 2)).toBeNil()
       expect(stagesWithHighlight(entity, "errorOutline")).toEqual([2])
       for (const stage of [3, 4]) expect(wp().getWorldEntity(entity, stage)!.inserter_stack_size_override).toBe(2)
-    })
-
-    test("missing: is not rebuilt when an earlier stage is dirty", () => {
-      entity._asMut().setLastStage(4)
-      mutator.addEntity(entity)
-      transaction(() => {
-        project.mutator.markMissing(entity, 3)
-        project.mutator.markDirty(entity, 1)
-      })
-      expect([1, 2, 3, 4].map((stage) => wp().hasErrorAt(entity, stage))).toEqual([false, false, true, false])
     })
 
     test("for rebuild: is made again with the change", () => {
@@ -517,7 +520,7 @@ describe("onFlush()", () => {
   })
 
   describe("a mark in a stage the entity is not in", () => {
-    test.each(["markDirty", "markMissing", "markForRebuild"] as const)("%s", (mark) => {
+    test.each(["markDirty", "markForRebuild"] as const)("%s", (mark) => {
       const mut = entity._asMut()
       mut.setFirstStage(2)
       mut.setLastStage(3)
@@ -534,7 +537,7 @@ describe("onFlush()", () => {
     })
   })
 
-  test.each(["markDirty", "markMissing", "markForRebuild"] as const)("%s, then deleted: only destroys", (mark) => {
+  test.each(["markDirty", "markForRebuild"] as const)("%s, then deleted: only destroys", (mark) => {
     mutator.addEntity(entity)
     transaction(() => {
       project.mutator[mark](entity, 2)
@@ -696,6 +699,17 @@ describe("onFlush()", () => {
       expect(surfaces[1].count_entities_filtered({ name: "iron-chest" })).toBe(1)
     })
 
+    test("adds another entity: does not affect the later stages of the first", () => {
+      const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
+      onBuilt = () => mutator.addEntity(other)
+      mutator.addEntity(entity)
+      expect(onBuilt).toBeNil()
+      for (const stage of $range(1, 4)) {
+        assertEntityCorrect(stage)
+        expect(wp().getWorldEntity(other, stage)).toBeAny()
+      }
+    })
+
     test("changes an entity: reaches the world", () => {
       mutator.addEntity(entity)
       const other = newProjectEntity({ name: "iron-chest" }, Pos(2.5, 0.5), 0, 1)
@@ -733,8 +747,8 @@ describe("underground pair", () => {
       underground_belt_neighbour: middleWorldEntity,
     })
   })
-  test("deleting an underground belt that is missing removes its preview", () => {
-    project.mutator.markMissing(middleUg, 1)
+  test("deleting an underground belt with an error removes its preview", () => {
+    causeErrorAt(middleUg, 1)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeAny()
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeNil()
@@ -874,17 +888,18 @@ describe("onFlush() with connected underground belts", () => {
       expect(stagesWithError(right)).toEqual([])
     })
 
-    test("a missing end: its pair is flipped back", () => {
-      wp().getWorldEntity(left, 2)!.destroy()
+    test("a dirty end that can't be built: its pair is flipped back", () => {
+      blockAt(left, 2)
       flipInWorld(right, 2)
-      project.mutator.markMissing(left, 2)
+      project.mutator.markDirty(left, 2)
       expect(stagesWithError(left)).toEqual([2])
       expect(stagesWithError(right)).toEqual([])
     })
 
-    test.each([false, true])("both ends go missing, in one transaction: %s", (inOneTransaction) => {
+    test.each([false, true])("both ends can't be built, in one transaction: %s", (inOneTransaction) => {
+      for (const belt of [left, right]) blockAt(belt, 2)
       const markBoth = () => {
-        for (const belt of [left, right]) project.mutator.markMissing(belt, 2)
+        for (const belt of [left, right]) project.mutator.markDirty(belt, 2)
       }
       if (inOneTransaction) project.mutator.transaction(markBoth)
       else markBoth()
@@ -903,7 +918,8 @@ describe("onFlush() with connected underground belts", () => {
       left = addBelt(0.5, "input")
       middle = addBelt(1.5, "output")
       right = addBelt(2.5, "output")
-      project.mutator.markMissing(middle, 2)
+      blockAt(middle, 2)
+      project.mutator.markDirty(middle, 2)
       expect(findUndergroundPair(project.content, left, 2)).toBe(middle)
       expectConnected(left, right, 2)
     })
@@ -912,7 +928,6 @@ describe("onFlush() with connected underground belts", () => {
       project.mutator.transaction(() => {
         flipInContent(left)
         flipInContent(middle)
-        project.mutator.markMissing(middle, 2)
       })
       expect(stagesWithError(left)).toEqual([2])
       expect(stagesWithError(right)).toEqual([])

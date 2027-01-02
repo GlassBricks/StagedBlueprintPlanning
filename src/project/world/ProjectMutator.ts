@@ -29,8 +29,7 @@ export interface PendingUpdate {
 /** What the content does not know about the world entity at one stage. A greater mark replaces a lesser one. */
 export const enum StageMark {
   Dirty = 1,
-  Missing = 2,
-  Rebuild = 3,
+  Rebuild = 2,
 }
 
 /** What changed since the last flush. */
@@ -125,11 +124,6 @@ export class ProjectMutator extends ContentMutator {
   /** For when the world entity must be made again: it is about to be removed, or must move, which an update can't do. */
   markForRebuild(entity: ProjectEntity, stage: StageNumber): void {
     this.mark(entity, stage, StageMark.Rebuild)
-  }
-
-  /** For when the world entity is gone, and should stay gone. */
-  markMissing(entity: ProjectEntity, stage: StageNumber): void {
-    this.mark(entity, stage, StageMark.Missing)
   }
 
   private mark(entity: ProjectEntity, stage: StageNumber, mark: StageMark): void {

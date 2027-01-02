@@ -34,6 +34,15 @@ export function unregisterEntity(unitNumber: UnitNumber): void {
   storage.surfaceByUnitNumber.delete(unitNumber)
 }
 
+/** For when the entities are destroyed without being deleted from the project. */
+export function unregisterEntitiesOnSurface(surfaceIndex: SurfaceIndex): void {
+  const unitNumbers: UnitNumber[] = []
+  for (const [unitNumber, index] of storage.surfaceByUnitNumber) {
+    if (index == surfaceIndex) unitNumbers.push(unitNumber)
+  }
+  for (const unitNumber of unitNumbers) unregisterEntity(unitNumber)
+}
+
 export function getRegisteredProjectEntity(entity: LuaEntity): ProjectEntity | nil {
   if (!entity.valid) return nil
   const unitNumber = entity.unit_number

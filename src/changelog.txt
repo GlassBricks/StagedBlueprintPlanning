@@ -6,6 +6,7 @@ Date: ????
     - Improved undo for many other operations.
     - An entity's type and quality, and an assembling machine's recipe and recipe quality, are now treated as one combined entity setting.
     - Stages where only an entity's quality changes are now highlighted as upgrades.
+    - Entities that die are now built again at once, instead of showing an error.
   Minor features:
     - Excluding entities from blueprints, and deleting from the entity info GUI, can now also be undone.
   Bugfixes:
@@ -16,6 +17,7 @@ Date: ????
     - Fixed several cases where power pole wires created by Factorio were not saved after adding, moving, or deleting a pole.
     - Fixed that trains on elevated rails were not added to the project.
     - Fixed that trains with 3 or more carriages were not fully coupled after being reset or rebuilt.
+    - Fixed that trains were deleted from the project when a stage's surface was cleared, such as when syncing map generation settings.
     - Fixed that deleting rails under a train, or undoing that, could leave rails behind or lose the train.
     - Fixed several underground belt consistency issues: belts stuck facing the wrong way, refused upgrades still applying to earlier stages, and possible errors when upgrading or discarding a stage.
     - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
