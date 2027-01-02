@@ -4,5 +4,4 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 export * from "./bounding-box"
-export * from "./direction"
 export * from "./position"
