@@ -128,7 +128,9 @@ describe("opening a stage reference", () => {
     stage.deleteByMerging()
     player.opened = stack
 
-    expect(stack.valid_for_read).toBe(false)
-    expect(player.opened).toBe(null)
+    after_ticks(1, () => {
+      expect(stack.valid_for_read).toBe(false)
+      expect(player.opened).toBe(null)
+    })
   })
 })

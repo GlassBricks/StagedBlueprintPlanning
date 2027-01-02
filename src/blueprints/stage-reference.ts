@@ -3,9 +3,10 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaItemStack } from "factorio:runtime"
+import { LuaItemStack, PlayerIndex } from "factorio:runtime"
 import { Prototypes } from "../constants"
 import { Events } from "../lib"
+import { DelayedEvent } from "../lib/delayed-event"
 import { ProjectId, Stage, StageId } from "../project/Project"
 import { getProjectById } from "../project/project-refs"
 import { getCurrentValues } from "../utils/properties-obj"
@@ -75,6 +76,10 @@ export function correctStageReference(stack: LuaItemStack): Stage | nil {
   return stage
 }
 
+function isBrokenStageReference(stack: LuaItemStack): boolean {
+  return stack.valid_for_read && stack.name == Prototypes.StageReference && !getReferencedStage(stack)
+}
+
 export function correctStageReferenceRecursive(stack: LuaItemStack): void {
   if (!(stack.valid && stack.valid_for_read)) return
   if (stack.name == Prototypes.StageReference) {
@@ -94,5 +99,16 @@ export function correctStageReferenceRecursive(stack: LuaItemStack): void {
 // needs to be here instead of in blueprints/stage-reference.ts because of circular dependencies
 Events.on_gui_opened((e) => {
   const item = e.item
-  if (item) correctStageReferenceRecursive(item)
+  if (!item) return
+  if (isBrokenStageReference(item)) CloseBrokenReferenceEvent(e.player_index)
+  else correctStageReferenceRecursive(item)
+})
+
+/** Later, as Factorio can crash if an item is removed while its GUI is being opened. */
+const CloseBrokenReferenceEvent = DelayedEvent<PlayerIndex>("closeBrokenStageReference", (playerIndex) => {
+  const player = game.get_player(playerIndex)
+  const opened = player?.opened as LuaItemStack | nil
+  if (opened?.object_name != "LuaItemStack" || !isBrokenStageReference(opened)) return
+  player!.opened = nil
+  opened.clear()
 })
