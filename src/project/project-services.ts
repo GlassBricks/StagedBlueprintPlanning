@@ -40,6 +40,6 @@ function createServices(project: Project): ProjectServices {
   const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
   const mutator = new ContentMutator(content, transactions)
   const worldEdits = new WorldEdits(mutator, transactions, worldPresentation, settings)
-  const playerEdits = new PlayerEdits(project, mutator, transactions, worldPresentation, worldEdits)
+  const playerEdits = new PlayerEdits(project.id, settings, mutator, transactions, worldPresentation, worldEdits)
   return { worldEdits, playerEdits, transactions, mutator, worldPresentation }
 }

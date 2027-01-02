@@ -35,7 +35,7 @@ function raiseBuilt(entity: LuaEntity, tags: Tags): void {
 test("a mod undo item is undone", () => {
   const entity = 7 as EntityId
   const records: UndoRecord[] = [{ kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }]
-  pushModItem(ctx.getProject(), ctx.getPlayer().index, records)
+  pushModItem(ctx.getProject().id, ctx.getPlayer().index, records)
   pressUndo(ctx.getPlayer())
   expect(getProjectServices(ctx.getProject()).mutator.undo).toHaveBeenCalledWith(records[0])
   ctx.setExpectedNumCalls(0)

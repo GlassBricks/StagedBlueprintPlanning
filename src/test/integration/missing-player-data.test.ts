@@ -62,7 +62,7 @@ test("can push and undo a mod item", () => {
   const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
   const entity = project.getWorldEdits().addNewEntity(chest, 1)!
   const [, record] = project.getWorldEdits().mutator.setEntityFirstStage(entity, 2)
-  pushModItem(project, player.index, [record!])
+  pushModItem(project.id, player.index, [record!])
 
   pressUndo(player)
   expect(entity.firstStage).toBe(1)

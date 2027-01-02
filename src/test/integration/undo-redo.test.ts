@@ -453,7 +453,7 @@ describe("undo-redo", () => {
       const oldData = getData()
       const { mutator } = ctx.project.getWorldEdits()
       const records = [3, 5].map((stage) => mutator.setEntityFirstStage(entity, stage)[1]!)
-      pushModItem(ctx.project, ctx.player.index, records)
+      pushModItem(ctx.project.id, ctx.player.index, records)
 
       pressUndo(ctx.player)
       expect(getData()).toEqual(oldData)

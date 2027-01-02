@@ -231,5 +231,5 @@ Events.on_built_entity((e) => {
     return
   }
   const record = stage.getWorldEdits().onEntityCreated(entity, stage.stageNumber, playerIndex)
-  if (record) pushModItem(stage.project, playerIndex, [record], true)
+  if (record) pushModItem(stage.project.id, playerIndex, [record], true)
 })

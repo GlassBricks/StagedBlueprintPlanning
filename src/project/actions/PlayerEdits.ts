@@ -10,7 +10,8 @@ import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
 import { MovableProjectEntity, ProjectEntity, StageNumber } from "../content/ProjectEntity"
 import { FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
-import type { Project } from "../Project"
+import type { ProjectId } from "../Project"
+import { ProjectSettings } from "../ProjectSettings"
 import { pushModItem } from "../undo/mod-items"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 import { createIndicator, createNotification, notifyIfMoveError, notifyMovedFromStage } from "./notifications"
@@ -28,7 +29,8 @@ export class PlayerEdits {
   private readonly vehicles: VehicleContext
 
   constructor(
-    private readonly project: Project,
+    private readonly projectId: ProjectId,
+    private readonly settings: ProjectSettings,
     private readonly mutator: ContentMutator,
     private readonly transactions: ProjectTransactions,
     private readonly world: WorldEntityLookup,
@@ -51,7 +53,7 @@ export class PlayerEdits {
       const oldStage = entity.firstStage
       const [result, record] = this.mutator.setEntityFirstStage(entity, stage)
       if (result == StageMoveResult.Updated) {
-        notifyMovedFromStage(entity, this.project.settings.getStageName(oldStage), player)
+        notifyMovedFromStage(entity, this.settings.getStageName(oldStage), player)
       } else if (result == StageMoveResult.NoChange) {
         createNotification(entity, player, [L_Interaction.AlreadyAtFirstStage], true)
       } else {
@@ -175,7 +177,7 @@ export class PlayerEdits {
         if (record) records.push(record)
       }
     })
-    pushModItem(this.project, player, records)
+    pushModItem(this.projectId, player, records)
     return records.length > 0
   }
 }

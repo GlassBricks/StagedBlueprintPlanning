@@ -216,7 +216,7 @@ function pushFilteredStageMoves(): void {
   if (!filteredStageMoves) return
   delete getState().filteredStageMoves
   const { project, player, records } = filteredStageMoves
-  pushModItem(project, player, records)
+  pushModItem(project.id, player, records)
 }
 
 Events.on_marked_for_deconstruction((e) => {

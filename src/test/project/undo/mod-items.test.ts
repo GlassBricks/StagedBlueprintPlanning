@@ -52,7 +52,7 @@ function countUndoItems(): number {
 
 test("one item holds all records, which are undone last to first", () => {
   const records = [makeRecord(1), makeRecord(2)]
-  pushModItem(project, player.index, records)
+  pushModItem(project.id, player.index, records)
   expect(countUndoItems()).toBe(1)
 
   pressUndo(player)
@@ -60,8 +60,8 @@ test("one item holds all records, which are undone last to first", () => {
 })
 
 test("items are undone newest first", () => {
-  pushModItem(project, player.index, [makeRecord(1)])
-  pushModItem(project, player.index, [makeRecord(2)])
+  pushModItem(project.id, player.index, [makeRecord(1)])
+  pushModItem(project.id, player.index, [makeRecord(2)])
 
   pressUndo(player)
   pressUndo(player)
@@ -69,12 +69,12 @@ test("items are undone newest first", () => {
 })
 
 test("pushes nothing if there are no records", () => {
-  pushModItem(project, player.index, [])
+  pushModItem(project.id, player.index, [])
   expect(countUndoItems()).toBe(0)
 })
 
 test("can push an item after the event", () => {
-  pushModItem(project, player.index, [makeRecord(1)], true)
+  pushModItem(project.id, player.index, [makeRecord(1)], true)
   expect(countUndoItems()).toBe(0)
   after_ticks(2, () => {
     expect(countUndoItems()).toBe(1)
@@ -84,7 +84,7 @@ test("can push an item after the event", () => {
 })
 
 test("undoing an item of a deleted project does nothing", () => {
-  pushModItem(project, player.index, [makeRecord(1)])
+  pushModItem(project.id, player.index, [makeRecord(1)])
   project.delete()
   pressUndo(player)
   expect(undone).toEqual([])
@@ -92,7 +92,7 @@ test("undoing an item of a deleted project does nothing", () => {
 
 test("each entry can be taken once, and destroys the ghost", () => {
   const index = getPlayerData(player.index).nextUndoEntryIndex
-  pushModItem(project, player.index, [makeRecord(1)])
+  pushModItem(project.id, player.index, [makeRecord(1)])
 
   const ghost = createGhost(index, 0)
   expect(takeModItem(player.index, ghost)).toEqual({ project: project.id, records: [makeRecord(1)] })
@@ -105,14 +105,14 @@ test("each entry can be taken once, and destroys the ghost", () => {
 
 test("a ghost at another position has no entry", () => {
   const index = getPlayerData(player.index).nextUndoEntryIndex
-  pushModItem(project, player.index, [makeRecord(1)])
+  pushModItem(project.id, player.index, [makeRecord(1)])
   expect(takeModItem(player.index, createGhost(index, 1))).toBeNil()
   expect(takeModItem(player.index, createGhost(index + 0.5, 0))).toBeNil()
 })
 
 test("the oldest entry is overwritten once there are too many", () => {
   const { undoEntries } = getPlayerData(player.index)
-  for (const i of $range(1, Constants.MAX_UNDO_ENTRIES + 1)) pushModItem(project, player.index, [makeRecord(i)])
+  for (const i of $range(1, Constants.MAX_UNDO_ENTRIES + 1)) pushModItem(project.id, player.index, [makeRecord(i)])
 
   expect(table_size(undoEntries)).toBe(Constants.MAX_UNDO_ENTRIES)
   pressUndo(player)

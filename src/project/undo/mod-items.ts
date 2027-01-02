@@ -9,7 +9,7 @@ import { getPlayerData, onPlayerDataInitSince } from "../../lib"
 import { DelayedEvent } from "../../lib/delayed-event"
 import { Migrations } from "../../lib/migration"
 import { UndoRecord } from "../content/undo-record"
-import type { Project, ProjectId } from "../Project"
+import type { ProjectId } from "../Project"
 
 /** What undoing a mod item needs. The project may have been deleted since. */
 export interface UndoEntry {
@@ -35,13 +35,13 @@ onPlayerDataInitSince("0.18.0", (playerData) => {
 
 /** Adds an undo item for a gesture that Factorio records nothing for. Does nothing if there are no records. */
 export function pushModItem(
-  project: Project,
+  project: ProjectId,
   player: PlayerIndex,
   records: readonly UndoRecord[],
   afterEvent?: boolean,
 ): void {
   if (records.length == 0) return
-  const entry = { project: project.id, records }
+  const entry = { project, records }
   if (afterEvent) PushModItemEvent({ player, entry })
   else pushEntry(player, entry)
 }
