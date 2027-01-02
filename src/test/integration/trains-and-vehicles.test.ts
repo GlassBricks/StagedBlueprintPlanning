@@ -151,7 +151,7 @@ describe("train entities", () => {
     expect(ctx.wp.getWorldEntity(entity, 2)!.position).toEqual(position)
   })
 
-  test("setVehicleLocationHere saves where all carriages of a train are, and adds new ones", () => {
+  test("setVehicleLocationHere saves where all carriages of a train are, and skips those not in the project", () => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
     const entities = [0, 1].map(
       (i) => ctx.project.getWorldEdits().addNewEntity(carriages[i], 3) as MovableProjectEntity,
@@ -169,8 +169,8 @@ describe("train entities", () => {
       ctx.project.getPlayerEdits().setVehicleLocationHere(entities[1])
 
       expect(entities.map((entity) => entity.position)).toEqual([positions[0], positions[1]])
-      const added = ctx.project.content.findCompatibleWithLuaEntity(carriages[2], nil, 3)
-      expect(added).toMatchTable({ firstStage: 3, position: positions[2] })
+      expect(ctx.project.content.countNumEntities()).toBe(2)
+      expect(carriages[2].valid).toBe(true)
       for (const entity of entities) assertTrainEntityCorrect(entity, false)
     })
   })

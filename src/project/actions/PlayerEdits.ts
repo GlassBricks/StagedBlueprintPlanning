@@ -15,8 +15,7 @@ import { ProjectSettings } from "../ProjectSettings"
 import { pushModItem } from "../undo/mod-items"
 import { ProjectMutator } from "../world/ProjectMutator"
 import { createIndicator, createNotification, notifyIfMoveError, notifyMovedFromStage } from "./notifications"
-import { resetVehicleLocation, setVehicleLocationHere, VehicleContext } from "./vehicle-actions"
-import type { WorldEdits } from "./WorldEdits"
+import { resetVehicleLocation, setVehicleLocationHere } from "./vehicle-actions"
 
 /**
  * Changes that a player asks the mod for, with a tool or in the GUI. Changes that Factorio made to the world first are
@@ -26,21 +25,12 @@ import type { WorldEdits } from "./WorldEdits"
  * adds one undo item. Most methods return whether anything changed.
  */
 export class PlayerEdits {
-  private readonly vehicles: VehicleContext
-
   constructor(
     private readonly projectId: ProjectId,
     private readonly settings: ProjectSettings,
     private readonly mutator: ProjectMutator,
     private readonly world: WorldEntityLookup,
-    worldEdits: WorldEdits,
-  ) {
-    this.vehicles = {
-      mutator,
-      world,
-      addNewEntity: (entity, stage) => worldEdits.addNewEntity(entity, stage),
-    }
-  }
+  ) {}
 
   // === Stages ===
 
@@ -146,12 +136,12 @@ export class PlayerEdits {
 
   /** Moves the vehicle, or its whole train, back to where it is in the project. */
   resetVehicleLocation(entity: MovableProjectEntity): void {
-    resetVehicleLocation(this.vehicles, entity)
+    resetVehicleLocation(this.mutator, this.world, entity)
   }
 
   /** Saves where the vehicle, or its whole train, is now. */
   setVehicleLocationHere(entity: MovableProjectEntity): void {
-    setVehicleLocationHere(this.vehicles, entity)
+    setVehicleLocationHere(this.mutator, this.world, entity)
   }
 
   // === Private helpers ===

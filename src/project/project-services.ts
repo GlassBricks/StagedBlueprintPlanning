@@ -36,6 +36,6 @@ function createServices(project: Project): ProjectServices {
   const worldPresentation = new WorldPresentation(settings, surfaces, content, entityStorage)
   const mutator = new ProjectMutator(content, worldPresentation)
   const worldEdits = new WorldEdits(mutator, worldPresentation, settings)
-  const playerEdits = new PlayerEdits(project.id, settings, mutator, worldPresentation, worldEdits)
+  const playerEdits = new PlayerEdits(project.id, settings, mutator, worldPresentation)
   return { worldEdits, playerEdits, mutator, worldPresentation }
 }
