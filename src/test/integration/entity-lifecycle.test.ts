@@ -306,7 +306,7 @@ describe.each([
     test("resetProp", () => {
       const entity = buildWithDiffAt4()
       for (const key of keys) {
-        ctx.project.getPlayerEdits().resetProp(entity, 4, key as keyof BlueprintEntity)
+        ctx.project.getPlayerEdits().resetProp(entity, 4, key as keyof BlueprintEntity, ctx.player.index)
       }
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).not.toMatchTable(diff)
@@ -317,7 +317,7 @@ describe.each([
     test("movePropDown", () => {
       const entity = buildWithDiffAt4()
       for (const key of keys) {
-        ctx.project.getPlayerEdits().movePropDown(entity, 4, key as keyof BlueprintEntity)
+        ctx.project.getPlayerEdits().movePropDown(entity, 4, key as keyof BlueprintEntity, ctx.player.index)
       }
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).toMatchTable(diff)
@@ -326,7 +326,7 @@ describe.each([
 
     test("resetProp, all props", () => {
       const entity = buildWithDiffAt4()
-      ctx.project.getPlayerEdits().resetProp(entity, 4, true)
+      ctx.project.getPlayerEdits().resetProp(entity, 4, true, ctx.player.index)
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).not.toMatchTable(diff)
       ctx.assertEntityCorrect(entity, false)
@@ -334,7 +334,7 @@ describe.each([
 
     test("movePropDown, all props", () => {
       const entity = buildWithDiffAt4()
-      ctx.project.getPlayerEdits().movePropDown(entity, 4, true)
+      ctx.project.getPlayerEdits().movePropDown(entity, 4, true, ctx.player.index)
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).toMatchTable(diff)
       ctx.assertEntityCorrect(entity, false)

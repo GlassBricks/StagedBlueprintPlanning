@@ -82,6 +82,44 @@ describe("undo-redo", () => {
     gui.find("button", (button) => (button.caption as [string])[0] == caption).click()
   }
 
+  describe("settings edits in the GUI", () => {
+    function clickSettingButton(entity: ProjectEntity, stage: StageNumber, tooltip: L_GuiEntityInfo): void {
+      openGui(entity, stage)
+        .find("sprite-button", (button) => (button.tooltip as [string])[0] == tooltip)
+        .click()
+    }
+    function getStackSizes(entity: ProjectEntity): unknown[] {
+      return [2, 3, 4, 5].map((stage) => {
+        const worldEntity = ctx.wp.getWorldEntity(entity, stage)!
+        return worldEntity.inserter_stack_size_override
+      })
+    }
+
+    test.each([
+      [L_GuiEntityInfo.ResetProp, [1, 1, 1, 1]],
+      [L_GuiEntityInfo.ApplyToLowerStage, [2, 2, 1, 1]],
+    ] as const)("%s is undone in all stages", (tooltip, expected) => {
+      const entity = ctx.buildEntity(2, { name: "fast-inserter" })
+      for (const [stage, value] of [
+        [2, 1],
+        [3, 2],
+        [4, 1],
+      ]) {
+        applyDiffViaWorld(ctx.wp, entity, stage, (e) => {
+          e.inserter_stack_size_override = value
+        })
+      }
+      clearUndoStacks(ctx.player)
+
+      clickSettingButton(entity, 3, tooltip)
+      expect(getStackSizes(entity)).toEqual(expected)
+
+      pressUndo(ctx.player)
+      expect(getStackSizes(entity)).toEqual([1, 2, 1, 1])
+      ctx.assertEntityCorrect(entity, false)
+    })
+  })
+
   describe("force delete undo", () => {
     function buildWiredEntities(): [ProjectEntity, ProjectEntity] {
       const entity1 = ctx.buildEntity(3, { name: "medium-electric-pole" })

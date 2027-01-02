@@ -3,8 +3,8 @@ Version: 2.17.0
 Date: ????
   Changes:
     - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
-    - Excluding entities from blueprints, and deleting from the entity info GUI, can now also be undone.
-    - Improved undo for many other operations.
+    - These now support undo: excluding entities from blueprints, deleting entities, resetting or moving down settings in the entity info GUI.
+    - Improved undo behavior for many other operations.
     - An entity's type and quality, and an assembling machine's recipe and recipe quality, are now each treated as one combined setting.
     - Stages where only an entity's quality changes are now highlighted as upgrades.
     - Entities that die are now rebuilt immediately, instead of showing an error.

@@ -3,13 +3,13 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import type { Entity } from "../../entity/Entity"
-import { Mutable, PRRecord } from "../../lib"
+import { deepCopy, Mutable, PRecord, PRRecord } from "../../lib"
 import { isSameAsDiffValue } from "../../utils/diff-value"
 import type { EntityId, ProjectEntity, StageNumber, StagePropertiesData } from "./ProjectEntity"
-import type { StageDiff } from "./stage-diff"
+import { applyDiffToEntity, getEntityDiff, StageDiff } from "./stage-diff"
 
 /** Plain data, which shares no tables with an entity in the content, except in a `DeleteRecord`. */
-export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRecord
+export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRecord | SettingsRecord
 
 interface BaseRecord {
   /** Stamped by the content, and checked by `undo`. */
@@ -59,6 +59,18 @@ export interface ExcludeRecord extends BaseRecord {
   readonly wasExcluded: boolean
 }
 
+/** For resetting settings, or moving them down. */
+export interface SettingsRecord extends BaseRecord {
+  readonly kind: "settings"
+  readonly entity: EntityId
+  readonly stage: StageNumber
+  /** Only the properties that changed. */
+  readonly oldValue: StageDiff<Entity>
+  readonly newValue: StageDiff<Entity>
+  /** Diffs in later stages, removed because they only repeated `newValue`. */
+  readonly dropped: PRRecord<StageNumber, StageDiff<Entity>>
+}
+
 export type SavedWire = readonly [
   thisConnector: defines.wire_connector_id,
   otherId: EntityId,
@@ -73,6 +85,51 @@ export function foldStillApplies(entity: ProjectEntity, fold: Fold): boolean {
   }
   for (const [key, value] of pairs(foldedDiff)) {
     if (!isSameAsDiffValue(entity.firstValue[key], value)) return false
+  }
+  return true
+}
+
+export interface StagedSettings {
+  readonly firstValue: Entity
+  readonly stageDiffs?: PRRecord<StageNumber, StageDiff<Entity>>
+}
+
+/** Takes over the tables of `before`. `stage` is the first stage whose value changed. */
+export function getSettingsChange(
+  before: StagedSettings,
+  entity: ProjectEntity,
+  stage: StageNumber,
+): Pick<SettingsRecord, "oldValue" | "newValue" | "dropped"> {
+  const oldValue: Mutable<Entity> = before.firstValue
+  const dropped: PRecord<StageNumber, StageDiff<Entity>> = {}
+  for (const [diffStage, diff] of pairs(before.stageDiffs ?? {})) {
+    if (diffStage <= stage) applyDiffToEntity(oldValue, diff)
+    else dropped[diffStage] = getMissingProps(diff, entity.getStageDiff(diffStage))
+  }
+  const newValue = assert(entity.getValueAtStage(stage))
+  return {
+    oldValue: deepCopy(getEntityDiff(newValue, oldValue) ?? {}),
+    newValue: deepCopy(getEntityDiff(oldValue, newValue) ?? {}),
+    dropped,
+  }
+}
+
+function getMissingProps(before: StageDiff<Entity>, after: StageDiff<Entity> | nil): StageDiff<Entity> | nil {
+  let result: Mutable<StageDiff<Entity>> | nil
+  for (const [key, value] of pairs(before)) {
+    if (after?.[key] != nil) continue
+    result ??= {}
+    result[key] = value as never
+  }
+  return result
+}
+
+/** False if the entity is not in the stage. */
+export function hasValueAtStage(entity: ProjectEntity, stage: StageNumber, expected: StageDiff<Entity>): boolean {
+  const value = entity.getValueAtStage(stage)
+  if (!value) return false
+  for (const [key, expectedValue] of pairs(expected)) {
+    if (!isSameAsDiffValue<unknown>(value[key], expectedValue)) return false
   }
   return true
 }

@@ -4,7 +4,7 @@
 
 import { PlayerIndex } from "factorio:runtime"
 import expect from "tstl-expect"
-import { MovableEntity } from "../../../entity/Entity"
+import { InserterEntity, MovableEntity } from "../../../entity/Entity"
 import { Pos, Position } from "../../../lib/geometry"
 import { L_Interaction } from "../../../locale"
 import { PlayerEdits } from "../../../project/actions"
@@ -232,6 +232,19 @@ describe("repair", () => {
 
   test("returns false if no entity has an error", () => {
     expect(countWorldUpdates(() => expect(edits.repair(entities, 4)).toBe(false))).toBe(0)
+  })
+})
+
+describe.each(["resetProp", "movePropDown"] as const)("%s", (method) => {
+  test.each(["override_stack_size", true] as const)("of %s is one gesture", (prop) => {
+    const entity = entities[0] as ProjectEntity<InserterEntity>
+    mutator.setEntityProp(entity, 4, "override_stack_size", 2)
+    expectOneGesture(() => edits[method](entity, 4, prop, player))
+    expect(entity.hasStageDiff()).toBe(false)
+  })
+
+  test.each(["name", true] as const)("of %s does nothing without a diff", (prop) => {
+    expectNothingChanged(() => edits[method](entities[0], 4, prop, player))
   })
 })
 

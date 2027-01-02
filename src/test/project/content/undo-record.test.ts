@@ -15,7 +15,13 @@ import {
   StagePropertiesData,
 } from "../../../project/content/ProjectEntity"
 import { StageDiff } from "../../../project/content/stage-diff"
-import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../../project/content/undo-record"
+import {
+  ExcludeRecord,
+  FirstStageRecord,
+  LastStageRecord,
+  SettingsRecord,
+  UndoRecord,
+} from "../../../project/content/undo-record"
 import { isNilPlaceholder, newNilPlaceholder } from "../../../utils/diff-value"
 import { ContentObserver, ObservedContentMutator } from "./ObservedContentMutator"
 
@@ -582,6 +588,133 @@ describe("undoing an exclusion from blueprints", () => {
     expect(mutator.setEntityExcludedFromBlueprints(entity, stage, true)).toBeNil()
     expect(entity.isExcludedFromBlueprints(stage)).toBe(false)
     expect(notifications).toEqual([])
+  })
+})
+
+describe("undoing a settings edit", () => {
+  let entity: ProjectEntity<TestEntity>
+  let before: string
+  before_each(() => {
+    entity = addEntity(
+      1,
+      { label: "gear", bar: 1 },
+      {
+        lastStage: 7,
+        stageDiffs: {
+          3: { label: "pipe", bar: newNilPlaceholder(), filter: [{ index: 1 }] },
+          5: { label: "gear", condition: { count: 5 } },
+        },
+      },
+    )
+    before = getStagedData(entity)
+  })
+
+  const edits: Record<string, [fromStage: StageNumber, edit: () => SettingsRecord | nil]> = {
+    "resetting a property": [3, () => mutator.resetEntityProp(entity, 3, "label")],
+    "resetting a property to nil": [3, () => mutator.resetEntityProp(entity, 3, "filter")],
+    "resetting all": [3, () => mutator.resetEntityValue(entity, 3)],
+    "moving a property to the first stage": [1, () => mutator.moveEntityPropDown(entity, 3, "label")],
+    "moving a removed property down": [1, () => mutator.moveEntityPropDown(entity, 3, "bar")],
+    "moving a property to a stage without a diff of it": [3, () => mutator.moveEntityPropDown(entity, 5, "condition")],
+    "moving a property that makes both diffs redundant": [3, () => mutator.moveEntityPropDown(entity, 5, "label")],
+    "moving all to the first stage": [1, () => mutator.moveEntityValueDown(entity, 3)],
+    "moving all to an earlier diff": [3, () => mutator.moveEntityValueDown(entity, 5)],
+  }
+  describe.each(Object.keys(edits))("after %s", (name) => {
+    const [fromStage, edit] = edits[name]
+    let record: SettingsRecord
+    before_each(() => {
+      record = assert(edit())
+    })
+
+    test("restores everything", () => {
+      expect(getStagedData(entity)).not.toBe(before)
+      expectUndone(record, entity, [`changed from ${fromStage}`])
+      expect(getStagedData(entity)).toBe(before)
+    })
+
+    test("the entity and the record share no tables, before or after undo", () => {
+      expectNoSharedTables(record, entity)
+      expectUndone(record, entity, [`changed from ${fromStage}`])
+      expectNoSharedTables(record, entity)
+    })
+  })
+
+  test("the record holds only what changed, and the later diff that became redundant", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    expect(record).toEqual({
+      kind: "settings",
+      epoch: record.epoch,
+      entity: entity.id,
+      stage: 3,
+      oldValue: { label: "pipe" },
+      newValue: { label: "gear" },
+      dropped: { 5: { label: "gear" } },
+    })
+  })
+
+  test("keeps an edit of another property", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    mutator.setEntityProp(entity, 3, "bar", 3)
+    expectUndone(record, entity, ["changed from 3"])
+    expect(entity.stageDiffs).toEqual({
+      3: { label: "pipe", bar: 3, filter: [{ index: 1 }] },
+      5: { label: "gear", condition: { count: 5 } },
+    })
+  })
+
+  test("keeps an edit in a later stage, where a diff was dropped", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    mutator.setEntityProp(entity, 5, "label", "belt")
+    expectUndone(record, entity, ["changed from 3"])
+    expect(entity.getPropAtStage(3, "label")[0]).toBe("pipe")
+    expect(entity.getPropAtStage(5, "label")[0]).toBe("belt")
+  })
+
+  test("does not restore a dropped diff past the new last stage", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    moveLastStage(entity, 4)
+    expectUndone(record, entity, ["changed from 3"])
+    expect(entity.stageDiffs).toEqual({ 3: { label: "pipe", bar: newNilPlaceholder(), filter: [{ index: 1 }] } })
+  })
+
+  test("restores a recipe and its quality together", () => {
+    const assembler = addEntity(1, { recipe: "iron-stick", recipe_quality: "normal" } as Partial<TestEntity>, {
+      name: "assembling-machine-2",
+      stageDiffs: {
+        3: { recipe: "iron-stick", recipe_quality: "legendary" } as StageDiff<Entity>,
+        5: { recipe: "iron-stick", recipe_quality: "normal" } as StageDiff<Entity>,
+      },
+    })
+    const assemblerBefore = getStagedData(assembler)
+    const record = mutator.resetEntityProp(assembler as ProjectEntity<AssemblingMachineEntity>, 3, "recipe")!
+    expect(assembler.hasStageDiff()).toBe(false)
+    expectUndone(record, assembler, ["changed from 3"])
+    expect(getStagedData(assembler)).toBe(assemblerBefore)
+  })
+
+  test("refuses if the property was edited since", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    mutator.setEntityProp(entity, 3, "label", "belt")
+    expectRefused(record, entity)
+  })
+
+  test("refuses if the entity is no longer in that stage", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    moveFirstStage(entity, 4)
+    expectRefused(record, entity)
+  })
+
+  test("refuses if the entity is gone", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    mutator.deleteEntity(entity)
+    expectRefused(record, entity)
+  })
+
+  test("refuses a record from before the stages changed", () => {
+    const record = mutator.resetEntityProp(entity, 3, "label")!
+    mutator.insertStage(8)
+    expectRefused(record, entity)
   })
 })
 

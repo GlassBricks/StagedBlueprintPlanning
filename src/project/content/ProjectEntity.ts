@@ -126,6 +126,8 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   moveValueDown(stage: StageNumber): StageNumber | nil
   movePropDown<K extends keyof T>(stage: StageNumber, prop: K): StageNumber | nil
   _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void
+  /** Takes over the given tables. Normalizes once, as a diff can look redundant until all are applied. */
+  _applyDiffs(diffs: StageDiffsInternal<T>): void
 
   setTypeProperty(this: UndergroundBeltProjectEntity, direction: "input" | "output"): void
   setDropPosition(this: InserterProjectEntity, position: Position | nil): void
@@ -325,12 +327,18 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void {
-    assert(this.isInStage(stage))
-    if (stage == this.firstStage) {
-      applyDiffToEntity(this.firstValue, diff)
-    } else {
-      const stageDiffs = (this.stageDiffs ??= {})
-      stageDiffs[stage] = { ...stageDiffs[stage], ...diff }
+    this._applyDiffs({ [stage]: diff })
+  }
+
+  _applyDiffs(diffs: StageDiffsInternal<T>): void {
+    for (const [stage, diff] of pairs(diffs)) {
+      assert(this.isInStage(stage))
+      if (stage == this.firstStage) {
+        applyDiffToEntity(this.firstValue, diff)
+      } else {
+        const stageDiffs = (this.stageDiffs ??= {})
+        stageDiffs[stage] = { ...stageDiffs[stage], ...diff }
+      }
     }
     this.normalize()
   }

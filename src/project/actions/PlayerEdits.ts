@@ -121,15 +121,29 @@ export class PlayerEdits {
   // === Settings ===
 
   /** `true` means all props. */
-  resetProp<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T | true): boolean {
-    if (prop == true) return this.mutator.resetEntityValue(entity, stage)
-    return this.mutator.resetEntityProp(entity, stage, prop)
+  resetProp<T extends Entity>(
+    entity: ProjectEntity<T>,
+    stage: StageNumber,
+    prop: keyof T | true,
+    player: PlayerIndex,
+  ): boolean {
+    return this.runGesture([entity], player, () =>
+      prop == true ? this.mutator.resetEntityValue(entity, stage) : this.mutator.resetEntityProp(entity, stage, prop),
+    )
   }
 
   /** `true` means all props. */
-  movePropDown<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T | true): boolean {
-    if (prop == true) return this.mutator.moveEntityValueDown(entity, stage) != nil
-    return this.mutator.moveEntityPropDown(entity, stage, prop) != nil
+  movePropDown<T extends Entity>(
+    entity: ProjectEntity<T>,
+    stage: StageNumber,
+    prop: keyof T | true,
+    player: PlayerIndex,
+  ): boolean {
+    return this.runGesture([entity], player, () =>
+      prop == true
+        ? this.mutator.moveEntityValueDown(entity, stage)
+        : this.mutator.moveEntityPropDown(entity, stage, prop),
+    )
   }
 
   // === Vehicles ===

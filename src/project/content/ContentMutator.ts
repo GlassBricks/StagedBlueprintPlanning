@@ -16,14 +16,18 @@ import {
   UndergroundBeltProjectEntity,
 } from "./ProjectEntity"
 import { InternalProjectTile } from "./ProjectTile"
+import type { StageDiff } from "./stage-diff"
 import { normalizeStagedData } from "./staged-data-normalize"
 import {
   DeleteRecord,
   ExcludeRecord,
   FirstStageRecord,
   foldStillApplies,
+  getSettingsChange,
+  hasValueAtStage,
   LastStageRecord,
   SavedWire,
+  SettingsRecord,
   UndoRecord,
 } from "./undo-record"
 import { getDirectionalInfo, ProjectWireConnection } from "./wire-connection"
@@ -86,6 +90,8 @@ export class ContentMutator {
         return this.undoDelete(record)
       case "exclude":
         return this.undoExclude(record)
+      case "settings":
+        return this.undoSettingsEdit(record)
     }
   }
 
@@ -131,6 +137,19 @@ export class ContentMutator {
     const entity = this.content.findById(id)
     if (!entity || !entity.isInStage(stage)) return false
     this.setEntityExcludedFromBlueprints(entity, stage, wasExcluded)
+    return true
+  }
+
+  private undoSettingsEdit({ entity: id, stage, oldValue, newValue, dropped }: SettingsRecord): boolean {
+    const entity = this.content.findById(id)
+    if (!entity || !hasValueAtStage(entity, stage, newValue)) return false
+
+    const toRestore: PRecord<StageNumber, StageDiff<Entity>> = { [stage]: oldValue }
+    for (const [droppedStage, diff] of pairs(dropped)) {
+      if (hasValueAtStage(entity, droppedStage, diff)) toRestore[droppedStage] = diff
+    }
+    entity._asMut()._applyDiffs(deepCopy(toRestore))
+    this.onEntityChanged(entity, stage)
     return true
   }
 
@@ -344,32 +363,45 @@ export class ContentMutator {
     return changed
   }
 
-  resetEntityValue(entity: ProjectEntity, stage: StageNumber): boolean {
-    const changed = entity._asMut().resetValue(stage)
-    if (changed) this.onEntityChanged(entity, stage)
-    return changed
+  resetEntityValue(entity: ProjectEntity, stage: StageNumber): SettingsRecord | nil {
+    return this.editSettings(entity, () => (entity._asMut().resetValue(stage) ? stage : nil))
   }
 
-  resetEntityProp<T extends Entity, K extends keyof T>(entity: ProjectEntity<T>, stage: StageNumber, prop: K): boolean {
-    const changed = entity._asMut().resetProp(stage, prop)
-    if (changed) this.onEntityChanged(entity, stage)
-    return changed
+  resetEntityProp<T extends Entity, K extends keyof T>(
+    entity: ProjectEntity<T>,
+    stage: StageNumber,
+    prop: K,
+  ): SettingsRecord | nil {
+    return this.editSettings(entity, () => (entity._asMut().resetProp(stage, prop) ? stage : nil))
   }
 
-  moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): StageNumber | nil {
-    const result = entity._asMut().moveValueDown(stage)
-    if (result != nil) this.onEntityChanged(entity, result)
-    return result
+  /** The record has the stage that the value moved to. */
+  moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): SettingsRecord | nil {
+    return this.editSettings(entity, () => entity._asMut().moveValueDown(stage))
   }
 
+  /** The record has the stage that the property moved to. */
   moveEntityPropDown<T extends Entity, K extends keyof T>(
     entity: ProjectEntity<T>,
     stage: StageNumber,
     prop: K,
-  ): StageNumber | nil {
-    const result = entity._asMut().movePropDown(stage, prop)
-    if (result != nil) this.onEntityChanged(entity, result)
-    return result
+  ): SettingsRecord | nil {
+    return this.editSettings(entity, () => entity._asMut().movePropDown(stage, prop))
+  }
+
+  /** `edit` returns the first stage whose value changed, if any. */
+  private editSettings(entity: ProjectEntity, edit: () => StageNumber | nil): SettingsRecord | nil {
+    const before = deepCopy({ firstValue: entity.firstValue, stageDiffs: entity.stageDiffs })
+    const stage = edit()
+    if (stage == nil) return nil
+    this.onEntityChanged(entity, stage)
+    return {
+      kind: "settings",
+      epoch: this.internal.epoch,
+      entity: entity.id,
+      stage,
+      ...getSettingsChange(before, entity, stage),
+    }
   }
 
   /** Replaces all staged data except the first and last stage. Takes over the given tables. */

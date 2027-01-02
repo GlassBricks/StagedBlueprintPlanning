@@ -255,12 +255,12 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
 
   private resetProp(event: OnGuiClickEvent) {
     const prop = event.element.tags.prop as keyof Entity | true
-    this.stage.getPlayerEdits().resetProp(this.entity, this.stage.stageNumber, prop)
+    this.stage.getPlayerEdits().resetProp(this.entity, this.stage.stageNumber, prop, this.playerIndex)
     this.rerender(true)
   }
   private applyToLowerStage(event: OnGuiClickEvent) {
     const prop = event.element.tags.prop as keyof Entity | true
-    this.stage.getPlayerEdits().movePropDown(this.entity, this.stage.stageNumber, prop)
+    this.stage.getPlayerEdits().movePropDown(this.entity, this.stage.stageNumber, prop, this.playerIndex)
   }
 
   private rerender(reopen: boolean) {

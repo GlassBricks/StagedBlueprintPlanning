@@ -27,7 +27,7 @@ An entity info panel opens when clicking an entity. Shows first stage, stages wi
 The ui also allows:
 
 - Move entity to the current stage
-- Per-property reset/move: revert a stage diff to the previous value, or push it down to the previous stage
+- Per-property reset/move: revert a stage diff to the previous value, or push it down to the previous stage. Supports undo
 - Other buttons depending on entity type and settings
 
 Tip: enabling "show additional entity info" in editor mode allows opening this panel for preview entities too.

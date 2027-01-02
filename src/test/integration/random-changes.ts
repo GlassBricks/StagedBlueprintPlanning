@@ -4,6 +4,7 @@
 
 import { LuaEntity, LuaRandomGenerator, LuaSurface, SurfaceCreateEntity, UnitNumber } from "factorio:runtime"
 import { Prototypes } from "../../constants"
+import { Entity } from "../../entity/Entity"
 import { isPreviewEntity } from "../../entity/prototype-info"
 import { BBox, Pos, Position } from "../../lib/geometry"
 import { _assertCorrect } from "../../project/content/ProjectContent"
@@ -60,6 +61,7 @@ export class RandomChanges {
     upgrade: () => this.upgrade(),
     rotate: () => this.rotate(),
     "change settings": () => this.changeSettings(),
+    "reset or move down settings": () => this.resetOrMoveDownSettings(),
     wire: () => this.dragWire(),
     move: () => this.move(),
     "set last stage": () => this.setLastStage(),
@@ -267,6 +269,17 @@ export class RandomChanges {
     }
     const description = `${describeEntity(worldEntity)} to ${value} in stage ${stage}`
     luaEntityPossiblyUpdated(worldEntity, this.ctx.player.index)
+    return description
+  }
+
+  private resetOrMoveDownSettings(): string | nil {
+    const [entity, stage, worldEntity] = this.pickWorldEntity((e) => e.hasStageDiff())
+    const diff = entity?.getStageDiff(stage)
+    if (!entity || !worldEntity || !diff) return nil
+    const prop = this.pick<keyof Entity | true>([...(Object.keys(diff) as (keyof Entity)[]), true])
+    const method = this.pick(["resetProp", "movePropDown"] as const)
+    const description = `${method} ${tostring(prop)} of ${describeEntity(worldEntity)} in stage ${stage}`
+    this.ctx.project.getPlayerEdits()[method](entity, stage, prop, this.ctx.player.index)
     return description
   }
 
