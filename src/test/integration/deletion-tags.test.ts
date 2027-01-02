@@ -264,7 +264,7 @@ describe("deletion tags", () => {
       const [pole1, pole2] = buildPoles()
       mine(pole1)
       after_ticks(1, () => {
-        ctx.project.getActions().forceDeleteEntity(pole2)
+        ctx.project.getActions().mutator.deleteEntity(pole2)
         pressUndo(ctx.player)
         const restored = findEntity("medium-electric-pole")
         expect(restored.id).toBe(pole1.id)

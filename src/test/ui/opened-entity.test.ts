@@ -102,7 +102,7 @@ test("is not updated when another entity changes", () => {
 })
 
 test("is updated when merging the entity's first stage, which is not the current one", () => {
-  ctx.project.getActions().userMoveEntityToStage(entity, 2, ctx.player.index)
+  ctx.project.getActions().mutator.setEntityFirstStage(entity, 2)
   const worldEntity = open(4)
   const getStageButtons = () =>
     getPanel()!.findAll("button", ({ caption }) => caption == "Stage 1" || caption == "Stage 2")

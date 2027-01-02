@@ -7,6 +7,7 @@ import { Prototypes } from "../../constants"
 import { getProjectById } from "../project-refs"
 import { readDeletionTag } from "../undo/deletion-tags"
 import { takeModItem } from "../undo/mod-items"
+import { undoRecords } from "../undo/undo-records"
 import { clearToBeFastReplaced } from "./blueprint-paste"
 import { getInnerName, getStageAtEntity } from "./shared-state"
 
@@ -14,7 +15,8 @@ import { getInnerName, getStageAtEntity } from "./shared-state"
 export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: PlayerIndex | nil): boolean {
   if (player && getInnerName(entity) == Prototypes.UndoReference) {
     const item = takeModItem(player, entity)
-    if (item) getProjectById(item.project)?.getActions().onGestureUndone(item.records)
+    const project = item && getProjectById(item.project)
+    if (project) undoRecords(project, item.records)
     return true
   }
 

@@ -135,6 +135,18 @@ describe("selection-tools", () => {
       ctx.assertEntityCorrect(entity2, false)
     })
 
+    test.each(["earlier", "later"])("deletes only the %s of two entities at the same position", (selected) => {
+      const earlier = ctx.buildEntity(1, { name: "iron-chest" })
+      ctx.project.getActions().mutator.setEntityLastStage(earlier, 2)
+      const later = ctx.buildEntity(4, { name: "steel-chest" })
+      const [deleted, kept] = selected == "earlier" ? [earlier, later] : [later, earlier]
+
+      select("on_player_selected_area", Prototypes.ForceDeleteTool, 2, [ctx.wp.getWorldOrPreviewEntity(deleted, 2)!])
+
+      expect(ctx.project.content.hasEntity(deleted)).toBe(false)
+      ctx.assertEntityCorrect(kept, false)
+    })
+
     test.each([false, true])("deletes entities of different stages at the same position, reversed: %s", (reversed) => {
       const earlier = ctx.buildEntity(1, { name: "iron-chest" })
       ctx.project.getActions().mutator.setEntityLastStage(earlier, 2)

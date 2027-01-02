@@ -10,6 +10,7 @@ import { getPlayerData } from "../../../lib"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { _deleteAllProjects, createProject, Project } from "../../../project/Project"
+import { getProjectServices } from "../../../project/project-services"
 import { pushModItem, takeModItem } from "../../../project/undo/mod-items"
 import { clearUndoStacks, pressUndo } from "../../undo-util"
 
@@ -19,14 +20,17 @@ declare const storage: {
 
 let player: LuaPlayer
 let project: Project
-let undone: UndoRecord[][]
+let undone: UndoRecord[]
 
 before_each(() => {
   player = game.players[1]
   clearUndoStacks(player)
   project = createProject("Test", 1)
   undone = []
-  mock.on(project.getActions(), "onGestureUndone", true).invokes((records) => undone.push([...records]))
+  mock.on(getProjectServices(project).mutator, "undo", true).invokes((record) => {
+    undone.push(record)
+    return true
+  })
 })
 after_each(() => {
   _deleteAllProjects()
@@ -46,13 +50,13 @@ function countUndoItems(): number {
   return player.undo_redo_stack.get_undo_item_count()
 }
 
-test("one item holds all records, in the order they were made", () => {
+test("one item holds all records, which are undone last to first", () => {
   const records = [makeRecord(1), makeRecord(2)]
   pushModItem(project, player.index, records)
   expect(countUndoItems()).toBe(1)
 
   pressUndo(player)
-  expect(undone).toEqual([records])
+  expect(undone).toEqual([makeRecord(2), makeRecord(1)])
 })
 
 test("items are undone newest first", () => {
@@ -61,7 +65,7 @@ test("items are undone newest first", () => {
 
   pressUndo(player)
   pressUndo(player)
-  expect(undone).toEqual([[makeRecord(2)], [makeRecord(1)]])
+  expect(undone).toEqual([makeRecord(2), makeRecord(1)])
 })
 
 test("pushes nothing if there are no records", () => {
@@ -75,7 +79,7 @@ test("can push an item after the event", () => {
   after_ticks(2, () => {
     expect(countUndoItems()).toBe(1)
     pressUndo(player)
-    expect(undone).toEqual([[makeRecord(1)]])
+    expect(undone).toEqual([makeRecord(1)])
   })
 })
 
@@ -112,7 +116,7 @@ test("the oldest entry is overwritten once there are too many", () => {
 
   expect(table_size(undoEntries)).toBe(Constants.MAX_UNDO_ENTRIES)
   pressUndo(player)
-  expect(undone).toEqual([[makeRecord(Constants.MAX_UNDO_ENTRIES + 1)]])
+  expect(undone).toEqual([makeRecord(Constants.MAX_UNDO_ENTRIES + 1)])
 })
 
 test("ignores a pending event from an older version", () => {

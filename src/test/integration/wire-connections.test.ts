@@ -12,6 +12,7 @@ import { debugPrint } from "../../lib/test/misc"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { UndoRecord } from "../../project/content/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
+import { undoRecords } from "../../project/undo/undo-records"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -128,7 +129,7 @@ describe("poles and wire connections", () => {
 
     test.each([pole_copper, circuit_red])("deleting a pole saves the new wire, id %s", (wireId) => {
       const [a, b, c] = setupPoleRow(3, wireId)
-      ctx.project.getActions().forceDeleteEntity(b)
+      ctx.project.getActions().mutator.deleteEntity(b)
       expect(getNeighbors(a)).toEqual([c])
       expect(next(a.wireConnections!.get(c)!)[0]).toMatchTable({ fromId: wireId, toId: wireId })
       assertCorrect(a, c)
@@ -154,11 +155,11 @@ describe("poles and wire connections", () => {
     test("deleting several poles in a row together saves one wire past them, and undoing it keeps that wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
       const actions = ctx.project.getActions()
-      const records = actions.transaction(() => [actions.forceDeleteEntity(b1)!, actions.forceDeleteEntity(b2)!])
+      const records = actions.transaction(() => [actions.mutator.deleteEntity(b1)!, actions.mutator.deleteEntity(b2)!])
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
 
-      actions.onGestureUndone(records)
+      undoRecords(ctx.project, records)
       expect(getNeighbors(a)).toEqual([c, b1])
       expect(getNeighbors(c)).toEqual([a, b2])
       assertCorrect(a, b1, b2, c)
@@ -167,7 +168,7 @@ describe("poles and wire connections", () => {
     test("saves the new wire if it is only made in later stages", () => {
       const [a, b, c] = setupPoleRow(3)
       ctx.project.getActions().mutator.setEntityFirstStage(c, 4)
-      ctx.project.getActions().forceDeleteEntity(b)
+      ctx.project.getActions().mutator.deleteEntity(b)
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
     })
@@ -202,7 +203,7 @@ describe("poles and wire connections", () => {
       expect(getNeighbors(c)).toEqual([b2, a])
       assertCorrect(a, b1, b2, c)
 
-      ctx.project.getActions().onGestureUndone(records)
+      undoRecords(ctx.project, records)
       expect(getNeighbors(a)).toEqual([b1, c])
       expect(getNeighbors(c)).toEqual([b2, a])
       assertCorrect(a, b1, b2, c)
@@ -211,10 +212,9 @@ describe("poles and wire connections", () => {
     test("undoing a move to an earlier stage saves the new wire", () => {
       const [a, b, c] = setupPoleRow(3)
       const { mutator } = ctx.project.getActions()
-      const actions = ctx.project.getActions()
       moveTo(b, 3)
       for (const connection of a.wireConnections!.get(c)!) mutator.removeWireConnection(connection)
-      actions.onGestureUndone([moveTo(b, 1)!])
+      undoRecords(ctx.project, [moveTo(b, 1)!])
       expect(b.firstStage).toBe(3)
       expect(getNeighbors(a)).toEqual([b, c])
       assertCorrect(a, b, c)
@@ -235,7 +235,7 @@ describe("poles and wire connections", () => {
       const [a, deleted, moved, c] = setupPoleRow(4)
       changeTogether<UndoRecord>(
         () => moveTo(moved, 3),
-        () => ctx.project.getActions().forceDeleteEntity(deleted),
+        () => ctx.project.getActions().mutator.deleteEntity(deleted),
       )
       expect(getNeighbors(a)).toHaveLength(2)
       expect(a.wireConnections?.get(moved)).toBeAny()
@@ -250,7 +250,7 @@ describe("poles and wire connections", () => {
       mutator.addWireConnection({ fromEntity: a, fromId: pole_copper, toEntity: rebuilt, toId: pole_copper })
       actions.transaction(() => {
         actions.rebuildEntity(ctx.wp.getWorldEntity(rebuilt, 2)!, 2)
-        actions.forceDeleteEntity(deleted)
+        mutator.deleteEntity(deleted)
       })
       expect(getNeighbors(a)).toEqual([rebuilt])
       expect(getNeighbors(c)).toEqual([rebuilt])

@@ -1,6 +1,5 @@
-import { BlueprintInsertPlan, LuaEntity, LuaTrain, PlayerIndex } from "factorio:runtime"
-import { Colors, Settings } from "../../constants"
-import { Entity, LuaEntityInfo, NameAndQuality, TrainEntity } from "../../entity/Entity"
+import { BlueprintInsertPlan, LuaEntity, PlayerIndex } from "factorio:runtime"
+import { Entity, LuaEntityInfo, NameAndQuality } from "../../entity/Entity"
 import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import {
@@ -18,17 +17,16 @@ import {
   InserterProjectEntity,
   InternalProjectEntity,
   LoaderProjectEntity,
-  MovableProjectEntity,
   newProjectEntity,
   ProjectEntity,
   StageNumber,
 } from "../content/ProjectEntity"
-import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
+import { DeleteRecord, FirstStageRecord } from "../content/undo-record"
 import { ProjectSettings } from "../ProjectSettings"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 import { WorldPresentation } from "../world/WorldPresentation"
 import { EntityUpdateResult } from "./entity-update-result"
-import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
+import { createNotification, notifyIfMoveError, notifyIfUpdateError, notifyMovedFromStage } from "./notifications"
 import { saveWireConnections } from "./save-wires"
 import * as UgActions from "./underground-belt-actions"
 
@@ -84,7 +82,7 @@ export class ProjectActions {
       return nil
     }
 
-    this.notifyMovedFromStage(entity, oldStage, byPlayer)
+    notifyMovedFromStage(entity, this.settings.getStageName(oldStage), byPlayer)
     return record
   }
 
@@ -176,10 +174,6 @@ export class ProjectActions {
       return nil
     }
     return this.mutator.deleteEntity(projectEntity)
-  }
-
-  forceDeleteEntity(entity: ProjectEntity): DeleteRecord | nil {
-    return this.mutator.deleteEntity(entity)
   }
 
   // === Entity updates ===
@@ -417,32 +411,11 @@ export class ProjectActions {
     })
   }
 
-  // === Tools ===
-
-  onCleanupToolUsed(entity: LuaEntity, stage: StageNumber): void {
-    const existing = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (existing && this.worldPresentation.hasErrorAt(existing, stage)) {
-      this.transactions.markDirty(existing)
-    }
-  }
-
-  onExcludeFromBlueprintsUsed(entity: LuaEntity, stage: StageNumber, excluded: boolean): ExcludeRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    return projectEntity && this.mutator.setEntityExcludedFromBlueprints(projectEntity, stage, excluded)
-  }
-
-  cancelExcludeFromBlueprints(entity: ProjectEntity, stage: StageNumber): ExcludeRecord | nil {
-    return this.mutator.setEntityExcludedFromBlueprints(entity, stage, false)
-  }
+  // === Other events ===
 
   onChunkGeneratedForEntity(previewEntity: LuaEntity, stage: StageNumber): void {
     const existing = this.content.findCompatibleFromPreviewOrLuaEntity(previewEntity, stage)
     if (existing) this.transactions.markDirty(existing, stage)
-  }
-
-  onEntityForceDeleteUsed(entity: LuaEntity, stage: StageNumber): DeleteRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    return projectEntity && this.forceDeleteEntity(projectEntity)
   }
 
   onEntityDied(entity: LuaEntityInfo, stage: StageNumber): void {
@@ -486,136 +459,7 @@ export class ProjectActions {
     return moveResult
   }
 
-  // === Props ===
-
-  resetProp<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T): boolean {
-    return this.mutator.resetEntityProp(entity, stage, prop)
-  }
-
-  movePropDown<T extends Entity>(entity: ProjectEntity<T>, stage: StageNumber, prop: keyof T): boolean {
-    return this.mutator.moveEntityPropDown(entity, stage, prop) != nil
-  }
-
-  resetAllProps(entity: ProjectEntity, stage: StageNumber): boolean {
-    return this.mutator.resetEntityValue(entity, stage)
-  }
-
-  moveAllPropsDown(entity: ProjectEntity, stage: StageNumber): boolean {
-    return this.mutator.moveEntityValueDown(entity, stage) != nil
-  }
-
-  // === Vehicles ===
-
-  resetVehicleLocation(entity: MovableProjectEntity): void {
-    const stage = entity.firstStage
-    const luaEntity = this.worldPresentation.getWorldEntity(entity, stage)
-    if (!luaEntity) {
-      this.transactions.markDirty(entity, stage)
-      return
-    }
-
-    const train = luaEntity.train
-    if (!train) {
-      this.transactions.markForRebuild(entity, stage)
-      return
-    }
-    // Together, so that all carriages are out of the way before any is built.
-    this.transactions.transaction(() => {
-      for (const carriage of train.carriages) {
-        const projectEntity = this.content.findCompatibleWithLuaEntity(carriage, nil, stage)
-        if (projectEntity) this.transactions.markForRebuild(projectEntity, stage)
-      }
-    })
-  }
-
-  setVehicleLocationHere(entity: MovableProjectEntity): void {
-    const stage = entity.firstStage
-    const luaEntity = this.worldPresentation.getWorldEntity(entity, stage)
-    if (!luaEntity) return
-
-    const train = luaEntity.train
-    if (train) {
-      this.setTrainLocationHere(train, stage)
-    } else {
-      this.mutator.changeEntityPosition(entity, luaEntity.position)
-    }
-  }
-
-  private setTrainLocationHere(train: LuaTrain, stage: StageNumber): void {
-    const entities = train.carriages
-
-    for (const luaEntity of entities) {
-      const projectEntity = this.content.findCompatibleWithLuaEntity(luaEntity, nil, stage)
-      if (projectEntity) {
-        this.transactions.transaction(() => {
-          this.mutator.changeEntityPosition(projectEntity, luaEntity.position)
-          assume<ProjectEntity<TrainEntity>>(projectEntity)
-          this.mutator.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
-        })
-      } else {
-        this.addNewEntity(luaEntity, stage)
-      }
-    }
-  }
-
-  // === Selection tools ===
-
-  onStageDeleteUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
-    return this.handleStageDelete(entity, stage, byPlayer, false)
-  }
-
-  onStageDeleteReverseUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
-    return this.handleStageDelete(entity, stage, byPlayer, true)
-  }
-
-  private handleStageDelete(
-    entity: LuaEntity,
-    stage: StageNumber,
-    byPlayer: PlayerIndex,
-    isReverse: boolean,
-  ): LastStageRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity) return
-    const player = game.get_player(byPlayer)
-    const useNextStage = !!player?.mod_settings[Settings.DeleteAtNextStage]?.value != isReverse
-    const newLastStage = useNextStage ? stage : stage - 1
-    return this.userSetLastStage(projectEntity, newLastStage, byPlayer)
-  }
-
-  onStageDeleteCancelUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): LastStageRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.lastStage != stage) return
-    return this.userSetLastStage(projectEntity, nil, byPlayer)
-  }
-
-  onBringToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    return projectEntity && this.userBringEntityToStage(projectEntity, stage, byPlayer)
-  }
-
-  onBringDownToStageUsed(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    if (!projectEntity || projectEntity.firstStage <= stage) return
-    return this.userBringEntityToStage(projectEntity, stage, byPlayer)
-  }
-
-  onSendToStageUsed(
-    entity: LuaEntity,
-    fromStage: StageNumber,
-    toStage: StageNumber,
-    onlyIfMatchesFirstStage: boolean,
-    byPlayer: PlayerIndex,
-  ): FirstStageRecord | nil {
-    if (fromStage == toStage) return
-    const projectEntity = this.content.findEntityExact(entity, entity.position, fromStage, this.worldPresentation)
-    if (!projectEntity || (onlyIfMatchesFirstStage && projectEntity.firstStage != fromStage)) return
-    return this.userSendEntityToStage(projectEntity, fromStage, toStage, byPlayer)
-  }
-
-  onMoveEntityToStageCustomInput(entity: LuaEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
-    const projectEntity = this.content.findCompatibleFromPreviewOrLuaEntity(entity, stage)
-    return projectEntity && this.userMoveEntityToStage(projectEntity, stage, byPlayer)
-  }
+  // === Reading and rebuilding ===
 
   rebuildEntity(worldEntity: LuaEntity, stageNumber: StageNumber): void {
     this.transactions.transaction(() => {
@@ -631,73 +475,6 @@ export class ProjectActions {
       return
     }
     if (!this.destroyIfDifferentDirection(entity, stage, nil)) this.addAndAdopt(entity, stage)
-  }
-
-  // === User stage actions ===
-
-  userMoveEntityToStage(entity: ProjectEntity, stage: StageNumber, byPlayer: PlayerIndex): FirstStageRecord | nil {
-    const oldStage = entity.firstStage
-    const [result, record] = this.mutator.setEntityFirstStage(entity, stage)
-    if (result == StageMoveResult.Updated) {
-      this.notifyMovedFromStage(entity, oldStage, byPlayer)
-    } else if (result == StageMoveResult.NoChange) {
-      createNotification(entity, byPlayer, [L_Interaction.AlreadyAtFirstStage], true)
-    } else {
-      notifyIfMoveError(result, entity, byPlayer)
-    }
-    return record
-  }
-
-  userSetLastStage(
-    entity: ProjectEntity,
-    newLastStage: StageNumber | nil,
-    byPlayer: PlayerIndex,
-  ): LastStageRecord | nil {
-    const [result, record] = this.mutator.setEntityLastStage(entity, newLastStage)
-    notifyIfMoveError(result, entity, byPlayer)
-    return record
-  }
-
-  private userBringEntityToStage(
-    entity: ProjectEntity,
-    stage: StageNumber,
-    byPlayer: PlayerIndex,
-  ): FirstStageRecord | nil {
-    const oldStage = entity.firstStage
-    const [result, record] = this.mutator.setEntityFirstStage(entity, stage)
-    notifyIfMoveError(result, entity, byPlayer)
-    if (record && oldStage < stage) createIndicator(entity, byPlayer, ">>", Colors.Blueish)
-    return record
-  }
-
-  private userSendEntityToStage(
-    entity: ProjectEntity,
-    fromStage: StageNumber,
-    toStage: StageNumber,
-    byPlayer: PlayerIndex,
-  ): FirstStageRecord | nil {
-    const [result, record] = this.mutator.setEntityFirstStage(entity, toStage)
-    notifyIfMoveError(result, entity, byPlayer)
-    if (record && toStage < fromStage) createIndicator(entity, byPlayer, "<<", Colors.Orange)
-    return record
-  }
-
-  private notifyMovedFromStage(entity: ProjectEntity, oldStage: StageNumber, byPlayer: PlayerIndex | nil): void {
-    createNotification(
-      entity,
-      byPlayer,
-      [L_Interaction.EntityMovedFromStage, this.settings.getStageName(oldStage)],
-      false,
-    )
-  }
-
-  // === Undo ===
-
-  /** Undoes what it can. */
-  onGestureUndone(records: readonly UndoRecord[]): void {
-    this.transactions.transaction(() => {
-      for (const i of $range(records.length, 1, -1)) this.mutator.undo(records[i - 1])
-    })
   }
 }
 

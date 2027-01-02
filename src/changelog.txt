@@ -26,6 +26,7 @@ Date: ????
     - Fixed a crash when deleting a stage during a long-running action (resync, rebuild all stages, blueprint creation).
     - Fixed previews, highlights, and the entity info GUI being outdated or missing in some cases, such as after deleting a stage.
     - Fixed an error when force deleting overlapping entities from different stages.
+    - Fixed that using a tool on one of two overlapping entities from different stages could change the other one.
     - Fixed a possible game crash when opening a stage reference whose stage was deleted.
     - Fixed that after using the GUI of an Editor Extensions infinity entity, changing stages with another GUI open could open the wrong entity.
     - The blueprint exclusion tool no longer selects previews.

@@ -23,11 +23,9 @@ import { Migrations } from "../lib/migration"
 import { L_GuiEntityInfo } from "../locale"
 import { ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
 import { pairedProps, StageDiff } from "../project/content/stage-diff"
-import { UndoRecord } from "../project/content/undo-record"
 import { getCurrentlyOpenedModdedGui, luaEntityPossiblyUpdated } from "../project/event-handlers"
 import { Project, Stage } from "../project/Project"
 import { stageDeleted } from "../project/ProjectList"
-import { pushModItem } from "../project/undo/mod-items"
 import { worldUpdated } from "../project/world/ProjectTransactions"
 
 import { getProjectEntityOfEntity } from "./entity-util"
@@ -196,29 +194,27 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     if (player) teleportToStage(player, stage)
   }
   private moveToThisStage() {
-    this.pushUndo(this.stage.getActions().userMoveEntityToStage(this.entity, this.stage.stageNumber, this.playerIndex))
+    this.stage.getPlayerEdits().moveToStage([this.entity], this.stage.stageNumber, this.playerIndex)
     this.rerender(true)
   }
   private removeLastStage() {
-    this.pushUndo(this.stage.getActions().userSetLastStage(this.entity, nil, this.playerIndex))
-  }
-  private pushUndo(record: UndoRecord | nil) {
-    if (record) pushModItem(this.stage.project, this.playerIndex, [record])
+    this.stage.getPlayerEdits().setLastStage([this.entity], nil, this.playerIndex)
   }
   private resetVehicleLocation() {
-    this.stage.getActions().resetVehicleLocation(this.entity)
+    this.stage.getPlayerEdits().resetVehicleLocation(this.entity)
     this.rerender(false)
   }
   private setVehicleLocationHere() {
-    this.stage.getActions().setVehicleLocationHere(this.entity)
+    this.stage.getPlayerEdits().setVehicleLocationHere(this.entity)
   }
 
   private cancelExcludeFromBlueprints() {
-    this.pushUndo(this.stage.getActions().cancelExcludeFromBlueprints(this.entity, this.stage.stageNumber))
+    const { stageNumber } = this.stage
+    this.stage.getPlayerEdits().setExcludedFromBlueprints([this.entity], stageNumber, false, this.playerIndex)
   }
 
   private deleteEntity() {
-    this.pushUndo(this.stage.getActions().forceDeleteEntity(this.entity))
+    this.stage.getPlayerEdits().forceDelete([this.entity], this.playerIndex)
   }
 
   private renderStageDiffSettings(stageDiff: StageDiff<BlueprintEntity>): Element {
@@ -258,21 +254,13 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
   }
 
   private resetProp(event: OnGuiClickEvent) {
-    const prop = event.element.tags.prop as keyof BlueprintEntity | true
-    if (prop == true) {
-      this.stage.getActions().resetAllProps(this.entity, this.stage.stageNumber)
-    } else {
-      this.stage.getActions().resetProp(this.entity, this.stage.stageNumber, prop as keyof Entity)
-    }
+    const prop = event.element.tags.prop as keyof Entity | true
+    this.stage.getPlayerEdits().resetProp(this.entity, this.stage.stageNumber, prop)
     this.rerender(true)
   }
   private applyToLowerStage(event: OnGuiClickEvent) {
-    const prop = event.element.tags.prop as keyof BlueprintEntity | true
-    if (prop == true) {
-      this.stage.getActions().moveAllPropsDown(this.entity, this.stage.stageNumber)
-    } else {
-      this.stage.getActions().movePropDown(this.entity, this.stage.stageNumber, prop as keyof Entity)
-    }
+    const prop = event.element.tags.prop as keyof Entity | true
+    this.stage.getPlayerEdits().movePropDown(this.entity, this.stage.stageNumber, prop)
   }
 
   private rerender(reopen: boolean) {

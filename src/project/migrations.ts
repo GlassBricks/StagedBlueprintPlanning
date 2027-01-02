@@ -198,7 +198,7 @@ Migrations.to("2.2.0", () => {
         const oldLastStage = entity.lastStage
         if (oldLastStage != entity.firstStage) {
           entity._asMut().setLastStage(entity.firstStage)
-          project.getActions().resetVehicleLocation(entity)
+          project.getPlayerEdits().resetVehicleLocation(entity)
         }
       }
     }

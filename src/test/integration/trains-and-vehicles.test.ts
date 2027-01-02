@@ -97,7 +97,7 @@ describe("train entities", () => {
       // Less than a carriage length, so that each is in the way of another.
       expect(math.abs(carriages[0].position.x - originalPositions[0].x)).toBeLessThan(6)
 
-      ctx.project.getActions().resetVehicleLocation(entities[1])
+      ctx.project.getPlayerEdits().resetVehicleLocation(entities[1])
 
       const newCarriages = entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!)
       expect(newCarriages.map((carriage) => carriage.position)).toEqual(originalPositions)
@@ -123,7 +123,7 @@ describe("train entities", () => {
     }
 
     test("when its location is reset", () => {
-      ctx.project.getActions().resetVehicleLocation(entities[0])
+      ctx.project.getPlayerEdits().resetVehicleLocation(entities[0])
       assertCoupled()
     })
 
@@ -133,6 +133,42 @@ describe("train entities", () => {
       }
       rebuildStage(ctx.project.getStage(1)!)
       assertCoupled()
+    })
+  })
+
+  test("setVehicleLocationHere saves where a car is now", () => {
+    const entity = ctx.buildEntity(2, { name: "car" }) as MovableProjectEntity
+    const car = ctx.wp.getWorldEntity(entity, 2)!
+    car.teleport(5, 0)
+    const { position } = car
+
+    ctx.project.getPlayerEdits().setVehicleLocationHere(entity)
+    expect(entity.position).toEqual(position)
+
+    car.teleport(5, 0)
+    ctx.project.getPlayerEdits().resetVehicleLocation(entity)
+    expect(ctx.wp.getWorldEntity(entity, 2)!.position).toEqual(position)
+  })
+
+  test("setVehicleLocationHere saves where all carriages of a train are, and adds new ones", () => {
+    const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
+    const entities = [0, 1].map((i) => ctx.project.getActions().addNewEntity(carriages[i], 3) as MovableProjectEntity)
+    const originalPosition = carriages[0].position
+
+    const train = carriages[0].train!
+    train.manual_mode = true
+    train.speed = 0.2
+    after_ticks(20, () => {
+      train.speed = 0
+      const positions = carriages.map((carriage) => carriage.position)
+      expect(positions[0]).not.toEqual(originalPosition)
+
+      ctx.project.getPlayerEdits().setVehicleLocationHere(entities[1])
+
+      expect(entities.map((entity) => entity.position)).toEqual([positions[0], positions[1]])
+      const added = ctx.project.content.findCompatibleWithLuaEntity(carriages[2], nil, 3)
+      expect(added).toMatchTable({ firstStage: 3, position: positions[2] })
+      for (const entity of entities) assertTrainEntityCorrect(entity, false)
     })
   })
 
@@ -147,7 +183,7 @@ describe("train entities", () => {
       assert(isPreviewEntity(preview), `entity at stage ${stage} must be preview`)
     }
 
-    ctx.project.getActions().resetVehicleLocation(entity)
+    ctx.project.getPlayerEdits().resetVehicleLocation(entity)
 
     for (const stage of $range(1, 2)) {
       const preview = ctx.wp.getWorldOrPreviewEntity(entity, stage)

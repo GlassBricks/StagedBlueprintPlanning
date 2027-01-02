@@ -3,6 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { getProjectServices } from "../project/project-services"
 import { getAllProjects } from "../project/ProjectList"
 
 commands.add_command(
@@ -15,7 +16,7 @@ commands.add_command(
         if (!project.content.hasEntity(entity)) continue
         const broken = project.getWorldEntities().getWorldEntity(entity, entity.firstStage) == nil
         if (broken) {
-          project.getActions().forceDeleteEntity(entity)
+          getProjectServices(project).mutator.deleteEntity(entity)
           numDeleted++
         }
       }

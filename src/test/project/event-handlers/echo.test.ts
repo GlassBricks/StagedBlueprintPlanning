@@ -9,6 +9,7 @@ import { Pos } from "../../../lib/geometry"
 import { EntityId, newProjectEntity } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { ProjectId } from "../../../project/Project"
+import { getProjectServices } from "../../../project/project-services"
 import { DeletionTagName, encodeDeletionTag } from "../../../project/undo/deletion-tags"
 import { pushModItem } from "../../../project/undo/mod-items"
 import { pressUndo } from "../../undo-util"
@@ -31,12 +32,13 @@ function raiseBuilt(entity: LuaEntity, tags: Tags): void {
   })
 }
 
-test("a mod undo item is undone by the actions", () => {
+test("a mod undo item is undone", () => {
   const entity = 7 as EntityId
   const records: UndoRecord[] = [{ kind: "last-stage", epoch: 1, entity, oldLastStage: nil, newLastStage: 1 }]
   pushModItem(ctx.getProject(), ctx.getPlayer().index, records)
   pressUndo(ctx.getPlayer())
-  expect(ctx.getProject().getActions().onGestureUndone).toHaveBeenCalledWith(records)
+  expect(getProjectServices(ctx.getProject()).mutator.undo).toHaveBeenCalledWith(records[0])
+  ctx.setExpectedNumCalls(0)
 })
 
 describe("a tagged build", () => {

@@ -1,22 +1,23 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
-import * as _createBpWithStageInfo from "../../../blueprints/create-blueprint-with-stage-info"
 import { Pos } from "../../../lib/geometry"
-import { ProjectActions, TileActions } from "../../../project/actions"
+import { PlayerEdits, ProjectActions, TileActions } from "../../../project/actions"
+import { ContentMutator } from "../../../project/content/ContentMutator"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { _assertInValidState, _resetState } from "../../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../../project/Project"
+import { getProjectServices } from "../../../project/project-services"
 import { fStubClass } from "../../f-mock"
-import { moduleMock } from "../../module-mock"
 import { pressUndo } from "../../undo-util"
 
 type RecordingAction = {
   [K in keyof ProjectActions]: ProjectActions[K] extends (...args: never) => UndoRecord | nil ? K : never
 }[keyof ProjectActions]
 
-export type MockedActionsProject = Omit<Project, "getActions" | "getTileActions"> & {
+export type MockedActionsProject = Omit<Project, "getActions" | "getPlayerEdits" | "getTileActions"> & {
   getActions(): ProjectActions & mock.MockedObject<ProjectActions>
+  getPlayerEdits(): PlayerEdits & mock.MockedObject<PlayerEdits>
   getTileActions(): TileActions & mock.MockedObject<TileActions>
 }
 
@@ -30,7 +31,6 @@ export interface EventHandlerTestContext {
   stubRecords(action: RecordingAction): void
   /** Presses undo, which must undo the records that the actions returned in this test. */
   assertUndoesRecords(numRecords: number): void
-  CreateBpWithStageInfo: ReturnType<typeof moduleMock<typeof _createBpWithStageInfo>>
 }
 
 export const pos = Pos(0.5, 0.5)
@@ -41,15 +41,16 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   let player: LuaPlayer
   let expectedNumCalls = 1
   let records: UndoRecord[]
-
-  const CreateBpWithStageInfo = moduleMock(_createBpWithStageInfo, false)
+  let undo: mock.MockedObject<ContentMutator>["undo"]
 
   before_all(() => {
     player = game.players[1]
     const realProject = createProject("Test", 2)
     const actions = realProject.getActions()
     fStubClass(actions)
+    fStubClass(realProject.getPlayerEdits())
     fStubClass(realProject.getTileActions())
+    undo = mock.on(getProjectServices(realProject).mutator, "undo", true)
     // Actions inside a transaction must still be called.
     actions.transaction = (fn) => actions.transactions.transaction(fn)
     project = realProject as any
@@ -58,7 +59,9 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   })
   before_each(() => {
     mock.clear(project.getActions())
+    mock.clear(project.getPlayerEdits())
     mock.clear(project.getTileActions())
+    undo.clear()
     player.teleport(pos, surface)
   })
   after_all(() => {
@@ -71,7 +74,9 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     surface.find_entities().forEach((e) => e.destroy())
     project.getActions().onEntityPossiblyUpdated.returns({} as any)
     mock.clear(project.getActions())
+    mock.clear(project.getPlayerEdits())
     mock.clear(project.getTileActions())
+    undo.clear()
   })
   after_each(() => {
     _assertInValidState()
@@ -79,8 +84,8 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
     let totalCalls = 0
     const calls = new LuaMap<string, number>()
-    for (const mocked of [project.getActions(), project.getTileActions(), CreateBpWithStageInfo]) {
-      for (const [key, value] of pairs(mocked as Record<string, unknown>)) {
+    for (const mocked of [project.getActions(), project.getPlayerEdits(), project.getTileActions()]) {
+      for (const [key, value] of pairs(mocked as unknown as Record<string, unknown>)) {
         if (!mock.isMock(value)) continue
         totalCalls += value.calls.length
         calls.set(key, value.calls.length)
@@ -128,9 +133,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     assertUndoesRecords(numRecords) {
       expect(records).toHaveLength(numRecords)
       pressUndo(player)
-      expect(project.getActions().onGestureUndone).toHaveBeenCalledTimes(1).and.toHaveBeenCalledWith(records)
-      project.getActions().onGestureUndone.clear()
+      expect(undo.calls.map(([record]) => record)).toEqual([...records].reverse())
     },
-    CreateBpWithStageInfo,
   }
 }

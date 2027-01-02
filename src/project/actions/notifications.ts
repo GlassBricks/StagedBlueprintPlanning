@@ -26,6 +26,15 @@ export function createNotification(
   })
   if (errorSound) player.play_sound({ path: "utility/cannot_build" })
 }
+
+export function notifyMovedFromStage(
+  entity: ProjectEntity,
+  oldStageName: LocalisedString,
+  playerIndex: PlayerIndex | nil,
+): void {
+  createNotification(entity, playerIndex, [L_Interaction.EntityMovedFromStage, oldStageName], false)
+}
+
 export function createIndicator(
   entity: { position: Position; surface?: LuaSurface },
   playerIndex: PlayerIndex | nil,

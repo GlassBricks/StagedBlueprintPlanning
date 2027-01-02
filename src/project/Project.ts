@@ -10,7 +10,7 @@ import { newProjectContent, ProjectContent } from "./content/ProjectContent"
 import { StageNumber } from "./content/ProjectEntity"
 import type { WorldEntityLookup } from "./content/WorldEntityLookup"
 
-import type { ProjectActions, TileActions } from "./actions"
+import type { PlayerEdits, ProjectActions, TileActions } from "./actions"
 import { getStageAtSurface } from "./project-refs"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
@@ -39,6 +39,7 @@ export interface Project {
   readonly valid: boolean
 
   getActions(): ProjectActions
+  getPlayerEdits(): PlayerEdits
   getTileActions(): TileActions
   getWorldEntities(): WorldEntityLookup
 
@@ -67,6 +68,7 @@ export interface Stage {
   getID(): StageId
 
   getActions(): ProjectActions
+  getPlayerEdits(): PlayerEdits
 
   getSettings(): StageSettingsData
   getBlueprintSettingsView(): BlueprintSettingsTable
@@ -145,6 +147,10 @@ class ProjectImpl implements Project {
 
   getActions(): ProjectActions {
     return getProjectServices(this).actions
+  }
+
+  getPlayerEdits(): PlayerEdits {
+    return getProjectServices(this).playerEdits
   }
 
   getTileActions(): TileActions {
@@ -332,6 +338,10 @@ class StageImpl implements Stage {
 
   getActions(): ProjectActions {
     return this.project.getActions()
+  }
+
+  getPlayerEdits(): PlayerEdits {
+    return this.project.getPlayerEdits()
   }
 
   getSurface(): LuaSurface {
