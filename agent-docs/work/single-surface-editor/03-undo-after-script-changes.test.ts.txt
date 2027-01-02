@@ -1,0 +1,355 @@
+// Undo experiments for 03-research-world-state-and-cost.md (question 4). Factorio 2.1.28.
+//
+//   cp <this file> src/test/zz-undo2.test.ts && bunx tstl && bunx factorio-test run "zz undo2"
+//   cat factorio-test-data-dir/script-output/undo2.txt ; rm src/test/zz-undo2*
+//
+// Uses two plain surfaces that belong to no project, so that only Factorio's behaviour is seen.
+// Each case: do a player action, let a script change the entity ("treatment"), undo, redo.
+// Cases with "undo ->" apply the treatment after a first undo, and then redo and undo.
+import { LuaEntity, LuaPlayer, LuaSurface, MapPositionArray, UndoRedoAction } from "factorio:runtime"
+import { Prototypes } from "../constants"
+
+const FILE = "undo2.txt"
+const LOGGED = [
+  "on_built_entity",
+  "on_player_mined_entity",
+  "on_pre_player_mined_item",
+  "on_player_rotated_entity",
+  "on_entity_settings_pasted",
+  "on_marked_for_deconstruction",
+  "on_cancelled_deconstruction",
+  "on_marked_for_upgrade",
+  "on_cancelled_upgrade",
+  "on_pre_ghost_deconstructed",
+  "on_entity_cloned",
+  "script_raised_destroy",
+  "script_raised_built",
+  "script_raised_teleported",
+  "on_undo_applied",
+  "on_redo_applied",
+] as const
+
+let player: LuaPlayer
+let A: LuaSurface
+let B: LuaSurface
+
+const out = (line: string) => helpers.write_file(FILE, line + "\n", true)
+const sName = (s: LuaSurface | nil) => (s == A ? "A" : s == B ? "B" : tostring(s?.name))
+const at = (e: LuaEntity) => `${e.name}${e.type == "entity-ghost" ? `(${e.ghost_name})` : ""}@${sName(e.surface)}`
+
+function brief(actions: UndoRedoAction[]): string {
+  return actions
+    .map((a) => {
+      const target = ("target" in a ? a.target : nil) as LuaEntity | { name: string; object_name?: string } | nil
+      let shown = "NO TARGET"
+      if (target != nil) {
+        shown =
+          target.object_name != "LuaEntity"
+            ? target.name
+            : (target as LuaEntity).valid
+              ? at(target as LuaEntity)
+              : "invalid"
+      }
+      const index = "surface_index" in a ? a.surface_index : nil
+      return `${a.type}{${shown}, surface=${index != nil ? sName(game.get_surface(index)) : "nil"}}`
+    })
+    .join(" | ")
+}
+function stacks(): string {
+  const s = player.undo_redo_stack
+  const [undos, redos] = [s.get_undo_item_count(), s.get_redo_item_count()]
+  return `undo#${undos} [${undos > 0 ? brief(s.get_undo_item(1)) : ""}] redo#${redos} [${redos > 0 ? brief(s.get_redo_item(1)) : ""}]`
+}
+function clearStacks() {
+  const s = player.undo_redo_stack
+  while (s.get_undo_item_count() > 0) s.remove_undo_item(1)
+  while (s.get_redo_item_count() > 0) s.remove_redo_item(1)
+}
+
+function create(name: string, [x, y]: MapPositionArray, surface = A, extra?: object): LuaEntity {
+  const e = surface.create_entity({ name, position: [x, y], force: "player", ...extra } as never) as LuaEntity | nil
+  if (!e) error(`could not create ${name}`)
+  return e
+}
+function buildByHand(item: string, position: MapPositionArray) {
+  player.cursor_stack!.set_stack({ name: item, count: 5 })
+  player.build_from_cursor({ position, terrain_building_size: 1 })
+  player.cursor_stack!.clear()
+}
+
+const pos: MapPositionArray = [4.5, 4.5]
+const other: MapPositionArray = [9.5, 4.5]
+const find = (surface: LuaSurface, p = pos) =>
+  surface.find_entities_filtered({ position: p }).filter((e) => e.type != "character")
+
+interface Action {
+  entity: string
+  /** Returns the entity that the treatment is for, if it still exists. */
+  run(this: void): LuaEntity | nil
+  state(this: void, e: LuaEntity): string
+}
+const wires = (e: LuaEntity) => {
+  if (e.type == "entity-ghost") return "ghost"
+  const c = e.get_wire_connector(defines.wire_connector_id.circuit_red, false)
+  return c ? `red=[${c.connections.map((x) => at(x.target.owner)).join(",")}]` : "red=[]"
+}
+const buildAction = (name: string, state: (this: void, e: LuaEntity) => string): Action => ({
+  entity: name,
+  run() {
+    buildByHand(name, pos)
+    return find(A)[0]
+  },
+  state,
+})
+const dir = (e: LuaEntity) => `dir=${e.direction}`
+const actions: Record<string, Action> = {
+  build: buildAction("inserter", dir),
+  "build car": buildAction("car", (e) => `ori=${string.format("%.2f", e.orientation)}`),
+  mine: {
+    entity: "inserter",
+    run() {
+      player.mine_entity(create("inserter", pos), true)
+      return nil
+    },
+    state: dir,
+  },
+  rotate: {
+    entity: "inserter",
+    run() {
+      const e = create("inserter", pos)
+      e.rotate({ by_player: player })
+      return e
+    },
+    state: dir,
+  },
+  "settings paste": {
+    entity: "assembling-machine-2",
+    run() {
+      const [from, to] = [create("assembling-machine-2", other), create("assembling-machine-2", pos)]
+      from.set_recipe("iron-gear-wheel")
+      to.set_recipe("copper-cable")
+      to.copy_settings(from, player)
+      return to
+    },
+    state: (e) => (e.type == "entity-ghost" ? "ghost" : `recipe=${e.get_recipe()[0]?.name}`),
+  },
+  upgrade: {
+    entity: "fast-inserter",
+    run() {
+      const e = create("inserter", pos)
+      e.order_upgrade({ target: "fast-inserter", force: "player", player })
+      return find(A)[0]
+    },
+    state: (e) => `${dir(e)}${e.to_be_upgraded() ? " UPGRADE" : ""}`,
+  },
+  wire: {
+    entity: "inserter",
+    run() {
+      const [a, b] = [create("inserter", pos), create("inserter", other)]
+      player.cursor_stack!.set_stack("red-wire")
+      for (const e of [a, b]) {
+        player.update_selected_entity(e.position)
+        out(`    drag_wire -> ${tostring(player.drag_wire({ position: e.position }))}`)
+      }
+      player.clear_cursor()
+      player.cursor_stack!.clear()
+      return a
+    },
+    state: wires,
+  },
+}
+
+const RED = defines.wire_connector_id.circuit_red
+/** As a rebuild would: the new entity equals the old one. */
+function recreate(e: LuaEntity) {
+  const { name, direction } = e
+  const innerName = e.type == "entity-ghost" ? e.ghost_name : nil
+  const recipe = e.type == "assembling-machine" ? e.get_recipe()[0]?.name : nil
+  const targets = e.type == "inserter" ? (e.get_wire_connector(RED, false)?.connections.map((x) => x.target) ?? []) : []
+  e.destroy()
+  const result = create(name, pos, A, { direction, inner_name: innerName })
+  if (recipe) result.set_recipe(recipe)
+  for (const t of targets) result.get_wire_connector(RED, true).connect_to(t, false, defines.wire_origin.player)
+}
+type Treatment = (this: void, e: LuaEntity | nil, entityName: string) => void
+function tryTeleport(e: LuaEntity, surface: LuaSurface): string {
+  const [success, result] = pcall(() => e.teleport(pos, surface))
+  return success ? `${tostring(result)}, LuaEntity valid: ${tostring(e.valid)}` : "RAISES AN ERROR"
+}
+const needsEntity =
+  (fn: (this: void, e: LuaEntity) => void): Treatment =>
+  (e) =>
+    e ? fn(e) : out("    n/a")
+const treatments: Record<string, Treatment> = {
+  none() {},
+  "destroy+recreate": (e, name) => {
+    if (e) recreate(e)
+    else create(name, pos)
+  },
+  "update in place": (e, name) => {
+    e ??= create(name, pos)
+    if (e.type == "assembling-machine") e.set_recipe("pipe")
+    else if (e.type == "inserter") e.inserter_stack_size_override = 2
+  },
+  "teleport 3 tiles + back": needsEntity((e) => {
+    const [x, y] = pos
+    out(`    teleport ${tostring(e.teleport([x, y + 3]))} back ${tostring(e.teleport([x, y]))}`)
+  }),
+  "teleport to B": needsEntity((e) => out(`    teleport ${tryTeleport(e, B)}`)),
+  "teleport to B + back": needsEntity((e) => out(`    teleport ${tryTeleport(e, B)} back ${tryTeleport(e, A)}`)),
+  "clone to B, destroy original": needsEntity((e) => {
+    const c = e.clone({ position: pos, surface: B })
+    out(`    clone ${c ? at(c) : "nil"}`)
+    e.destroy()
+  }),
+  "clone to B, destroy, clone back": needsEntity((e) => {
+    const c = e.clone({ position: pos, surface: B })!
+    e.destroy()
+    const d = c.clone({ position: pos, surface: A })
+    c.destroy()
+    out(`    clone back ${d ? at(d) : "nil"}`)
+  }),
+}
+
+function world(action: Action): string {
+  const show = (e: LuaEntity) => `${at(e)} ${action.state(e)}${e.to_be_deconstructed() ? " DECON" : ""}`
+  return [A, B]
+    .map(
+      (s) =>
+        `${sName(s)}: ${
+          find(s)
+            .map((e) => show(e))
+            .join(" + ") || "-"
+        }`,
+    )
+    .join("; ")
+}
+function press(which: "undo" | "redo", action: Action) {
+  out(`  ${string.upper(which)}`)
+  const s = player.undo_redo_stack
+  const result = which == "undo" ? s.undo() : s.redo()
+  out(`    returned ${tostring(result)}; ${world(action)}\n    ${stacks()}`)
+}
+function reset(surface = A) {
+  for (const s of [A, B]) for (const e of s.find_entities()) if (e.type != "character") e.destroy()
+  player.teleport([0, 0], surface)
+  player.clear_cursor()
+  player.cursor_stack?.clear()
+  clearStacks()
+}
+function useController(controller: "editor" | "god") {
+  if (controller == "god") player.set_controller({ type: defines.controllers.god })
+  else if (player.controller_type != defines.controllers.editor) player.toggle_map_editor()
+}
+function makeSurface(name: string) {
+  const s = game.create_surface(name, { width: 64, height: 64 })
+  s.generate_with_lab_tiles = true
+  s.request_to_generate_chunks([0, 0], 2)
+  s.force_generate_chunk_requests()
+  return s
+}
+
+const previousHandlers = new LuaMap<defines.events, ((e: never) => void) | false>()
+
+describe("zz undo2", () => {
+  before_all(() => {
+    player = game.players[1]
+    helpers.write_file(FILE, `Factorio ${script.active_mods.base}\n`, false)
+    A = makeSurface("zz-a")
+    B = makeSurface("zz-b")
+    for (const name of LOGGED) {
+      const id = defines.events[name] as defines.events
+      const previous = script.get_event_handler(id as never) as ((e: never) => void) | nil
+      previousHandlers.set(id, previous ?? false)
+      script.on_event(
+        id as never,
+        ((e: { player_index?: number; entity?: LuaEntity; destination?: LuaEntity }) => {
+          const entity = e.entity ?? e.destination
+          const shown = entity ? (entity.valid ? at(entity) : "invalid") : "-"
+          out(`    > ${name} player=${tostring(e.player_index)} entity=${shown}`)
+          previous?.(e as never)
+        }) as never,
+      )
+    }
+  })
+  after_all(() => {
+    for (const [id, previous] of previousHandlers) script.on_event(id as never, (previous || nil) as never)
+    player.teleport([0, 0], game.surfaces[1])
+    useController("editor")
+    game.delete_surface(A)
+    game.delete_surface(B)
+  })
+
+  for (const controller of ["editor", "god"] as const) {
+    for (const [actionName, action] of pairs(actions)) {
+      for (const late of [false, true]) {
+        for (const [treatmentName, treat] of pairs(treatments)) {
+          test(`${controller} ${actionName} ${treatmentName} ${late ? "late" : "early"}`, () => {
+            useController(controller)
+            reset()
+            out(`\n## [${controller}] ${actionName} -> ${late ? "undo -> " : ""}${treatmentName}`)
+            let entity = action.run()
+            out(`    ${world(action)}\n    ${stacks()}`)
+            if (late) {
+              press("undo", action)
+              entity = find(A)[0]
+            }
+            out("  TREAT")
+            treat(entity, action.entity)
+            out(`    ${world(action)}\n    ${stacks()}`)
+            for (const k of late ? (["redo", "undo"] as const) : (["undo", "redo"] as const)) press(k, action)
+          })
+        }
+      }
+    }
+  }
+
+  test("removed-entity variants", () => {
+    useController("editor")
+    const mine = actions.mine
+    const blockers: Record<string, (this: void) => void> = {
+      "unrelated entity (iron-chest)": () => create("iron-chest", pos),
+      "fast-replaceable entity (fast-inserter)": () => create("fast-inserter", pos),
+      "same entity, other direction": () => create("inserter", pos, A, { direction: 4 }),
+      "the mod's preview entity": () => create(Prototypes.PreviewEntityPrefix + "inserter", pos),
+      "ghost of the same entity": () => create("entity-ghost", pos, A, { inner_name: "inserter" }),
+      "ghost of another entity": () => create("entity-ghost", pos, A, { inner_name: "iron-chest" }),
+      "position free, player views B": () => player.teleport([0, 0], B),
+    }
+    for (const [label, block] of pairs(blockers)) {
+      reset()
+      out(`\n## [editor] mine, then position taken: ${label}`)
+      mine.run()
+      block()
+      press("undo", mine)
+      press("redo", mine)
+    }
+    for (const isRecreated of [false, true]) {
+      reset()
+      out(`\n## [editor] mine a wired inserter; other end recreated: ${tostring(isRecreated)}`)
+      const a = actions.wire.run()!
+      player.mine_entity(a, true)
+      if (isRecreated) {
+        find(A, other)[0].destroy()
+        create("inserter", other)
+      }
+      press("undo", actions.wire)
+      press("redo", actions.wire)
+    }
+  })
+
+  test("mine, then surface cleared", () => {
+    async()
+    useController("editor")
+    reset()
+    out("\n## [editor] mine, then the surface is cleared")
+    actions.mine.run()
+    A.clear()
+    after_ticks(5, () => {
+      A.request_to_generate_chunks([0, 0], 2)
+      A.force_generate_chunk_requests()
+      press("undo", actions.mine)
+      done()
+    })
+  })
+})

@@ -1,0 +1,251 @@
+// Cost of one world operation, and which entities can be teleported or cloned, for 03-research-world-state-and-cost.md
+// (question 5). Factorio 2.1.28.
+//
+//   cp <this file> src/test/zz-micro.test.ts && bunx tstl
+//   bunx factorio-test run --output-timeout 0 "zz micro"
+//   cat factorio-test-data-dir/script-output/micro.txt ; rm src/test/zz-micro*
+//
+// Output: kind, entity, operation, repeat, milliseconds for COUNT entities. Repeat 1 is a warm-up.
+import { LuaEntity, LuaRenderObject, LuaSurface } from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { Entity } from "../entity/Entity"
+import { isPreviewEntity } from "../entity/prototype-info"
+import { createEntity, createPreviewEntity, saveEntity, updateEntity } from "../entity/save-load"
+import { createHighlightBox, createSprite } from "../project/world/create-highlight"
+
+const FILE = "micro.txt"
+const COUNT = 1000
+const REPEATS = 8
+const out = (line: string) => helpers.write_file(FILE, line + "\n", true)
+
+let A: LuaSurface
+let B: LuaSurface
+function makeSurface(name: string, radius: number): LuaSurface {
+  const s = game.create_surface(name, { width: 1000, height: 1000 })
+  s.generate_with_lab_tiles = true
+  s.ignore_surface_conditions = true
+  s.request_to_generate_chunks([0, 0], radius)
+  s.force_generate_chunk_requests()
+  return s
+}
+const positions: { x: number; y: number }[] = []
+for (const i of $range(0, COUNT - 1)) positions.push({ x: (i % 32) * 6 - 96, y: math.floor(i / 32) * 6 - 96 })
+
+function time<T>(name: string, op: string, repeat: number, fn: (this: void) => T): T {
+  const p = helpers.create_profiler()
+  const result = fn()
+  p.stop()
+  helpers.write_file(FILE, ["", `time\t${name}\t${op}\t${repeat}\t`, p, "\n"], true)
+  return result
+}
+
+describe("zz micro", () => {
+  before_all(() => {
+    helpers.write_file(FILE, `Factorio ${script.active_mods.base}\n`, false)
+    A = makeSurface("zz-a", 5)
+    B = makeSurface("zz-b", 5)
+  })
+  after_all(() => {
+    game.delete_surface(A)
+    game.delete_surface(B)
+  })
+
+  const names = [
+    "transport-belt",
+    "inserter",
+    "assembling-machine-2",
+    "beacon",
+    "medium-electric-pole",
+    "pipe",
+    "steel-chest",
+    "straight-rail",
+    "car",
+  ]
+  function configure(e: LuaEntity) {
+    if (e.type == "assembling-machine") e.set_recipe("iron-gear-wheel")
+    if (e.type == "inserter") e.inserter_stack_size_override = 2
+  }
+  for (const name of names) {
+    test(`time ${name}`, () => {
+      const create = (surface: LuaSurface, position = positions[0]) =>
+        surface.create_entity({ name, position, force: "player", create_build_effect_smoke: false })!
+      const sample = create(A)
+      configure(sample)
+      const [saved] = saveEntity(sample)
+      const value = saved as Entity
+      sample.destroy()
+      const preview = Prototypes.PreviewEntityPrefix + name
+      for (const r of $range(1, REPEATS)) {
+        const raw = time(name, "create_entity", r, () => positions.map((p) => create(A, p)))
+        time(name, "disabled_by_script = true", r, () => {
+          for (const e of raw) e.disabled_by_script = true
+        })
+        time(name, "destroy", r, () => {
+          for (const e of raw) e.destroy()
+        })
+
+        // `changed` is false in the mod when the value is the same as in the stage updated just before.
+        time(name, "mod createEntity() in 2 stages", r, () => {
+          for (const p of positions) {
+            createEntity(A, p, 0, value, nil, true)
+            createEntity(B, p, 0, value, nil, false)
+          }
+        })
+        for (const s of [A, B]) for (const e of s.find_entities()) e.destroy()
+        const built = time(name, "mod createEntity()", r, () =>
+          positions.map((p) => createEntity(A, p, 0, value, nil, true)!),
+        )
+        time(name, "mod updateEntity(), same value", r, () => {
+          for (const e of built) updateEntity(e, value, nil, 0, true)
+        })
+        if (name == "car") {
+          time(name, "teleport to another surface", r, () => {
+            for (const i of $range(1, COUNT)) assert(built[i - 1].teleport(positions[i - 1], B))
+          })
+          for (const e of B.find_entities()) e.destroy()
+        } else {
+          time(name, "teleport on the same surface", r, () => {
+            for (const i of $range(1, COUNT)) {
+              const { x, y } = built[i - 1].position
+              built[i - 1].teleport([x + 2, y + 2])
+            }
+          })
+          const clones = time(name, "clone to another surface", r, () =>
+            built.map((e) => e.clone({ position: e.position, surface: B })!),
+          )
+          assert(clones.length == COUNT && clones[COUNT - 1].valid)
+          for (const e of clones) e.destroy()
+          time(name, "clone_entities to another surface, in one call", r, () =>
+            A.clone_entities({ entities: built, destination_offset: [0, 0], destination_surface: B }),
+          )
+          for (const e of B.find_entities()) e.destroy()
+          for (const e of built) e.destroy()
+        }
+
+        const previews = time(name, "create preview", r, () =>
+          positions.map((p) => createPreviewEntity(A, p, 0, preview)!),
+        )
+        time(name, "clone preview to another surface", r, () =>
+          previews.map((e) => e.clone({ position: e.position, surface: B })),
+        )
+        for (const e of B.find_entities()) e.destroy()
+        time(name, "destroy preview", r, () => {
+          for (const e of previews) e.destroy()
+        })
+      }
+    })
+  }
+
+  test("time highlights", () => {
+    const targets = positions.map((position) => A.create_entity({ name: "steel-chest", position, force: "player" })!)
+    for (const r of $range(1, REPEATS)) {
+      const boxes = time("highlight-box", "create", r, () => targets.map((t) => createHighlightBox(t, "not-allowed")!))
+      time("highlight-box", "destroy", r, () => {
+        for (const e of boxes) e.destroy()
+      })
+      const sprites = time("sprite render object", "create", r, () =>
+        targets.map((t): LuaRenderObject =>
+          createSprite({
+            surface: A,
+            target: { entity: t, offset: [0.5, 0.5] },
+            sprite: "item/blueprint",
+            x_scale: 0.5,
+            y_scale: 0.5,
+            render_layer: "entity-info-icon-above",
+          }),
+        ),
+      )
+      time("sprite render object", "destroy", r, () => {
+        for (const e of sprites) e.destroy()
+      })
+    }
+  })
+
+  test("which entities can be teleported and cloned", () => {
+    for (const s of [A, B]) for (const e of s.find_entities()) e.destroy()
+    const tally = new LuaMap<string, number>()
+    for (const [name, proto] of prototypes.entity) {
+      const isPreview = string.sub(name, 1, Prototypes.PreviewEntityPrefix.length) == Prototypes.PreviewEntityPrefix
+      const isBuildable = proto.has_flag("player-creation") && proto.items_to_place_this != nil
+      const isOther = name == "highlight-box" || name == "entity-ghost" || name == "item-request-proxy"
+      if (!isPreview && !isBuildable && !isOther) continue
+      const [ok, created] = pcall(() =>
+        A.create_entity({
+          name,
+          position: [0, 0],
+          force: "player",
+          direction: 0,
+          bounding_box: [
+            [0, 0],
+            [1, 1],
+          ],
+          inner_name: name == "entity-ghost" ? "inserter" : nil,
+        } as never),
+      )
+      const e = created as LuaEntity | nil
+      const group = `${isPreview ? "PREVIEW " : ""}${proto.type}`
+      if (!ok || !e) {
+        out(`can't create\t${name}\t${group}\t${ok ? "" : tostring(e)}`)
+        continue
+      }
+      const { position } = e
+      assert(!isPreview || isPreviewEntity(e))
+      const [sameOk, same] = pcall(() => e.teleport([position.x + 2, position.y + 2]))
+      if (e.valid) pcall(() => e.teleport(position))
+      const [crossOk, cross] = pcall(() => e.valid && e.teleport(position, B))
+      if (crossOk && cross) e.teleport(position, A)
+      const [cloneOk, clone] = pcall(() => e.clone({ position, surface: B }))
+      const show = (success: boolean, result: unknown) => (success ? tostring(result) : "error")
+      const key = `${group}\tsame=${show(sameOk, same)}\tcross=${show(crossOk, cross)}\tclone=${show(cloneOk, cloneOk && clone != nil)}`
+      tally.set(key, (tally.get(key) ?? 0) + 1)
+      for (const s of [A, B]) for (const x of s.find_entities()) x.destroy()
+    }
+    for (const [key, n] of tally) out(`move\t${key}\t${n}`)
+  })
+
+  test("trains, and what a clone keeps", () => {
+    for (const s of [A, B]) {
+      for (const e of s.find_entities()) e.destroy()
+      for (const i of $range(-8, 8))
+        s.create_entity({ name: "straight-rail", position: [1, i * 2 + 1], force: "player" })
+    }
+    for (const name of ["locomotive", "cargo-wagon"]) {
+      const e = A.create_entity({ name, position: [1, 1], force: "player" })!
+      const [crossOk] = pcall(() => e.teleport(e.position, B))
+      const clone = e.clone({ position: e.position, surface: B })
+      out(`train\t${name}\tcross=${crossOk ? "ok" : "error"}\tclone=${tostring(clone != nil)}`)
+      for (const s of [A, B]) for (const x of s.find_entities_filtered({ name })) x.destroy()
+    }
+
+    const red = defines.wire_connector_id.circuit_red
+    const pair = [20, 24].map((x) => {
+      const e = A.create_entity({ name: "assembling-machine-2", position: [x, 20.5], force: "player" })!
+      e.set_recipe("iron-gear-wheel")
+      e.insert("iron-plate")
+      e.disabled_by_script = true
+      return e
+    })
+    pair[0].get_wire_connector(red, true).connect_to(pair[1].get_wire_connector(red, true), false)
+    const describe = (e: LuaEntity) =>
+      `recipe=${e.get_recipe()[0]?.name} plates=${e.get_item_count("iron-plate")} disabled=${tostring(e.disabled_by_script)} wires=${e.get_wire_connector(red, true).connection_count}`
+    out(`kept\toriginal\t${describe(pair[0])}`)
+    const clones = pair.map((e) => e.clone({ position: e.position, surface: B })!)
+    out(`kept\tclone()\t${describe(clones[0])}`)
+    for (const e of clones) e.destroy()
+    A.clone_entities({ entities: pair, destination_offset: [0, 0], destination_surface: B })
+    out(`kept\tclone_entities()\t${describe(B.find_entities_filtered({ name: "assembling-machine-2" })[0])}`)
+
+    const platform = game.forces.player.create_space_platform({
+      name: "zz",
+      planet: "nauvis",
+      starter_pack: "space-platform-starter-pack",
+    })!
+    const hub = platform.apply_starter_pack()!
+    const [crossOk] = pcall(() => hub.teleport(hub.position, B))
+    const [cloneOk, clone] = pcall(() => hub.clone({ position: [0, 0], surface: B }))
+    out(`hub\tcross=${crossOk ? "ok" : "error"}\tclone=${cloneOk ? tostring(clone != nil) : "error"}`)
+    pcall(() => hub.destroy())
+    out(`hub\tvalid after destroy()=${tostring(hub.valid)}`)
+    platform.destroy(0)
+  })
+})

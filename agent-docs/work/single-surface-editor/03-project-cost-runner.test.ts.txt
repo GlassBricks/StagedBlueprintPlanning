@@ -1,0 +1,89 @@
+// Runs 03-project-cost.test.ts.txt, and then Factorio's --benchmark on the saves that it makes.
+//
+//   cp 03-project-cost.test.ts.txt src/test/zz-large.ts && bunx tstl
+//   cp 03-project-cost-runner.test.ts.txt <dir>/runner.ts     # <dir> is outside the repository
+//   bun <dir>/runner.ts <repository> <dir> gen '{"n":1000,"stages":15,"content":"mixed","name":"a","rebuilds":5}' ...
+//   bun <dir>/runner.ts <repository> <dir> bench <ticks> <runs> <name>...
+//   rm src/test/zz-large*
+import { spawn, spawnSync } from "child_process"
+import * as fs from "fs"
+import * as path from "path"
+import * as readline from "readline"
+
+const [repo, dir, command, ...args] = process.argv.slice(2)
+const factorio = process.env.FACTORIO ?? "/Applications/factorio.app/Contents/MacOS/factorio"
+const server = path.join(dir, "server")
+const mods = path.join(server, "mods")
+const common = ["--mod-directory", mods, "--config", path.join(server, "config.ini"), "--disable-audio"]
+
+function setUp() {
+  fs.rmSync(mods, { recursive: true, force: true })
+  fs.mkdirSync(path.join(server, "saves"), { recursive: true })
+  const mod = path.join(mods, "bp100")
+  const isNeeded = (file: string) => !/\.(tsx?|map|xcf)$/.test(file) && !file.includes("mod-portal")
+  fs.cpSync(path.join(repo, "src"), mod, { recursive: true, filter: isNeeded })
+  // The mod loads this file if it exists
+  fs.writeFileSync(path.join(mod, "test/test-init.lua"), `require("test.zz-large")`)
+  const names = ["base", "elevated-rails", "quality", "space-age", "recycler", "bp100"]
+  const modList = { mods: names.map((name) => ({ name, enabled: true })) }
+  fs.writeFileSync(path.join(mods, "mod-list.json"), JSON.stringify(modList))
+  fs.writeFileSync(
+    path.join(server, "config.ini"),
+    `[path]\nread-data=__PATH__executable__/../data\nwrite-data=${server}\n[other]\nenable-crash-log-uploading=false\n`,
+  )
+  const settings = {
+    name: "zz",
+    description: "",
+    visibility: { public: false, lan: false },
+    require_user_verification: false,
+    auto_pause: true,
+    autosave_interval: 0,
+  }
+  fs.writeFileSync(path.join(server, "settings.json"), JSON.stringify(settings))
+}
+
+async function generate(options: string, port: number) {
+  const start = path.join(repo, "node_modules/factorio-test-cli/headless-save.zip")
+  fs.copyFileSync(start, path.join(server, "start.zip"))
+  const child = spawn(
+    factorio,
+    [
+      ...["--start-server", path.join(server, "start.zip"), "--server-settings", path.join(server, "settings.json")],
+      ...["--bind", "127.0.0.1", "--port", String(port), ...common],
+    ],
+    { stdio: ["pipe", "pipe", "inherit"] },
+  )
+  const steps = [
+    ["to(InGame)", `/zz-gen ${options}`],
+    ["Saving finished", "/quit"],
+  ]
+  const lines: string[] = []
+  for await (const line of readline.createInterface({ input: child.stdout })) {
+    lines.push(line)
+    if (/ZZ|Error|rror:/.test(line)) console.log(line.replace(/^.*?ZZ/, "ZZ"))
+    if (/Error|rror:|Cannot execute/.test(line)) child.stdin.write("/quit\n")
+    if (steps.length > 0 && line.includes(steps[0][0])) child.stdin.write(`${steps.shift()![1]}\n`)
+  }
+  if (steps.length > 0) console.log(lines.slice(-30).join("\n"))
+}
+
+function benchmark(name: string, ticks: string, runs: string) {
+  const save = path.join(server, "saves", `${name}.zip`)
+  const benchmarkArgs = ["--benchmark", save, "--benchmark-ticks", ticks, "--benchmark-runs", runs]
+  const result = spawnSync(
+    "/usr/bin/time",
+    ["-l", factorio, ...benchmarkArgs, "--benchmark-verbose", "all", ...common],
+    { encoding: "utf8", maxBuffer: 2 ** 30 },
+  )
+  fs.writeFileSync(path.join(dir, `bench-${name}.txt`), `${result.stdout}\n==STDERR==\n${result.stderr}`)
+  const sizes = spawnSync("unzip", ["-l", save], { encoding: "utf8" }).stdout
+  fs.writeFileSync(path.join(dir, `size-${name}.txt`), `zip ${fs.statSync(save).size}\n${sizes}`)
+}
+
+if (command === "gen") {
+  setUp()
+  for (const [i, options] of args.entries()) await generate(options, 34300 + i)
+} else {
+  const [ticks, runs, ...names] = args
+  for (const name of names) benchmark(name, ticks, runs)
+}

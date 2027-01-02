@@ -1,0 +1,218 @@
+// Generates projects, times rebuildStage(), and saves them, for 03-research-world-state-and-cost.md (questions 5
+// and 6). Factorio 2.1.28. Run by 03-project-cost-runner.test.ts.txt, as a server command, so that the mod runs as
+// for players: without factorio-test, and with full-size stage surfaces.
+import { LuaEntity, LuaProfiler, LuaSurface } from "factorio:runtime"
+import { Prototypes } from "../constants"
+import { Entity } from "../entity/Entity"
+import { isPreviewEntity } from "../entity/prototype-info"
+import { BBox } from "../lib/geometry"
+import { newProjectEntity, ProjectEntity } from "../project/content/ProjectEntity"
+import { createProject, Project } from "../project/Project"
+import { getProjectServices } from "../project/project-services"
+import { rebuildStage, setAllEntitiesDisabled } from "../project/stage-operations"
+import { EntityHighlights } from "../project/world/EntityHighlights"
+import { getDefaultSurfaceSettings, prepareArea } from "../project/world/surfaces"
+import { WorldPresentation } from "../project/world/WorldPresentation"
+import { WorldTiles } from "../project/world/WorldTiles"
+
+export interface Options {
+  /** Number of project entities: a multiple of 20. */
+  n: number
+  stages: number
+  /**
+   * mixed: first stages spread evenly, with some upgrades, settings changes, last stages and tiles.
+   * real: all in stage 1, so real entities everywhere. preview: all in the last stage, so previews before it.
+   * empty: no entities, but the same chunks.
+   */
+  content: "mixed" | "real" | "preview" | "empty"
+  /** Done after building, just before saving. */
+  strip?: ("storage" | "entityStorage" | "highlights" | "previews" | "reals" | "disable")[]
+  powered?: boolean
+  rebuilds?: number
+  name: string
+}
+
+declare const storage: Record<string, unknown>
+
+const CELL = { width: 14, height: 6, entities: 20 }
+
+const write = (o: Options, label: string, p: LuaProfiler) => log(["", `ZZ\t${o.name}\t${label}\t`, p])
+function time<T>(o: Options, label: string, fn: (this: void) => T): T {
+  const p = helpers.create_profiler()
+  const result = fn()
+  p.stop()
+  write(o, label, p)
+  return result
+}
+
+function getArea({ n }: Options): { columns: number; area: BBox } {
+  const cells = n / CELL.entities
+  const columns = math.ceil(math.sqrt((cells * CELL.height) / CELL.width))
+  const rows = math.ceil(cells / columns)
+  return { columns, area: BBox.coords(0, 0, columns * CELL.width, rows * CELL.height) }
+}
+
+function fillProject(project: Project, o: Options): void {
+  const { stages, content } = o
+  const { mutator } = getProjectServices(project)
+  const { columns } = getArea(o)
+  const isMixed = content == "mixed"
+  const copper = defines.wire_connector_id.pole_copper
+  const red = defines.wire_connector_id.circuit_red
+  let index = 0
+  const add = (name: string, x: number, y: number, direction = 0, value: object = {}): ProjectEntity => {
+    index++
+    const firstStage = content == "real" ? 1 : content == "preview" ? stages : 1 + ((index * 7) % stages)
+    const entity = newProjectEntity({ name, ...value } as Entity, { x, y }, direction, firstStage)
+    mutator.addEntity(entity)
+    return entity
+  }
+  const laterStage = (e: ProjectEntity) => math.floor((e.firstStage + stages + 1) / 2)
+
+  const poles: ProjectEntity[] = []
+  for (const cell of $range(0, o.n / CELL.entities - 1)) {
+    const x = (cell % columns) * CELL.width
+    const y = math.floor(cell / columns) * CELL.height
+    for (const i of $range(0, 9)) {
+      const belt = add("transport-belt", x + i + 0.5, y + 0.5, 4)
+      if (isMixed && i == 9 && belt.firstStage < stages) mutator.setEntityLastStage(belt, laterStage(belt))
+    }
+    for (const i of $range(0, 3)) {
+      const inserter = add("inserter", x + 3 * i + 1.5, y + 1.5)
+      if (isMixed && i == 0 && inserter.firstStage < stages) {
+        mutator.applyEntityUpgrade(inserter, laterStage(inserter), { name: "fast-inserter" })
+      }
+    }
+    for (const i of $range(0, 2)) {
+      const machine = add("assembling-machine-2", x + 3 * i + 1.5, y + 3.5, 0, { recipe: "iron-gear-wheel" })
+      if (isMixed && i == 0 && machine.firstStage < stages) {
+        const value = { name: "assembling-machine-2", recipe: "copper-cable" } as Entity
+        mutator.adjustEntityValue(machine, laterStage(machine), value)
+      }
+    }
+    add("beacon", x + 10.5, y + 3.5)
+    add("pipe", x + 12.5, y + 2.5)
+    const pole = add("medium-electric-pole", x + 12.5, y + 0.5)
+    const left = cell % columns > 0 ? poles[cell - 1] : nil
+    const above = cell >= columns ? poles[cell - columns] : nil
+    poles.push(pole)
+    if (left) {
+      mutator.addWireConnection({ fromEntity: pole, toEntity: left, fromId: copper, toId: copper })
+      mutator.addWireConnection({ fromEntity: pole, toEntity: left, fromId: red, toId: red })
+    } else if (above) {
+      mutator.addWireConnection({ fromEntity: pole, toEntity: above, fromId: copper, toId: copper })
+    }
+    if (isMixed) for (const i of $range(0, 13)) mutator.setTileAtStage({ x: x + i, y: y + 5 }, 1, "concrete")
+  }
+}
+
+export function makeProject(o: Options): Project {
+  const settings = { ...getDefaultSurfaceSettings(), has_global_electric_network: o.powered ?? false }
+  const project = createProject(o.name, o.stages, settings)
+  const surfaces = project.getAllStages().map((s) => s.getSurface())
+  const { area } = getArea(o)
+  if ("factorio-test" in script.active_mods) {
+    // Stage surfaces are only 64x64 in tests
+    for (const s of surfaces) s.map_gen_settings = { ...s.map_gen_settings, width: 10000, height: 10000 }
+  }
+  time(o, "generate chunks", () => surfaces.forEach((s) => prepareArea(s, area)))
+  if (o.content != "empty") {
+    time(o, "build all stages", () => getProjectServices(project).mutator.transaction(() => fillProject(project, o)))
+  }
+  if (o.powered) {
+    for (const s of surfaces) {
+      const source = s.create_entity({ name: "electric-energy-interface", position: [-5, -5], force: "player" })!
+      source.power_production = 1e9
+      source.electric_buffer_size = 1e12
+    }
+  }
+  return project
+}
+
+// === Timing rebuildStage() ===
+
+type Patched = Record<string, (this: unknown, ...args: unknown[]) => unknown>
+const prototypeOf = (c: unknown) => (c as { prototype: Patched }).prototype
+function timeSteps(o: Options, run: (this: void) => void): void {
+  const world = prototypeOf(WorldPresentation)
+  const steps: [Patched, string, string][] = [
+    [world, "resetStage", "1 resetStage, with its tiles"],
+    [prototypeOf(WorldTiles), "reset", "2 of which tiles"],
+    [world, "onFlush", "3 onFlush"],
+    [world, "updateChangedStages", "4 entities"],
+    [world, "updateChangedWires", "5 wires"],
+    [world, "removePolesAndFindBridges", "6 pole bridges, before"],
+    [world, "removeUnsavedBridges", "7 pole bridges, after"],
+    [prototypeOf(EntityHighlights), "updateAllHighlights", "8 highlights"],
+  ]
+  const timers = steps.map(([target, key]) => {
+    const original = target[key]
+    const profiler = helpers.create_profiler(true)
+    target[key] = function (this: unknown, ...args: unknown[]) {
+      profiler.restart()
+      const result = original.call(this, ...args)
+      profiler.stop()
+      return result
+    }
+    return { profiler, restore: () => (target[key] = original) }
+  })
+  run()
+  timers.forEach(({ profiler, restore }, i) => {
+    restore()
+    write(o, `step ${steps[i][2]}`, profiler)
+  })
+}
+
+// === Counting and removing ===
+
+function forEachEntity(project: Project, fn: (this: void, e: LuaEntity, surface: LuaSurface) => void): void {
+  for (const stage of project.getAllStages()) {
+    const surface = stage.getSurface()
+    for (const e of surface.find_entities()) fn(e, surface)
+  }
+}
+const isReal = (e: LuaEntity) => !isPreviewEntity(e) && e.name != "highlight-box"
+
+function count(project: Project, o: Options): void {
+  const counts = { real: 0, preview: 0, box: 0, render: rendering.get_all_objects(script.mod_name).length, chunks: 0 }
+  forEachEntity(project, (e) => {
+    if (e.name == "highlight-box") counts.box++
+    else if (isPreviewEntity(e)) counts.preview++
+    else counts.real++
+  })
+  for (const stage of project.getAllStages()) for (const _ of stage.getSurface().get_chunks()) counts.chunks++
+  log(`ZZCOUNT\t${o.name}\t${helpers.table_to_json(counts)}`)
+}
+
+function strip(project: Project, what: string): void {
+  if (what == "disable") for (const stage of project.getAllStages()) setAllEntitiesDisabled(stage, true)
+  if (what == "previews")
+    forEachEntity(project, (e) => e.name.startsWith(Prototypes.PreviewEntityPrefix) && e.destroy())
+  if (what == "reals") forEachEntity(project, (e) => isReal(e) && e.destroy())
+  if (what == "highlights") {
+    forEachEntity(project, (e) => e.name == "highlight-box" && e.destroy())
+    rendering.clear(script.mod_name)
+  }
+  if (what == "entityStorage") {
+    for (const entity of project.content.allEntities()) {
+      ;(project.entityStorage as unknown as { data: LuaMap<ProjectEntity, unknown> }).data.delete(entity)
+    }
+  }
+  if (what == "storage") {
+    storage.projects = []
+    storage.surfaceIndexToStage = new LuaMap()
+  }
+}
+
+commands.add_command("zz-gen", "", (e) => {
+  const o = helpers.json_to_table(e.parameter!) as unknown as Options
+  const project = makeProject(o)
+  for (const i of $range(1, o.rebuilds ?? 0)) {
+    const stage = project.getStage(math.ceil(o.stages / 2))!
+    time(o, `rebuildStage ${i}`, () => rebuildStage(stage))
+    timeSteps(o, () => rebuildStage(stage))
+  }
+  count(project, o)
+  for (const what of o.strip ?? []) strip(project, what)
+  game.server_save(o.name)
+})

@@ -1,0 +1,72 @@
+// Two checks for 03-research-world-state-and-cost.md: whether undo works after rebuildStage() (question 4), and whether
+// tick time depends on which surface the player views (question 6). Factorio 2.1.28.
+//
+//   cp 03-project-cost.test.ts.txt src/test/zz-large.ts ; cp <this file> src/test/zz-player.test.ts ; bunx tstl
+//   bunx factorio-test run --output-timeout 0 "zz player"
+//   cat factorio-test-data-dir/script-output/player.txt ; rm src/test/zz-*
+import { LuaPlayer } from "factorio:runtime"
+import { _deleteAllProjects } from "../project/Project"
+import { rebuildStage, setAllEntitiesDisabled } from "../project/stage-operations"
+import { setupEntityIntegrationTest } from "./integration/integration-test-util"
+import { makeProject } from "./zz-large"
+
+const FILE = "player.txt"
+const TICKS = 600
+const out = (line: string) => helpers.write_file(FILE, line + "\n", true)
+
+describe("zz player", () => {
+  describe("undo after rebuildStage()", () => {
+    const ctx = setupEntityIntegrationTest()
+    for (const rebuiltStage of [1, 2, 3, 0]) {
+      test(`build in stage 2, rebuild stage ${rebuiltStage}`, () => {
+        const { player, project } = ctx
+        while (player.undo_redo_stack.get_undo_item_count() > 0) player.undo_redo_stack.remove_undo_item(1)
+        player.teleport([0, 0], ctx.surfaces[1])
+        ctx.buildByHand(2, "iron-chest", { x: 4.5, y: 4.5 })
+        if (rebuiltStage > 0) rebuildStage(project.getStage(rebuiltStage)!)
+        const undone = player.undo_redo_stack.undo()
+        out(
+          `rebuilt ${rebuiltStage}: undo() = ${tostring(undone)}, entities left: ${project.content.countNumEntities()}`,
+        )
+      })
+    }
+  })
+
+  test("tick time by viewed surface", () => {
+    async(30000)
+    const player: LuaPlayer = game.players[1]
+    const project = makeProject({ n: 4000, stages: 15, content: "mixed", name: "viewed" })
+    const stage = project.getStage(8)!
+    const scenarios: [string, (this: void) => void][] = [
+      ["player on nauvis", () => player.teleport([0, 0], game.surfaces[1])],
+      ["player in stage 8", () => player.teleport([150, 150], stage.getSurface())],
+      ["player in stage 8, stage 8 disabled", () => setAllEntitiesDisabled(stage, true)],
+      ["player in stage 8, all disabled", () => project.getAllStages().forEach((s) => setAllEntitiesDisabled(s, true))],
+      ["player on nauvis, all disabled", () => player.teleport([0, 0], game.surfaces[1])],
+      ["player on nauvis, all enabled", () => project.getAllStages().forEach((s) => setAllEntitiesDisabled(s, false))],
+    ]
+    const queue = [1, 2, 3, 4].flatMap((repeat) => scenarios.map((s) => [repeat, ...s] as const))
+    game.speed = 1000
+    function next() {
+      const scenario = queue.shift()
+      if (!scenario) {
+        game.speed = 1
+        player.teleport([0, 0], game.surfaces[1])
+        _deleteAllProjects()
+        return done()
+      }
+      const [repeat, label, prepare] = scenario
+      prepare()
+      after_ticks(120, () => {
+        const p = helpers.create_profiler()
+        after_ticks(TICKS, () => {
+          p.stop()
+          p.divide(TICKS)
+          helpers.write_file(FILE, ["", `tick\t${label}\t${repeat}\t`, p, "\n"], true)
+          next()
+        })
+      })
+    }
+    next()
+  })
+})
