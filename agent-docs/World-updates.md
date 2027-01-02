@@ -10,7 +10,7 @@ Design and reasons: `adr/0002-update-the-world-once-per-transaction.md`. After c
 
 A content change outside a transaction updates the world at once, which reverts anything there that was not read yet, such as wires or other stages.
 
-- The entry point opens the transaction: a public method of `WorldEdits` or `PlayerEdits`, or an exported project operation such as `readWorld` or `undoRecords`. It needs one if it adopts a world entity, or can make more than one change. A loop counts as more than one.
+- The entry point opens the transaction: a public method of `WorldEdits` or `PlayerEdits`, or an exported project operation such as `readWorld` or `applyUndoRecords`. It needs one if it adopts a world entity, or can make more than one change. A loop counts as more than one.
 - A single change needs none. `setEntityFirstStage` is not a single change, as it also moves a vehicle's last stage.
 - Helpers never open one: private methods, and functions that take a mutator, such as in `underground-belt-actions.ts`. If a helper is public or exported, its doc says "Must be in a transaction".
 - A caller that combines several entry points into one change opens an outer one. Use nesting only for this.

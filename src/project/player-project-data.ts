@@ -8,7 +8,7 @@ import { getPlayerData, onPlayerDataInit } from "../lib"
 import { Position } from "../lib/geometry"
 import { StageNumber } from "./content/ProjectEntity"
 import { Project, ProjectId } from "./Project"
-import { projectDeleted } from "./ProjectList"
+import { projectDeleted } from "./project-list"
 
 export interface ProjectPlayerData {
   lastStage?: StageNumber

@@ -63,7 +63,7 @@ src/
 │   └── world/          # Updates and reads the world: ProjectMutator (changes content and the world, in transactions), WorldPresentation, tiles, highlights, wires, pole bridges, underground belts, surfaces
 ├── entity/             # Creates, reads and updates Factorio entities. No runtime imports from project/
 ├── blueprints/         # Blueprint-specific logic
-├── ui/                 # Frontend UI
+├── ui/                 # Frontend UI: custom inputs, commands, player location. gui/: windows, panels and components
 ├── lib/                # event/, factoriojsx/, geometry/, references.ts, migration.ts
 └── control.ts          # Mod entry point
 ```

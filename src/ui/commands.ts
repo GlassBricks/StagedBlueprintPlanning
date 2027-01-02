@@ -3,8 +3,8 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { getAllProjects } from "../project/project-list"
 import { getProjectServices } from "../project/project-services"
-import { getAllProjects } from "../project/ProjectList"
 
 commands.add_command(
   "clean-broken-entities",

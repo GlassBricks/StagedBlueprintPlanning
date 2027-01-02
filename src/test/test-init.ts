@@ -10,7 +10,7 @@ import { _setRaiseIsolatedErrors, Events } from "../lib"
 import { debugPrint, getLastDebugPrintCall } from "../lib/test/misc"
 import { _deleteAllProjects } from "../project/Project"
 import { deleteAllFreeSurfaces } from "../project/world/surfaces"
-import { getProjectEntityOfEntity } from "../ui/entity-util"
+import { getProjectEntityOfEntity } from "../ui/ui-utils"
 import type { MigrationFixture } from "./migration/fixture"
 
 declare const storage: {

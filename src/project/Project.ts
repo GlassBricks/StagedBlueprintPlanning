@@ -11,8 +11,8 @@ import { StageNumber } from "./content/ProjectEntity"
 import type { WorldEntityLookup } from "./content/WorldEntityLookup"
 
 import type { PlayerEdits, WorldEdits } from "./actions"
+import { addProject, removeProject, stageAdded, stageDeleted } from "./project-list"
 import { getProjectServices } from "./project-services"
-import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
 import { rebuildStage } from "./stage-operations"
 import { EntityStorage } from "./world/EntityStorage"
@@ -88,7 +88,7 @@ Events.on_init(() => {
   storage.surfaceIndexToStage = new LuaMap()
 })
 
-export { getAllProjects, moveProjectDown, moveProjectUp } from "./ProjectList"
+export { getAllProjects, moveProjectDown, moveProjectUp } from "./project-list"
 
 declare const luaLength: LuaLength<Record<number, any>, number>
 

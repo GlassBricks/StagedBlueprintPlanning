@@ -21,7 +21,7 @@ import { EnumeratedItemsTask, runEntireTask, submitTask } from "../lib/task"
 import { L_GuiBlueprintBookTask, L_GuiProjectSettings } from "../locale"
 import { ProjectEntity, StageNumber } from "../project/content/ProjectEntity"
 import { Project, Stage } from "../project/Project"
-import { showBlueprintString } from "../ui/blueprint-string"
+import { showBlueprintString } from "../ui/gui/blueprint-string"
 import { getCurrentValues } from "../utils/properties-obj"
 import {
   BlueprintTakeSettings,

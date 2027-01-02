@@ -3,9 +3,9 @@ import { BobInserterChangedPositionEvent } from "../../declarations/mods"
 import { hasMayHaveModdedGui } from "../../entity/prototype-info"
 import { getPlayerData, ProtectedEvents } from "../../lib"
 import { isWorldEntityProjectEntity, ProjectEntity } from "../content/ProjectEntity"
+import { withTileEventsDisabled } from "../disable-tile-events"
 import { getStageAtSurface } from "../Project"
 import { onSurfaceCleared } from "../stage-operations"
-import { withTileEventsDisabled } from "../world/disable-tile-events"
 import { getState, luaEntityPossiblyUpdated } from "./shared-state"
 
 const Events = ProtectedEvents

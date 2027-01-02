@@ -22,7 +22,6 @@ import { assertNever } from "../../lib"
 import { BBox, Position } from "../../lib/geometry"
 import { ProjectEntity, StageCount, StageNumber } from "../content/ProjectEntity"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
-import { createHighlightBox, createSprite } from "./create-highlight"
 import { EntityStorage } from "./EntityStorage"
 import { SurfaceProvider } from "./ProjectSurfaces"
 import { HighlightTypes, WorldEntityTypes } from "./world-entity-types"
@@ -157,8 +156,15 @@ export class EntityHighlights {
     const prototypeName = entity.firstValue.name
     let result: LuaEntity | LuaRenderObject | nil
     if (config.type == "highlight") {
-      const { renderType } = config
-      result = entityTarget && createHighlightBox(entityTarget, renderType)
+      result =
+        entityTarget &&
+        entityTarget.surface.create_entity({
+          name: "highlight-box",
+          position: entityTarget.position,
+          source: entityTarget,
+          box_type: config.renderType,
+          force: entityTarget.force,
+        })
     } else if (config.type == "sprite") {
       const localSelectionBox = selectionBoxes.get(prototypeName)
       if (localSelectionBox) {
@@ -174,7 +180,7 @@ export class EntityHighlights {
               position: relativePosition.plus(entity.position),
             }
         const scale = config.scaleRelative ? (config.scale * (size.x + size.y)) / 2 : config.scale
-        result = createSprite({
+        result = rendering.draw_sprite({
           surface,
           target,
           x_scale: scale,

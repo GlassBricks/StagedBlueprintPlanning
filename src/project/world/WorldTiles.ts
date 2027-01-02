@@ -9,8 +9,8 @@ import { ContentWriteBack } from "../content/ContentWriteBack"
 import { ReadonlyMap2D } from "../content/map2d"
 import { ProjectContent } from "../content/ProjectContent"
 import { StageNumber } from "../content/ProjectEntity"
+import { withTileEventsDisabled } from "../disable-tile-events"
 import { ProjectSettings } from "../ProjectSettings"
-import { withTileEventsDisabled } from "./disable-tile-events"
 import { SurfaceProvider } from "./ProjectSurfaces"
 
 /** Updates a project's tiles in the world. */

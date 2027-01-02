@@ -6,7 +6,7 @@ import { BoundingBox, LuaSurface, Tile, TileWrite } from "factorio:runtime"
 import { Mutable } from "../lib"
 import { BBox, Position } from "../lib/geometry"
 import { Stage } from "./Project"
-import { withTileEventsDisabled } from "./world/disable-tile-events"
+import { withTileEventsDisabled } from "./disable-tile-events"
 import { getTiles, setTiles, setTilesAndCheckerboard, setTilesAndWater } from "./world/set-tiles"
 import { posToKey, solveSteinerErosion } from "./world/steiner-erosion"
 

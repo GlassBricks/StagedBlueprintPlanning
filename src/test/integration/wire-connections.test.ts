@@ -11,7 +11,7 @@ import { UndoRecord } from "../../project/content/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectServices } from "../../project/project-services"
-import { undoRecords } from "../../project/undo/undo-records"
+import { applyUndoRecords } from "../../project/undo/undo-apply"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
 const ctx = setupEntityIntegrationTest()
@@ -145,7 +145,7 @@ describe("poles and wire connections", () => {
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
 
-      undoRecords(ctx.project, records)
+      applyUndoRecords(ctx.project, records)
       expect(getNeighbors(a)).toEqual([c, b1])
       expect(getNeighbors(c)).toEqual([a, b2])
       assertCorrect(a, b1, b2, c)
@@ -189,7 +189,7 @@ describe("poles and wire connections", () => {
       expect(getNeighbors(c)).toEqual([b2, a])
       assertCorrect(a, b1, b2, c)
 
-      undoRecords(ctx.project, records)
+      applyUndoRecords(ctx.project, records)
       expect(getNeighbors(a)).toEqual([b1, c])
       expect(getNeighbors(c)).toEqual([b2, a])
       assertCorrect(a, b1, b2, c)
@@ -200,7 +200,7 @@ describe("poles and wire connections", () => {
       const { mutator } = getProjectServices(ctx.project)
       moveTo(b, 3)
       for (const connection of a.wireConnections!.get(c)!) mutator.removeWireConnection(connection)
-      undoRecords(ctx.project, [moveTo(b, 1)!])
+      applyUndoRecords(ctx.project, [moveTo(b, 1)!])
       expect(b.firstStage).toBe(3)
       expect(getNeighbors(a)).toEqual([b, c])
       assertCorrect(a, b, c)

@@ -13,10 +13,10 @@
  */
 
 import { LuaEntity, LuaPlayer, LuaSurface, MapPosition, PlayerIndex, SurfaceCreateEntity } from "factorio:runtime"
+import * as mod_gui from "mod-gui"
 import * as EventsModule from "../../lib/Events"
 import * as PlayerProjectDataModule from "../../project/player-project-data"
 import * as ProjectModule from "../../project/Project"
-import * as AllProjectsModule from "../../ui/AllProjects"
 import * as PlayerCurrentStageModule from "../../ui/player-current-stage"
 import type { FixturePart } from "./fixture-part"
 
@@ -78,7 +78,6 @@ const {
   EventsModule: { Events },
   ProjectModule: { createProject },
   PlayerProjectDataModule: { getProjectPlayerData },
-  AllProjectsModule: { toggleAllProjects },
   PlayerCurrentStageModule: { teleportToProject },
 } = withOldApi<{
   EventsModule: { Events: { raiseFakeEventNamed(this: void, name: string, data: object): void } }
@@ -86,9 +85,8 @@ const {
   PlayerProjectDataModule: {
     getProjectPlayerData(this: void, player: PlayerIndex, project: FixtureProject): { moveTargetStage?: number } | nil
   }
-  AllProjectsModule: { toggleAllProjects(this: void, player: LuaPlayer): void }
   PlayerCurrentStageModule: { teleportToProject(this: void, player: LuaPlayer, project: FixtureProject): void }
-}>({ EventsModule, ProjectModule, PlayerProjectDataModule, AllProjectsModule, PlayerCurrentStageModule })
+}>({ EventsModule, ProjectModule, PlayerProjectDataModule, PlayerCurrentStageModule })
 
 function build(surface: LuaSurface, args: SurfaceCreateEntity): LuaEntity {
   return (
@@ -117,6 +115,19 @@ function useSelectionTool(player: LuaPlayer, tool: string, entity: LuaEntity): v
     surface,
     area: { left_top: position, right_bottom: position },
   })
+}
+
+function openAllProjects(player: LuaPlayer): void {
+  const name = `${script.mod_name}:all-projects`
+  Events.raiseFakeEventNamed("on_gui_click", {
+    player_index: player.index,
+    element: mod_gui.get_button_flow(player)[name]!,
+    button: defines.mouse_button_type.left,
+    alt: false,
+    control: false,
+    shift: false,
+  })
+  if (!mod_gui.get_frame_flow(player)[name]) error("Expected the list of all projects to be open")
 }
 
 function getEntities(project: FixtureProject): FixtureEntity[] {
@@ -288,7 +299,7 @@ const parts: Record<FixturePart, (player: LuaPlayer) => void> = {
 
   player(player) {
     teleportToProject(player, createProject("player", 3))
-    toggleAllProjects(player)
+    openAllProjects(player)
   },
 
   /** No later part can add an undo item, as this one must stay the newest. */

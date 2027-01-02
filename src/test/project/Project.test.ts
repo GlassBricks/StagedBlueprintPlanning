@@ -6,8 +6,8 @@
 import expect, { AnySelflessFun, mock, MockNoSelf } from "tstl-expect"
 import { getIconsFromSettings } from "../../blueprints/blueprint-settings"
 import { _deleteAllProjects, createProject, getStageAtSurface, Project } from "../../project/Project"
+import { getProjectById, projectCreated, projectDeleted, stageAdded, stageDeleted } from "../../project/project-list"
 import { getProjectServices } from "../../project/project-services"
-import { getProjectById, projectCreated, projectDeleted, stageAdded, stageDeleted } from "../../project/ProjectList"
 import { getCurrentValues } from "../../utils/properties-obj"
 
 let createdListener: MockNoSelf<AnySelflessFun>

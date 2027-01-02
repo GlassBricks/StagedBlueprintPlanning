@@ -5,17 +5,15 @@
 
 import { destroy } from "../lib/factoriojsx"
 import { Migrations } from "../lib/migration"
-import "./AllProjects"
 import "./commands"
 import "./copy-staged-value"
-import "./edit-blueprint-filters"
-import "./misc-controls"
-import "./mod-button"
-import "./opened-entity"
-import "./player-navigation"
-import "./project-settings"
+import "./custom-inputs"
+import "./gui/AllProjects"
+import "./gui/edit-blueprint-filters"
+import "./gui/mod-button"
+import "./gui/opened-entity"
+import "./gui/project-settings"
 import "./stage-move-tool"
-import "./toggle-staged-copy"
 
 Migrations.fromAny(() => {
   for (const [, player] of game.players) {

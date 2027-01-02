@@ -4,10 +4,10 @@
 
 import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
 import { Prototypes } from "../../constants"
-import { getProjectById } from "../ProjectList"
+import { getProjectById } from "../project-list"
 import { readDeletionTag } from "../undo/deletion-tags"
 import { takeModItem } from "../undo/mod-items"
-import { undoRecords } from "../undo/undo-records"
+import { applyUndoRecords } from "../undo/undo-apply"
 import { clearToBeFastReplaced } from "./blueprint-paste"
 import { getInnerName, getStageAtEntity } from "./shared-state"
 
@@ -16,7 +16,7 @@ export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: Playe
   if (player && getInnerName(entity) == Prototypes.UndoReference) {
     const item = takeModItem(player, entity)
     const project = item && getProjectById(item.project)
-    if (project) undoRecords(project, item.records)
+    if (project) applyUndoRecords(project, item.records)
     return true
   }
 

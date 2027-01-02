@@ -7,7 +7,7 @@ import { BoundingBox, LuaSurface, Tile, TileWrite } from "factorio:runtime"
 import { Mutable } from "../../lib"
 import { BBox } from "../../lib/geometry"
 import { newMap2d } from "../content/map2d"
-import { withTileEventsDisabled } from "./disable-tile-events"
+import { withTileEventsDisabled } from "../disable-tile-events"
 
 export function getTiles(area: BoundingBox, tile: string): Mutable<TileWrite>[] {
   const tiles: TileWrite[] = []
