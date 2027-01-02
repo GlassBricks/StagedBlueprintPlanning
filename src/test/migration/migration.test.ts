@@ -14,6 +14,7 @@ import { _assertCorrect } from "../../project/content/ProjectContent"
 import { EntityId, ProjectEntity } from "../../project/content/ProjectEntity"
 import { getAllProjects, Project } from "../../project/Project"
 import { getStageAtSurface } from "../../project/project-refs"
+import { getProjectServices } from "../../project/project-services"
 import { HighlightTypes } from "../../project/world/world-entity-types"
 import { AllProjectsName } from "../../ui/AllProjectsDec"
 import { ModButtonName } from "../../ui/mod-button"
@@ -54,7 +55,7 @@ function getAssembler(project: Project): ProjectEntity<AssemblingMachineBlueprin
 }
 
 function assertNoOrphanedWorldObjects(project: Project): void {
-  const { entityStorage } = project.getWorldPresentation()
+  const { entityStorage } = getProjectServices(project).worldPresentation
   const { data } = entityStorage as unknown as { data: ReadonlyLuaMap<ProjectEntity, unknown> }
   for (const [entity] of data) expect(project.content.hasEntity(entity)).toBe(true)
 }
@@ -68,7 +69,7 @@ function assertProjectCorrect(project: Project): void {
   _assertCorrect(project.content)
   assertNoOrphanedWorldObjects(project)
   for (const entity of project.content.allEntities()) {
-    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
+    assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
   }
 }
 
@@ -138,7 +139,7 @@ describe("migrated save", () => {
   })
 
   testPart("stagedData", "redundant and out of range staged data is removed", (project) => {
-    const wp = project.getWorldPresentation()
+    const wp = getProjectServices(project).worldPresentation
     const stages = [1, 2, 3, 4, 5, 6]
     const stagesWithHighlight = (entity: ProjectEntity, type: keyof HighlightTypes) =>
       stages.filter((stage) => wp.entityStorage.get(entity, type, stage) != nil)
@@ -182,7 +183,7 @@ describe("migrated save", () => {
   })
 
   testPart("missingHighlights", "highlights are drawn again", (project) => {
-    const { entityStorage } = project.getWorldPresentation()
+    const { entityStorage } = getProjectServices(project).worldPresentation
     expect(entityStorage.get(getAssembler(project), "configChangedHighlight", 2)).toBeAny()
   })
 
@@ -271,10 +272,12 @@ describe("migrated save", () => {
     surface.create_entity({ name: "inserter", position: Pos(0.5, 0.5), force: "player", raise_built: true })
 
     const inserter = findEntity<ProjectEntity<InserterBlueprintEntity>>(project, "inserter", Pos(0.5, 0.5))
-    applyDiffViaWorld(project.getWorldPresentation(), inserter, 2, (entity) => {
+    applyDiffViaWorld(getProjectServices(project).worldPresentation, inserter, 2, (entity) => {
       entity.inserter_stack_size_override = 2
     })
-    expect(project.getWorldPresentation().getWorldEntity(inserter, 3)!.inserter_stack_size_override).toBe(2)
+    expect(
+      getProjectServices(project).worldPresentation.getWorldEntity(inserter, 3)!.inserter_stack_size_override,
+    ).toBe(2)
     assertProjectCorrect(project)
   })
 

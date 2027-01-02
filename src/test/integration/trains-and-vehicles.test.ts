@@ -11,7 +11,7 @@ import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { MovableProjectEntity, ProjectEntity } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
-import { rebuildAllStages } from "../../project/world/stage-tasks"
+import { rebuildAllStages, rebuildStage } from "../../project/stage-operations"
 import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
 import { pressUndo } from "../undo-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
@@ -131,7 +131,7 @@ describe("train entities", () => {
       for (const rail of ctx.surfaces[0].find_entities_filtered({ type: "straight-rail" })) {
         ctx.project.getActions().addNewEntity(rail, 1)
       }
-      ctx.wp.rebuildStage(1)
+      rebuildStage(ctx.project.getStage(1)!)
       assertCoupled()
     })
   })
@@ -176,7 +176,7 @@ describe("vehicles", () => {
     luaEntityPossiblyUpdated(worldEntity, nil)
     checkProjectEntityCorrect(projectEntity)
 
-    ctx.wp.rebuildStage(1)
+    rebuildStage(ctx.project.getStage(1)!)
 
     checkProjectEntityCorrect(projectEntity)
 
@@ -261,7 +261,7 @@ test("rebuilding stage does not delete train", () => {
     }
   }
   assert(train)
-  ctx.wp.rebuildStage(1)
+  rebuildStage(ctx.project.getStage(1)!)
   expect(trainEntity.valid).toBe(false)
   expect(ctx.project.content.hasEntity(train)).toBe(true)
   const newTrain = ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]
@@ -346,7 +346,7 @@ describe("deleting rails under a train", () => {
   test("a rebuilt stage has no rails that are not in the project", () => {
     buildTrain(1)
     const rails = surface().find_entities_filtered({ type: "straight-rail" })
-    ctx.wp.rebuildStage(1)
+    rebuildStage(ctx.project.getStage(1)!)
     expect(rails.filter((rail) => rail.valid)).toEqual([])
   })
 
@@ -376,7 +376,7 @@ describe("deleting rails under a train", () => {
 
   test("a wagon on elevated rails stays in the project when its stage is rebuilt", () => {
     const wagon = pasteWagonOnElevatedCurve()
-    ctx.wp.rebuildStage(1)
+    rebuildStage(ctx.project.getStage(1)!)
     after_ticks(2, () => {
       expect(ctx.project.content.hasEntity(wagon)).toBe(true)
       ctx.assertEntityCorrect(wagon, false)
@@ -498,7 +498,7 @@ describe("automatic mode of new trains", () => {
     pasteTrain(false)
     after_ticks(2, () => {
       expectStopped()
-      ctx.wp.rebuildStage(1)
+      rebuildStage(ctx.project.getStage(1)!)
       after_ticks(2, expectStopped)
     })
   })

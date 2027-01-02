@@ -14,6 +14,7 @@ import { Pos, Position } from "../../lib/geometry"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { HighlightTypes } from "../../project/world/world-entity-types"
 import { WorldPresentation } from "../../project/world/WorldPresentation"
 import {
@@ -249,7 +250,7 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
     ctx.project = createProject("test", numStages)
     ctx.surfaces = ctx.project.getAllStages().map((stage) => stage.getSurface())
     ctx.player = game.players[1]
-    ctx.wp = ctx.project.getWorldPresentation()
+    ctx.wp = getProjectServices(ctx.project).worldPresentation
   })
 
   before_each(() => {

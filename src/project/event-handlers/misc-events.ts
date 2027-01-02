@@ -4,6 +4,7 @@ import { hasMayHaveModdedGui } from "../../entity/prototype-info"
 import { getPlayerData, ProtectedEvents } from "../../lib"
 import { isWorldEntityProjectEntity, ProjectEntity } from "../content/ProjectEntity"
 import { getStageAtSurface } from "../project-refs"
+import { onSurfaceCleared } from "../stage-operations"
 import { withTileEventsDisabled } from "../world/disable-tile-events"
 import { getState, luaEntityPossiblyUpdated } from "./shared-state"
 
@@ -117,7 +118,7 @@ export function getCurrentlyOpenedModdedGui(player: LuaPlayer): ProjectEntity | 
 Events.on_surface_cleared((e) => {
   const stage = getStageAtSurface(e.surface_index)
   if (!stage) return
-  stage.getActions().onSurfaceCleared(stage.stageNumber)
+  onSurfaceCleared(stage)
 })
 
 Events.on_train_changed_state((e) => {

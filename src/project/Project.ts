@@ -8,17 +8,18 @@ import { Events, isEmpty, Mutable, RegisterClass } from "../lib"
 import { BBox } from "../lib/geometry"
 import { newProjectContent, ProjectContent } from "./content/ProjectContent"
 import { StageNumber } from "./content/ProjectEntity"
+import type { WorldEntityLookup } from "./content/WorldEntityLookup"
 
 import type { ProjectActions, TileActions } from "./actions"
 import { getStageAtSurface } from "./project-refs"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
+import { rebuildStage } from "./stage-operations"
 import { EntityStorage } from "./world/EntityStorage"
 import { ProjectSurfaces } from "./world/ProjectSurfaces"
 import { getDefaultSurfaceSettings, SurfaceSettings } from "./world/surfaces"
 import type { WorldEntityTypes } from "./world/world-entity-types"
-import type { WorldPresentation } from "./world/WorldPresentation"
 
 export type ProjectId = number & {
   _projectIdBrand: never
@@ -39,7 +40,7 @@ export interface Project {
 
   getActions(): ProjectActions
   getTileActions(): TileActions
-  getWorldPresentation(): WorldPresentation
+  getWorldEntities(): WorldEntityLookup
 
   getStage(stageNumber: StageNumber): Stage | nil
   getAllStages(): readonly Stage[]
@@ -150,7 +151,7 @@ class ProjectImpl implements Project {
     return getProjectServices(this).tileActions
   }
 
-  getWorldPresentation(): WorldPresentation {
+  getWorldEntities(): WorldEntityLookup {
     return getProjectServices(this).worldPresentation
   }
 
@@ -178,7 +179,7 @@ class ProjectImpl implements Project {
     assert(stageNumber >= 1 && stageNumber <= newLastStage, "Invalid new stage number")
 
     getProjectServices(this).mutator.insertStage(stageNumber)
-    this.getWorldPresentation().onStageInserted(stageNumber)
+    getProjectServices(this).worldPresentation.onStageInserted(stageNumber)
 
     const name = this.settings.getNewStageName(stageNumber)
     this.settings.insertStageSettings(stageNumber, name)
@@ -198,7 +199,7 @@ class ProjectImpl implements Project {
     if (hub) {
       this.getActions().rebuildEntity(hub, stageNumber)
     }
-    this.getWorldPresentation().rebuildStage(stageNumber)
+    rebuildStage(newStage)
     stageAdded.raise(this, newStage)
     return newStage
   }
@@ -225,11 +226,11 @@ class ProjectImpl implements Project {
 
     this.rebuildSurfaceMap()
 
-    this.getWorldPresentation().onStageDeleted(index)
+    getProjectServices(this).worldPresentation.onStageDeleted(index)
     if (isMerge) getProjectServices(this).mutator.mergeStage(index)
     else this.discardContentInStage(index)
     const adjacentStage = index == 1 ? 1 : index - 1
-    this.getWorldPresentation().rebuildStage(adjacentStage)
+    rebuildStage(this.stages[adjacentStage])
 
     stageDeleted.raise(this, stage)
   }

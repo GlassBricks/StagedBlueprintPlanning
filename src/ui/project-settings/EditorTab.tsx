@@ -9,6 +9,7 @@ import { Component, Element, FactorioJsx, RenderContext } from "../../lib/factor
 import { VerticalPusher } from "../../lib/factoriojsx/components"
 import { L_GuiProjectSettings } from "../../locale"
 import { Project } from "../../project/Project"
+import { rebuildAllStages, rebuildStage, resyncWithWorld, setAllEntitiesDisabled } from "../../project/stage-operations"
 import {
   resetSpacePlatformTiles,
   setTilesAndCheckerboardForStage,
@@ -16,7 +17,6 @@ import {
   setTilesForStage,
 } from "../../project/stage-tiles"
 import { setCheckerboard } from "../../project/world/set-tiles"
-import { rebuildAllStages, resyncWithWorld } from "../../project/world/stage-tasks"
 import { playerCurrentStage } from "../player-current-stage"
 import { LandfillButtonWidth, StageSettingsButtonWidth } from "./shared-constants"
 
@@ -136,7 +136,7 @@ export class EditorTab extends Component<{ project: Project }> {
   private rebuildStage() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!(stage && stage.valid)) return
-    stage.project.getWorldPresentation().rebuildStage(stage.stageNumber)
+    rebuildStage(stage)
   }
 
   private rebuildAllStages() {
@@ -150,13 +150,13 @@ export class EditorTab extends Component<{ project: Project }> {
   private disableAllEntities() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!stage || !stage.valid) return
-    stage.project.getWorldPresentation().disableAllEntitiesInStage(stage.stageNumber)
+    setAllEntitiesDisabled(stage, true)
   }
 
   private enableAllEntities() {
     const stage = playerCurrentStage(this.playerIndex).get()
     if (!stage || !stage.valid) return
-    stage.project.getWorldPresentation().enableAllEntitiesInStage(stage.stageNumber)
+    setAllEntitiesDisabled(stage, false)
   }
 
   private setLabTiles() {

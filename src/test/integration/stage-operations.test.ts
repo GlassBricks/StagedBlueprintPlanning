@@ -15,7 +15,7 @@ import { StageMoveResult } from "../../project/content/ContentMutator"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
-import { rebuildAllStages, resyncWithWorld } from "../../project/world/stage-tasks"
+import { rebuildAllStages, rebuildStage, resyncWithWorld } from "../../project/stage-operations"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -53,7 +53,7 @@ test("rebuildStage", () => {
   ctx.assertEntityCorrect(entityPresent, false)
 
   for (const stage of $range(1, 6)) {
-    ctx.wp.rebuildStage(stage)
+    rebuildStage(ctx.project.getStage(stage)!)
 
     ctx.assertEntityCorrect(entityPresent, false)
     ctx.assertEntityCorrect(entityPreview, false)
@@ -545,7 +545,7 @@ describe("resyncWithWorld", () => {
 
     other.getStage(1)!.getSurface().create_entity({ name: "inserter", position, force: "player", raise_built: true })
     const entity = other.content.findCompatibleEntity("inserter", position, nil, 1)!
-    expect(other.getWorldPresentation().getWorldEntity(entity, 2)).toBeAny()
+    expect(other.getWorldEntities().getWorldEntity(entity, 2)).toBeAny()
 
     runEntireCurrentTask()
     other.delete()

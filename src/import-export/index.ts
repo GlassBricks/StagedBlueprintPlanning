@@ -5,7 +5,7 @@
 import { LuaItemStack } from "factorio:runtime"
 import { getErrorWithStacktrace } from "../lib"
 import { Project } from "../project/Project"
-import { rebuildAllStages } from "../project/world/stage-tasks"
+import { rebuildAllStages } from "../project/stage-operations"
 import { convertBookToProjectDataOnly } from "./from-blueprint-book"
 import { importProjectDataOnly, ProjectExport } from "./project"
 

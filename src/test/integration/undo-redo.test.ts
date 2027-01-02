@@ -19,6 +19,7 @@ import { L_GuiEntityInfo } from "../../locale"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { createProject, getAllProjects } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { pushModItem } from "../../project/undo/mod-items"
 import { createRollingStocks } from "../entity/createRollingStock"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
@@ -617,7 +618,7 @@ describe("undo-redo", () => {
       pressUndo(getPlayer())
       expect(entity.firstStage).toBe(2)
       expect((entity.getValueAtStage(3) as InserterBlueprintEntity).override_stack_size).toBeNil()
-      assertEntityCorrect(project, entity, false, project.getWorldPresentation())
+      assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
     })
 
   test("an undo item that waits for the end of the event survives a reload", () => {
@@ -630,7 +631,7 @@ describe("undo-redo", () => {
 
     pressUndo(getPlayer())
     expect(entity.firstStage).toBe(2)
-    assertEntityCorrect(project, entity, false, project.getWorldPresentation())
+    assertEntityCorrect(project, entity, false, getProjectServices(project).worldPresentation)
   })
 
   test("a change reaches the world after a reload, when the project services are made again", () => {

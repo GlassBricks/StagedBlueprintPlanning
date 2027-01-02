@@ -55,7 +55,7 @@ function applyPastedEntity(
 
     let worldEntity: LuaEntity | nil = entity
     if (!entity.valid && projectEntity) {
-      worldEntity = stage.project.getWorldPresentation().getWorldEntity(projectEntity, stageNumber)
+      worldEntity = stage.project.getWorldEntities().getWorldEntity(projectEntity, stageNumber)
     }
     if (worldEntity?.valid) {
       actions.onWiresPossiblyUpdated(worldEntity, stageNumber, player)

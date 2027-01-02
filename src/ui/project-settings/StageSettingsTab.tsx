@@ -10,6 +10,7 @@ import { Fn, HorizontalPusher, HorizontalSpacer, showDialog } from "../../lib/fa
 import { L_GuiProjectSettings } from "../../locale"
 import { getStageToMerge } from "../../project/content/ProjectEntity"
 import { Project, Stage } from "../../project/Project"
+import { readTiles } from "../../project/stage-operations"
 import { syncMapGenSettings } from "../../project/world/surfaces"
 import { ItemRename } from "../ItemRename"
 import { openMapGenSettingsSelect } from "../MapGenSettings"
@@ -185,6 +186,6 @@ export class StageSettingsTab extends Component<{ project: Project }> {
 
   private scanExistingTiles() {
     const stage = playerCurrentStage(this.playerIndex).get()
-    if (stage) stage.project.getTileActions().scanProjectForExistingTiles()
+    if (stage) readTiles(stage.project)
   }
 }

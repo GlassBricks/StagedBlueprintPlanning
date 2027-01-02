@@ -15,6 +15,7 @@ import { ProjectContent } from "../../../project/content/ProjectContent"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { findUndergroundPair } from "../../../project/content/underground-belt"
 import { _deleteAllProjects, createProject } from "../../../project/Project"
+import { getProjectServices } from "../../../project/project-services"
 import { HighlightTypes } from "../../../project/world/world-entity-types"
 import { WorldPresentation } from "../../../project/world/WorldPresentation"
 import { createRollingStock } from "../../entity/createRollingStock"
@@ -771,7 +772,7 @@ describe("onFlush() with connected underground belts", () => {
       content,
       mutator,
       transactions,
-      worldPresentation: realProject.getWorldPresentation(),
+      worldPresentation: getProjectServices(realProject).worldPresentation,
     }
   })
   after_each(() => {
@@ -935,7 +936,7 @@ describe("onFlush() with connected underground belts", () => {
   })
 })
 
-test("rebuildStage", () => {
+test("resetStage(), then marking all as dirty, rebuilds a stage", () => {
   const entity1 = newProjectEntity({ name: "transport-belt" }, Pos(0, 0), 0, 1)
   const entity2 = newProjectEntity({ name: "iron-chest" }, Pos(1, 1), 0, 2)
   const entity3 = newProjectEntity({ name: "iron-chest" }, Pos(1, 1), 0, 2)
@@ -951,7 +952,10 @@ test("rebuildStage", () => {
     position: Pos(0, 0),
   })!
 
-  wp().rebuildStage(2)
+  wp().resetStage(2)
+  project.transactions.transaction(() => {
+    for (const entity of project.content.allEntities()) project.transactions.markDirty(entity, 2)
+  })
 
   expect(chest.valid).toBe(false)
   expect(wp().getWorldEntity(entity1, 2)).toBeAny()
@@ -1123,10 +1127,10 @@ describe("tiles", () => {
       expect(tileIn(4)).not.toBe("concrete")
     })
 
-    test("rebuildStage updates the tile in only that stage", () => {
+    test("resetStage updates the tile in only that stage", () => {
       project.mutator.setTileAtStage(position, 2, "concrete")
       setWorldTiles("lab-white")
-      wp().rebuildStage(2)
+      wp().resetStage(2)
       expect([1, 2, 3, 4].map((stage) => tileIn(stage))).toEqual(["lab-white", "concrete", "lab-white", "lab-white"])
     })
 

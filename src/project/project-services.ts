@@ -39,7 +39,7 @@ function createServices(project: Project): ProjectServices {
   const worldPresentation = new WorldPresentation(settings, surfaces, content, entityStorage)
   const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
   const mutator = new ContentMutator(content, transactions)
-  const actions = new ProjectActions(mutator, transactions, worldPresentation, settings, surfaces)
-  const tileActions = new TileActions(mutator, transactions, settings, surfaces)
+  const actions = new ProjectActions(mutator, transactions, worldPresentation, settings)
+  const tileActions = new TileActions(mutator, transactions)
   return { actions, tileActions, transactions, mutator, worldPresentation }
 }

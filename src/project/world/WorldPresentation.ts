@@ -197,7 +197,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
 
   // === Stages and tiles ===
 
-  rebuildStage(stage: StageNumber): void {
+  /** Removes all entities from the stage, and resets its tiles. All of its entities must then be marked as dirty. */
+  resetStage(stage: StageNumber): void {
     const surface = this.surfaces.getSurface(stage)
     if (!surface) return
     // Trains first: a ground rail under a train can't be destroyed, and an elevated rail takes the train with it.
@@ -228,34 +229,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     })) {
       if (entity.name.startsWith(Prototypes.PreviewEntityPrefix)) entity.destroy()
     }
-    for (const entity of inBuildOrder(this.content.allEntities())) {
-      // Building an entity can raise events that delete others.
-      if (this.content.hasEntity(entity)) this.refreshEntity(entity, stage)
-    }
-  }
-
-  disableAllEntitiesInStage(stage: StageNumber): void {
-    const surface = this.surfaces.getSurface(stage)
-    if (!surface) return
-    const arr = surface.find_entities()
-    for (const i of $range(1, arr.length)) {
-      arr[i - 1].disabled_by_script = true
-    }
-  }
-
-  enableAllEntitiesInStage(stage: StageNumber): void {
-    const surface = this.surfaces.getSurface(stage)
-    if (!surface) return
-    const arr = surface.find_entities()
-    for (const i of $range(1, arr.length)) {
-      arr[i - 1].disabled_by_script = false
-    }
-  }
-
-  private refreshEntity(entity: ProjectEntity, stage: StageNumber): void {
-    this.updateStage(entity, stage)
-    if (entity.isInStage(stage)) updateWireConnectionsAtStage(this.content, entity, stage, this)
-    this.highlights.updateAllHighlights(entity)
   }
 
   // === Private helpers ===

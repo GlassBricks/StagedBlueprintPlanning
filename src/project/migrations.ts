@@ -30,9 +30,9 @@ import { Project } from "./Project"
 import { getProjectServices } from "./project-services"
 import { getAllProjects } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
+import { rebuildAllStages, RebuildAllStagesTask, resyncWithWorld, ResyncWithWorldTask } from "./stage-operations"
 import { EntityStorage } from "./world/EntityStorage"
 import { ProjectSurfaces } from "./world/ProjectSurfaces"
-import { rebuildAllStages, RebuildAllStagesTask, resyncWithWorld, ResyncWithWorldTask } from "./world/stage-tasks"
 import {
   getDefaultSurfaceSettings,
   readSurfaceSettings,
@@ -408,7 +408,7 @@ function normalizeAllStagedData(project: Project): void {
 
 /** The steps before change where highlights should be. Some were also never removed, or never drawn. */
 function redrawAllHighlights(project: Project): void {
-  const highlights = project.getWorldPresentation()["highlights"]
+  const highlights = getProjectServices(project).worldPresentation["highlights"]
   for (const entity of project.content.allEntities()) highlights.redrawAllHighlights(entity)
 }
 

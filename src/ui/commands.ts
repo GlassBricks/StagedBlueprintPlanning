@@ -13,7 +13,7 @@ commands.add_command(
     for (const project of getAllProjects()) {
       for (const entity of project.content.allEntities()) {
         if (!project.content.hasEntity(entity)) continue
-        const broken = project.getWorldPresentation().getWorldEntity(entity, entity.firstStage) == nil
+        const broken = project.getWorldEntities().getWorldEntity(entity, entity.firstStage) == nil
         if (broken) {
           project.getActions().forceDeleteEntity(entity)
           numDeleted++

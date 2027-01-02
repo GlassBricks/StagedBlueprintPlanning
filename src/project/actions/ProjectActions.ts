@@ -17,7 +17,6 @@ import {
   getNameAndQuality,
   InserterProjectEntity,
   InternalProjectEntity,
-  isWorldEntityProjectEntity,
   LoaderProjectEntity,
   MovableProjectEntity,
   newProjectEntity,
@@ -26,13 +25,11 @@ import {
 } from "../content/ProjectEntity"
 import { DeleteRecord, ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
 import { ProjectSettings } from "../ProjectSettings"
-import { SurfaceProvider } from "../world/ProjectSurfaces"
 import { ProjectTransactions } from "../world/ProjectTransactions"
-import { prepareArea } from "../world/surfaces"
 import { WorldPresentation } from "../world/WorldPresentation"
 import { EntityUpdateResult } from "./entity-update-result"
 import { createIndicator, createNotification, notifyIfMoveError, notifyIfUpdateError } from "./notifications"
-import { saveWireConnections, saveWiresOfAllStages } from "./save-wires"
+import { saveWireConnections } from "./save-wires"
 import * as UgActions from "./underground-belt-actions"
 
 export class ProjectActions {
@@ -43,7 +40,6 @@ export class ProjectActions {
     readonly transactions: ProjectTransactions,
     readonly worldPresentation: WorldPresentation,
     readonly settings: ProjectSettings,
-    readonly surfaces: SurfaceProvider,
   ) {
     this.content = mutator.content
   }
@@ -628,40 +624,13 @@ export class ProjectActions {
     })
   }
 
-  /**
-   * Reads all stages and wires before updating the world, as an update in one stage would also overwrite later stages
-   * and wires that are not read yet.
-   */
-  readWorld(): void {
-    this.transactions.transaction(() => {
-      for (const stage of $range(1, this.settings.stageCount())) {
-        for (const entity of this.surfaces.getSurface(stage)?.find_entities() ?? []) {
-          if (isWorldEntityProjectEntity(entity)) this.readWorldEntity(entity, stage)
-        }
-      }
-      for (const entity of this.content.allEntities()) {
-        saveWiresOfAllStages(this.mutator, entity, this.settings, this.worldPresentation)
-      }
-    })
-  }
-
-  /** Must be in a transaction. */
-  private readWorldEntity(entity: LuaEntity, stage: StageNumber): void {
+  /** For reading a whole stage: does not save the wires of a new entity. Must be in a transaction. */
+  readEntity(entity: LuaEntity, stage: StageNumber): void {
     if (this.content.findCompatibleWithLuaEntity(entity, nil, stage)) {
       this.onEntityPossiblyUpdated(entity, stage, nil, nil)
       return
     }
     if (!this.destroyIfDifferentDirection(entity, stage, nil)) this.addAndAdopt(entity, stage)
-  }
-
-  // === Surface ===
-
-  onSurfaceCleared(stage: StageNumber): void {
-    const area = this.content.computeBoundingBox()
-    this.transactions.transaction(() => {
-      for (const entity of this.content.allEntities()) this.transactions.markMissing(entity, stage)
-    })
-    if (area) prepareArea(this.surfaces.getSurface(stage)!, area)
   }
 
   // === User stage actions ===

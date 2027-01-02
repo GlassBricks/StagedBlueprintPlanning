@@ -11,6 +11,7 @@ import { ContentMutator } from "../../project/content/ContentMutator"
 import { newProjectContent } from "../../project/content/ProjectContent"
 import { StageNumber } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { rebuildStage } from "../../project/stage-operations"
 import { SpacePlatformSettings } from "../../project/world/surfaces"
 
 const foundation = "space-platform-foundation"
@@ -118,7 +119,7 @@ test("places imported tiles in the world", () => {
 
   const imported = importProject(throughJson(exportProject(project)))
   if (typeof imported == "string") error(imported)
-  for (const stage of $range(1, 3)) imported.getWorldPresentation().rebuildStage(stage)
+  for (const stage of $range(1, 3)) rebuildStage(imported.getStage(stage)!)
 
   const worldTiles = imported.getAllStages().map((stage) => stage.getSurface().get_tile(2, 3).name)
   expect(worldTiles[0]).not.toBe("concrete")

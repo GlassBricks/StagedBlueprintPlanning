@@ -37,7 +37,7 @@ export function createBlueprintWithStageInfo(player: LuaPlayer, stage: Stage, ar
   const blueprintEntities = stack.get_blueprint_entities() as Mutable<BlueprintEntity>[]
   const content = stage.project.content
   const stageNumber = stage.stageNumber
-  const wp = stage.project.getWorldPresentation()
+  const wp = stage.project.getWorldEntities()
 
   for (const [number, luaEntity] of pairs(entityMapping)) {
     const projectEntity = content.findEntityExact(luaEntity, luaEntity.position, stageNumber, wp)

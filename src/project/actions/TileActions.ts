@@ -6,8 +6,6 @@ import { getPrototypeInfo } from "../../entity/prototype-info"
 import { Position } from "../../lib/geometry"
 import { ContentMutator } from "../content/ContentMutator"
 import { StageNumber } from "../content/ProjectEntity"
-import { ProjectSettings } from "../ProjectSettings"
-import { SurfaceProvider } from "../world/ProjectSurfaces"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 
 interface TileChange {
@@ -20,8 +18,6 @@ export class TileActions {
   constructor(
     private readonly mutator: ContentMutator,
     private readonly transactions: ProjectTransactions,
-    private readonly settings: ProjectSettings,
-    private readonly surfaces: SurfaceProvider,
   ) {}
 
   setTileAtStage(position: Position, stage: StageNumber, name: string | nil): void {
@@ -47,15 +43,5 @@ export class TileActions {
       tiles.map(({ position }) => ({ position })),
       stage,
     )
-  }
-
-  scanProjectForExistingTiles(): void {
-    const area = this.mutator.content.computeBoundingBox()
-    const name = Object.keys(getPrototypeInfo().blueprintableTiles)
-    this.transactions.transaction(() => {
-      for (const stage of $range(1, this.settings.stageCount())) {
-        this.setTilesAtStage(this.surfaces.getSurface(stage)!.find_tiles_filtered({ area, name }), stage)
-      }
-    })
   }
 }

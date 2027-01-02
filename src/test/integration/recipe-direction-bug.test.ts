@@ -6,6 +6,7 @@ import { AssemblingMachineBlueprintEntity, LuaAssemblingMachineControlBehavior }
 import expect from "tstl-expect"
 import { Pos } from "../../lib/geometry"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { rebuildStage } from "../../project/stage-operations"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
@@ -48,7 +49,7 @@ test("rotated assembler keeps direction after recipe is cleared by 'set recipe f
     expect(entity.direction).toBe(direction.east)
 
     // rebuilding stage 2 must not lose the direction
-    ctx.wp.rebuildStage(2)
+    rebuildStage(ctx.project.getStage(2)!)
 
     const rebuilt = ctx.wp.getWorldEntity(entity, 2)!
     expect(rebuilt.direction).toBe(direction.east)

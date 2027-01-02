@@ -52,7 +52,7 @@ playerStageChanged.addListener((player, stage, oldStage) => {
   if (stage == nil || oldStage.project != stage.project) {
     player.opened = nil
   } else {
-    player.opened = stage.project.getWorldPresentation().getWorldOrPreviewEntity(projectEntity, stage.stageNumber)
+    player.opened = stage.project.getWorldEntities().getWorldOrPreviewEntity(projectEntity, stage.stageNumber)
   }
 })
 
@@ -95,7 +95,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     const lastStageDisplay = isRollingStock ? nil : entity.lastStage
 
     const isErrorEntity =
-      entity.isInStage(currentStageNum) && project.getWorldPresentation().getWorldEntity(entity, currentStageNum) == nil
+      entity.isInStage(currentStageNum) && project.getWorldEntities().getWorldEntity(entity, currentStageNum) == nil
 
     function StageButton(buttonStage: Stage): Element {
       return (
@@ -279,7 +279,7 @@ class EntityProjectInfo extends Component<EntityStageInfoProps> {
     const player = game.get_player(this.playerIndex)
     if (!player) return
     const worldEntity = this.stage.project
-      .getWorldPresentation()
+      .getWorldEntities()
       .getWorldOrPreviewEntity(this.entity, this.stage.stageNumber)
     if (!worldEntity) {
       player.opened = nil

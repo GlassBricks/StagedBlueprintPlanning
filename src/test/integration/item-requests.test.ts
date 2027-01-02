@@ -9,6 +9,7 @@ import { updateEntity } from "../../entity/save-load"
 import { assert } from "../../lib"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { rebuildStage } from "../../project/stage-operations"
 import { simpleInsertPlan } from "../entity/entity-util"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -193,7 +194,7 @@ describe("item-requests", () => {
     const chest = ctx.wp.getWorldEntity(projectChest, 2)!
     expect(chest.item_request_proxy?.insert_plan).toEqual([chestPlateInsertPlan])
 
-    ctx.wp.rebuildStage(2)
+    rebuildStage(ctx.project.getStage(2)!)
 
     const newChest = ctx.wp.getWorldEntity(projectChest, 2)!
     expect(newChest.item_request_proxy?.insert_plan).toEqual([chestPlateInsertPlan])
