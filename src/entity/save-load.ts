@@ -418,33 +418,18 @@ function removeItemsMatchingItemRequests(luaEntity: LuaEntity, requests: Bluepri
   }
 }
 
-/** Whether the pair of a flipped underground belt may be flipped with it. */
-export type CanFlipNeighbor = (this: void, neighbor: LuaEntity) => boolean
-
-function updateUndergroundRotation(
+function rebuildIfDifferentUndergroundDirection(
   luaEntity: LuaEntity,
   value: UndergroundBeltBlueprintEntity,
   direction: defines.direction,
-  canFlipNeighbor: CanFlipNeighbor | nil,
-): LuaMultiReturn<[updated: LuaEntity | nil, flippedNeighbor?: LuaEntity]> {
-  if (
-    getUndergroundDirection(direction, value.type) !=
-    getUndergroundDirection(luaEntity.direction, luaEntity.belt_to_ground_type)
-  ) {
-    const surface = luaEntity.surface
-    const position = luaEntity.position
-    luaEntity.destroy()
-    return $multi(createEntity(surface, position, direction, value, nil, false))
-  }
-  const mode = value.type ?? "input"
-  if (luaEntity.belt_to_ground_type != mode) {
-    const neighbor = luaEntity.underground_belt_neighbour
-    if (neighbor && canFlipNeighbor && !canFlipNeighbor(neighbor)) return $multi(luaEntity)
-    const rotated = forceFlipUnderground(luaEntity)
-    return $multi(luaEntity, rotated ? neighbor : nil)
-  }
-  return $multi(luaEntity)
+): LuaEntity | nil {
+  const currentDirection = getUndergroundDirection(luaEntity.direction, luaEntity.belt_to_ground_type)
+  if (getUndergroundDirection(direction, value.type) == currentDirection) return luaEntity
+  const { surface, position } = luaEntity
+  luaEntity.destroy()
+  return createEntity(surface, position, direction, value, nil, false)
 }
+
 export function forceFlipUnderground(luaEntity: LuaEntity): boolean {
   const wasRotatable = luaEntity.rotatable
   luaEntity.rotatable = true
@@ -541,14 +526,14 @@ function insertEquipment(entity: LuaEntity, grid: BlueprintEquipment[] | undefin
   }
 }
 
+/** An underground belt can still be of the wrong type after, as flipping it would also flip its pair. */
 export function updateEntity(
   luaEntity: LuaEntity,
   value: Entity,
   unstagedValue: UnstagedEntityProps | nil,
   direction: defines.direction,
   changed: boolean = true,
-  canFlipNeighbor?: CanFlipNeighbor,
-): LuaMultiReturn<[updated: LuaEntity | nil, flippedNeighbor?: LuaEntity]> {
+): LuaEntity | nil {
   assume<BlueprintEntity>(value)
   const type = luaEntity.type
   if (movableTypes.has(type)) {
@@ -560,10 +545,10 @@ export function updateEntity(
       const position = luaEntity.position
       raise_script_destroy({ entity: luaEntity })
       luaEntity.destroy()
-      return $multi(createEntity(surface, position, direction, value, unstagedValue, changed))
+      return createEntity(surface, position, direction, value, unstagedValue, changed)
     }
     insertEquipment(luaEntity, value.grid)
-    return $multi(luaEntity)
+    return luaEntity
   }
   if (requiresRebuild.has(value.name)) {
     const surface = luaEntity.surface
@@ -571,7 +556,7 @@ export function updateEntity(
     raise_script_destroy({ entity: luaEntity })
     luaEntity.destroy()
     const entity = createEntity(surface, position, direction, value, unstagedValue, changed)
-    return $multi(entity)
+    return entity
   }
 
   if (changed) entityVersion++
@@ -582,7 +567,7 @@ export function updateEntity(
 
   if (type == "underground-belt") {
     assume<UndergroundBeltBlueprintEntity>(value)
-    return updateUndergroundRotation(luaEntity, value, direction, canFlipNeighbor)
+    return rebuildIfDifferentUndergroundDirection(luaEntity, value, direction)
   } else if (type == "loader" || type == "loader-1x1") {
     assume<LoaderBlueprintEntity>(value)
     luaEntity.loader_type = value.type ?? "output"
@@ -602,7 +587,7 @@ export function updateEntity(
     removeItemsMatchingItemRequests(luaEntity, unstagedValue.items)
   }
 
-  return $multi(luaEntity)
+  return luaEntity
 }
 
 function makePreviewIndestructible(entity: LuaEntity | nil): void {

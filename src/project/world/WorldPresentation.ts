@@ -11,7 +11,7 @@ import {
   trainTypes,
 } from "../../entity/prototype-info"
 import { registerEntity } from "../../entity/registration"
-import { createEntity, createPreviewEntity, forceFlipUnderground, updateEntity } from "../../entity/save-load"
+import { createEntity, createPreviewEntity, updateEntity } from "../../entity/save-load"
 import { deepCompare, PRecord } from "../../lib"
 import { ContentWriteBack } from "../content/ContentWriteBack"
 import { ProjectContent } from "../content/ProjectContent"
@@ -22,32 +22,35 @@ import {
   UndergroundBeltProjectEntity,
 } from "../content/ProjectEntity"
 import { ProjectTile } from "../content/ProjectTile"
-import { DeleteRecord } from "../content/undo-record"
 import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectSettings } from "../ProjectSettings"
+import { getFirstOutdatedStage } from "./changed-stages"
 import { EntityHighlights } from "./EntityHighlights"
 import { EntityStorage } from "./EntityStorage"
 import { destroyRailIfOccupied } from "./occupied-rails"
+import {
+  findBridges,
+  findNeighborsOfRemovedPoles,
+  findNeighborsWithUnsavedBridges,
+  findStagesToRemovePoleFrom,
+  isPole,
+} from "./pole-bridges"
 import { SurfaceProvider } from "./ProjectSurfaces"
 import { type PendingChanges, type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
-import { checkUndergroundPairFlippable } from "./underground-flip"
+import {
+  findUndergroundsInLine,
+  flipWrongUndergrounds,
+  forceUndergroundType,
+  type UndergroundStages,
+} from "./underground-belts"
 import { findUnsavedWires, updateWireConnectionsAtStage } from "./wires"
 import { WorldEntityTypes } from "./world-entity-types"
 import { WorldTiles } from "./WorldTiles"
 
-type EntityStages<T extends ProjectEntity = ProjectEntity> = LuaMap<T, LuaSet<StageNumber>>
-
-/** Underground belts, each with the stages where its type in the world may be wrong. */
-type UndergroundStages = EntityStages<UndergroundBeltProjectEntity>
-
-/** By stage, the neighbours of the poles that were removed there. */
-type RemovedNeighbors = LuaMap<StageNumber, LuaSet<ProjectEntity>>
-
 let nameToType: PrototypeInfo["nameToType"]
-let maxUndergroundDistance: number
 OnPrototypeInfoLoaded.addListener((info) => {
-  ;({ nameToType, maxUndergroundDistance } = info)
+  ;({ nameToType } = info)
 })
 
 const deconstructibleTiles = Object.keys(
@@ -107,11 +110,8 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     for (const entity of inBuildOrder(inContent)) {
       if (content.hasEntity(entity)) this.updateChangedStages(entity, updates.get(entity)!)
     }
-    const undergrounds: UndergroundStages = new LuaMap()
-    for (const [entity, update] of updates) {
-      if (entity.isUndergroundBelt()) this.addUndergroundsInLine(undergrounds, entity, update)
-    }
-    this.flipWrongUndergrounds(undergrounds)
+    const undergrounds = findUndergroundsInLine(content, updates, this.settings.stageCount())
+    flipWrongUndergrounds(content, undergrounds, this)
     writeBack.adoptWires([...bridges, ...this.findWiresToAdopt(updates)])
     for (const [entity, update] of updates) {
       if (content.hasEntity(entity)) this.updateChangedWires(entity, update)
@@ -260,15 +260,9 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     for (const [stage] of marks) {
       const isUpdated = startStage != nil && startStage <= stage && stage <= lastStage
       if (isUpdated) continue
-      if (entity.isUndergroundBelt()) this.forceUndergroundType(entity, stage)
+      if (entity.isUndergroundBelt()) forceUndergroundType(entity, stage, this)
       this.updateStage(entity, stage, marks)
     }
-  }
-
-  /** An ordinary update leaves a belt of the wrong type if its neighbour in the world is right. */
-  private forceUndergroundType(entity: UndergroundBeltProjectEntity, stage: StageNumber): void {
-    const worldEntity = this.getWorldEntity(entity, stage)
-    if (worldEntity && worldEntity.belt_to_ground_type != entity.firstValue.type) forceFlipUnderground(worldEntity)
   }
 
   private updateChangedWires(entity: ProjectEntity, update: PendingUpdate): void {
@@ -326,8 +320,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     let lastEntityName: string | nil = nil
     let lastPreviewName: string
 
-    let updatedNeighbors: LuaSet<ProjectEntity> | nil
-
     let lastUnstagedValue: UnstagedEntityProps | nil = nil
     let changedSinceLastBuilt = false
     for (const [stage, value, diffChanged] of entity.iterateValues(startStage, endStage)) {
@@ -349,21 +341,7 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
       if (value != nil && marks?.get(stage) != StageMark.Missing) {
         let luaEntity: LuaEntity | nil
         if (existingNormalEntity) {
-          let flippedNeighbor: LuaEntity | nil
-          ;[luaEntity, flippedNeighbor] = updateEntity(
-            existingNormalEntity,
-            value,
-            unstagedValue,
-            direction,
-            changedSinceLastBuilt,
-            (neighbor) => checkUndergroundPairFlippable(this.content, neighbor, stage)[1],
-          )
-          const updatedNeighbor =
-            flippedNeighbor && this.content.findCompatibleWithLuaEntity(flippedNeighbor, nil, stage)
-          if (updatedNeighbor) {
-            updatedNeighbors ??= new LuaSet()
-            updatedNeighbors.add(updatedNeighbor)
-          }
+          luaEntity = updateEntity(existingNormalEntity, value, unstagedValue, direction, changedSinceLastBuilt)
         } else {
           luaEntity = createEntity(surface, entity.position, direction, value, unstagedValue, changedSinceLastBuilt)
         }
@@ -382,12 +360,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
         lastPreviewName = Prototypes.PreviewEntityPrefix + entityName
       }
       this.makePreviewEntity(stage, entity, previewDirection, lastPreviewName!)
-    }
-
-    if (updatedNeighbors) {
-      for (const neighbor of updatedNeighbors) {
-        this.highlights.updateAllHighlights(neighbor)
-      }
     }
   }
 
@@ -423,16 +395,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     this.highlights.deleteAllHighlights(entity)
   }
 
-  private getChangedStages(entity: ProjectEntity, update: PendingUpdate): StageNumber[] {
-    const result: StageNumber[] = []
-    const isDeleted = !this.content.hasEntity(entity)
-    for (const stage of $range(1, this.settings.stageCount())) {
-      const isRemoved = update.lastStageChanged && entity.isPastLastStage(stage)
-      if (isDeleted || isRemoved || isOutdatedAt(update, stage)) result.push(stage)
-    }
-    return result
-  }
-
   // === Wires made by Factorio ===
 
   private findWiresToAdopt(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): ProjectWireConnection[] {
@@ -446,48 +408,17 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
     return result
   }
 
-  /**
-   * Removes poles from the stages that they left, and finds the bridges: the wires that Factorio makes between two
-   * neighbours of a removed pole.
-   */
   private removePolesAndFindBridges(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): ProjectWireConnection[] {
-    const removedNeighbors: RemovedNeighbors = new LuaMap()
-    for (const [pole, { deletion }] of updates) {
-      if (!isPole(pole)) continue
-      if (this.content.hasEntity(pole)) this.removePoleFromAbsentStages(pole, removedNeighbors)
-      else if (deletion) this.addNeighborsOfDeletedPole(deletion, removedNeighbors)
-    }
-
-    const result: ProjectWireConnection[] = []
-    for (const [stage, neighbors] of removedNeighbors) {
-      for (const neighbor of neighbors) {
-        for (const wire of findUnsavedWires(this.content, neighbor, stage, this)) {
-          if (neighbors.has(wire.toEntity)) result.push(wire)
-        }
+    const stageCount = this.settings.stageCount()
+    const neighbors = findNeighborsOfRemovedPoles(this.content, updates, stageCount, this)
+    for (const [pole] of updates) {
+      if (!isPole(pole) || !this.content.hasEntity(pole)) continue
+      // The previews are made later, as for other entities.
+      for (const stage of findStagesToRemovePoleFrom(pole, stageCount, this)) {
+        this.destroyWorldOrPreviewEntity(pole, stage)
       }
     }
-    return result
-  }
-
-  /** The previews are made later, as for other entities. */
-  private removePoleFromAbsentStages(pole: ProjectEntity, removedNeighbors: RemovedNeighbors): void {
-    for (const stage of $range(1, this.settings.stageCount())) {
-      if (pole.isInStage(stage) || !this.getWorldEntity(pole, stage)) continue
-      this.destroyWorldOrPreviewEntity(pole, stage)
-      for (const [neighbor] of pole.wireConnections ?? new LuaMap()) {
-        addRemovedNeighbor(removedNeighbors, stage, neighbor)
-      }
-    }
-  }
-
-  private addNeighborsOfDeletedPole({ wires }: DeleteRecord, removedNeighbors: RemovedNeighbors): void {
-    for (const [, neighborId] of wires) {
-      const neighbor = this.content.findById(neighborId)
-      if (!neighbor) continue
-      for (const stage of $range(1, this.settings.stageCount())) {
-        addRemovedNeighbor(removedNeighbors, stage, neighbor)
-      }
-    }
+    return findBridges(this.content, neighbors, this)
   }
 
   private updateBridgeCables(bridges: readonly ProjectWireConnection[]): void {
@@ -499,63 +430,13 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
   }
 
   private removeUnsavedBridges(updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>): void {
-    const neighbors: EntityStages = new LuaMap()
-    for (const [pole, update] of updates) {
-      if (update.added || !isPole(pole) || !this.content.hasEntity(pole) || !pole.wireConnections) continue
-      for (const stage of this.getChangedStages(pole, update)) {
-        for (const [neighbor] of pole.wireConnections) {
-          if (neighbor.isInStage(stage)) addStage(neighbors, neighbor, stage)
-        }
-      }
-    }
+    const neighbors = findNeighborsWithUnsavedBridges(this.content, updates, this.settings.stageCount())
     for (const [neighbor, stages] of neighbors) {
       for (const stage of stages) updateWireConnectionsAtStage(this.content, neighbor, stage, this)
     }
   }
 
-  // === Underground belts ===
-
-  /**
-   * Adds every belt that the changed one could connect to, or that could connect past it, in the changed stages. This
-   * can be any belt in line, as an update can both make and break connections.
-   */
-  private addUndergroundsInLine(
-    undergrounds: UndergroundStages,
-    changed: UndergroundBeltProjectEntity,
-    update: PendingUpdate,
-  ): void {
-    const changedStages = this.getChangedStages(changed, update)
-    if (changedStages.length == 0) return
-    for (const underground of this.content.findUndergroundsInLine(changed, maxUndergroundDistance)) {
-      for (const stage of changedStages) {
-        if (underground.isInStage(stage)) addStage(undergrounds, underground, stage)
-      }
-    }
-  }
-
-  /**
-   * Flips belts of the wrong type, except where that would make a neighbour wrong. An ordinary update does so too, but
-   * depends on whether the neighbour was updated before. Flipping never changes which belts are connected, so one pass
-   * is enough. Adds the neighbours that this flips.
-   */
-  private flipWrongUndergrounds(undergrounds: UndergroundStages): void {
-    const flippedNeighbors: [UndergroundBeltProjectEntity, StageNumber][] = []
-    for (const [entity, stages] of undergrounds) {
-      if (!this.content.hasEntity(entity)) continue
-      for (const stage of stages) {
-        const worldEntity = this.getWorldEntity(entity, stage)
-        if (!worldEntity || worldEntity.belt_to_ground_type == entity.firstValue.type) continue
-
-        const worldNeighbor = worldEntity.underground_belt_neighbour
-        const neighbor = worldNeighbor && this.findUnderground(worldNeighbor, stage)
-        if (neighbor && worldNeighbor.belt_to_ground_type == neighbor.firstValue.type) continue
-
-        forceFlipUnderground(worldEntity)
-        if (neighbor) flippedNeighbors.push([neighbor, stage])
-      }
-    }
-    for (const [neighbor, stage] of flippedNeighbors) addStage(undergrounds, neighbor, stage)
-  }
+  // === Error highlights ===
 
   private updateOutdatedErrorHighlights(undergrounds: UndergroundStages): void {
     for (const [entity, stages] of undergrounds) {
@@ -566,11 +447,6 @@ export class WorldPresentation implements WorldEntityLookup, WorldUpdater {
         break
       }
     }
-  }
-
-  private findUnderground(worldEntity: LuaEntity, stage: StageNumber): UndergroundBeltProjectEntity | nil {
-    const entity = this.content.findCompatibleWithLuaEntity(worldEntity, nil, stage)
-    if (entity?.isUndergroundBelt()) return entity
   }
 }
 
@@ -587,39 +463,4 @@ function inBuildOrder(entities: ProjectEntity[]): ProjectEntity[] {
     else first.push(entity)
   }
   return [...first, ...elevatedRails, ...last]
-}
-
-function isPole(entity: ProjectEntity): boolean {
-  return entity.getType() == "electric-pole"
-}
-
-function addRemovedNeighbor(removedNeighbors: RemovedNeighbors, stage: StageNumber, neighbor: ProjectEntity): void {
-  let neighbors = removedNeighbors.get(stage)
-  if (!neighbors) {
-    neighbors = new LuaSet()
-    removedNeighbors.set(stage, neighbors)
-  }
-  neighbors.add(neighbor)
-}
-
-function addStage<T extends ProjectEntity>(entityStages: EntityStages<T>, entity: T, stage: StageNumber): void {
-  let stages = entityStages.get(entity)
-  if (!stages) {
-    stages = new LuaSet()
-    entityStages.set(entity, stages)
-  }
-  stages.add(stage)
-}
-
-function isOutdatedAt(update: PendingUpdate, stage: StageNumber): boolean {
-  const startStage = getFirstOutdatedStage(update)
-  return (startStage != nil && startStage <= stage) || !!update.marks?.has(stage)
-}
-
-/** Ignores marks. Nil if no stage of the entity is out of date. The stage can be past its last stage. */
-function getFirstOutdatedStage({ added, minChangedStage, oldLastStage }: PendingUpdate): StageNumber | nil {
-  if (added) return 1
-  const firstNewStage = oldLastStage && oldLastStage + 1
-  if (!minChangedStage || !firstNewStage) return minChangedStage ?? firstNewStage
-  return math.min(minChangedStage, firstNewStage)
 }

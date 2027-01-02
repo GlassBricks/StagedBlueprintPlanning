@@ -60,7 +60,7 @@ src/
 │   ├── actions/        # ProjectActions
 │   ├── content/        # ProjectEntity (data), ProjectContent (collection), ContentMutator (changes it), staged values, tiles
 │   ├── undo/           # Undo data kept on Factorio's undo stack
-│   └── world/          # Updates and reads the world: transactions, WorldPresentation, highlights, wires, surfaces
+│   └── world/          # Updates and reads the world: transactions, WorldPresentation, tiles, highlights, wires, pole bridges, underground belts, surfaces
 ├── entity/             # Creates, reads and updates Factorio entities. No runtime imports from project/
 ├── blueprints/         # Blueprint-specific logic
 ├── ui/                 # Frontend UI

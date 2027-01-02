@@ -294,7 +294,7 @@ test("can update an entity", () => {
     } as Entity,
     nil,
     defines.direction.north,
-  )[0]
+  )
   expect(newEntity).toBe(entity)
   expect(entity.get_inventory(defines.inventory.chest)!.get_bar() - 1).toBe(4)
 })
@@ -315,7 +315,7 @@ test("can set recipe of assembling machine even if not researched (update)", () 
     } as Entity,
     nil,
     defines.direction.north,
-  )[0]
+  )
   expect(newEntity).toBe(entity)
   expect(entity.get_recipe()[0]?.name).toBe("rocket-fuel")
 })
@@ -337,7 +337,7 @@ test("can set recipe with different quality than normal", () => {
     } as Entity,
     nil,
     defines.direction.north,
-  )[0]
+  )
   expect(newEntity).toBe(entity)
   const [recipe, quality] = entity.get_recipe()
   expect(recipe?.name).toBe("rocket-fuel")
@@ -352,7 +352,7 @@ test("can upgrade an entity", () => {
   })!
   entity.minable_flag = false
   entity.destructible = false
-  const newEntity = updateEntity(entity, { name: "steel-chest" }, nil, defines.direction.north)[0]!
+  const newEntity = updateEntity(entity, { name: "steel-chest" }, nil, defines.direction.north)!
   expect(newEntity.name).toBe("steel-chest")
   expect(entity.valid).toBe(false)
 })
@@ -363,7 +363,7 @@ test("can upgrade an entity to a different quality", () => {
     position: { x: 12.5, y: 12.5 },
     force: "player",
   })!
-  const newEntity = updateEntity(entity, { name: "iron-chest", quality: "legendary" }, nil, defines.direction.north)[0]!
+  const newEntity = updateEntity(entity, { name: "iron-chest", quality: "legendary" }, nil, defines.direction.north)!
   expect(newEntity).toMatchTable({
     name: "iron-chest",
     quality: { name: "legendary" },
@@ -377,7 +377,7 @@ test("can rotate entity", () => {
     force: "player",
     direction: defines.direction.east,
   })!
-  const newEntity = updateEntity(entity, { name: "inserter" }, nil, defines.direction.south)[0]
+  const newEntity = updateEntity(entity, { name: "inserter" }, nil, defines.direction.south)
   expect(entity).toBe(newEntity)
   expect(entity.direction).toBe(defines.direction.south)
 })
@@ -521,7 +521,7 @@ test("updating entity with default control behavior overwrites existing control 
 
   expect((defaultCbValue as InserterBlueprintEntity).control_behavior).toBeAny()
 
-  const [updated] = updateEntity(inserter, defaultCbValue!, nil, defines.direction.north)
+  const updated = updateEntity(inserter, defaultCbValue!, nil, defines.direction.north)
 
   const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
   expect(updatedCb.circuit_set_stack_size).toBe(false)
@@ -547,7 +547,7 @@ test("updating entity with nil control behavior overwrites existing control beha
   cb.circuit_set_stack_size = true
   cb.circuit_stack_control_signal = { type: "virtual", name: "signal-S" }
 
-  const [updated] = updateEntity(inserter, { name: "inserter" }, nil, defines.direction.north)
+  const updated = updateEntity(inserter, { name: "inserter" }, nil, defines.direction.north)
 
   const updatedCb = updated!.get_or_create_control_behavior() as LuaInserterControlBehavior
   expect(updatedCb.circuit_set_stack_size).toBe(false)
@@ -664,116 +664,30 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     expect(eastUnderground.belt_to_ground_type).toBe(flipped ? "input" : "output")
   })
 
-  test("can flip underground", () => {
-    const entity = surface.create_entity({
-      name: "underground-belt",
-      position: { x: 12.5, y: 12.5 },
-      force: "player",
-      direction: defines.direction.west,
-      type,
-    })!
-    entity.rotatable = false // should not matter
-    const otherDir = flipped ? "input" : "output"
-    const [updated, updateNeighbor] = updateEntity(
-      entity,
-      {
+  test("does not flip a pair of undergrounds of the wrong type", () => {
+    const direction = flipped ? defines.direction.west : defines.direction.east
+    const createUnderground = (x: number, undergroundType: "input" | "output") =>
+      surface.create_entity({
         name: "underground-belt",
-        type: otherDir,
-      } as Entity,
-      nil,
-      defines.direction.east,
-    )
-    assert(updated)
-    expect(updated).toBe(entity)
-    expect(updated).toMatchTable({
-      belt_to_ground_type: otherDir,
-      direction: defines.direction.east,
-      rotatable: false,
-    })
-    expect(updateNeighbor).toBeNil()
-  })
-
-  test("can flip underground with pair", () => {
-    const westUnderground = surface.create_entity({
-      name: "underground-belt",
-      position: { x: 0.5, y: 0.5 },
-      force: "player",
-      direction: flipped ? defines.direction.west : defines.direction.east,
-      type: flipped ? "output" : "input",
-    })
-    assert(westUnderground)
-    const eastUnderground = surface.create_entity({
-      name: "underground-belt",
-      position: { x: 1.5, y: 0.5 },
-      force: "player",
-      direction: flipped ? defines.direction.west : defines.direction.east,
-      type: flipped ? "input" : "output",
-    })
-    assert(eastUnderground)
-
-    expect(westUnderground.underground_belt_neighbour).toEqual(eastUnderground)
-
-    const [updated, flippedNeighbor] = updateEntity(
-      westUnderground,
-      {
-        name: "underground-belt",
-        type: flipped ? "input" : "output",
-      } as Entity,
-      nil,
-      flipped ? defines.direction.east : defines.direction.west,
-    )
-    assert(updated)
-    expect(flippedNeighbor).toEqual(eastUnderground)
-
-    expect(updated).toBeAny()
-    expect(updated.name).toBe("underground-belt")
-    expect(updated.direction).toBe(flipped ? defines.direction.east : defines.direction.west)
-  })
-
-  test("won't flip underground if canFlipNeighbor is false", () => {
-    const leftUnderground = surface.create_entity({
-      name: "underground-belt",
-      position: { x: 0.5, y: 0.5 },
-      force: "player",
-      direction: flipped ? defines.direction.west : defines.direction.east,
-      type,
-    })
-    assert(leftUnderground)
-    const rightUnderground = surface.create_entity({
-      name: "underground-belt",
-      position: { x: 1.5, y: 0.5 },
-      force: "player",
-      direction: flipped ? defines.direction.west : defines.direction.east,
-      type: otherType,
-    })
-    assert(rightUnderground)
+        position: { x, y: 0.5 },
+        force: "player",
+        direction,
+        type: undergroundType,
+      })!
+    const leftUnderground = createUnderground(0.5, type)
+    const rightUnderground = createUnderground(1.5, otherType)
     expect(leftUnderground.underground_belt_neighbour).toEqual(rightUnderground)
-    const [updated, flippedNeighbor] = updateEntity(
+
+    const updated = updateEntity(
       leftUnderground,
-      {
-        name: "underground-belt",
-        type: otherType,
-      } as Entity,
+      { name: "underground-belt", type: otherType } as Entity,
       nil,
       flipped ? defines.direction.east : defines.direction.west,
-      true,
-      (neighbor) => {
-        expect(neighbor).toEqual(rightUnderground)
-        return false
-      },
     )
-    expect(updated).toBe(leftUnderground)
-    expect(flippedNeighbor).toBeNil()
 
-    // not flipped
-    expect(leftUnderground).toMatchTable({
-      belt_to_ground_type: type,
-      direction: flipped ? defines.direction.west : defines.direction.east,
-    })
-    expect(rightUnderground).toMatchTable({
-      belt_to_ground_type: otherType,
-      direction: flipped ? defines.direction.west : defines.direction.east,
-    })
+    expect(updated).toBe(leftUnderground)
+    expect(leftUnderground).toMatchTable({ belt_to_ground_type: type, direction })
+    expect(rightUnderground).toMatchTable({ belt_to_ground_type: otherType, direction })
   })
 
   test("can upgrade underground", () => {
@@ -793,7 +707,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
       } as Entity,
       nil,
       defines.direction.west,
-    )[0]!
+    )!
     expect(updated).toBeAny()
     expect(updated.name).toBe("fast-underground-belt")
     expect(updated.direction).toBe(defines.direction.west)
@@ -817,7 +731,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
       } as Entity,
       nil,
       defines.direction.south,
-    )[0]!
+    )!
     expect(updated).toBeAny()
     expect(updated.name).toBe("underground-belt")
     expect(updated.direction).toBe(defines.direction.south)
@@ -871,7 +785,7 @@ test("can flip loader", () => {
     } as Entity,
     nil,
     defines.direction.east,
-  )[0]!
+  )!
   expect(updated).toBe(entity)
   expect(updated.loader_type).toBe("output")
   expect(updated.rotatable).toBe(false)
@@ -901,7 +815,7 @@ test.each([
     nil,
     defines.direction.north,
     true, // mirrored
-  )[0]!
+  )!
 
   expect(updated).toBe(entity)
   expect(updated.direction).toBe(defines.direction.north)
@@ -1028,7 +942,7 @@ describe("item-requests", () => {
         },
         newItemRequests ? { items: itemInsertPlans[newItemRequests] } : nil,
         defines.direction.north,
-      )[0]!
+      )!
 
       expect(newEntity).toBeAny()
       checkItemRequests(newEntity, newItemRequests)
@@ -1048,7 +962,7 @@ describe("item-requests", () => {
     chest.get_inventory(defines.inventory.chest)![slot + 1].set_stack({ name: "copper-plate", count: itemCount })
     const insertPlan = simpleInsertPlan(defines.inventory.chest, "iron-plate", slot, itemCount)
 
-    const newEntity = updateEntity(chest, { name: "iron-chest" }, { items: [insertPlan] }, defines.direction.north)[0]!
+    const newEntity = updateEntity(chest, { name: "iron-chest" }, { items: [insertPlan] }, defines.direction.north)!
 
     expect(newEntity).toBe(chest)
     expect(chest.get_inventory(defines.inventory.chest)!.get_item_count("iron-plate")).toBe(0)
@@ -1106,7 +1020,7 @@ test("updating rolling stock does nothing", () => {
     orientation: 0,
     position: { x: 0.5, y: 0.5 },
   } as Entity
-  const newEntity = updateEntity(locomotive, newValue, nil, defines.direction.north)[0]!
+  const newEntity = updateEntity(locomotive, newValue, nil, defines.direction.north)!
   expect(newEntity).toBe(locomotive)
   expect(locomotive.position).toEqual(oldLocation)
 })
@@ -1202,7 +1116,7 @@ describe("EditorExtensions support", () => {
       } satisfies Partial<BlueprintEntityWrite> as Entity,
       nil,
       defines.direction.east,
-    )[0]!
+    )!
 
     expect(updated).toBeAny()
     expect(updated.name).toBe("ee-infinity-loader")
