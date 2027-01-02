@@ -1,5 +1,5 @@
 ---------------------------------------------------------------------------------------------------
-Version: 2.16.2
+Version: 2.17.0
 Date: ????
   Changes:
     - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
