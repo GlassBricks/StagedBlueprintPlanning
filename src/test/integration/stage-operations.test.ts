@@ -15,6 +15,7 @@ import { StageMoveResult } from "../../project/content/ContentMutator"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { createProject } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage, resyncWithWorld } from "../../project/stage-operations"
 import { NormalSurfaceSettings, syncMapGenSettings } from "../../project/world/surfaces"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
@@ -279,8 +280,8 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
   const inserter = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
   applyDiffViaWorld(ctx.wp, inserter, 3, (entity) => (entity.inserter_stack_size_override = 2))
   const tilePosition = { x: 2, y: 3 }
-  ctx.project.getTileActions().setTileAtStage(tilePosition, 1, "concrete")
-  ctx.project.getTileActions().setTileAtStage(tilePosition, 3, "stone-path")
+  getProjectServices(ctx.project).mutator.setTileAtStage(tilePosition, 1, "concrete")
+  getProjectServices(ctx.project).mutator.setTileAtStage(tilePosition, 3, "stone-path")
 
   ctx.project.discardStage(3)
 
@@ -296,9 +297,9 @@ test("discarding a stage that has a pole, a changed entity and a changed tile", 
 
 test("discarding a stage keeps a tile that an entity blocks in a later stage, in the project too", () => {
   const position = { x: 2, y: 3 }
-  const tileActions = ctx.project.getTileActions()
-  tileActions.setTileAtStage(position, 1, "water")
-  tileActions.setTileAtStage(position, 3, "stone-path")
+  const { mutator } = getProjectServices(ctx.project)
+  mutator.setTileAtStage(position, 1, "water")
+  mutator.setTileAtStage(position, 3, "stone-path")
   ctx.buildEntity(5, { name: "iron-chest", position: { x: 2.5, y: 3.5 } })
 
   ctx.project.discardStage(3)
@@ -310,9 +311,9 @@ test("discarding a stage keeps a tile that an entity blocks in a later stage, in
 })
 
 test("discarding the last stage, with a tile changed in it", () => {
-  const tileActions = ctx.project.getTileActions()
-  tileActions.setTileAtStage({ x: 2, y: 3 }, 1, "concrete")
-  tileActions.setTileAtStage({ x: 2, y: 3 }, 6, "stone-path")
+  const { mutator } = getProjectServices(ctx.project)
+  mutator.setTileAtStage({ x: 2, y: 3 }, 1, "concrete")
+  mutator.setTileAtStage({ x: 2, y: 3 }, 6, "stone-path")
   ctx.project.discardStage(6)
   expect(ctx.project.getStage(5)!.getSurface().get_tile(2, 3).name).toBe("concrete")
   expect(ctx.project.content.tiles.get(2, 3)!.values).toEqual({ 1: "concrete" })

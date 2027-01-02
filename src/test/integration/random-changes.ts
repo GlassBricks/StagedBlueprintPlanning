@@ -11,6 +11,7 @@ import { _assertCorrect } from "../../project/content/ProjectContent"
 import { isWorldEntityProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { getProjectPlayerData } from "../../project/player-project-data"
+import { getProjectServices } from "../../project/project-services"
 import { clearUndoStacks } from "../undo-util"
 import { assertEntityCorrect, EntityTestContext } from "./integration-test-util"
 
@@ -333,7 +334,7 @@ export class RandomChanges {
     const name = this.pick([...tileNames, "none"])
     // A player can't do this either.
     if (name == "water" && this.hasEntityAt(this.ctx.surfaces[stage - 1], position)) return nil
-    this.ctx.project.getTileActions().setTileAtStage(position, stage, name == "none" ? nil : name)
+    getProjectServices(this.ctx.project).mutator.setTileAtStage(position, stage, name == "none" ? nil : name)
     return `${name} at ${position.x}, ${position.y} in stage ${stage}`
   }
 

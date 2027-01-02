@@ -8,8 +8,7 @@ import { CustomInputs, Prototypes } from "../constants"
 import { ProtectedEvents } from "../lib"
 import { L_Interaction } from "../locale"
 import { getProjectPlayerData, ProjectPlayerData } from "../project/player-project-data"
-import { Stage } from "../project/Project"
-import { getStageAtSurface } from "../project/project-refs"
+import { getStageAtSurface, Stage } from "../project/Project"
 
 import { playerCurrentStage, playerStageChanged } from "./player-current-stage"
 

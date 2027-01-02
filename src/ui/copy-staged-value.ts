@@ -3,7 +3,7 @@ import { addItemRequestsToEntity } from "../blueprints/take-single-blueprint"
 import { Settings } from "../constants"
 import { Events, isEmpty, PRecord } from "../lib"
 import { Pos, Position } from "../lib/geometry"
-import { getStageAtSurface } from "../project/project-refs"
+import { getStageAtSurface } from "../project/Project"
 
 Events.on_player_setup_blueprint((event) => {
   const player = game.players[event.player_index]

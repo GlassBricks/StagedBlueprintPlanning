@@ -8,7 +8,7 @@ import { Prototypes } from "../constants"
 import { Events } from "../lib"
 import { DelayedEvent } from "../lib/delayed-event"
 import { ProjectId, Stage, StageId } from "../project/Project"
-import { getProjectById } from "../project/project-refs"
+import { getProjectById } from "../project/ProjectList"
 import { getCurrentValues } from "../utils/properties-obj"
 import { getIconsFromSettings } from "./blueprint-settings"
 

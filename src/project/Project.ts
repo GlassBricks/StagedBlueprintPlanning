@@ -10,8 +10,7 @@ import { newProjectContent, ProjectContent } from "./content/ProjectContent"
 import { StageNumber } from "./content/ProjectEntity"
 import type { WorldEntityLookup } from "./content/WorldEntityLookup"
 
-import type { PlayerEdits, TileActions, WorldEdits } from "./actions"
-import { getStageAtSurface } from "./project-refs"
+import type { PlayerEdits, WorldEdits } from "./actions"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
 import { ProjectSettings, StageSettingsData } from "./ProjectSettings"
@@ -40,7 +39,6 @@ export interface Project {
 
   getWorldEdits(): WorldEdits
   getPlayerEdits(): PlayerEdits
-  getTileActions(): TileActions
   getWorldEntities(): WorldEntityLookup
 
   getStage(stageNumber: StageNumber): Stage | nil
@@ -151,10 +149,6 @@ class ProjectImpl implements Project {
 
   getPlayerEdits(): PlayerEdits {
     return getProjectServices(this).playerEdits
-  }
-
-  getTileActions(): TileActions {
-    return getProjectServices(this).tileActions
   }
 
   getWorldEntities(): WorldEntityLookup {
@@ -304,7 +298,11 @@ function initSpacePlatform(project: ProjectImpl): void {
   if (!isEmpty(project.content.tiles)) return
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
-  project.getTileActions().onTilesBuilt(tiles, 1)
+  project.getWorldEdits().onTilesBuilt(tiles, 1)
+}
+
+export function getStageAtSurface(surfaceIndex: SurfaceIndex): Stage | nil {
+  return storage.surfaceIndexToStage.get(surfaceIndex)
 }
 
 export function createProject(

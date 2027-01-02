@@ -9,7 +9,7 @@ import { fStubClass } from "../f-mock"
 
 test("setTilesAndWaterForStage with staged tiles enabled", () => {
   const project = createProject("test", 2)
-  const actions = fStubClass(project.getTileActions())
+  const actions = fStubClass(project.getWorldEdits())
   project.settings.stagedTilesEnabled.set(true)
 
   setTilesAndWaterForStage(project.getStage(1)!)

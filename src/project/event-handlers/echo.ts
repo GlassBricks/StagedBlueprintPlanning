@@ -4,7 +4,7 @@
 
 import { LuaEntity, PlayerIndex, Tags } from "factorio:runtime"
 import { Prototypes } from "../../constants"
-import { getProjectById } from "../project-refs"
+import { getProjectById } from "../ProjectList"
 import { readDeletionTag } from "../undo/deletion-tags"
 import { takeModItem } from "../undo/mod-items"
 import { undoRecords } from "../undo/undo-records"

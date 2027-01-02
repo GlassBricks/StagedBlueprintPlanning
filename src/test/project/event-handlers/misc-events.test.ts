@@ -108,7 +108,7 @@ describe("tiles", () => {
         surface_index: ctx.getSurface().index,
       })
 
-      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+      expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
         [{ position: tilePos, name: "stone-path" }],
         1,
       )
@@ -128,7 +128,7 @@ describe("tiles", () => {
         ],
       })
 
-      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+      expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
         [{ position: tilePos, name: "stone-path" }],
         1,
       )
@@ -144,7 +144,7 @@ describe("tiles", () => {
           },
         ],
       })
-      expect(ctx.getProject().getTileActions().onTilesBuilt).toHaveBeenCalledWith(
+      expect(ctx.getProject().getWorldEdits().onTilesBuilt).toHaveBeenCalledWith(
         [{ position: tilePos, name: "stone-path" }],
         1,
       )
@@ -154,7 +154,7 @@ describe("tiles", () => {
       const surface = ctx.getSurface()
       surface.set_tiles([{ name: "stone-path", position: tilePos }], false, false, false, false)
       ctx.getPlayer().mine_tile(surface.get_tile(tilePos.x, tilePos.y))
-      expect(ctx.getProject().getTileActions().onTilesMined).toHaveBeenCalledWith(
+      expect(ctx.getProject().getWorldEdits().onTilesMined).toHaveBeenCalledWith(
         [expect.tableContaining({ position: tilePos })],
         1,
       )
@@ -172,7 +172,7 @@ describe("tiles", () => {
         ],
         robot: nil!,
       })
-      expect(ctx.getProject().getTileActions().onTilesMined).toHaveBeenCalledWith(
+      expect(ctx.getProject().getWorldEdits().onTilesMined).toHaveBeenCalledWith(
         [expect.tableContaining({ position: tilePos })],
         1,
       )

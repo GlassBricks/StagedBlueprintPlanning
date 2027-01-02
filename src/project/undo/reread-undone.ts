@@ -15,8 +15,7 @@ import {
 } from "factorio:runtime"
 import { getCompatibleNames } from "../../entity/prototype-info"
 import { isWorldEntityProjectEntity } from "../content/ProjectEntity"
-import type { Project, Stage } from "../Project"
-import { getStageAtSurface } from "../project-refs"
+import { getStageAtSurface, Project, Stage } from "../Project"
 
 interface EntityToRead {
   readonly entity: LuaEntity

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { LuaEntity, LuaInventory, LuaSurface, SignalID, SurfaceIndex } from "factorio:runtime"
+import { LuaEntity, LuaInventory, LuaRenderObject, LuaSurface, SignalID, SurfaceIndex } from "factorio:runtime"
 import {
   BlueprintSettingsOverrideTable,
   BlueprintSettingsTable,
@@ -13,7 +13,7 @@ import {
   OverrideableBlueprintSettings,
   StageBlueprintSettingsTable,
 } from "../blueprints/blueprint-settings"
-import { Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
+import { isEmpty, Mutable, MutableProperty, PRecord, property, SimpleEvent, Subscription } from "../lib"
 import { Position } from "../lib/geometry"
 import { Migrations } from "../lib/migration"
 import { cancelCurrentTask, getCurrentTask } from "../lib/task"
@@ -21,9 +21,15 @@ import { newNilPlaceholder } from "../utils/diff-value"
 import { PropertiesTable } from "../utils/properties-obj"
 import { BlueprintBookTemplate } from "./BlueprintBookTemplate"
 import { newMap2d } from "./content/map2d"
-import { removeOldHighlights } from "./content/old-stage-properties"
 import { newEpoch } from "./content/ProjectContent"
-import { EntityId, ProjectEntity, StageNumber, takeNewEntityId } from "./content/ProjectEntity"
+import {
+  EntityId,
+  InternalProjectEntity,
+  ProjectEntity,
+  StageNumber,
+  StageProperties,
+  takeNewEntityId,
+} from "./content/ProjectEntity"
 import { createProjectTile, ProjectTile } from "./content/ProjectTile"
 import { normalizeStagedData } from "./content/staged-data-normalize"
 import { Project } from "./Project"
@@ -375,6 +381,23 @@ Migrations.to($CURRENT_VERSION, () => {
   }
   restartOldStageTask()
 })
+
+type OldStageProperties = Record<string, Record<StageNumber, LuaEntity | LuaRenderObject>>
+
+/** Releases before 2.14 kept highlights in `stageProperties`. Destroys and removes them. */
+export function removeOldHighlights(entity: InternalProjectEntity): void {
+  const { stageProperties } = entity
+  if (!stageProperties) return
+  const currentKeys: string[] = keys<StageProperties>()
+  for (const [key, byStage] of pairs(stageProperties as unknown as OldStageProperties)) {
+    if (currentKeys.includes(key)) continue
+    for (const [, highlight] of pairs(byStage)) {
+      if (highlight.valid) highlight.destroy()
+    }
+    delete (stageProperties as unknown as OldStageProperties)[key]
+  }
+  if (isEmpty(stageProperties)) delete entity.stageProperties
+}
 
 /** Deleting an entity updates the world, and can leave old highlights. */
 function deleteSettingsRemnants(project: Project): void {

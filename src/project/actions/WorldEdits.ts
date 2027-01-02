@@ -1,6 +1,6 @@
 import { BlueprintInsertPlan, LuaEntity, PlayerIndex } from "factorio:runtime"
 import { Entity, LuaEntityInfo, NameAndQuality } from "../../entity/Entity"
-import { allowOverlapDifferentDirection, areUpgradeableTypes } from "../../entity/prototype-info"
+import { allowOverlapDifferentDirection, areUpgradeableTypes, getPrototypeInfo } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import {
   applyStageInfoExport,
@@ -8,7 +8,7 @@ import {
   parseStageProperties,
   StageInfoExport,
 } from "../../import-export/entity"
-import { Pos } from "../../lib/geometry"
+import { Pos, Position } from "../../lib/geometry"
 import { L_Interaction } from "../../locale"
 import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
 import { ProjectContent } from "../content/ProjectContent"
@@ -29,6 +29,12 @@ import { EntityUpdateResult } from "./entity-update-result"
 import { createNotification, notifyIfMoveError, notifyIfUpdateError, notifyMovedFromStage } from "./notifications"
 import { saveWireConnections } from "./save-wires"
 import * as UgActions from "./underground-belt-actions"
+
+interface TileChange {
+  readonly position: Position
+  /** Nil for the surface's default tile. */
+  readonly name?: string | nil
+}
 
 /**
  * Handles changes that Factorio made to the world first: the content takes the change, or the world is put back.
@@ -413,6 +419,29 @@ export class WorldEdits {
       notifyIfUpdateError(result, projectEntity, byPlayer)
       // Before the world is updated: an underground belt marked for upgrade is disconnected, and can be flipped by this.
       if (entity.valid) entity.cancel_upgrade(entity.force)
+    })
+  }
+
+  // === Tiles ===
+
+  onTilesBuilt(tiles: readonly TileChange[], stage: StageNumber): void {
+    const { blueprintableTiles } = getPrototypeInfo()
+    this.setTilesAtStage(
+      tiles.map(({ position, name }) => ({ position, name: name && blueprintableTiles.has(name) ? name : nil })),
+      stage,
+    )
+  }
+
+  onTilesMined(tiles: readonly { readonly position: Position }[], stage: StageNumber): void {
+    this.setTilesAtStage(
+      tiles.map(({ position }) => ({ position })),
+      stage,
+    )
+  }
+
+  setTilesAtStage(tiles: readonly TileChange[], stage: StageNumber): void {
+    this.transactions.transaction(() => {
+      for (const { position, name } of tiles) this.mutator.setTileAtStage(position, stage, name)
     })
   }
 

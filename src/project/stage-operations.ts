@@ -42,12 +42,12 @@ export function readWorld(project: Project): void {
 
 /** Adds the tiles that are in the world. Does not remove any. */
 export function readTiles(project: Project): void {
-  const { tileActions, transactions } = getProjectServices(project)
+  const { worldEdits, transactions } = getProjectServices(project)
   const area = project.content.computeBoundingBox()
   const name = Object.keys(getPrototypeInfo().blueprintableTiles)
   transactions.transaction(() => {
     for (const stage of project.getAllStages()) {
-      tileActions.setTilesAtStage(stage.getSurface().find_tiles_filtered({ area, name }), stage.stageNumber)
+      worldEdits.setTilesAtStage(stage.getSurface().find_tiles_filtered({ area, name }), stage.stageNumber)
     }
   })
 }

@@ -8,8 +8,7 @@ import { Events, getPlayerData, globalEvent, MutableProperty, onPlayerDataInit, 
 import { Position } from "../lib/geometry"
 import { StageNumber } from "../project/content/ProjectEntity"
 import { getProjectPlayerData } from "../project/player-project-data"
-import { Project, Stage } from "../project/Project"
-import { getStageAtSurface } from "../project/project-refs"
+import { getStageAtSurface, Project, Stage } from "../project/Project"
 import { projectDeleted, stageDeleted } from "../project/ProjectList"
 
 declare global {

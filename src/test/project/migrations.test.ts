@@ -4,9 +4,9 @@
 
 import { LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
-import { Pos } from "../../../lib/geometry"
-import { removeOldHighlights } from "../../../project/content/old-stage-properties"
-import { InternalProjectEntity, newProjectEntity } from "../../../project/content/ProjectEntity"
+import { Pos } from "../../lib/geometry"
+import { InternalProjectEntity, newProjectEntity } from "../../project/content/ProjectEntity"
+import { removeOldHighlights } from "../../project/migrations"
 
 let surface: LuaSurface
 let entity: InternalProjectEntity

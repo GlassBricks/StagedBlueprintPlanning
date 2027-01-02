@@ -1,7 +1,7 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Pos } from "../../../lib/geometry"
-import { PlayerEdits, TileActions, WorldEdits } from "../../../project/actions"
+import { PlayerEdits, WorldEdits } from "../../../project/actions"
 import { ContentMutator } from "../../../project/content/ContentMutator"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
@@ -15,10 +15,9 @@ type RecordingAction = {
   [K in keyof WorldEdits]: WorldEdits[K] extends (...args: never) => UndoRecord | nil ? K : never
 }[keyof WorldEdits]
 
-export type MockedActionsProject = Omit<Project, "getWorldEdits" | "getPlayerEdits" | "getTileActions"> & {
+export type MockedActionsProject = Omit<Project, "getWorldEdits" | "getPlayerEdits"> & {
   getWorldEdits(): WorldEdits & mock.MockedObject<WorldEdits>
   getPlayerEdits(): PlayerEdits & mock.MockedObject<PlayerEdits>
-  getTileActions(): TileActions & mock.MockedObject<TileActions>
 }
 
 export interface EventHandlerTestContext {
@@ -49,7 +48,6 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     const worldEdits = realProject.getWorldEdits()
     fStubClass(worldEdits)
     fStubClass(realProject.getPlayerEdits())
-    fStubClass(realProject.getTileActions())
     undo = mock.on(getProjectServices(realProject).mutator, "undo", true)
     // Edits inside a transaction must still be called.
     worldEdits.transaction = (fn) => worldEdits.transactions.transaction(fn)
@@ -60,7 +58,6 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   before_each(() => {
     mock.clear(project.getWorldEdits())
     mock.clear(project.getPlayerEdits())
-    mock.clear(project.getTileActions())
     undo.clear()
     player.teleport(pos, surface)
   })
@@ -75,7 +72,6 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     project.getWorldEdits().onEntityPossiblyUpdated.returns({} as any)
     mock.clear(project.getWorldEdits())
     mock.clear(project.getPlayerEdits())
-    mock.clear(project.getTileActions())
     undo.clear()
   })
   after_each(() => {
@@ -84,7 +80,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
     let totalCalls = 0
     const calls = new LuaMap<string, number>()
-    for (const mocked of [project.getWorldEdits(), project.getPlayerEdits(), project.getTileActions()]) {
+    for (const mocked of [project.getWorldEdits(), project.getPlayerEdits()]) {
       for (const [key, value] of pairs(mocked as unknown as Record<string, unknown>)) {
         if (!mock.isMock(value)) continue
         totalCalls += value.calls.length

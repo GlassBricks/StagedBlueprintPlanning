@@ -5,8 +5,7 @@
 
 import { LuaEntity } from "factorio:runtime"
 import { ProjectEntity } from "../project/content/ProjectEntity"
-import { Stage } from "../project/Project"
-import { getStageAtSurface } from "../project/project-refs"
+import { getStageAtSurface, Stage } from "../project/Project"
 
 export function getProjectEntityOfEntity(entity: LuaEntity): LuaMultiReturn<[Stage, ProjectEntity] | [_?: nil]> {
   const stage = getStageAtSurface(entity.surface_index)

@@ -14,7 +14,7 @@ import {
   SurfaceIndex,
 } from "factorio:runtime"
 import { ProtectedEvents } from "../../lib"
-import { getStageAtSurface } from "../project-refs"
+import { getStageAtSurface } from "../Project"
 
 const Events = ProtectedEvents
 
@@ -23,7 +23,7 @@ function onTileBuilt(e: OnPlayerBuiltTileEvent | OnRobotBuiltTileEvent | OnSpace
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
   const { name } = e.tile
   const tiles = e.tiles.map(({ position }) => ({ position, name }))
-  stage.project.getTileActions().onTilesBuilt(tiles, stage.stageNumber)
+  stage.project.getWorldEdits().onTilesBuilt(tiles, stage.stageNumber)
 }
 Events.on_player_built_tile(onTileBuilt)
 Events.on_robot_built_tile(onTileBuilt)
@@ -31,7 +31,7 @@ Events.script_raised_set_tiles((e) => {
   if (e.mod_name == script.mod_name) return
   const stage = getStageAtSurface(e.surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return
-  stage.project.getTileActions().onTilesBuilt(e.tiles, stage.stageNumber)
+  stage.project.getWorldEdits().onTilesBuilt(e.tiles, stage.stageNumber)
 })
 Events.on_space_platform_built_tile(onTileBuilt)
 
@@ -41,7 +41,7 @@ export function handleTileMined(
 ): boolean {
   const stage = getStageAtSurface(surface_index)
   if (!stage || !stage.project.settings.stagedTilesEnabled.get()) return false
-  stage.project.getTileActions().onTilesMined(tiles, stage.stageNumber)
+  stage.project.getWorldEdits().onTilesMined(tiles, stage.stageNumber)
   return true
 }
 

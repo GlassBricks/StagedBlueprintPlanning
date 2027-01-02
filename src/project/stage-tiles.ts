@@ -38,7 +38,7 @@ function setTilesUnderEntities(
   if (!success) return false
 
   if (freeTiles && project.settings.stagedTilesEnabled.get()) {
-    project.getTileActions().onTilesMined(freeTiles, stage.stageNumber)
+    project.getWorldEdits().onTilesMined(freeTiles, stage.stageNumber)
   }
 
   return true
@@ -67,7 +67,7 @@ function syncStagedTiles(stage: Stage, bbox: BBox, optimized: LuaSet<string>, ti
     const gridKey = posToKey([x - bbox.left_top.x, y - bbox.left_top.y])
     tiles.push({ position: { x, y }, name: optimized.has(gridKey) ? tileName : nil })
   }
-  stage.project.getTileActions().setTilesAtStage(tiles, stage.stageNumber)
+  stage.project.getWorldEdits().setTilesAtStage(tiles, stage.stageNumber)
 }
 
 export function resetSpacePlatformTiles(stage: Stage): boolean {

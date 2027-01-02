@@ -7,6 +7,7 @@ import { LuaPlayer } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Pos } from "../../lib/geometry"
 import { createProject, Project } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 
 describe("Tiles integration tests", () => {
   let project: Project
@@ -98,7 +99,7 @@ describe("Tiles integration tests", () => {
   test("tile change stops propagating when entity blocks it", () => {
     const pos = Pos(25, 25)
 
-    project.getTileActions().setTileAtStage(pos, 1, "concrete")
+    getProjectServices(project).mutator.setTileAtStage(pos, 1, "concrete")
 
     const tile = project.content.tiles.get(25, 25)!
     expect(tile.getTileAtStage(1)).toBe("concrete")
@@ -115,7 +116,7 @@ describe("Tiles integration tests", () => {
       position: { x: pos.x + 0.5, y: pos.y + 0.5 },
     })
 
-    project.getTileActions().setTileAtStage(pos, 1, "water")
+    getProjectServices(project).mutator.setTileAtStage(pos, 1, "water")
 
     expect(tile.getTileAtStage(1)).toBe("water")
     expect(tile.getTileAtStage(2)).toBe("water")
@@ -129,8 +130,8 @@ describe("Tiles integration tests", () => {
   test("changing tile to water at middle stage stops at entity in later stage", () => {
     const pos = Pos(30, 30)
 
-    project.getTileActions().setTileAtStage(pos, 1, "concrete")
-    project.getTileActions().setTileAtStage(pos, 5, "stone-path")
+    getProjectServices(project).mutator.setTileAtStage(pos, 1, "concrete")
+    getProjectServices(project).mutator.setTileAtStage(pos, 5, "stone-path")
 
     const tile = project.content.tiles.get(30, 30)!
     expect(tile.getTileAtStage(1)).toBe("concrete")
@@ -143,7 +144,7 @@ describe("Tiles integration tests", () => {
       position: { x: pos.x + 0.5, y: pos.y + 0.5 },
     })
 
-    project.getTileActions().setTileAtStage(pos, 2, "water")
+    getProjectServices(project).mutator.setTileAtStage(pos, 2, "water")
 
     expect(tile.getTileAtStage(1)).toBe("concrete")
     expect(tile.getTileAtStage(2)).toBe("water")
