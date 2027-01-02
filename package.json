@@ -70,7 +70,7 @@
     "check": "conc \"bun:format:check\" \"bun:lint\" \"bun:test:all\" \"bun:check-clean-tree\"",
     "subst-current-version": "bun scripts/substitute-current-version.ts",
     "version-minor": "bun scripts/bump-mod-version.ts minor",
-    "publish-mod": "export $(xargs <.env) && cd src && fmtk publish"
+    "publish-mod": "cd src && fmtk publish"
   },
   "nodemonConfig": {
     "watch": [
