@@ -5,7 +5,7 @@
 import { Position } from "../../lib/geometry"
 import { InternalProjectContent } from "./ProjectContent"
 import { StageNumber } from "./ProjectEntity"
-import { findWireConnection, ProjectWireConnection } from "./wire-connection"
+import { ProjectWireConnection } from "./wire-connection"
 
 /**
  * Takes into the content what Factorio did by itself during a flush. This is all that updating the world can change.
@@ -18,9 +18,8 @@ export class ContentWriteBack {
   /** Skips wires that the content already has, or with an end that is not in the content. */
   adoptWires(wires: readonly ProjectWireConnection[]): void {
     for (const wire of wires) {
-      const { fromEntity, fromId, toEntity, toId } = wire
+      const { fromEntity, toEntity } = wire
       if (!this.content.hasEntity(fromEntity) || !this.content.hasEntity(toEntity)) continue
-      if (findWireConnection(fromEntity, fromId, toEntity, toId)) continue
       fromEntity._asMut().addOneWayWireConnection(wire)
       toEntity._asMut().addOneWayWireConnection(wire)
     }
