@@ -17,6 +17,10 @@ import { setupEntityIntegrationTest } from "./integration-test-util"
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
 
+function assertCorrect(...entities: ProjectEntity[]): void {
+  for (const entity of entities) ctx.assertEntityCorrect(entity, false)
+}
+
 describe("poles and wire connections", () => {
   function setupPole(stage: StageNumber, args: Partial<SurfaceCreateEntity> = {}) {
     return ctx.buildEntity(stage, { name: "medium-electric-pole", position: pos.minus(Pos(0, 1)), ...args })
@@ -32,8 +36,7 @@ describe("poles and wire connections", () => {
     const pole2 = setupPole2(3)
     expect(pole1.wireConnections?.get(pole2)).toBeAny()
     expect(pole2.wireConnections?.get(pole1)).toBeAny()
-    ctx.assertEntityCorrect(pole1, false)
-    ctx.assertEntityCorrect(pole2, false)
+    assertCorrect(pole1, pole2)
   })
 
   test("saves initial cable connections to a pole in higher stage", () => {
@@ -41,8 +44,7 @@ describe("poles and wire connections", () => {
     const pole2 = setupPole2(3)
     expect(pole1.wireConnections?.get(pole2)).toBeAny()
     expect(pole2.wireConnections?.get(pole1)).toBeAny()
-    ctx.assertEntityCorrect(pole1, false)
-    ctx.assertEntityCorrect(pole2, false)
+    assertCorrect(pole1, pole2)
   })
 
   test("saves initial cable connections to poles in the same and in a higher stage", () => {
@@ -51,7 +53,7 @@ describe("poles and wire connections", () => {
     const pole = setupPole(3, { position: pos })
     expect(pole.wireConnections?.get(sameStage)).toBeAny()
     expect(pole.wireConnections?.get(higherStage)).toBeAny()
-    for (const each of [sameStage, higherStage, pole]) ctx.assertEntityCorrect(each, false)
+    assertCorrect(sameStage, higherStage, pole)
   })
 
   test("saves initial cable connections to a pole that is only in stages in between", () => {
@@ -59,7 +61,7 @@ describe("poles and wire connections", () => {
     getProjectServices(ctx.project).mutator.setEntityLastStage(between, 4)
     const pole = setupPole2(2)
     expect(pole.wireConnections?.get(between)).toBeAny()
-    for (const each of [between, pole]) ctx.assertEntityCorrect(each, false)
+    assertCorrect(between, pole)
   })
 
   test("adding a pole without the player building it: removes the wires that Factorio connects", () => {
@@ -67,7 +69,7 @@ describe("poles and wire connections", () => {
     const pole2 = newProjectEntity({ name: "medium-electric-pole" }, pos.minus(Pos(0, 2)), 0, 2)
     getProjectServices(ctx.project).mutator.addEntity(pole2)
     expect(pole2.wireConnections).toBeNil()
-    for (const each of [pole1, pole2]) ctx.assertEntityCorrect(each, false)
+    assertCorrect(pole1, pole2)
   })
 
   test("disconnecting and connecting cables", () => {
@@ -77,15 +79,13 @@ describe("poles and wire connections", () => {
 
     expect(pole1.wireConnections?.get(pole2)).toBeNil()
     expect(pole2.wireConnections?.get(pole1)).toBeNil()
-    ctx.assertEntityCorrect(pole1, false)
-    ctx.assertEntityCorrect(pole2, false)
+    assertCorrect(pole1, pole2)
 
     ctx.dragWire("copper-wire", ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
 
     expect(pole1.wireConnections?.get(pole2)).toBeAny()
     expect(pole2.wireConnections?.get(pole1)).toBeAny()
-    ctx.assertEntityCorrect(pole1, false)
-    ctx.assertEntityCorrect(pole2, false)
+    assertCorrect(pole1, pole2)
   })
 
   describe("removing poles, after which Factorio connects their neighbours", () => {
@@ -108,9 +108,6 @@ describe("poles and wire connections", () => {
       const neighbors: ProjectEntity[] = []
       for (const [neighbor] of pole.wireConnections ?? new LuaMap()) neighbors.push(neighbor)
       return neighbors
-    }
-    function assertCorrect(...poles: ProjectEntity[]) {
-      for (const pole of poles) ctx.assertEntityCorrect(pole, false)
     }
 
     test.each([pole_copper, circuit_red])("deleting a pole saves the new wire, id %s", (wireId) => {
@@ -243,13 +240,13 @@ describe("poles and wire connections", () => {
     })
   })
 
-  test("connecting and disconnecting circuit wires", () => {
+  test("connecting a circuit wire", () => {
     const inserter = ctx.buildEntity(3)
     const pole = setupPole(3)
     ctx.dragWire("red-wire", ctx.wp.getWorldEntity(pole, 3)!, ctx.wp.getWorldEntity(inserter, 3)!)
 
-    const expectedConnection = next(inserter.wireConnections!.get(pole)!)[0] as ProjectWireConnection
-    expect(expectedConnection).toBeAny()
+    const connection = next(inserter.wireConnections!.get(pole)!)[0] as ProjectWireConnection
+    expect(connection).toBeAny()
     expect(
       wireConnectionEquals(
         {
@@ -258,14 +255,13 @@ describe("poles and wire connections", () => {
           fromId: defines.wire_connector_id.circuit_red,
           toId: defines.wire_connector_id.circuit_red,
         },
-        expectedConnection,
+        connection,
       ),
     ).toBe(true)
 
     // Factorio gives a wired inserter a control behavior, which is only saved with its other settings.
     luaEntityPossiblyUpdated(ctx.wp.getWorldEntity(inserter, 3)!, nil)
-    ctx.assertEntityCorrect(inserter, false)
-    ctx.assertEntityCorrect(pole, false)
+    assertCorrect(inserter, pole)
   })
 })
 
@@ -305,18 +301,12 @@ describe("circuit connections", () => {
     ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
     ctx.player.build_from_cursor({ position: pos.plus(Pos(4, 0)) })
 
-    const connection1 = pole1.wireConnections?.get(pole2)
-    expect(connection1).toBeAny()
-    const connection21 = pole2.wireConnections?.get(pole1)
-    expect(connection21).toBeAny()
-    const connection23 = pole2.wireConnections?.get(pole3)
-    expect(connection23).toBeAny()
-    const connection3 = pole3.wireConnections?.get(pole2)
-    expect(connection3).toBeAny()
+    expect(pole1.wireConnections?.get(pole2)).toBeAny()
+    expect(pole2.wireConnections?.get(pole1)).toBeAny()
+    expect(pole2.wireConnections?.get(pole3)).toBeAny()
+    expect(pole3.wireConnections?.get(pole2)).toBeAny()
 
-    ctx.assertEntityCorrect(pole1, false)
-    ctx.assertEntityCorrect(pole2, false)
-    ctx.assertEntityCorrect(pole3, false)
+    assertCorrect(pole1, pole2, pole3)
   })
 
   test("pasting changed settings and a wire over existing entities", () => {
@@ -368,15 +358,11 @@ describe("circuit connections", () => {
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({ position: pos.plus(Pos(2, 0)) })
 
-    const lua1 = ctx.surfaces[0].find_entity("small-electric-pole", pos)!
-    const lua2 = ctx.surfaces[0].find_entity("small-electric-pole", pos.plus(Pos(4, 0)))!
-    expect(lua1).toBeAny()
-    expect(lua2).toBeAny()
-    const proj1 = ctx.project.content.findCompatibleWithLuaEntity(lua1, nil, 1)!
-    const proj2 = ctx.project.content.findCompatibleWithLuaEntity(lua2, nil, 1)!
-    expect(proj1).toBeAny()
-    expect(proj2).toBeAny()
-    expect(proj1.wireConnections?.get(proj2)).toBeAny()
-    expect(proj2.wireConnections?.get(proj1)).toBeAny()
+    const worldPole1 = ctx.surfaces[0].find_entity("small-electric-pole", pos)!
+    const worldPole2 = ctx.surfaces[0].find_entity("small-electric-pole", pos.plus(Pos(4, 0)))!
+    const pole1 = ctx.project.content.findCompatibleWithLuaEntity(worldPole1, nil, 1)!
+    const pole2 = ctx.project.content.findCompatibleWithLuaEntity(worldPole2, nil, 1)!
+    expect(pole1.wireConnections?.get(pole2)).toBeAny()
+    expect(pole2.wireConnections?.get(pole1)).toBeAny()
   })
 })

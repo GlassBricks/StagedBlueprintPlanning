@@ -28,45 +28,43 @@ function kill(worldEntity: LuaEntity): void {
   expect(worldEntity.die()).toBe(true)
 }
 
-describe.each([
-  ["transport-belt", "fast-transport-belt", false, false],
-  ["underground-belt", "fast-underground-belt", false, false],
-  [
-    "fast-inserter",
-    "bulk-inserter",
-    { override_stack_size: 2 },
-    (e: LuaEntity): any => (e.inserter_stack_size_override = 2),
-  ],
-  [
-    "assembling-machine-1",
-    "assembling-machine-2",
-    {
-      recipe: "iron-gear-wheel",
-      recipe_quality: "normal" as any,
+interface SettingsChange {
+  diff: object
+  applyDiff: (this: void, worldEntity: LuaEntity) => void
+}
+
+describe.each<{ name: string; upgradeName: string; settings?: SettingsChange }>([
+  { name: "transport-belt", upgradeName: "fast-transport-belt" },
+  { name: "underground-belt", upgradeName: "fast-underground-belt" },
+  {
+    name: "fast-inserter",
+    upgradeName: "bulk-inserter",
+    settings: {
+      diff: { override_stack_size: 2 },
+      applyDiff: (e) => {
+        e.inserter_stack_size_override = 2
+      },
     },
-    (e: LuaEntity) => e.set_recipe("iron-gear-wheel"),
-  ],
-  [
-    "wooden-chest",
-    "iron-chest",
-    { bar: 5 },
-    (e: LuaEntity) => e.get_inventory(defines.inventory.chest)!.set_bar(5 + 1),
-  ],
-])("using %s, upgrade to %s", (name, upgradeName, diff, applyToEntity) => {
-  let defaultName: string
-  before_each(() => {
-    defaultName = name
-  })
-
-  function createEntity(stage: StageNumber, args?: Partial<import("factorio:runtime").SurfaceCreateEntity>) {
-    return ctx.createEntity(stage, { name: defaultName, ...args })
-  }
-
-  function buildEntity<T extends BlueprintEntity = BlueprintEntity>(
-    stage: StageNumber,
-    args?: Partial<import("factorio:runtime").SurfaceCreateEntity>,
-  ) {
-    return ctx.buildEntity<T>(stage, { name: defaultName, ...args })
+  },
+  {
+    name: "assembling-machine-1",
+    upgradeName: "assembling-machine-2",
+    settings: {
+      diff: { recipe: "iron-gear-wheel", recipe_quality: "normal" },
+      applyDiff: (e) => e.set_recipe("iron-gear-wheel"),
+    },
+  },
+  {
+    name: "wooden-chest",
+    upgradeName: "iron-chest",
+    settings: {
+      diff: { bar: 5 },
+      applyDiff: (e) => e.get_inventory(defines.inventory.chest)!.set_bar(5 + 1),
+    },
+  },
+])("using $name, upgrade to $upgradeName", ({ name, upgradeName, settings }) => {
+  function buildEntity(stage: StageNumber): ProjectEntity<BlueprintEntity> {
+    return ctx.buildEntity(stage, { name })
   }
 
   test("adds a new entity", () => {
@@ -83,14 +81,14 @@ describe.each([
   })
 
   test("has error when entity cannot be placed at some stage", () => {
-    createEntity(4, { name: "stone-wall" })
+    ctx.createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     expect(isPreviewEntity(ctx.wp.getWorldOrPreviewEntity(entity, 4)!)).toBe(true)
     ctx.assertEntityCorrect(entity, 4)
   })
 
   test("cleanup tool fixes an entity that could not be built", () => {
-    const blocker = createEntity(4, { name: "stone-wall" })
+    const blocker = ctx.createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     blocker.destroy()
     ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, 4)!])
@@ -135,7 +133,7 @@ describe.each([
 
   describe("moving a stage limit past an error or a change", () => {
     function buildWithErrorAt(stage: StageNumber): ProjectEntity {
-      const blocker = createEntity(stage, { name: "stone-wall" })
+      const blocker = ctx.createEntity(stage, { name: "stone-wall" })
       const entity = buildEntity(2)
       expect(ctx.wp.hasErrorAt(entity, stage)).toBe(true)
       blocker.destroy()
@@ -149,7 +147,7 @@ describe.each([
     test("first stage, with an error", () => {
       const entity = buildEntity(2)
       ctx.wp.getWorldEntity(entity, 2)!.destroy()
-      const blocker = createEntity(2, { name: "stone-wall" })
+      const blocker = ctx.createEntity(2, { name: "stone-wall" })
       getProjectServices(ctx.project).mutator.markDirty(entity, 2)
       blocker.destroy()
       expect(ctx.wp.hasErrorAt(entity, 2)).toBe(true)
@@ -158,16 +156,18 @@ describe.each([
     })
     test("last stage, with changes", () => {
       const entity = buildEntity(2)
-      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
-      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 5, { name })
-      getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
+      const { mutator } = getProjectServices(ctx.project)
+      mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      mutator.applyEntityUpgrade(entity, 5, { name })
+      mutator.setEntityLastStage(entity, 4)
       ctx.assertEntityCorrect(entity, false)
     })
     test("first stage, with changes", () => {
       const entity = buildEntity(2)
-      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
-      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 5, { name })
-      getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 4)
+      const { mutator } = getProjectServices(ctx.project)
+      mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      mutator.applyEntityUpgrade(entity, 5, { name })
+      mutator.setEntityFirstStage(entity, 4)
       ctx.assertEntityCorrect(entity, false)
     })
   })
@@ -180,11 +180,10 @@ describe.each([
   })
 
   test("upgrades at first stage via fast replace", () => {
-    const dir = direction.east
     const entity = buildEntity(3)
     ctx.player.teleport(ctx.player.position, ctx.project.surfaces.getSurface(3))
     ctx.player.cursor_stack!.set_stack(upgradeName)
-    ctx.player.build_from_cursor({ position: pos, direction: dir })
+    ctx.player.build_from_cursor({ position: pos, direction: direction.east })
 
     expect(entity.firstValue.name).toBe(upgradeName)
     expect(entity.hasStageDiff()).toBe(false)
@@ -209,7 +208,7 @@ describe.each([
   })
 
   test("upgrading entities still updates error entity previews", () => {
-    createEntity(5, { name: "stone-wall" })
+    ctx.createEntity(5, { name: "stone-wall" })
     const entity = buildEntity(3)
 
     let preview = ctx.wp.getWorldOrPreviewEntity(entity, 5)!
@@ -249,8 +248,8 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  if (diff) {
-    const applyDiff = applyToEntity || error("applyToEntity not set")
+  if (settings) {
+    const { diff, applyDiff } = settings
     const keys = Object.keys(diff)
 
     function buildWithDiffAt4(): ProjectEntity<BlueprintEntity> {
@@ -283,15 +282,16 @@ describe.each([
 
     test("refreshing and rebuilding an entity with diffs", () => {
       const entity = buildEntity(2)
-      getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 5, { name: upgradeName })
+      const { mutator } = getProjectServices(ctx.project)
+      mutator.applyEntityUpgrade(entity, 5, { name: upgradeName })
       applyDiffViaWorld(ctx.wp, entity, 3, applyDiff)
-      getProjectServices(ctx.project).mutator.markDirty(entity)
+      mutator.markDirty(entity)
       for (const stage of $range(1, 6)) {
-        getProjectServices(ctx.project).mutator.markDirty(entity, stage)
+        mutator.markDirty(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {
-        getProjectServices(ctx.project).mutator.markForRebuild(entity, stage)
+        mutator.markForRebuild(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {
@@ -310,7 +310,6 @@ describe.each([
       }
       expect(entity.hasStageDiff()).toBe(false)
       expect(entity.firstValue).not.toMatchTable(diff)
-      expect(entity.hasStageDiff()).toBe(false)
       ctx.assertEntityCorrect(entity, false)
     })
 
@@ -434,7 +433,7 @@ describe("multi-stage propagation", () => {
   })
 })
 
-test("using stage delete tool", () => {
+test("stage delete tool sets the last stage", () => {
   const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
   ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 3)!])
 
@@ -442,7 +441,7 @@ test("using stage delete tool", () => {
   ctx.assertEntityCorrect(entity, false)
 })
 
-test("using stage delete tool alt select", () => {
+test("alt selecting with the stage delete tool removes the last stage, and undo restores it", () => {
   const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
   ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 4)!])
 

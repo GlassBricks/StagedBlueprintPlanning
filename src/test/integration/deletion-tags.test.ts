@@ -24,6 +24,10 @@ describe("deletion tags", () => {
     clearUndoStacks(ctx.player)
   })
 
+  function leaveEditor(): void {
+    ctx.player.set_controller({ type: defines.controllers.god })
+    after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+  }
   function mine(entity: ProjectEntity, stage?: StageNumber): void {
     ctx.player.mine_entity(ctx.wp.getWorldEntity(entity, stage ?? entity.firstStage)!, true)
   }
@@ -117,14 +121,11 @@ describe("deletion tags", () => {
       let worldEntity: LuaEntity
       let entity: ProjectEntity
       before_each(() => {
-        ctx.player.set_controller({ type: defines.controllers.god })
+        leaveEditor()
         entity = ctx.buildEntity(2)
         worldEntity = ctx.wp.getWorldEntity(entity, 2)!
         worldEntity.order_deconstruction("player", ctx.player)
         expect(getTaggedIds("undo")).toEqual([false])
-      })
-      after_each(() => {
-        ctx.player.set_controller({ type: defines.controllers.editor })
       })
 
       test("when a robot mines it", () => {
@@ -217,11 +218,12 @@ describe("deletion tags", () => {
       return [pole1, pole2]
     }
 
-    /** Changes the tag of the only action in the top undo item. */
+    /** The tag of the only action in the top undo item. */
+    function getTag(): DeletedEntityTag {
+      return ctx.player.undo_redo_stack.get_undo_tag(1, 1, DeletionTagName) as unknown as DeletedEntityTag
+    }
     function changeTag(changes: Partial<DeletedEntityTag>): void {
-      const stack = ctx.player.undo_redo_stack
-      const tag = stack.get_undo_tag(1, 1, DeletionTagName) as unknown as DeletedEntityTag
-      stack.set_undo_tag(1, 1, DeletionTagName, { ...tag, ...changes })
+      ctx.player.undo_redo_stack.set_undo_tag(1, 1, DeletionTagName, { ...getTag(), ...changes })
     }
 
     test("restores its id, last stage and stage properties", () => {
@@ -285,8 +287,7 @@ describe("deletion tags", () => {
       })
       mine(entity)
       after_ticks(1, () => {
-        const { wires } = ctx.player.undo_redo_stack.get_undo_tag(1, 1, DeletionTagName) as unknown as DeletedEntityTag
-        expect(wires).toEqual([[circuit_red, entity.id, combinator_output_red]])
+        expect(getTag().wires).toEqual([[circuit_red, entity.id, combinator_output_red]])
         changeTag({ id: other.id, wires: [[circuit_red, other.id, combinator_output_red]] })
         pressUndo(ctx.player)
 
@@ -315,8 +316,7 @@ describe("deletion tags", () => {
     })
 
     test("outside the editor, restores the entity once its ghost is revived", () => {
-      ctx.player.set_controller({ type: defines.controllers.god })
-      after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+      leaveEditor()
       const entity = ctx.buildEntity(2)
       getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
       mine(entity)
@@ -333,8 +333,7 @@ describe("deletion tags", () => {
     })
 
     test("does not restore it from a copy of its ghost at another position", () => {
-      ctx.player.set_controller({ type: defines.controllers.god })
-      after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+      leaveEditor()
       const entity = ctx.buildEntity(2)
       getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
       mine(entity)
@@ -413,8 +412,7 @@ describe("deletion tags", () => {
       })
       test("if the stage is not the entity's first", () => {
         after_ticks(1, () => {
-          const tag = ctx.player.undo_redo_stack.get_undo_tag(1, 1, DeletionTagName) as unknown as DeletedEntityTag
-          changeTag({ info: { ...tag.info, firstStage: 1 } })
+          changeTag({ info: { ...getTag().info, firstStage: 1 } })
           undoAndAssertOrdinary()
         })
       })
@@ -489,12 +487,9 @@ describe("deletion tags", () => {
     describe("outside the editor", () => {
       let entity: ProjectEntity
       before_each(() => {
-        ctx.player.set_controller({ type: defines.controllers.god })
+        leaveEditor()
         entity = ctx.buildEntity(2, { name: "medium-electric-pole" })
         addStagedData(entity)
-      })
-      after_each(() => {
-        ctx.player.set_controller({ type: defines.controllers.editor })
       })
       const findGhosts = () => ctx.surfaces[1].find_entities_filtered({ type: "entity-ghost" })
 

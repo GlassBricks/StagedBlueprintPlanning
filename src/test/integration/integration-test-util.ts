@@ -19,6 +19,7 @@ import { isPreviewEntity } from "../../entity/prototype-info"
 import { canBeAnyDirection, saveEntity } from "../../entity/save-load"
 import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
+import { getPlayer } from "../../lib/test/misc"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, getStageAtSurface, Project } from "../../project/Project"
@@ -83,7 +84,7 @@ export function assertEntityCorrect(
 
   let hasError: number | false = false
   for (const stage of $range(1, entity.lastStageWith(project.settings))) {
-    const worldEntity = wp.getWorldOrPreviewEntity(entity, stage)!
+    const worldEntity = wp.getWorldOrPreviewEntity(entity, stage)
     assert(worldEntity, `entity does not exist at stage ${stage}`)
     const isPreview = isPreviewEntity(worldEntity)
     const value = entity.getValueAtStage(stage)
@@ -101,20 +102,16 @@ export function assertEntityCorrect(
       hasError ||= stage
       const type = worldEntity.belt_to_ground_type
       const oppositeType = type == "input" ? "output" : "input"
-      expect(entity.direction).toBe(oppositedirection(worldEntity.direction))
       expect(entity.firstValue.type).toBe(oppositeType)
     } else {
       const [savedValue, savedUnstagedValue] = saveEntity(worldEntity)
       expect(savedValue).toEqual(value)
       expect(savedUnstagedValue).toEqual(entity.getUnstagedValue(stage))
-      if (!canBeAnyDirection(worldEntity)) {
-        expect(worldEntity.direction).toBe(entity.direction)
-      }
     }
     if (isPreview) {
       expect(worldEntity.name).toBe(Prototypes.PreviewEntityPrefix + (value ?? entity.firstValue).name)
     }
-    expect(worldEntity.position).comment(`preview at stage ${stage}`).toEqual(entity.position)
+    expect(worldEntity.position).comment(`position at stage ${stage}`).toEqual(entity.position)
     if (isPreview) {
       expect(worldEntity.direction).toEqual(entity.getPreviewDirection())
     } else if (entity.isUndergroundBelt() && wp.hasErrorAt(entity, stage)) {
@@ -239,7 +236,6 @@ export function raiseBuilt<T extends Entity = BlueprintEntity>(luaEntity: LuaEnt
 
 export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
   const pos = Pos(10.5, 10.5)
-  let defaultName = "inserter"
 
   const ctx: EntityTestContext = {
     project: nil!,
@@ -254,14 +250,14 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
     },
     createEntity(stage: StageNumber, args?: Partial<SurfaceCreateEntity>): LuaEntity {
       const params = {
-        name: args?.name ?? defaultName ?? error("defaultName not set"),
+        name: "inserter",
         position: pos,
         force: "player",
         direction: defines.direction.east,
         ...args,
       }
       const entity = ctx.surfaces[stage - 1].create_entity(params)
-      assert(entity, "created entity")
+      assert(entity, "entity was not created")
       const proto = prototypes.entity[params.name as string]
       if (proto.type == "inserter") {
         entity.inserter_stack_size_override = 1
@@ -322,12 +318,8 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
   before_each(() => {
     ctx.project = createProject("test", numStages)
     ctx.surfaces = ctx.project.getAllStages().map((stage) => stage.getSurface())
-    ctx.player = game.players[1]
+    ctx.player = getPlayer()
     ctx.wp = getProjectServices(ctx.project).worldPresentation
-  })
-
-  before_each(() => {
-    defaultName = "inserter"
   })
 
   return ctx

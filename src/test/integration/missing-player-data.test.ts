@@ -3,6 +3,7 @@ import expect from "tstl-expect"
 import { Prototypes } from "../../constants"
 import { Events, getPlayerData, Mutable } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
+import { getPlayer } from "../../lib/test/misc"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
@@ -24,7 +25,7 @@ function setPlayerData(data: PlayerData | nil): void {
 }
 
 before_each(() => {
-  player = game.players[1]
+  player = getPlayer()
   player.teleport([0, 0], 1 as SurfaceIndex)
   project = createProject("Test", 3)
   savedData = getPlayerData(player.index)

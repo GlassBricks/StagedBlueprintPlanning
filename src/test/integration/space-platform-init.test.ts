@@ -36,28 +36,27 @@ function createSpacePlatformProject(quality: string = "normal"): Project {
 }
 
 describe("space platform hub", () => {
-  before_each(() => {})
   test.each(["normal", "legendary"])(
     "adds hub to all stages when creating space platform project, with quality %s",
     (quality) => {
       const project = createSpacePlatformProject(quality)
       expect(project.settings.isSpacePlatform()).toBe(true)
-      const [, hubEntity] = getHub(project, 1)
+      const [, hub] = getHub(project, 1)
 
-      expect(hubEntity.isPersistent()).toBe(true)
-      expect(hubEntity.firstStage).toBe(1)
-      expect(hubEntity.lastStage).toBeNil()
+      expect(hub.isPersistent()).toBe(true)
+      expect(hub.firstStage).toBe(1)
+      expect(hub.lastStage).toBeNil()
 
-      const wq = getProjectServices(project).worldPresentation
+      const wp = getProjectServices(project).worldPresentation
       for (const stage of $range(1, project.settings.stageCount())) {
-        const worldEntity = wq.getWorldEntity(hubEntity, stage)
+        const worldEntity = wp.getWorldEntity(hub, stage)
         expect(worldEntity).toBeAny()
         expect(worldEntity!.name).toBe("space-platform-hub")
-        expect(worldEntity!.position).toEqual(hubEntity.position)
+        expect(worldEntity!.position).toEqual(hub.position)
         expect(worldEntity!.quality.name).toEqual(quality)
       }
 
-      assertEntityCorrect(project, hubEntity, false, wq)
+      assertEntityCorrect(project, hub, false, wp)
     },
   )
 
@@ -104,7 +103,7 @@ describe("space platform tiles", () => {
     expect(missingPositions).toEqual([])
   })
 
-  test("removes default tiles when new stage is added without them", () => {
+  test("a new stage has no foundation tiles that are not in the project", () => {
     const project = createSpacePlatformProject()
     const surface = project.getStage(1)!.getSurface()
     const initialTiles = surface.find_tiles_filtered({ name: "space-platform-foundation" })

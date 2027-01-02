@@ -28,9 +28,7 @@ describe("train entities", () => {
   }
 
   test("creates train entity", () => {
-    const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = raiseBuilt(train)
-    expect(entity).toBeAny()
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
     assertTrainEntityCorrect(entity, false)
   })
   test("shows error for train entity", () => {
@@ -43,9 +41,7 @@ describe("train entities", () => {
     assertTrainEntityCorrect(entity, 3)
   })
   test("inserting a stage keeps train in same stage", () => {
-    const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = raiseBuilt(train)
-    expect(entity).toBeAny()
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
     expect(entity.lastStage).toBe(3)
     ctx.project.insertStage(4)
     expect(entity.firstStage).toBe(3)
@@ -53,8 +49,7 @@ describe("train entities", () => {
     assertTrainEntityCorrect(entity, false)
   })
   test("moving a train also sets its last stage", () => {
-    const train = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = raiseBuilt(train)
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
     getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 2)
     expect(entity.firstStage).toBe(2)
     expect(entity.lastStage).toBe(2)
@@ -63,14 +58,12 @@ describe("train entities", () => {
   // 2.1 newly allows upgrading rolling stock quality via the upgrade planner. order_upgrade only
   // raises on_marked_for_upgrade outside the editor controller (in editor it instantly replaces the
   // entity), so switch to god mode for a faithful repro.
-  test("upgrades a cargo wagon (quality) via upgrade planner", () => {
+  test("upgrades the quality of a cargo wagon via upgrade planner", () => {
     const prevController = ctx.player.controller_type
     ctx.player.set_controller({ type: defines.controllers.god })
     after_test(() => ctx.player.set_controller({ type: prevController }))
 
-    const wagon = createRollingStock(ctx.surfaces[3 - 1], "cargo-wagon")
-    const entity = raiseBuilt(wagon)
-    expect(entity).toBeAny()
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1], "cargo-wagon"))
 
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
     worldEntity.order_upgrade({
@@ -171,8 +164,7 @@ describe("train entities", () => {
   })
 
   test("resetVehicleLocation() preserves preview entities at earlier stages", () => {
-    const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = raiseBuilt(trainLuaEntity)
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
     assertTrainEntityCorrect(entity, false)
 
     for (const stage of $range(1, 2)) {
@@ -208,17 +200,17 @@ describe("vehicles", () => {
     worldEntity.grid!.put({ name: "solar-panel-equipment" })
 
     luaEntityPossiblyUpdated(worldEntity, nil)
-    checkProjectEntityCorrect(projectEntity)
+    assertGridSaved()
 
     rebuildStage(ctx.project.getStage(1)!)
 
-    checkProjectEntityCorrect(projectEntity)
+    assertGridSaved()
 
     const newWorldEntity = ctx.wp.getWorldEntity(projectEntity, 1)!
     luaEntityPossiblyUpdated(newWorldEntity, nil)
-    checkProjectEntityCorrect(projectEntity)
+    assertGridSaved()
 
-    function checkProjectEntityCorrect(projectEntity: ProjectEntity<CarBlueprintEntity>) {
+    function assertGridSaved(): void {
       expect(projectEntity.getUnstagedValue(1)).toBeNil()
       expect(projectEntity.getValueAtStage(1)?.grid).toEqual([
         {
@@ -236,7 +228,6 @@ describe("movable entities are not teleported on update", () => {
   test("vehicle keeps moved position after refresh", () => {
     const carEntity = ctx.buildEntity(1, { name: "car", orientation: 0.25 })
     const worldEntity = ctx.wp.getWorldEntity(carEntity, 1)!
-    expect(worldEntity).toBeAny()
 
     const originalPos = worldEntity.position
     worldEntity.teleport([originalPos.x + 5, originalPos.y + 5])
@@ -245,62 +236,59 @@ describe("movable entities are not teleported on update", () => {
     getProjectServices(ctx.project).mutator.markDirty(carEntity)
 
     const afterRefresh = ctx.wp.getWorldEntity(carEntity, 1)!
-    expect(afterRefresh).toBeAny()
     expect(afterRefresh.position.x).toBe(movedPos.x)
     expect(afterRefresh.position.y).toBe(movedPos.y)
   })
 
-  test("train keeps moved position after refresh", () => {
-    const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
-    const entity = raiseBuilt(trainLuaEntity)
-    expect(entity).toBeAny()
+  test("train keeps its position after refresh", () => {
+    const entity = raiseBuilt(createRollingStock(ctx.surfaces[3 - 1]))
 
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
-    expect(worldEntity).toBeAny()
     const originalPos = worldEntity.position
 
     getProjectServices(ctx.project).mutator.markDirty(entity)
 
     const afterRefresh = ctx.wp.getWorldEntity(entity, 3)!
-    expect(afterRefresh).toBeAny()
     expect(afterRefresh.position.x).toBe(originalPos.x)
     expect(afterRefresh.position.y).toBe(originalPos.y)
   })
 })
 
-test("deleting train by removing rail under it", () => {
-  const trainEntity = createRollingStock(ctx.surfaces[0], nil, true)
-  let train: ProjectEntity | nil
-  for (const entity of ctx.project.content.allEntities()) {
-    if (entity.firstValue.name == "locomotive") {
-      train = entity
-      break
-    }
-  }
-  assert(train)
-  assert(trainEntity.destroy({ raise_destroy: false }))
-  expect(trainEntity.valid).toBe(false)
+function findLocomotive(): ProjectEntity {
+  const locomotive = ctx.project.content.allEntities().find((entity) => entity.firstValue.name == "locomotive")
+  assert(locomotive, "no locomotive")
+  return locomotive
+}
+
+test("deletes a train that is destroyed without an event", () => {
+  const worldLocomotive = createRollingStock(ctx.surfaces[0], nil, true)
+  const locomotive = findLocomotive()
+  assert(worldLocomotive.destroy({ raise_destroy: false }))
+  expect(worldLocomotive.valid).toBe(false)
   after_ticks(1, () => {
-    expect(ctx.project.content.hasEntity(train)).toBe(false)
+    expect(ctx.project.content.hasEntity(locomotive)).toBe(false)
   })
 })
 
 test("rebuilding stage does not delete train", () => {
-  const trainEntity = createRollingStock(ctx.surfaces[0], nil, true)
-  let train: ProjectEntity | nil
-  for (const entity of ctx.project.content.allEntities()) {
-    if (entity.firstValue.name == "locomotive") {
-      train = entity
-      break
-    }
-  }
-  assert(train)
+  const worldLocomotive = createRollingStock(ctx.surfaces[0], nil, true)
+  const locomotive = findLocomotive()
   rebuildStage(ctx.project.getStage(1)!)
-  expect(trainEntity.valid).toBe(false)
-  expect(ctx.project.content.hasEntity(train)).toBe(true)
-  const newTrain = ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]
-  expect(newTrain).toBeAny()
+  expect(worldLocomotive.valid).toBe(false)
+  expect(ctx.project.content.hasEntity(locomotive)).toBe(true)
+  expect(ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]).toBeAny()
 })
+
+const wagonOnElevatedCurve =
+  "0eNqVk+FugyAUhd+F39oIilZfZVkM6p0jQzCAdk3ju++iXdt0Ltl+kQsn3zlcLhfSqAlGK7Un1YU4LcbYm7i3sgv1J6loFpEzqbIlIqJxRk0e4iAbpe5J5e0EERmNk14aHVtQwssZnhjHFcEQIVujHale0Er2Wqgg0GIAUhErpCJBojsIvkv0iyh20zga6x/EbHmNCGiPKWDDr8W51tPQgEVa9E1ohe1NfBK90eSe/Bq0ONCSp5TxNTA90IIXRyyXQBeNglqZXjovW1ef3iXWg5nXRrwJ5bATxkp0FhsyObAsSZIckVlRHHmZlUVSJBtf6hmVxqKPnpQKt33KzG6ZQcEsPHRxO9kZl7UL4mf8fIuNaTtpod1OKNthp/9m02QPnu+ws2j3tX4Q09tUPADTHSD/I5DuEnmYDedN+1Hj8Olt+zqDYTfcCRXSw4AO9+8QkRms2xA5w7crOWc8Txldli/P6xAi"
+function pasteWagonOnElevatedCurve(): ProjectEntity {
+  const stack = ctx.player.cursor_stack!
+  stack.set_stack("blueprint")
+  stack.import_stack(wagonOnElevatedCurve)
+  ctx.player.teleport([0, 0], ctx.surfaces[0])
+  ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
+  return ctx.project.content.allEntities().find((entity) => entity.isMovable())!
+}
 
 describe("deleting rails under a train", () => {
   const surface = () => ctx.surfaces[0]
@@ -374,17 +362,6 @@ describe("deleting rails under a train", () => {
     expect(rails.filter((rail) => rail.valid)).toEqual([])
   })
 
-  const wagonOnElevatedCurve =
-    "0eNqVk+FugyAUhd+F39oIilZfZVkM6p0jQzCAdk3ju++iXdt0Ltl+kQsn3zlcLhfSqAlGK7Un1YU4LcbYm7i3sgv1J6loFpEzqbIlIqJxRk0e4iAbpe5J5e0EERmNk14aHVtQwssZnhjHFcEQIVujHale0Er2Wqgg0GIAUhErpCJBojsIvkv0iyh20zga6x/EbHmNCGiPKWDDr8W51tPQgEVa9E1ohe1NfBK90eSe/Bq0ONCSp5TxNTA90IIXRyyXQBeNglqZXjovW1ef3iXWg5nXRrwJ5bATxkp0FhsyObAsSZIckVlRHHmZlUVSJBtf6hmVxqKPnpQKt33KzG6ZQcEsPHRxO9kZl7UL4mf8fIuNaTtpod1OKNthp/9m02QPnu+ws2j3tX4Q09tUPADTHSD/I5DuEnmYDedN+1Hj8Olt+zqDYTfcCRXSw4AO9+8QkRms2xA5w7crOWc8Txldli/P6xAi"
-  function pasteWagonOnElevatedCurve(): ProjectEntity {
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.import_stack(wagonOnElevatedCurve)
-    ctx.player.teleport([0, 0], surface())
-    ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
-    return ctx.project.content.allEntities().find((entity) => entity.isMovable())!
-  }
-
   test("an elevated rail: the wagon becomes an error, and stays in the project", () => {
     const wagon = pasteWagonOnElevatedCurve()
     const [luaRail] = ctx.wp.getWorldEntity(wagon, 1)!.train!.get_rails()
@@ -454,27 +431,14 @@ describe("deleting rails under a train", () => {
   })
 })
 
-test("rebuilding stage places wagon and elevated rails correctly", () => {
-  const bp =
-    "0eNqVk+FugyAUhd+F39oIilZfZVkM6p0jQzCAdk3ju++iXdt0Ltl+kQsn3zlcLhfSqAlGK7Un1YU4LcbYm7i3sgv1J6loFpEzqbIlIqJxRk0e4iAbpe5J5e0EERmNk14aHVtQwssZnhjHFcEQIVujHale0Er2Wqgg0GIAUhErpCJBojsIvkv0iyh20zga6x/EbHmNCGiPKWDDr8W51tPQgEVa9E1ohe1NfBK90eSe/Bq0ONCSp5TxNTA90IIXRyyXQBeNglqZXjovW1ef3iXWg5nXRrwJ5bATxkp0FhsyObAsSZIckVlRHHmZlUVSJBtf6hmVxqKPnpQKt33KzG6ZQcEsPHRxO9kZl7UL4mf8fIuNaTtpod1OKNthp/9m02QPnu+ws2j3tX4Q09tUPADTHSD/I5DuEnmYDedN+1Hj8Olt+zqDYTfcCRXSw4AO9+8QkRms2xA5w7crOWc8Txldli/P6xAi"
-  const stack = ctx.player.cursor_stack!
-  stack.set_stack("blueprint")
-  stack.import_stack(bp)
-
-  const wagon = ctx.surfaces[0].find_entities_filtered({ name: "cargo-wagon" })[0]
-  expect(wagon).toBeNil()
-
-  ctx.player.teleport([0, 0], ctx.surfaces[0])
-  ctx.player.build_from_cursor({ position: pos, direction: 0, build_mode: defines.build_mode.forced })
-  expect(ctx.project.content.allEntities().some((entity) => entity.isMovable())).toBe(true)
+test("rebuilding all stages builds a wagon and its elevated rails again", () => {
+  expect(ctx.surfaces[0].find_entities_filtered({ name: "cargo-wagon" })).toEqual([])
+  expect(pasteWagonOnElevatedCurve()).toBeAny()
 
   rebuildAllStages(ctx.project)
 
-  const rail = ctx.surfaces[0].find_entities_filtered({ name: "elevated-curved-rail-a" })[0]
-  expect(rail).toBeAny()
-
-  const wagon2 = ctx.surfaces[0].find_entities_filtered({ name: "cargo-wagon" })[0]
-  expect(wagon2).toBeAny()
+  expect(ctx.surfaces[0].find_entities_filtered({ name: "elevated-curved-rail-a" })[0]).toBeAny()
+  expect(ctx.surfaces[0].find_entities_filtered({ name: "cargo-wagon" })[0]).toBeAny()
 })
 
 describe("automatic mode of new trains", () => {

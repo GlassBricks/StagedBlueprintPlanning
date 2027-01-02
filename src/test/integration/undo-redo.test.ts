@@ -41,6 +41,15 @@ describe("undo-redo", () => {
   function forceDelete(entities: LuaEntity[]): void {
     ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, entities)
   }
+  function connectRedWire(fromEntity: ProjectEntity, toEntity: ProjectEntity): void {
+    const { circuit_red } = defines.wire_connector_id
+    getProjectServices(ctx.project).mutator.addWireConnection({
+      fromEntity,
+      toEntity,
+      fromId: circuit_red,
+      toId: circuit_red,
+    })
+  }
   function markForDeconstruction(entity: LuaEntity): void {
     Events.raiseFakeEventNamed("on_marked_for_deconstruction", { entity, player_index: ctx.player.index })
   }
@@ -124,12 +133,7 @@ describe("undo-redo", () => {
     function buildWiredEntities(): [ProjectEntity, ProjectEntity] {
       const entity1 = ctx.buildEntity(3, { name: "medium-electric-pole" })
       const entity2 = ctx.buildEntity(3, { name: "medium-electric-pole", position: pos2 })
-      getProjectServices(ctx.project).mutator.addWireConnection({
-        fromEntity: entity1,
-        toEntity: entity2,
-        fromId: defines.wire_connector_id.circuit_red,
-        toId: defines.wire_connector_id.circuit_red,
-      })
+      connectRedWire(entity1, entity2)
       return [entity1, entity2]
     }
     function assertWired(entity1: ProjectEntity, entity2: ProjectEntity): void {
@@ -183,12 +187,7 @@ describe("undo-redo", () => {
         name: "medium-electric-pole",
         quality: "legendary",
       })
-      getProjectServices(ctx.project).mutator.addWireConnection({
-        fromEntity: entity,
-        toEntity: pole,
-        fromId: defines.wire_connector_id.circuit_red,
-        toId: defines.wire_connector_id.circuit_red,
-      })
+      connectRedWire(entity, pole)
       ctx.assertEntityCorrect(entity, 5)
       const { id } = entity
 
@@ -241,7 +240,7 @@ describe("undo-redo", () => {
         e.inserter_stack_size_override = 2
       })
 
-      ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [ctx.wp.getWorldEntity(entity, 4)!])
+      forceDelete([ctx.wp.getWorldEntity(entity, 4)!])
       ctx.assertEntityNotPresent(entity)
 
       pressUndo(ctx.player)
@@ -383,12 +382,7 @@ describe("undo-redo", () => {
 
     test("restores the wires in the world", () => {
       const poles = [pos, pos2].map((position) => ctx.buildEntity(2, { name: "medium-electric-pole", position }))
-      getProjectServices(ctx.project).mutator.addWireConnection({
-        fromEntity: poles[0],
-        toEntity: poles[1],
-        fromId: defines.wire_connector_id.circuit_red,
-        toId: defines.wire_connector_id.circuit_red,
-      })
+      connectRedWire(poles[0], poles[1])
       setSendTarget(4)
       const worldPoles = poles.map((pole) => ctx.wp.getWorldEntity(pole, 2)!)
       ctx.useTool("on_player_selected_area", Prototypes.StageMoveTool, worldPoles)
@@ -668,23 +662,12 @@ describe("undo-redo", () => {
 
   describe("group undo", () => {
     test("restores all entities from single force delete selection", () => {
-      const entity1 = ctx.buildEntity(3)
-      const entity2 = ctx.buildEntity(3, { position: pos2 })
-      const entity3 = ctx.buildEntity(3, { position: pos3 })
-
-      ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [
-        ctx.wp.getWorldEntity(entity1, 3)!,
-        ctx.wp.getWorldEntity(entity2, 3)!,
-        ctx.wp.getWorldEntity(entity3, 3)!,
-      ])
-      ctx.assertEntityNotPresent(entity1)
-      ctx.assertEntityNotPresent(entity2)
-      ctx.assertEntityNotPresent(entity3)
+      const entities = [pos, pos2, pos3].map((position) => ctx.buildEntity(3, { position }))
+      forceDelete(entities.map((entity) => ctx.wp.getWorldEntity(entity, 3)!))
+      for (const entity of entities) ctx.assertEntityNotPresent(entity)
 
       pressUndo(ctx.player)
-      ctx.assertEntityCorrect(entity1, false)
-      ctx.assertEntityCorrect(entity2, false)
-      ctx.assertEntityCorrect(entity3, false)
+      for (const entity of entities) ctx.assertEntityCorrect(entity, false)
     })
 
     test("updates the world once", () => {
@@ -886,7 +869,7 @@ describe("undo-redo", () => {
 
   describe("changes that Factorio undoes without an event", () => {
     const red = defines.wire_connector_id.circuit_red
-    const poles = { name: "medium-electric-pole" }
+    const poleArgs = { name: "medium-electric-pole" }
 
     function dragWire(from: ProjectEntity, to: ProjectEntity, stage: StageNumber): void {
       ctx.dragWire("red-wire", ctx.wp.getWorldEntity(from, stage)!, ctx.wp.getWorldEntity(to, stage)!)
@@ -901,8 +884,8 @@ describe("undo-redo", () => {
     }
 
     test.each([1, 2])("a wire, added and then removed in stage %s", (stage) => {
-      const from = ctx.buildEntity(1, { ...poles })
-      const to = ctx.buildEntity(1, { ...poles, position: pos3 })
+      const from = ctx.buildEntity(1, poleArgs)
+      const to = ctx.buildEntity(1, { ...poleArgs, position: pos3 })
       const assertWired = (isWired: boolean) => {
         expect(hasRedWire(from, to)).toBe(isWired)
         ctx.assertEntityCorrect(from, false)

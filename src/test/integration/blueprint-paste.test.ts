@@ -3,11 +3,11 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { BlueprintEntity } from "factorio:runtime"
+import { BlueprintEntity, LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
 import { AssemblingMachineEntity } from "../../entity/Entity"
 import { StageInfoExport } from "../../import-export/entity"
-import { assert, Events } from "../../lib"
+import { Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
 import { endPaste, startPaste } from "../../project/event-handlers/blueprint-paste"
@@ -18,6 +18,16 @@ import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
+
+/** With `gridSize`, the blueprint snaps to an absolute grid. */
+function holdBlueprint(entities: BlueprintEntity[], gridSize?: number): void {
+  const stack = ctx.player.cursor_stack!
+  stack.set_stack("blueprint")
+  stack.set_blueprint_entities(entities)
+  if (gridSize == nil) return
+  stack.blueprint_snap_to_grid = [gridSize, gridSize]
+  stack.blueprint_absolute_snapping = true
+}
 
 describe("blueprinting", () => {
   test.each<{ label: string; buildMode: defines.build_mode; expected: string }>([
@@ -35,19 +45,18 @@ describe("blueprinting", () => {
       direction: direction.west,
     }
     const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([
-      bpEntity,
-      {
-        entity_number: 2,
-        name: "transport-belt",
-        position: Pos(0, 2),
-        direction: direction.south,
-      },
-    ])
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
+    holdBlueprint(
+      [
+        bpEntity,
+        {
+          entity_number: 2,
+          name: "transport-belt",
+          position: Pos(0, 2),
+          direction: direction.south,
+        },
+      ],
+      1,
+    )
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
@@ -65,19 +74,18 @@ describe("blueprinting", () => {
       position: pos,
       direction: direction.east,
     })
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([
-      {
-        entity_number: 1,
-        name: "iron-chest",
-        quality: "legendary",
-        position: Pos(0.5, 0.5),
-        direction: direction.east,
-      },
-    ])
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
+    holdBlueprint(
+      [
+        {
+          entity_number: 1,
+          name: "iron-chest",
+          quality: "legendary",
+          position: Pos(0.5, 0.5),
+          direction: direction.east,
+        },
+      ],
+      1,
+    )
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
@@ -98,19 +106,18 @@ describe("blueprinting", () => {
       position: pos,
       direction: direction.east,
     })
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([
-      {
-        entity_number: 1,
-        name: "iron-chest",
-        quality: "legendary",
-        position: Pos(0.5, 0.5),
-        direction: direction.east,
-      },
-    ])
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
+    holdBlueprint(
+      [
+        {
+          entity_number: 1,
+          name: "iron-chest",
+          quality: "legendary",
+          position: Pos(0.5, 0.5),
+          direction: direction.east,
+        },
+      ],
+      1,
+    )
 
     ctx.player.teleport([0, 0], ctx.surfaces[1])
     ctx.player.build_from_cursor({
@@ -145,11 +152,7 @@ describe("blueprinting", () => {
       wires: [[2, defines.wire_connector_id.circuit_red, 1, defines.wire_connector_id.circuit_red]],
     }
     const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([entity1, entity2])
-    stack.blueprint_snap_to_grid = [1, 1]
-    stack.blueprint_absolute_snapping = true
+    holdBlueprint([entity1, entity2], 1)
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
@@ -170,9 +173,7 @@ describe("blueprinting", () => {
     })
 
     function paste(stage: number, names: string[], stageInfo?: StageInfoExport): void {
-      const stack = ctx.player.cursor_stack!
-      stack.set_stack("blueprint")
-      stack.set_blueprint_entities(
+      holdBlueprint(
         names.map((name, i): BlueprintEntity => ({
           entity_number: i + 1,
           name,
@@ -181,12 +182,11 @@ describe("blueprinting", () => {
           wires: [[1, red, 2, red]],
           tags: stageInfo && { bp100: stageInfo },
         })),
+        1,
       )
-      stack.blueprint_snap_to_grid = [1, 1]
-      stack.blueprint_absolute_snapping = true
       ctx.player.teleport([0, 0], ctx.surfaces[stage - 1])
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
-      stack.clear()
+      ctx.player.cursor_stack!.clear()
     }
 
     /** Not `assertEntityCorrect`, as wiring an entity adds default circuit settings in the world. */
@@ -281,25 +281,25 @@ describe("blueprinting", () => {
     }
   })
 
-  describe.each([defines.direction.north, defines.direction.northeast])("with rail direction %d", (diag) => {
+  describe.each([defines.direction.north, defines.direction.northeast])("with rail direction %d", (railDirection) => {
     test.each([defines.direction.east, defines.direction.south])(
       "pastes a straight rail in blueprint direction %s",
-      (direction) => {
+      (pasteDirection) => {
         const entity: BlueprintEntity = {
           entity_number: 1,
           name: "straight-rail",
           position: Pos(1, 1),
-          direction: diag,
+          direction: railDirection,
         }
-        const stack = ctx.player.cursor_stack!
-        stack.set_stack("blueprint")
-        stack.set_blueprint_entities([entity])
-        stack.blueprint_snap_to_grid = [2, 2]
-        stack.blueprint_absolute_snapping = true
+        holdBlueprint([entity], 2)
 
         const pos = Pos(5, 5)
         ctx.player.teleport([0, 0], ctx.surfaces[0])
-        ctx.player.build_from_cursor({ position: pos, direction, build_mode: defines.build_mode.normal })
+        ctx.player.build_from_cursor({
+          position: pos,
+          direction: pasteDirection,
+          build_mode: defines.build_mode.normal,
+        })
 
         const rail = ctx.surfaces[0].find_entities_filtered({
           name: "straight-rail",
@@ -307,7 +307,7 @@ describe("blueprinting", () => {
           limit: 1,
         })[0]
         expect(rail).toBeAny()
-        const expected = (diag + direction) % 8
+        const expected = (railDirection + pasteDirection) % 8
         expect(rail.direction).toEqual(expected)
 
         const projectEntity = ctx.project.content.findCompatibleWithLuaEntity(rail, nil, 1)
@@ -320,16 +320,14 @@ describe("blueprinting", () => {
     )
   })
 
-  test("pasting diagonal rail at same position but different direction", () => {
+  test("pasting a diagonal rail at the same position in another direction adds a second rail", () => {
     const entity: BlueprintEntity = {
       entity_number: 1,
       name: "straight-rail",
       position: Pos(1, 1),
       direction: defines.direction.northeast,
     }
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([entity])
+    holdBlueprint([entity])
 
     const pos = Pos(4, 4)
     ctx.player.teleport([0, 0], ctx.surfaces[0])
@@ -383,13 +381,29 @@ describe("blueprinting", () => {
     "boiler",
     "underground-belt",
   ])("pasting %s", (entityName) => {
-    test.each<[string, defines.direction, defines.direction, defines.build_mode]>([
-      ["not rotated", defines.direction.north, defines.direction.north, defines.build_mode.forced],
-      ["entity rotated", defines.direction.east, defines.direction.north, defines.build_mode.forced],
-      ["pasted rotated", defines.direction.north, defines.direction.east, defines.build_mode.forced],
-      ["entity and paste rotated", defines.direction.east, defines.direction.east, defines.build_mode.forced],
-      ["superforced mode", defines.direction.east, defines.direction.east, defines.build_mode.superforced],
-    ])("%s", (_, entityDirection, pasteDirection, buildMode) => {
+    const { forced, superforced } = defines.build_mode
+    test.each<{
+      label: string
+      entityDirection: defines.direction
+      pasteDirection: defines.direction
+      buildMode: defines.build_mode
+    }>([
+      { label: "not rotated", entityDirection: direction.north, pasteDirection: direction.north, buildMode: forced },
+      { label: "entity rotated", entityDirection: direction.east, pasteDirection: direction.north, buildMode: forced },
+      { label: "paste rotated", entityDirection: direction.north, pasteDirection: direction.east, buildMode: forced },
+      {
+        label: "entity and paste rotated",
+        entityDirection: direction.east,
+        pasteDirection: direction.east,
+        buildMode: forced,
+      },
+      {
+        label: "superforced mode",
+        entityDirection: direction.east,
+        pasteDirection: direction.east,
+        buildMode: superforced,
+      },
+    ])("$label", ({ entityDirection, pasteDirection, buildMode }) => {
       const bboxSize = BBox.size(prototypes.entity[entityName].collision_box)
       const pos = Pos(bboxSize.x % 2 == 0 ? 0 : 0.5, bboxSize.y % 2 == 0 ? 0 : 0.5)
       const entity: BlueprintEntity = {
@@ -398,9 +412,7 @@ describe("blueprinting", () => {
         position: pos,
         direction: entityDirection,
       }
-      const stack = ctx.player.cursor_stack!
-      stack.set_stack("blueprint")
-      stack.set_blueprint_entities([entity])
+      holdBlueprint([entity])
       ctx.player.teleport([0, 0], ctx.surfaces[0])
       ctx.player.build_from_cursor({
         position: Pos(0, 0),
@@ -439,9 +451,7 @@ describe("blueprinting", () => {
         direction: defines.direction.northwest,
       },
     ]
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities(entities)
+    holdBlueprint(entities)
 
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
@@ -474,9 +484,7 @@ describe("blueprinting", () => {
       position: Pos(0, 0),
       direction: 4,
     }
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([entity])
+    holdBlueprint([entity])
 
     const pos = Pos(5, 5)
 
@@ -504,9 +512,7 @@ describe("blueprinting", () => {
       position: Pos(0.5, 0.5),
     }
 
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([entity])
+    holdBlueprint([entity])
 
     ctx.player.teleport([0, 0], ctx.surfaces[2 - 1])
     ctx.player.build_from_cursor({ position: Pos(0.5, 0.5), direction: 0, build_mode: defines.build_mode.forced })
@@ -536,9 +542,7 @@ describe("pasting staged data that needs to be normalized", () => {
   }
 
   function pasteAtStage2(): void {
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([
+    holdBlueprint([
       { entity_number: 1, name: "assembling-machine-1", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
     ])
     ctx.player.teleport(pos, ctx.surfaces[1])
@@ -590,11 +594,7 @@ test("a paste whose stage move is refused is reverted in the world", () => {
     lastStage: nil,
     firstValue: { name, recipe },
   }
-  const stack = ctx.player.cursor_stack!
-  stack.set_stack("blueprint")
-  stack.set_blueprint_entities([
-    { entity_number: 1, name, recipe, position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
-  ])
+  holdBlueprint([{ entity_number: 1, name, recipe, position: Pos(0.5, 0.5), tags: { bp100: stageInfo } }])
   ctx.player.teleport(pos, ctx.surfaces[3])
   ctx.player.build_from_cursor({ position: pos })
 
@@ -610,11 +610,7 @@ test("a paste whose stage move is refused is reverted in the world", () => {
 describe("pasting staged data in a stage before its first stage keeps the first stage", () => {
   function pasteAtStage(stage: number, firstStage: number): void {
     const stageInfo: StageInfoExport = { firstStage, lastStage: nil, firstValue: { name: "iron-chest" } }
-    const stack = ctx.player.cursor_stack!
-    stack.set_stack("blueprint")
-    stack.set_blueprint_entities([
-      { entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
-    ])
+    holdBlueprint([{ entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } }])
     ctx.player.teleport(pos, ctx.surfaces[stage - 1])
     ctx.player.build_from_cursor({ position: pos })
   }
@@ -640,11 +636,7 @@ describe("pasting staged data in a stage before its first stage keeps the first 
 
 test("pasting staged data in a stage after its last stage adds only that entity", () => {
   const stageInfo: StageInfoExport = { firstStage: 1, lastStage: 2, firstValue: { name: "iron-chest" } }
-  const stack = ctx.player.cursor_stack!
-  stack.set_stack("blueprint")
-  stack.set_blueprint_entities([
-    { entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } },
-  ])
+  holdBlueprint([{ entity_number: 1, name: "iron-chest", position: Pos(0.5, 0.5), tags: { bp100: stageInfo } }])
   ctx.player.teleport(pos, ctx.surfaces[3])
   ctx.player.build_from_cursor({ position: pos })
 
@@ -655,45 +647,36 @@ test("pasting staged data in a stage after its last stage adds only that entity"
   expect(ctx.surfaces[3].count_entities_filtered({ position: pos })).toBe(0)
 })
 
-test("mirroring an entity", () => {
-  const chemPlant = ctx.buildEntity(1, {
-    name: "chemical-plant",
-    recipe: "light-oil-cracking",
-  })
-  const luaEntity = ctx.wp.getWorldEntity(chemPlant, 1)
-  assert(luaEntity)
-  luaEntity.mirroring = true
-  Events.raiseFakeEventNamed("on_player_flipped_entity", {
-    entity: luaEntity,
-    player_index: ctx.player.index,
-    horizontal: true,
-  })
-
-  const luaEntity2 = ctx.wp.getWorldEntity(chemPlant, 2)
-  expect(luaEntity2?.mirroring).toBe(true)
-})
-
-test("mirroring an entity, via blueprint paste", () => {
-  const chemPlant = ctx.buildEntity(1, {
-    name: "chemical-plant",
-    recipe: "light-oil-cracking",
-  })
-  const worldEntity = ctx.wp.getWorldEntity(chemPlant, 1)!
+function mirror(worldEntity: LuaEntity): void {
   worldEntity.mirroring = true
   Events.raiseFakeEventNamed("on_player_flipped_entity", {
     entity: worldEntity,
     player_index: ctx.player.index,
     horizontal: true,
   })
+}
 
-  const stack = ctx.player.cursor_stack!
-  stack.clear()
-  stack.set_stack("blueprint")
+test("mirroring an entity", () => {
+  const chemPlant = ctx.buildEntity(1, {
+    name: "chemical-plant",
+    recipe: "light-oil-cracking",
+  })
+  mirror(ctx.wp.getWorldEntity(chemPlant, 1)!)
 
-  stack.set_blueprint_entities([
+  expect(ctx.wp.getWorldEntity(chemPlant, 2)?.mirroring).toBe(true)
+})
+
+test("pasting an unmirrored blueprint over a mirrored entity unmirrors it", () => {
+  const chemPlant = ctx.buildEntity(1, {
+    name: "chemical-plant",
+    recipe: "light-oil-cracking",
+  })
+  mirror(ctx.wp.getWorldEntity(chemPlant, 1)!)
+
+  holdBlueprint([
     {
       entity_number: 1,
-      position: [0, 0],
+      position: Pos(0, 0),
       name: "chemical-plant",
       recipe: "heavy-oil-cracking",
     },
@@ -711,25 +694,17 @@ test("mirroring an entity, via blueprint paste", () => {
 // no type-specific code.
 test.each(["inserter", "burner-mining-drill"])("mirroring a %s", (name) => {
   const entity = ctx.buildEntity(1, { name })
-  const luaEntity = ctx.wp.getWorldEntity(entity, 1)
-  assert(luaEntity)
-  luaEntity.mirroring = true
-  Events.raiseFakeEventNamed("on_player_flipped_entity", {
-    entity: luaEntity,
-    player_index: ctx.player.index,
-    horizontal: true,
-  })
+  mirror(ctx.wp.getWorldEntity(entity, 1)!)
 
   expect(ctx.wp.getWorldEntity(entity, 2)?.mirroring).toBe(true)
   ctx.assertEntityCorrect(entity, false)
 })
 
 test("pasting a rotated assembler", () => {
-  ctx.player.cursor_stack!.set_stack("blueprint")
-  ctx.player.cursor_stack!.set_blueprint_entities([
+  holdBlueprint([
     {
       entity_number: 1,
-      position: [0, 0],
+      position: Pos(0, 0),
       name: "assembling-machine-2",
       recipe: "concrete",
       direction: defines.direction.east,

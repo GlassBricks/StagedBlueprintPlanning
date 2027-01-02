@@ -3,10 +3,10 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { TileWrite } from "factorio:runtime"
+import { LuaTile, TileWrite } from "factorio:runtime"
 import expect from "tstl-expect"
 import { Mutable } from "../../lib"
-import { BBox, Position } from "../../lib/geometry"
+import { BBox, Pos, Position } from "../../lib/geometry"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { resetSpacePlatformTiles } from "../../project/stage-tiles"
 import { SpacePlatformSettings } from "../../project/world/surfaces"
@@ -15,30 +15,50 @@ before_each(() => {
   _deleteAllProjects()
 })
 
-function createSpacePlatformProject(quality: string = "normal"): Project {
+function createSpacePlatformProject(): Project {
   const settings: SpacePlatformSettings = {
     type: "spacePlatform",
-    starterPack: { name: "space-platform-starter-pack", quality },
+    starterPack: { name: "space-platform-starter-pack", quality: "normal" },
     initialPlanet: "nauvis",
   }
   return createProject("test", 2, settings)
 }
 
+function countTilesConnectedToFirst(tiles: LuaTile[]): number {
+  const getKey = ({ x, y }: Position) => `${x},${y}`
+  const positions = new LuaSet<string>()
+  for (const tile of tiles) positions.add(getKey(tile.position))
+
+  const queue: Position[] = [tiles[0].position]
+  const visited = new LuaSet<string>()
+  visited.add(getKey(tiles[0].position))
+
+  while (queue.length > 0) {
+    const { x, y } = queue.shift()!
+    for (const dx of [-1, 0, 1]) {
+      for (const dy of [-1, 0, 1]) {
+        const neighbor = { x: x + dx, y: y + dy }
+        const key = getKey(neighbor)
+        if (!positions.has(key) || visited.has(key)) continue
+        visited.add(key)
+        queue.push(neighbor)
+      }
+    }
+  }
+  return table_size(visited)
+}
+
 describe("space platform foundation reset", () => {
-  test("resets platform with scattered entities", () => {
+  test("keeps connected foundation under scattered entities, and removes the rest", () => {
     const project = createSpacePlatformProject()
     project.settings.stagedTilesEnabled.set(true)
     const stage = project.getStage(1)!
     const surface = stage.getSurface()
     const bbox = stage.getBlueprintBBox()
 
-    surface.create_entity({ name: "assembling-machine-1", position: { x: 5, y: 5 }, force: "player" })
-
-    surface.create_entity({ name: "assembling-machine-1", position: { x: 15, y: 5 }, force: "player" })
-
-    surface.create_entity({ name: "assembling-machine-1", position: { x: 5, y: 15 }, force: "player" })
-
-    surface.create_entity({ name: "assembling-machine-1", position: { x: 15, y: 15 }, force: "player" })
+    for (const position of [Pos(5, 5), Pos(15, 5), Pos(5, 15), Pos(15, 15)]) {
+      surface.create_entity({ name: "assembling-machine-1", position, force: "player" })
+    }
 
     const tileName = project.settings.landfillTile.get()!
 
@@ -82,36 +102,6 @@ describe("space platform foundation reset", () => {
       expect(projectTile!.getTileAtStage(stage.stageNumber)).toBe(tileName)
     }
 
-    const platformPositions = new LuaSet<string>()
-    for (const tile of platformTiles) {
-      platformPositions.add(`${tile.position.x},${tile.position.y}`)
-    }
-
-    const firstTile = platformTiles[0]
-    if (!firstTile) return
-
-    const visited = new LuaSet<string>()
-    const queue: Position[] = [firstTile.position]
-    visited.add(`${firstTile.position.x},${firstTile.position.y}`)
-
-    while (queue.length > 0) {
-      const pos = queue.shift()!
-
-      for (const dx of [-1, 0, 1]) {
-        for (const dy of [-1, 0, 1]) {
-          if (dx == 0 && dy == 0) continue
-          const nx = pos.x + dx
-          const ny = pos.y + dy
-          const nkey = `${nx},${ny}`
-
-          if (platformPositions.has(nkey) && !visited.has(nkey)) {
-            visited.add(nkey)
-            queue.push({ x: nx, y: ny })
-          }
-        }
-      }
-    }
-
-    expect(table_size(visited)).toBe(table_size(platformPositions))
+    expect(countTilesConnectedToFirst(platformTiles)).toBe(platformTiles.length)
   })
 })

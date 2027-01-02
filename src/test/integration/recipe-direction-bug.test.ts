@@ -14,7 +14,6 @@ const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
 
 test("rotated assembler keeps direction after recipe is cleared by 'set recipe from signal'", () => {
-  // stage 1: assembling-machine-2 with a fluid recipe, facing east (not north)
   const entity = ctx.buildEntity<AssemblingMachineBlueprintEntity>(1, {
     name: "assembling-machine-2",
     recipe: "rocket-fuel",
@@ -23,7 +22,6 @@ test("rotated assembler keeps direction after recipe is cleared by 'set recipe f
   expect(entity.direction).toBe(direction.east)
   expect(entity.firstValue.recipe).toBe("rocket-fuel")
 
-  // stage 2: connect the assembler to a circuit network and enable "set recipe from signal".
   const worldEntity2 = ctx.wp.getWorldEntity(entity, 2)!
   const combinator = ctx.surfaces[1].create_entity({
     name: "constant-combinator",
@@ -42,13 +40,10 @@ test("rotated assembler keeps direction after recipe is cleared by 'set recipe f
 
     luaEntityPossiblyUpdated(worldEntity2, nil)
 
-    // the recipe is cleared only at stage 2; stage 1 still has it
     expect(entity.firstValue.recipe).toBe("rocket-fuel")
     expect(entity.getValueAtStage(2)?.recipe).toBeNil()
-    // the entity's direction should be unchanged
     expect(entity.direction).toBe(direction.east)
 
-    // rebuilding stage 2 must not lose the direction
     rebuildStage(ctx.project.getStage(2)!)
 
     const rebuilt = ctx.wp.getWorldEntity(entity, 2)!
