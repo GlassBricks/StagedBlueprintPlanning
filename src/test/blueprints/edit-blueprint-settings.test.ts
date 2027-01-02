@@ -49,7 +49,7 @@ describe("in-item blueprint settings", () => {
     assert(entity2)
   })
 
-  test("can edit settings", () => {
+  test("edits settings", () => {
     const stack = editInItemBlueprintSettings(
       player,
       settings,
@@ -102,7 +102,7 @@ describe("in-item blueprint settings", () => {
     }
   })
 
-  test("doesn't update grid settings if entities removed", () => {
+  test("does not update grid settings if entities removed", () => {
     const stack = editInItemBlueprintSettings(
       player,
       settings,

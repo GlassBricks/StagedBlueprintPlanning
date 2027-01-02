@@ -47,7 +47,7 @@ test("surface change before player init updates current stage", () => {
   })
 })
 
-test("can navigate between stages", () => {
+test("navigates between stages", () => {
   teleportToStage(player, project.getStage(1)!)
   teleportToStage(player, project.getStage(2)!)
   exitProject(player)
@@ -55,12 +55,12 @@ test("can navigate between stages", () => {
   expect(getProjectPlayerData(player.index, project)!.lastStage).toBe(2)
 })
 
-test("can delete project", () => {
+test("deletes project", () => {
   project.delete()
   expect(project.valid).toBe(false)
 })
 
-test("can push and undo a mod item", () => {
+test("pushes and undoes a mod item", () => {
   const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
   const entity = raiseBuilt(chest)
   const [, record] = getProjectServices(project).mutator.setEntityFirstStage(entity, 2)

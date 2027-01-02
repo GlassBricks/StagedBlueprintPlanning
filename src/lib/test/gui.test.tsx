@@ -13,38 +13,38 @@ describe("makeWrapper()", () => {
   let element: BaseGuiElement
   test("create", () => {
     element = makeWrapper()
-    expect(isRoot(element)).toEqual(true)
+    expect(isRoot(element)).toBe(true)
     expect(getPlayer().gui.screen).toEqual(element.parent)
   })
   test("after create", () => {
-    expect(element.valid).toEqual(false)
+    expect(element.valid).toBe(false)
   })
 })
 
 describe("getDescription()", () => {
-  it("with name", () => {
+  test("with name", () => {
     const element = makeWrapper().add({
       type: "label",
       name: "test-label",
     })
-    expect(getDescription(element)).toEqual("<root>.test-label")
+    expect(getDescription(element)).toBe("<root>.test-label")
   })
-  it("without name", () => {
+  test("without name", () => {
     const element = makeWrapper().add({
       type: "label",
     })
-    expect(getDescription(element)).toEqual("<root>.[1, label]")
+    expect(getDescription(element)).toBe("<root>.[1, label]")
   })
 })
 
-test("testRender", () => {
+test("testRender()", () => {
   const element = testRender(<flow name="test-flow" />)
-  expect(element.isRoot()).toEqual(true)
+  expect(element.isRoot()).toBe(true)
   expect(getPlayer().gui.screen).toEqual(element.element.parent)
 })
 
 describe("findSatisfying()", () => {
-  it("finds element", () => {
+  test("finds element", () => {
     const element = testRender(
       <flow>
         <flow caption="hi" />
@@ -55,7 +55,7 @@ describe("findSatisfying()", () => {
     expect(found).toEqual(flow)
   })
 
-  it("finds deep element", () => {
+  test("finds deep element", () => {
     const element = testRender(
       <flow caption={"foo"}>
         <frame>
@@ -72,7 +72,7 @@ describe("findSatisfying()", () => {
   })
 })
 
-test("simulateEvent", () => {
+test("simulateEvent()", () => {
   const fn = mock.fn<GuiEventHandler["invoke"]>()
   const button = testRender(<button on_gui_click={{ invoke: fn }} />)
   expect(fn).not.toHaveBeenCalled()

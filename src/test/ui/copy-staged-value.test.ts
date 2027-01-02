@@ -39,7 +39,7 @@ function createEntity(name: string = "iron-chest"): LuaEntity {
   )
 }
 
-describe("copy item requests when creating blueprint", () => {
+describe("copying item requests when creating blueprint", () => {
   test("adds multiple entities with different item requests", () => {
     const chest1 = createEntity("iron-chest")
     const chest2 = surface.create_entity({

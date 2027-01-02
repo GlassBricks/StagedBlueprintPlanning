@@ -146,7 +146,7 @@ describe("deletion tags", () => {
       deconstructArea()
       after_ticks(2, () => {
         const actions = ctx.player.undo_redo_stack.get_undo_item(1)
-        expect(actions.length).toBe(2)
+        expect(actions).toHaveLength(2)
         for (const action of actions) {
           assume<{ target: { direction?: defines.direction } }>(action)
           const entity = entities.find((e) => e.direction == (action.target.direction ?? north))!
@@ -503,9 +503,9 @@ describe("deletion tags", () => {
         after_ticks(1, () => {
           pressUndo(ctx.player)
           assertDeleted()
-          expect(findGhosts().length).toBe(1)
+          expect(findGhosts()).toHaveLength(1)
           ctx.buildByHand(2, "medium-electric-pole", pos)
-          expect(findGhosts().length).toBe(0)
+          expect(findGhosts()).toHaveLength(0)
           assertRestored(entity)
         })
       })
@@ -525,7 +525,7 @@ describe("deletion tags", () => {
           () => {
             assertDeleted()
             pressUndo(ctx.player)
-            expect(findGhosts().length).toBe(1)
+            expect(findGhosts()).toHaveLength(1)
             waitUntil(
               () => findGhosts().length == 0,
               () => {

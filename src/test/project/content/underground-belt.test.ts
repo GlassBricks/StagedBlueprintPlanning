@@ -21,7 +21,7 @@ before_each(() => {
   mutator = new ContentMutator(content)
 })
 // describe.each([defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west])(
-describe.each([direction.north, direction.west])("findUndergroundPair, direction %s", (direction) => {
+describe.each([direction.north, direction.west])("findUndergroundPair(), direction %s", (direction) => {
   function createUnderground(location: number, type: "input" | "output", stage: StageNumber) {
     const underground = newProjectEntity<UndergroundBeltEntity>(
       { name: "underground-belt", type },
@@ -45,11 +45,11 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     }
   }
 
-  test("nil if no pair", () => {
+  test("returns nil if no pair", () => {
     const u1 = createUnderground(0, "input", 1)
     checkPair(u1, nil, 1)
   })
-  test("nil if wrong direction", () => {
+  test("returns nil if wrong direction", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "input", 1)
     checkPair(u1, nil, 1)
@@ -110,7 +110,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     checkPair(u2, u3, 2)
   })
 
-  test("returns if pair is in later stage", () => {
+  test("returns pair if it is in later stage", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "output", 2)
     checkPair(u1, u2, 1)
@@ -125,7 +125,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     checkPair(u2, nil, 1)
   })
 
-  test("if has upgrade, doesn't match if upgrade doesn't match", () => {
+  test("if has upgrade, does not match if upgrade does not match", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(1, "output", 1)
     u2.applyUpgradeAtStage(2, { name: "fast-underground-belt" })
@@ -135,7 +135,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     checkPair(u2, nil, 2)
   })
 
-  test("findUndergroundsInLine finds belts of any kind on the same axis within the distance", () => {
+  test("findUndergroundsInLine() finds belts of any kind on the same axis within the distance", () => {
     const u1 = createUnderground(0, "input", 1)
     const u2 = createUnderground(-2, "input", 3)
     const u3 = createUnderground(2, "output", 1)
@@ -159,7 +159,7 @@ describe.each([direction.north, direction.west])("findUndergroundPair, direction
     const u2 = createUnderground(1, "output", 1)
     u2.applyUpgradeAtStage(1, { name: "fast-underground-belt" })
     const pair = findUndergroundPair(content, u1, 1)
-    expect(pair).toEqual(nil)
+    expect(pair).toBeNil()
     const pair2 = findUndergroundPair(content, u1, 1, "fast-underground-belt")
     expect(pair2).toEqual(u2)
   })

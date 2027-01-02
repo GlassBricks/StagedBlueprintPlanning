@@ -9,7 +9,7 @@ declare const storage: {
 
 const playerIndex = 1 as PlayerIndex
 
-describe("getPlayerData", () => {
+describe("getPlayerData()", () => {
   let savedPlayers: Mutable<GlobalPlayerData> | nil
   before_each(() => {
     savedPlayers = storage.players
@@ -37,7 +37,7 @@ describe("getPlayerData", () => {
 
   test("errors without storing anything if the player does not exist", () => {
     const index = 1000 as PlayerIndex
-    expect(() => getPlayerData(index)).toThrow()
+    expect(() => getPlayerData(index)).toError()
     expect(storage.players![index]).toBeNil()
   })
 })

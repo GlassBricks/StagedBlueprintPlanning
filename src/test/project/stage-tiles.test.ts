@@ -11,7 +11,7 @@ import { raiseBuilt } from "../integration/integration-test-util"
 
 after_each(() => _deleteAllProjects())
 
-test("setTilesAndWaterForStage with staged tiles enabled sets free tiles to water, and removes them from the project", () => {
+test("setTilesAndWaterForStage() with staged tiles enabled sets free tiles to water, and removes them from the project", () => {
   const project = createProject("test", 2)
   project.settings.stagedTilesEnabled.set(true)
   const stage = project.getStage(1)!

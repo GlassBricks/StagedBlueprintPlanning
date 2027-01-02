@@ -31,7 +31,7 @@ after_each(() => {
 })
 
 test("names must be unique", () => {
-  expect(() => globalEvent(eventName)).toThrow("already exists")
+  expect(() => globalEvent(eventName)).toError("already exists")
 })
 
 test("calls listeners, then subscribed observers, with all arguments", () => {
@@ -86,7 +86,7 @@ describe("errors", () => {
 
   test("are raised in tests", () => {
     addListener(() => error("listener error"))
-    expect(() => event.raise("x", 1)).toThrow("listener error")
+    expect(() => event.raise("x", 1)).toError("listener error")
   })
 
   test("do not stop other listeners and observers", () => {

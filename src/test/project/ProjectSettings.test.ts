@@ -7,7 +7,7 @@ before_each(() => {
   settings = new ProjectSettings("TestProject", getDefaultSurfaceSettings())
 })
 
-test("constructor initializes properties correctly", () => {
+test("constructor initializes properties", () => {
   expect(settings.projectName.get()).toBe("TestProject")
   expect(settings.landfillTile.get()).toBe("landfill")
   expect(settings.stagedTilesEnabled.get()).toBe(false) // disabled in test
@@ -15,7 +15,7 @@ test("constructor initializes properties correctly", () => {
   expect(settings.isSpacePlatform()).toBe(false)
 })
 
-test("stageCount() returns correct count", () => {
+test("stageCount() returns number of stages", () => {
   expect(settings.stageCount()).toBe(0)
   settings.insertStageSettings(1, "Stage 1")
   expect(settings.stageCount()).toBe(1)
@@ -23,7 +23,7 @@ test("stageCount() returns correct count", () => {
   expect(settings.stageCount()).toBe(2)
 })
 
-test("getStageName() returns correct value", () => {
+test("getStageName() returns name of stage", () => {
   settings.insertStageSettings(1, "Stage 1")
   settings.insertStageSettings(2, "Stage 2")
   expect(settings.getStageName(1)).toBe("Stage 1")
@@ -41,8 +41,8 @@ test("getStageSettings().name returns mutable property", () => {
 test("getStageSettings() returns blueprint override and stage settings", () => {
   settings.insertStageSettings(1, "Stage 1")
   const stageSettings = settings.getStageSettings(1)
-  expect(stageSettings.blueprintOverrideSettings).not.toBeNil()
-  expect(stageSettings.stageBlueprintSettings).not.toBeNil()
+  expect(stageSettings.blueprintOverrideSettings).toBeAny()
+  expect(stageSettings.stageBlueprintSettings).toBeAny()
 })
 
 describe("insertStageSettings()", () => {
@@ -88,7 +88,7 @@ describe("displayName()", () => {
     const emptySettings = new ProjectSettings("", getDefaultSurfaceSettings())
     const display = emptySettings.displayName(1)
     const result = display.get() as unknown[]
-    expect(result[0]).not.toBeNil()
+    expect(result[0]).toBeAny()
   })
 })
 

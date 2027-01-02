@@ -181,12 +181,10 @@ describe("config changed highlight", () => {
   }
   function setUpgradeAt(stage: StageNumber) {
     assert(stage >= 2)
-    // ;(entity._stageDiffs as any)[stage] = { name: "test" + stage.toString() }
     entity._asMut()._applyDiffAtStage(stage, { name: "test" + stage.toString() })
   }
   function clearAt(stage: StageNumber) {
     assert(stage >= 2)
-    // ;(entity._stageDiffs as any)[stage] = nil
     entity._asMut().adjustValueAtStage(stage, entity.getValueAtStage(stage - 1)!)
   }
   function assertCorrect() {
@@ -303,7 +301,7 @@ describe("excluded from blueprints highlights", () => {
   })
 })
 
-test("deleteAllHighlights", () => {
+test("deleteAllHighlights()", () => {
   entityHighlights.updateAllHighlights(entity)
   entityHighlights.deleteAllHighlights(entity)
   for (let i = 1; i <= 5; i++) {

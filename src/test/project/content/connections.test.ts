@@ -60,11 +60,11 @@ describe("connections", () => {
       expect(toEntity.wireConnections!.get(fromEntity)).toEqual(newLuaSet(connection))
     }
 
-    test("getwireConnections initially empty", () => {
+    test("wireConnections is initially empty", () => {
       expect(entity1.wireConnections).toBeNil()
     })
 
-    test("addwireConnection shows up in getwireConnections", () => {
+    test("addWireConnection() shows up in wireConnections", () => {
       const connection = createWireConnection(entity1, entity2)
       mutator.addWireConnection(connection)
       expect(entity1.wireConnections!.get(entity2)).toEqual(newLuaSet(connection))
@@ -84,7 +84,7 @@ describe("connections", () => {
       expect(entity2.wireConnections!.get(entity1)).toEqual(newLuaSet(connection))
     })
 
-    test("removeWireConnection removes connection", () => {
+    test("removeWireConnection() removes connection", () => {
       const connection = createWireConnection(entity1, entity2)
       mutator.addWireConnection(connection)
       mutator.removeWireConnection(connection)
@@ -143,15 +143,15 @@ describe("connections", () => {
       assertOnlyConnection(connection)
     })
 
-    test("won't restore connection to deleted entity", () => {
+    test("does not restore connection to deleted entity", () => {
       const connection = createWireConnection(entity1, entity2)
       mutator.addWireConnection(connection)
       const record = mutator.deleteEntity(entity1)!
       mutator.deleteEntity(entity2)
       expect(mutator.undo(record)).toBe(true)
       expect(content.hasEntity(entity1)).toBe(true)
-      expect(entity1.wireConnections).toEqual(nil)
-      expect(entity2.wireConnections).toEqual(nil)
+      expect(entity1.wireConnections).toBeNil()
+      expect(entity2.wireConnections).toBeNil()
     })
   })
 })

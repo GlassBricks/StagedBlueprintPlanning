@@ -38,7 +38,7 @@ function createSpacePlatformProject(quality: string = "normal"): Project {
 describe("space platform hub", () => {
   before_each(() => {})
   test.each(["normal", "legendary"])(
-    "hub automatically added to all stages when creating space platform project, with quality %s",
+    "adds hub to all stages when creating space platform project, with quality %s",
     (quality) => {
       const project = createSpacePlatformProject(quality)
       expect(project.settings.isSpacePlatform()).toBe(true)
@@ -66,7 +66,7 @@ describe("space platform hub", () => {
     expect(countWorldUpdates(() => createSpacePlatformProject())).toBe(2)
   })
 
-  test.each([1, 2])("hub correct when inserting stage at %s", (stage) => {
+  test.each([1, 2])("adds hub when inserting stage at %s", (stage) => {
     const project = createSpacePlatformProject()
     const [, projectEntity] = getHub(project, 1)
 
@@ -76,7 +76,7 @@ describe("space platform hub", () => {
     expect(newProjectEntity).toBe(projectEntity)
 
     expect(projectEntity.firstStage).toBe(1)
-    expect(projectEntity.lastStage).toBe(nil)
+    expect(projectEntity.lastStage).toBeNil()
 
     expect(newWorldEntity.name).toBe("space-platform-hub")
     assertEntityCorrect(project, projectEntity, false, getProjectServices(project).worldPresentation)
@@ -84,7 +84,7 @@ describe("space platform hub", () => {
 })
 
 describe("space platform tiles", () => {
-  test("default tiles added when project created", () => {
+  test("adds default tiles when project is created", () => {
     const project = createSpacePlatformProject()
     expect(project.settings.stagedTilesEnabled.get()).toBe(true)
 
@@ -97,14 +97,14 @@ describe("space platform tiles", () => {
       if (!projectTile) {
         missingPositions.push(position)
       } else {
-        expect(projectTile.getTileAtStage(1)).toEqual("space-platform-foundation")
+        expect(projectTile.getTileAtStage(1)).toBe("space-platform-foundation")
       }
     }
 
     expect(missingPositions).toEqual([])
   })
 
-  test("default tiles removed when new stage added without them", () => {
+  test("removes default tiles when new stage is added without them", () => {
     const project = createSpacePlatformProject()
     const surface = project.getStage(1)!.getSurface()
     const initialTiles = surface.find_tiles_filtered({ name: "space-platform-foundation" })

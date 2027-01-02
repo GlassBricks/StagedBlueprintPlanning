@@ -18,14 +18,14 @@ after_each(() => {
   _setCanRegister(false)
 })
 
-test("can register event handler directly", () => {
+test("registers event handler directly", () => {
   const func = () => {}
   Events.on(eventId, func)
 
   expect(script.get_event_handler(eventId)).toBe(func)
 })
 
-test("can register multiple event handlers", () => {
+test("registers multiple event handlers", () => {
   const actions: number[] = []
   Events.on(eventId, () => {
     actions.push(1)
@@ -40,13 +40,13 @@ test("can register multiple event handlers", () => {
   expect(actions).toEqual([1, 2, 3])
 })
 
-test("Shorthand register", () => {
+test("shorthand register", () => {
   const func = () => {}
   Events.script_raised_teleported(func)
   expect(script.get_event_handler(eventId)).toBe(func)
 })
 
-test("Object register", () => {
+test("object register", () => {
   const func = () => {}
   Events.onAll({
     script_raised_teleported: func,

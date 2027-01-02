@@ -25,7 +25,7 @@ test("current selected stage starts out as current stage", () => {
   player.teleport([0, 0], project.surfaces.getSurface(2))
 
   const projectPlayerData = getProjectPlayerData(player.index, project)!
-  expect(projectPlayerData.moveTargetStage).toBe(nil)
+  expect(projectPlayerData.moveTargetStage).toBeNil()
 
   player.cursor_stack!.set_stack(Prototypes.StageMoveTool)
   updateMoveToolInCursor(player)

@@ -38,7 +38,7 @@ class TestTask extends EnumeratedItemsTask<number> {
 }
 
 describe("running tasks", () => {
-  test("can run task", () => {
+  test("runs task", () => {
     submitTask(new TestTask())
 
     const expected: unknown[] = []
@@ -96,7 +96,7 @@ describe("running tasks", () => {
     expect(actions).toEqual([0, 1, 2, 3, 4, "done"])
   })
 
-  test("can cancel task immediately", () => {
+  test("cancels task immediately", () => {
     submitTask(new TestTask())
     cancelCurrentTask()
 
@@ -108,7 +108,7 @@ describe("running tasks", () => {
     })
   })
 
-  test("can cancel task after a few steps", () => {
+  test("cancels task after a few steps", () => {
     submitTask(new TestTask())
     after_ticks(3, () => cancelCurrentTask())
 
@@ -148,7 +148,7 @@ describe("task gui", () => {
     currentTaskLabel = frame.find("label")
     currentTaskProgress = frame.find("progressbar")
   })
-  test("gui works", () => {
+  test("shows progress", () => {
     expect(currentTaskLabel.element).toMatchTable({ caption: "step 0", visible: true })
     expect(currentTaskProgress.element).toMatchTable({ value: 0, visible: true })
 
@@ -169,7 +169,7 @@ describe("task gui", () => {
     })
   })
 
-  test("can cancel from gui", () => {
+  test("cancels from gui", () => {
     after_ticks(3, () => {
       const button = frame.find("button")
       button.click()

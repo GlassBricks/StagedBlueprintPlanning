@@ -8,12 +8,12 @@ import { L_Interaction } from "../../locale"
 import { protectedAction } from "../protected-action"
 import { proxyGlobalInTest } from "./proxy"
 
-test("Protected action with no error", () => {
+test("protectedAction() with no error", () => {
   const result = protectedAction(() => "test")
-  expect(result).toEqual("test")
+  expect(result).toBe("test")
 })
 
-test("Protected action with unexpected error", () => {
+test("protectedAction() with unexpected error", () => {
   proxyGlobalInTest("game")
   const sp = mock.fnNoSelf()
   rawset(game, "print", sp)

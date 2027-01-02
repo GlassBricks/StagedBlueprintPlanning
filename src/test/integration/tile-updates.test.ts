@@ -8,7 +8,7 @@ import expect from "tstl-expect"
 import { Pos } from "../../lib/geometry"
 import { createProject, Project } from "../../project/Project"
 
-describe("Tiles integration tests", () => {
+describe("tile updates", () => {
   let project: Project
   let player: LuaPlayer
   before_each(() => {
@@ -21,7 +21,7 @@ describe("Tiles integration tests", () => {
     project?.delete()
   })
 
-  test("place tile, modify at later stage, mine at that stage", () => {
+  test("placing tile, modifying at later stage, then mining at that stage", () => {
     const pos = Pos(5, 5)
 
     const stage2 = project.surfaces.getSurface(2)!
@@ -78,7 +78,7 @@ describe("Tiles integration tests", () => {
     expect(project.content.tiles.get(15, 15)).toBeNil()
   })
 
-  test("building over nil entry works", () => {
+  test("building over nil entry sets tile", () => {
     const pos = Pos(20, 20)
 
     const stage2 = project.surfaces.getSurface(2)!

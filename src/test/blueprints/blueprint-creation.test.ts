@@ -134,7 +134,7 @@ describe("on_player_setup_blueprint custom event", () => {
   })
 })
 
-test("can take single blueprint using stage settings", () => {
+test("takes a single blueprint using stage settings", () => {
   project.settings.defaultBlueprintSettings.snapToGrid.set(Pos(2, 3))
   project.settings.defaultBlueprintSettings.positionRelativeToGrid.set(Pos(4, 5))
   project.settings.defaultBlueprintSettings.appendStageNumbersToIcons.set(true)
@@ -154,7 +154,7 @@ test("can take single blueprint using stage settings", () => {
   expect(stack.blueprint_snap_to_grid).toEqual(Pos(2, 3))
   expect(stack.blueprint_position_relative_to_grid).toEqual(Pos(4, 5))
   expect(stack.label).toEqual(project.settings.getStageName(1))
-  expect(stack.blueprint_description).toEqual("Test")
+  expect(stack.blueprint_description).toBe("Test")
 
   const entities = stack.get_blueprint_entities()!
   expect(entities).toHaveLength(1)
@@ -164,7 +164,7 @@ test("can take single blueprint using stage settings", () => {
 })
 
 describe("customBlueprintName()", () => {
-  test("Respects customBlueprintName settings", () => {
+  test("respects customBlueprintName settings", () => {
     const stage = project.getStage(1)!
     createEntity(stage)
 
@@ -179,7 +179,7 @@ describe("customBlueprintName()", () => {
 
     stage.getSettings().blueprintOverrideSettings.customBlueprintName.set("My Custom Name")
     takeStageBlueprint(stage, player)
-    expect(stack.label).toEqual("My Custom Name")
+    expect(stack.label).toBe("My Custom Name")
   })
 })
 
@@ -315,7 +315,7 @@ test("creates blueprint book with all stages", () => {
 
 test("exports blueprint book to file", () => {
   const result = exportBlueprintBookToFile(project, player)
-  expect(result).toEqual("staged-blueprints/test")
+  expect(result).toBe("staged-blueprints/test")
 
   cancelCurrentTask()
 })

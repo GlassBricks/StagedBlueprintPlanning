@@ -29,7 +29,7 @@ test("returns diff with only changed and removed properties", () => {
     setToNil: newNilPlaceholder(),
   })
 })
-test("applies diff to entity correctly", () => {
+test("applies diff to entity", () => {
   const diff = getEntityDiff(entity1, entity2)!
   const entity = { ...entity1 }
   applyDiffToEntity(entity, diff)

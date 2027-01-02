@@ -97,8 +97,8 @@ describe("map2d", () => {
 
   test("set and get", () => {
     map.set(1, 1, "a")
-    expect(map.get(1, 1)).toEqual("a")
-    expect(map[1]![1]).toEqual("a")
+    expect(map.get(1, 1)).toBe("a")
+    expect(map[1]![1]).toBe("a")
     expect(map.get(2, 1)).toBeNil()
     expect(map[2]).toBeNil()
   })
@@ -106,8 +106,8 @@ describe("map2d", () => {
   test("set and get at same position", () => {
     map.set(1, 1, "a")
     map.set(1, 1, "b")
-    expect(map[1]![1]).toEqual("b")
-    expect(map.get(1, 1)).toEqual("b")
+    expect(map[1]![1]).toBe("b")
+    expect(map.get(1, 1)).toBe("b")
   })
 
   test("delete", () => {
@@ -122,13 +122,13 @@ describe("map2d", () => {
     map.set(1, 2, "b")
     map.delete(1, 1)
     expect(map.get(1, 1)).toBeNil()
-    expect(map[1]![2]).toEqual("b")
+    expect(map[1]![2]).toBe("b")
   })
 
   test("set at multiple positions", () => {
     map.set(1, 1, "a")
     map.set(2, 2, "b")
-    expect(map[1]![1]).toEqual("a")
-    expect(map[2]![2]).toEqual("b")
+    expect(map[1]![1]).toBe("a")
+    expect(map[2]![2]).toBe("b")
   })
 })

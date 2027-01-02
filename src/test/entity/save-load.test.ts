@@ -40,7 +40,7 @@ after_each(() => {
   }
 })
 
-test("can save an entity", () => {
+test("saves an entity", () => {
   const entity = surface.create_entity({
     name: "inserter",
     position: { x: 12.5, y: 12.5 },
@@ -53,7 +53,7 @@ test("can save an entity", () => {
   expect(entity.direction).toBe(defines.direction.east)
 })
 
-test("saving an entity with higher quality", () => {
+test("saves an entity with higher quality", () => {
   const entity = surface.create_entity({
     name: "inserter",
     quality: "legendary",
@@ -68,7 +68,7 @@ test("saving an entity with higher quality", () => {
 const directions8 = (Object.values(defines.direction) as defines.direction[]).filter((a) => a % 2 == 0)
 const rails = ["straight-rail", "curved-rail-a", "curved-rail-b", "half-diagonal-rail"]
 test.each(crossProduct(rails.concat(Object.keys(elevatedRailTypes)), directions8))(
-  "can save %s in direction %s",
+  "saves %s in direction %s",
   (name, direction) => {
     const entity = surface.create_entity({
       name,
@@ -91,7 +91,7 @@ test.each(crossProduct(rails.concat(Object.keys(elevatedRailTypes)), directions8
   },
 )
 
-test.each(["rail-signal", "rail-chain-signal"])("can save and load elevated %s", (signalType) => {
+test.each(["rail-signal", "rail-chain-signal"])("saves and loads elevated %s", (signalType) => {
   const supportRail = surface.create_entity({
     name: "elevated-straight-rail",
     position: { x: 13, y: 12 },
@@ -137,7 +137,7 @@ Events.script_raised_built((e) => {
   }
 })
 
-test("can create an entity", () => {
+test("creates an entity", () => {
   const luaEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -159,7 +159,7 @@ test("can create an entity", () => {
   } satisfies Partial<ScriptRaisedBuiltEvent>)
 })
 
-test("can create an entity with different quality", () => {
+test("creates an entity with different quality", () => {
   const luaEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -177,7 +177,7 @@ test("can create an entity with different quality", () => {
   expect(luaEntity.quality.name).toBe("legendary")
 })
 
-test("can create an rotated assembler", () => {
+test("creates a rotated assembler", () => {
   const luaEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -194,7 +194,7 @@ test("can create an rotated assembler", () => {
   expect(luaEntity.direction).toBe(defines.direction.east)
 })
 
-test("can set recipe of assembling machine even if not researched", () => {
+test("sets recipe of assembling machine even if not researched", () => {
   game.forces.player.recipes["rocket-fuel"].enabled = false
   after_test(() => (game.forces.player.recipes["rocket-fuel"].enabled = true))
   const luaEntity = createEntity(
@@ -212,7 +212,7 @@ test("can set recipe of assembling machine even if not researched", () => {
   expect(luaEntity.get_recipe()[0]?.name).toBe("rocket-fuel")
 })
 
-test("doesn't crash if setting to non-existent recipe", () => {
+test("does not crash if setting to non-existent recipe", () => {
   const luaEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -242,7 +242,7 @@ test("returns nil if entity becomes invalid via script", () => {
   expect(luaEntity).toBeNil()
 })
 
-test("can create an offshore pump anywhere", () => {
+test("creates an offshore pump anywhere", () => {
   const luaEntity = createEntity(
     surface,
     { x: 0.5, y: 0.5 },
@@ -257,7 +257,7 @@ test("can create an offshore pump anywhere", () => {
   expect(luaEntity.position).toEqual({ x: 0.5, y: 0.5 })
 })
 
-test("can still place if there are items on the ground", () => {
+test("creates an entity over items on the ground", () => {
   const item = surface.create_entity({
     name: "item-on-ground",
     position: { x: 0.5, y: 0.5 },
@@ -279,7 +279,7 @@ test("can still place if there are items on the ground", () => {
   expect(luaEntity.position).toEqual({ x: 0.5, y: 0.5 })
 })
 
-test("can update an entity", () => {
+test("updates an entity", () => {
   const entity = surface.create_entity({
     name: "iron-chest",
     position: { x: 12.5, y: 12.5 },
@@ -299,7 +299,7 @@ test("can update an entity", () => {
   expect(entity.get_inventory(defines.inventory.chest)!.get_bar() - 1).toBe(4)
 })
 
-test("can set recipe of assembling machine even if not researched (update)", () => {
+test("sets recipe of assembling machine even if not researched (update)", () => {
   game.forces.player.recipes["rocket-fuel"].enabled = false
   after_test(() => (game.forces.player.recipes["rocket-fuel"].enabled = true))
   const entity = surface.create_entity({
@@ -320,7 +320,7 @@ test("can set recipe of assembling machine even if not researched (update)", () 
   expect(entity.get_recipe()[0]?.name).toBe("rocket-fuel")
 })
 
-test("can set recipe with different quality than normal", () => {
+test("sets recipe with different quality than normal", () => {
   game.forces.player.recipes["rocket-fuel"].enabled = false
   after_test(() => (game.forces.player.recipes["rocket-fuel"].enabled = true))
   const entity = surface.create_entity({
@@ -344,7 +344,7 @@ test("can set recipe with different quality than normal", () => {
   expect(quality?.name).toBe("legendary")
 })
 
-test("can upgrade an entity", () => {
+test("upgrades an entity", () => {
   const entity = surface.create_entity({
     name: "iron-chest",
     position: { x: 12.5, y: 12.5 },
@@ -357,7 +357,7 @@ test("can upgrade an entity", () => {
   expect(entity.valid).toBe(false)
 })
 
-test("can upgrade an entity to a different quality", () => {
+test("upgrades an entity to a different quality", () => {
   const entity = surface.create_entity({
     name: "iron-chest",
     position: { x: 12.5, y: 12.5 },
@@ -370,7 +370,7 @@ test("can upgrade an entity to a different quality", () => {
   })
 })
 
-test("can rotate entity", () => {
+test("rotates an entity", () => {
   const entity = surface.create_entity({
     name: "inserter",
     position: { x: 12.5, y: 12.5 },
@@ -382,7 +382,7 @@ test("can rotate entity", () => {
   expect(entity.direction).toBe(defines.direction.south)
 })
 
-describe("Modding api quirks", () => {
+describe("modding API quirks", () => {
   // Validates a few quirks of modding api, that we work around/work with.
 
   test("a recipe-less square assembling machine cannot be created facing a non-north direction", () => {
@@ -457,7 +457,7 @@ describe("Modding api quirks", () => {
     expect(cbAssembler.direction).toBe(defines.direction.west)
   })
 
-  test("BUG createEntity loses direction of a circuit-controlled recipe-less assembler", () => {
+  test("bug: createEntity() loses direction of a circuit-controlled recipe-less assembler", () => {
     // an east-facing assembler, recipe-less, with "set recipe from signal" + a circuit connection
     const source = surface.create_entity({
       name: "assembling-machine-2",
@@ -553,7 +553,7 @@ test("updating entity with nil control behavior overwrites existing control beha
   expect(updatedCb.circuit_set_stack_size).toBe(false)
 })
 
-test("can delete tree in the way", () => {
+test("deletes tree in the way", () => {
   const tree = surface.create_entity({
     name: "tree-01",
     position: { x: 0.5, y: 0.5 },
@@ -572,7 +572,7 @@ test("can delete tree in the way", () => {
   expect(tree.valid).toBe(false)
 })
 
-test("can delete rocks in the way", () => {
+test("deletes rocks in the way", () => {
   const rock = surface.create_entity({
     name: "huge-rock",
     position: { x: 0.5, y: 0.5 },
@@ -591,8 +591,8 @@ test("can delete rocks in the way", () => {
   expect(rock.valid).toBe(false)
 })
 
-describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
-  const type = flipped ? "output" : "input"
+describe.each(["input", "output"] as const)("%s undergrounds", (type) => {
+  const flipped = type == "output"
   const otherType = flipped ? "input" : "output"
   let project: Project
   before_each(() => {
@@ -603,7 +603,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     _deleteAllProjects()
   })
 
-  test("saving an underground belt in output direction KEEPS direction", () => {
+  test("saving an underground belt keeps its direction", () => {
     const entity = surface.create_entity({
       name: "underground-belt",
       position: { x: 12.5, y: 12.5 },
@@ -617,7 +617,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     expect(saved).toEqual({ name: "underground-belt", type })
   })
 
-  test("creating an underground belt in output direction KEEPS direction", () => {
+  test("creating an underground belt keeps its direction", () => {
     const luaEntity = createEntity(
       surface,
       { x: 0.5, y: 0.5 },
@@ -690,7 +690,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     expect(rightUnderground).toMatchTable({ belt_to_ground_type: otherType, direction })
   })
 
-  test("can upgrade underground", () => {
+  test("upgrades underground", () => {
     const entity = surface.create_entity({
       name: "underground-belt",
       position: { x: 12.5, y: 12.5 },
@@ -714,7 +714,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
     expect(updated.belt_to_ground_type).toBe(type)
   })
 
-  test("can rotate underground", () => {
+  test("rotates underground", () => {
     const entity = surface.create_entity({
       name: "underground-belt",
       position: { x: 12.5, y: 12.5 },
@@ -738,7 +738,7 @@ describe.each([false, true])("undergrounds, flipped: %s", (flipped) => {
   })
 })
 
-test("can create loader", () => {
+test("creates loader", () => {
   const entity = createEntity(
     surface,
     { x: 12.5, y: 12 },
@@ -768,7 +768,7 @@ test("can create loader", () => {
   expect(entity2.loader_type).toBe("input")
 })
 
-test("can flip loader", () => {
+test("flips loader", () => {
   const entity = surface.create_entity({
     name: "loader",
     position: { x: 12.5, y: 12 },
@@ -795,7 +795,7 @@ test.each([
   ["electromagnetic-plant", "electrolyte"],
   ["oil-refinery", "advanced-oil-processing"],
   ["cryogenic-plant", "fluoroketone"],
-])("can mirror machine %s with recipe %s", (machine, recipe) => {
+])("mirrors machine %s with recipe %s", (machine, recipe) => {
   const entity = surface.create_entity({
     name: machine,
     position: { x: 12.5, y: 12.5 },
@@ -822,7 +822,7 @@ test.each([
   expect(updated.mirroring).toBe(true)
   expect(updated.get_recipe()[0]?.name).toBe(recipe)
 })
-describe("item-requests", () => {
+describe("item requests", () => {
   const moduleInsertPlan1 = [moduleInsertPlan(defines.inventory.crafter_modules, 4, 0, "productivity-module")]
   const moduleInsertPlan2 = [
     moduleInsertPlan(defines.inventory.crafter_modules, 2, 0, "speed-module"),
@@ -866,7 +866,7 @@ describe("item-requests", () => {
     [false, 0],
     [0, false],
     [0, 0],
-  ])("creating entity with modules: %s, itemsRequests %s", (modules, itemRequests) => {
+  ])("creating entity with modules: %s, itemRequests: %s", (modules, itemRequests) => {
     const luaEntity = createEntity(
       surface,
       { x: 0.5, y: 0.5 },
@@ -950,7 +950,7 @@ describe("item-requests", () => {
     },
   )
 
-  test("Updating an entity removes items if it matches requests exactly", () => {
+  test("updating an entity removes items if it matches requests exactly", () => {
     const chest = surface.create_entity({
       name: "iron-chest",
       position: { x: 0.5, y: 0.5 },
@@ -973,7 +973,7 @@ describe("item-requests", () => {
   })
 })
 
-test("can save an entity with modules", () => {
+test("saves an entity with modules", () => {
   const entity = surface.create_entity({
     name: "lab",
     position: { x: 0.5, y: 0.5 },
@@ -1025,7 +1025,7 @@ test("updating rolling stock does nothing", () => {
   expect(locomotive.position).toEqual(oldLocation)
 })
 
-test("can save/load a vehicle with grid", () => {
+test("saves and loads a vehicle with grid", () => {
   const vehicle = surface.create_entity({
     name: "tank",
     position: { x: 0.5, y: 0.5 },
@@ -1036,7 +1036,7 @@ test("can save/load a vehicle with grid", () => {
 
   const [saved, unstagedValue] = saveEntity(vehicle)
   assume<CarBlueprintEntity>(saved)
-  expect(saved?.grid).not.toBeNil()
+  expect(saved?.grid).toBeAny()
   expect(saved?.items).toBeNil()
 
   vehicle.destroy()
@@ -1044,12 +1044,12 @@ test("can save/load a vehicle with grid", () => {
   const loaded = createEntity(surface, { x: 0.5, y: 0.5 }, defines.direction.north, saved, unstagedValue)!
   expect(loaded).toBeAny()
   expect(loaded.name).toBe("tank")
-  expect(loaded.grid!.equipment.length).toBe(1)
+  expect(loaded.grid!.equipment).toHaveLength(1)
   expect(loaded.grid!.equipment[0].name).toBe("solar-panel-equipment")
   itemRequestProxyExpected = true
 })
 
-test("createPreviewEntity", () => {
+test("createPreviewEntity()", () => {
   const preview = createPreviewEntity(
     surface,
     {
@@ -1071,7 +1071,7 @@ test("createPreviewEntity", () => {
   expect(events).toHaveLength(0)
 })
 
-test("canBeAnyDirection", () => {
+test("canBeAnyDirection()", () => {
   // only true if is an assembling machine with no fluid inputs
   const entity = surface.create_entity({
     name: "assembling-machine-3",
@@ -1091,7 +1091,7 @@ test("canBeAnyDirection", () => {
 })
 
 describe("EditorExtensions support", () => {
-  test("can create and update infinity loader", () => {
+  test("creates and updates infinity loader", () => {
     const loader = createEntity(
       surface,
       { x: 12.5, y: 12 },

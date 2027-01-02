@@ -70,7 +70,7 @@ function expectLastStages(stage1: number | nil, stage2: number | nil): void {
 const pastLastStage: ShownMessage = [[L_Interaction.CannotMovePastLastStage], true]
 const intersects: ShownMessage = [[L_Interaction.MoveWillIntersectAnotherEntity], true]
 
-describe("moveToStage", () => {
+describe("moveToStage()", () => {
   test.each([2, 4])("to stage %d: tells from where", (stage) => {
     const message: ShownMessage = [[L_Interaction.EntityMovedFromStage, ctx.project.settings.getStageName(3)], false]
     expectOneGesture(() => edits.moveToStage(entities, stage, player), message, message)
@@ -89,7 +89,7 @@ describe("moveToStage", () => {
   })
 })
 
-describe("bringToStage", () => {
+describe("bringToStage()", () => {
   test("down", () => {
     expectOneGesture(() => edits.bringToStage(entities, 2, player))
     expectFirstStages(2, 2)
@@ -118,7 +118,7 @@ describe("bringToStage", () => {
   })
 })
 
-describe("sendToStage", () => {
+describe("sendToStage()", () => {
   test("up", () => {
     expectOneGesture(() => edits.sendToStage(entities, 3, 4, player))
     expectFirstStages(4, 4)
@@ -140,7 +140,7 @@ describe("sendToStage", () => {
   })
 })
 
-test("sendToStageInGesture returns the record, and leaves the undo item to the caller", () => {
+test("sendToStageInGesture() returns the record, and leaves the undo item to the caller", () => {
   const shownMessages = recordMessages()
   const numUpdates = countWorldUpdates(() => {
     expect(edits.sendToStageInGesture(entities[0], 3, 2, player)).toMatchTable({ kind: "first-stage", newStage: 2 })
@@ -151,7 +151,7 @@ test("sendToStageInGesture returns the record, and leaves the undo item to the c
   expectFirstStages(2, 3)
 })
 
-describe("setLastStage", () => {
+describe("setLastStage()", () => {
   test("to a stage", () => {
     expectOneGesture(() => edits.setLastStage(entities, 4, player))
     expectLastStages(4, 4)
@@ -183,10 +183,13 @@ describe("setLastStage", () => {
   })
 })
 
-describe("setExcludedFromBlueprints", () => {
+describe("setExcludedFromBlueprints()", () => {
   const areExcluded = () => entities.map((entity) => entity.isExcludedFromBlueprints(4))
 
-  test.each([true, false])("%s", (excluded) => {
+  test.each([
+    { label: "excludes the entities", excluded: true },
+    { label: "includes the entities again", excluded: false },
+  ])("$label", ({ excluded }) => {
     for (const entity of entities) mutator.setEntityExcludedFromBlueprints(entity, 4, !excluded)
     expectOneGesture(() => edits.setExcludedFromBlueprints(entities, 4, excluded, player))
     expect(areExcluded()).toEqual([excluded, excluded])
@@ -198,7 +201,7 @@ describe("setExcludedFromBlueprints", () => {
   })
 })
 
-describe("forceDelete", () => {
+describe("forceDelete()", () => {
   test("deletes the entities", () => {
     expectOneGesture(() => edits.forceDelete(entities, player))
     expect(entities.some((entity) => ctx.project.content.hasEntity(entity))).toBe(false)
@@ -209,7 +212,7 @@ describe("forceDelete", () => {
   })
 })
 
-describe("repair", () => {
+describe("repair()", () => {
   function buildBlocked(position: Position): ProjectEntity {
     const blocker = ctx.createEntity(4, { name: "stone-wall", position })
     const entity = ctx.buildEntity(3, { position })

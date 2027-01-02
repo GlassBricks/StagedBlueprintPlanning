@@ -37,12 +37,12 @@ test("project created fires projectCreated event", () => {
   expect(createdListener).toHaveBeenCalledWith(project)
 })
 
-test("getProjectById", () => {
+test("getProjectById()", () => {
   const project = createProject("Test2", 0)
   expect(getProjectById(project.id)).toBe(project)
 })
 
-test("getStageAtSurface", () => {
+test("getStageAtSurface()", () => {
   const project = createProject("Mock", 2)
   const stage1 = project.getStage(1)!,
     stage2 = project.getStage(2)!
@@ -70,22 +70,22 @@ describe("deletion", () => {
   })
 })
 
-describe("Stages", () => {
+describe("stages", () => {
   let project: Project
   before_each(() => {
     project = createProject("Test", 2)
   })
-  test("stageNumber is correct", () => {
-    expect(project.getStage(1)!.stageNumber).toEqual(1)
-    expect(project.getStage(2)!.stageNumber).toEqual(2)
+  test("has stageNumber", () => {
+    expect(project.getStage(1)!.stageNumber).toBe(1)
+    expect(project.getStage(2)!.stageNumber).toBe(2)
   })
-  test("initial name is correct", () => {
+  test("has initial name", () => {
     const stage = project.getStage(1)!
-    expect(stage.getSettings().name.get()).toEqual("Stage 1")
+    expect(stage.getSettings().name.get()).toBe("Stage 1")
   })
 })
 
-test("insert stage", () => {
+test("inserting stage", () => {
   const project = createProject("Mock", 2)
   const oldStage = project.getStage(1)!
 
@@ -93,13 +93,13 @@ test("insert stage", () => {
 
   expect(oldStage.getSurface().index).not.toEqual(stage.getSurface().index)
 
-  expect(stage.stageNumber).toEqual(1)
-  expect(oldStage.stageNumber).toEqual(2)
+  expect(stage.stageNumber).toBe(1)
+  expect(oldStage.stageNumber).toBe(2)
 
   expect(getStageAtSurface(stage.getSurface().index)).toBe(stage)
   expect(getStageAtSurface(oldStage.getSurface().index)).toBe(oldStage)
 
-  expect(stage.getSettings().name.get()).toEqual("Stage 0")
+  expect(stage.getSettings().name.get()).toBe("Stage 0")
   expect(getIconsFromSettings(getCurrentValues(stage.getBlueprintSettingsView()))).toBeNil()
 
   expect(project.getStage(1)!).toEqual(stage)
@@ -112,18 +112,18 @@ test("insert stage", () => {
   expect(getStageAtSurface(anotherInserted.getSurface().index)).toEqual(anotherInserted)
   expect(getStageAtSurface(stage.getSurface().index)).toEqual(stage)
   expect(getStageAtSurface(oldStage.getSurface().index)).toEqual(oldStage)
-  expect(anotherInserted.getSettings().name.get()).toEqual("New Stage")
+  expect(anotherInserted.getSettings().name.get()).toBe("New Stage")
 
-  expect(anotherInserted.stageNumber).toEqual(1)
-  expect(stage.stageNumber).toEqual(2)
-  expect(oldStage.stageNumber).toEqual(3)
+  expect(anotherInserted.stageNumber).toBe(1)
+  expect(stage.stageNumber).toBe(2)
+  expect(oldStage.stageNumber).toBe(3)
 
   expect(project.getStage(1)!).toEqual(anotherInserted)
   expect(project.getStage(2)!).toEqual(stage)
   expect(project.getStage(3)!).toEqual(oldStage)
 })
 
-test("delete stage", () => {
+test("deleting stage", () => {
   const project = createProject("Test", 3)
 
   const stage1 = project.getStage(1)!
@@ -135,8 +135,8 @@ test("delete stage", () => {
 
   expect(stage2.valid).toBe(false)
 
-  expect(stage1.stageNumber).toEqual(1)
-  expect(stage3.stageNumber).toEqual(2)
+  expect(stage1.stageNumber).toBe(1)
+  expect(stage3.stageNumber).toBe(2)
 
   expect(getStageAtSurface(stage1.getSurface().index)).toBe(stage1)
   expect(getStageAtSurface(stage3.getSurface().index)).toBe(stage3)
@@ -148,7 +148,7 @@ test("delete stage", () => {
   expect(stageDeletedListener).toHaveBeenCalledWith(project, stage2)
 })
 
-test("delete stage by deleting surface", () => {
+test("deleting surface deletes stage", () => {
   const project = createProject("Test", 2)
   const stage = project.getStage(2)!
   game.delete_surface(stage.getSurface())
@@ -177,8 +177,8 @@ describe("discardStage()", () => {
     project.discardStage(2)
 
     expect(stage2.valid).toBe(false)
-    expect(stage1.stageNumber).toEqual(1)
-    expect(stage3.stageNumber).toEqual(2)
+    expect(stage1.stageNumber).toBe(1)
+    expect(stage3.stageNumber).toBe(2)
 
     expect(stageDeletedListener).toHaveBeenCalledWith(project, stage2)
   })

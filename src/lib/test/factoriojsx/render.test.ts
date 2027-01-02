@@ -40,15 +40,15 @@ declare const storage: {
 }
 
 describe("create()", () => {
-  test("Sets spec property", () => {
+  test("sets spec property", () => {
     const spec: FlowElement = {
       type: "flow",
       direction: "vertical",
     }
-    expect(testRender(spec).element.direction).toEqual("vertical")
+    expect(testRender(spec).element.direction).toBe("vertical")
   })
 
-  test("Sets element property", () => {
+  test("sets element property", () => {
     const spec: ChooseElemButtonElement = {
       type: "choose-elem-button",
       elem_type: "item",
@@ -57,7 +57,7 @@ describe("create()", () => {
     expect(testRender(spec).element.locked).toBe(true)
   })
 
-  test("Listens to source property", () => {
+  test("listens to source property", () => {
     const v = property<LocalisedString>("one")
     const spec: FlowElement = {
       type: "flow",
@@ -69,7 +69,7 @@ describe("create()", () => {
     expect(element.caption).toBe("two")
   })
 
-  test("can change style using style property", () => {
+  test("changes style using style property", () => {
     const prop = property("mod_gui_button")
     const spec: ButtonElement = {
       type: "button",
@@ -81,7 +81,7 @@ describe("create()", () => {
     expect(element.style.name).toBe("mini_button")
   })
 
-  test("Call method property", () => {
+  test("calls method property", () => {
     const value = property(1)
     const spec: SliderElement = {
       type: "slider",
@@ -93,7 +93,7 @@ describe("create()", () => {
     expect(element.get_slider_value_step()).toBe(2)
   })
 
-  test("Slider minimum", () => {
+  test("slider minimum", () => {
     const value = property(1)
     const spec: SliderElement = {
       type: "slider",
@@ -108,7 +108,7 @@ describe("create()", () => {
     expect(element.get_slider_maximum()).toBe(5)
   })
 
-  test("Slider maximum", () => {
+  test("slider maximum", () => {
     const value = property(5)
     const spec: SliderElement = {
       type: "slider",
@@ -123,7 +123,7 @@ describe("create()", () => {
     expect(element.get_slider_maximum()).toBe(6)
   })
 
-  test("Does not allow source on create-only property", () => {
+  test("does not allow source on create-only property", () => {
     const v = property<"vertical" | "horizontal">("vertical")
     const spec: FlowElement = {
       type: "flow",
@@ -134,7 +134,7 @@ describe("create()", () => {
     }).toError()
   })
 
-  test("can specify children", () => {
+  test("adds child", () => {
     const spec: FlowElement = {
       type: "flow",
       children: [
@@ -149,7 +149,7 @@ describe("create()", () => {
     expect(element.children[0].caption).toBe("hi")
   })
 
-  test("can specify multiple children", () => {
+  test("adds multiple children", () => {
     const spec: FlowElement = {
       type: "flow",
       children: [
@@ -179,7 +179,7 @@ describe("styleMod()", () => {
         left_padding: 3,
       },
     }
-    expect(testRender(spec).element.style.left_padding).toEqual(3)
+    expect(testRender(spec).element.style.left_padding).toBe(3)
   })
 
   test("sets setter property", () => {
@@ -189,7 +189,7 @@ describe("styleMod()", () => {
         padding: [3, 3],
       },
     }
-    expect(testRender(spec).element.style.left_padding).toEqual(3)
+    expect(testRender(spec).element.style.left_padding).toBe(3)
   })
 
   test("listens to source property", () => {
@@ -201,9 +201,9 @@ describe("styleMod()", () => {
       },
     }
     const element = testRender(spec).element
-    expect(element.style.left_padding).toEqual(1)
+    expect(element.style.left_padding).toBe(1)
     value.set(2)
-    expect(element.style.left_padding).toEqual(2)
+    expect(element.style.left_padding).toBe(2)
   })
 
   test("persists after style change", () => {
@@ -219,11 +219,11 @@ describe("styleMod()", () => {
     }
 
     const element = testRender(spec).element
-    expect(element.style.left_padding).toEqual(1)
-    expect(element.style.left_margin).toEqual(2)
+    expect(element.style.left_padding).toBe(1)
+    expect(element.style.left_margin).toBe(2)
     styleValue.set("mini_button")
-    expect(element.style.left_padding).toEqual(1)
-    expect(element.style.left_margin).toEqual(2)
+    expect(element.style.left_padding).toBe(1)
+    expect(element.style.left_margin).toBe(2)
   })
 })
 
@@ -245,10 +245,10 @@ describe("destroy()", () => {
       caption: source,
     }
     const element = testRender(spec).element
-    expect(_numObservers(source)).toEqual(1)
+    expect(_numObservers(source)).toBe(1)
     destroy(element)
     after_ticks(2, () => {
-      expect(_numObservers(source)).toEqual(0)
+      expect(_numObservers(source)).toBe(0)
     })
   })
 
@@ -270,10 +270,10 @@ describe("destroy()", () => {
     }
     const element = testRender(spec).element
 
-    expect(_numObservers(source)).toEqual(1)
+    expect(_numObservers(source)).toBe(1)
     destroy(element)
     after_ticks(2, () => {
-      expect(_numObservers(source)).toEqual(0)
+      expect(_numObservers(source)).toBe(0)
     })
   })
 })
@@ -347,8 +347,8 @@ test("observable value", () => {
   }
   const element = testRender(spec).element
 
-  expect(val.get()).toEqual("one")
-  expect(element.text).toEqual("one")
+  expect(val.get()).toBe("one")
+  expect(element.text).toBe("one")
 
   element.text = "two"
   const fakeEvent: OnGuiTextChangedEvent = {
@@ -360,10 +360,10 @@ test("observable value", () => {
   }
   script.get_event_handler(defines.events.on_gui_text_changed)(fakeEvent)
 
-  expect(val.get()).toEqual("two")
+  expect(val.get()).toBe("two")
 
   val.set("three")
-  expect(element.text).toEqual("three")
+  expect(element.text).toBe("three")
 })
 
 test("onCreate", () => {
@@ -411,7 +411,7 @@ test("context onDestroy", () => {
   })
 })
 
-describe("Class component", () => {
+describe("class component", () => {
   const results: unknown[] = []
   before_each(() => {
     results.length = 0
@@ -597,7 +597,7 @@ describe("function component", () => {
   })
 })
 
-describe("Fragments", () => {
+describe("fragments", () => {
   test("rendering fragment with multiple children at root is error", () => {
     const spec: Element = {
       type: "fragment",
@@ -606,19 +606,19 @@ describe("Fragments", () => {
     expect(() => testRender(spec as any)).toError()
   })
 
-  test("Fragment with multiple children inside another element is ok", () => {
+  test("fragment with multiple children inside another element is ok", () => {
     const spec: Element = {
       type: "flow",
       children: [{ type: "fragment", children: [{ type: "flow" }, { type: "flow" }] }],
     }
     const element = testRender(spec).element
     expect(element.type).toBe("flow")
-    expect(element.children.length).toBe(2)
+    expect(element.children).toHaveLength(2)
     expect(element.children[0].type).toBe("flow")
     expect(element.children[1].type).toBe("flow")
   })
 
-  test("fragment with multiple children as result of functional component", () => {
+  test("fragment with multiple children as result of function component", () => {
     function Comp(): Element {
       return {
         type: "fragment",
@@ -633,7 +633,7 @@ describe("Fragments", () => {
     }
     const element = testRender(spec2).element
     expect(element.type).toBe("flow")
-    expect(element.children.length).toBe(2)
+    expect(element.children).toHaveLength(2)
     expect(element.children[0].type).toBe("flow")
     expect(element.children[1].type).toBe("flow")
   })
@@ -651,7 +651,7 @@ test("tabbed-pane", () => {
     selected_tab_index: 2,
   }
   const element = testRender(spec).element
-  expect(element.tabs.length).toBe(2)
+  expect(element.tabs).toHaveLength(2)
   expect(element.tabs[0].tab.caption).toBe("one")
   expect(element.tabs[0].content.caption).toBe("one content")
   expect(element.tabs[1].tab.caption).toBe("two")

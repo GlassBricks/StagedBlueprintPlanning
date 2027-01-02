@@ -63,7 +63,7 @@ describe("ContentMutator", () => {
       const entity = makeEntity()
       mutator.addEntity(entity)
       observer.onEntityAdded.clear()
-      expect(() => mutator.addEntity(entity)).toThrow("in use")
+      expect(() => mutator.addEntity(entity)).toError("in use")
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
     })
   })
@@ -83,7 +83,7 @@ describe("ContentMutator", () => {
     })
   })
 
-  describe("onEntityChanged", () => {
+  describe("onEntityChanged()", () => {
     /** Starts in stage 2, and is upgraded and has an unstaged value in stage 4. */
     let entity: ProjectEntity
     before_each(() => {

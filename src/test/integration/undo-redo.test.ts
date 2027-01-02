@@ -874,7 +874,7 @@ describe("undo-redo", () => {
       ]
       getProjectServices(ctx.project).mutator.setEntityProp(entity, 1, "items", items)
       changeGhostAndRevive(
-        (ghost) => expect(ghost.insert_plan.length).toBe(1),
+        (ghost) => expect(ghost.insert_plan).toHaveLength(1),
         (restored) => {
           expect(restored.firstValue).toEqual(entity.firstValue)
           expect(restored.stageDiffs).toEqual(entity.stageDiffs)

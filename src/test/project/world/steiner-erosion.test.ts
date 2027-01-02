@@ -27,7 +27,7 @@ describe("posToKey() and keyToPos()", () => {
     expect(keyToPos("-3,7")).toEqual([-3, 7])
   })
 
-  test("roundtrip conversion", () => {
+  test("round trips", () => {
     const point: Point = [42, -17]
     expect(keyToPos(posToKey(point))).toEqual(point)
   })
@@ -275,7 +275,7 @@ describe("solveSteinerErosion()", () => {
 })
 
 describe("visualize()", () => {
-  test("visualizes grid correctly", () => {
+  test("visualizes grid", () => {
     const W = 5
     const H = 5
     const required = pointsToSet([
@@ -291,7 +291,7 @@ describe("visualize()", () => {
     const result = visualize(W, H, required, filled)
     const lines = result.split("\n")
 
-    expect(lines.length).toBe(5)
+    expect(lines).toHaveLength(5)
     expect(lines[0]).toContain(".")
     expect(lines[1]).toContain("R")
     expect(lines[2]).toContain("#")

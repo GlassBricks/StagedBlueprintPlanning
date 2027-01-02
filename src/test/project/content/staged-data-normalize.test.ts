@@ -235,7 +235,7 @@ test("a vehicle only keeps staged data in its one stage", () => {
   expect(entity.getPropertyAllStages("excludedFromBlueprints")).toEqual({ 2: true })
 })
 
-test("addEntity normalizes the entity", () => {
+test("addEntity() normalizes the entity", () => {
   const content = newProjectContent()
   const mutator = new ContentMutator(content)
   const entity = makeEntity(1, nil, { a: 1 }, { 2: { a: 1 }, 3: { a: 2 } })

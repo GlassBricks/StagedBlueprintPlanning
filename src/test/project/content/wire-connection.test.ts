@@ -12,7 +12,7 @@ import {
   wireConnectionMatches,
 } from "../../../project/content/wire-connection"
 
-test("wireConnectionEquals", () => {
+test("wireConnectionEquals()", () => {
   const entityA = {} as any
   const entityB = {} as any
 
@@ -42,7 +42,7 @@ test("wireConnectionEquals", () => {
   expect(wireConnectionEquals(wireConnectionB, different)).toBe(false)
 })
 
-test("getDirectionalInfo", () => {
+test("getDirectionalInfo()", () => {
   const entityA = {} as any
   const entityB = {} as any
 
@@ -64,7 +64,7 @@ test("getDirectionalInfo", () => {
   ])
 })
 
-test("wireConnectionMatches", () => {
+test("wireConnectionMatches()", () => {
   const entityA = {} as any
   const entityB = {} as any
 

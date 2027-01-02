@@ -10,17 +10,17 @@ let event: SimpleEvent<string>
 before_each(() => {
   event = new SimpleEvent<string>()
 })
-it("can be constructed", () => {
+test("is constructed", () => {
   expect(event).toBeAny()
 })
 
 describe("subscribe()", () => {
-  it("can be subscribed to", () => {
+  test("accepts a subscriber", () => {
     const fn = mock.fn()
     event._subscribeIndependently({ invoke: fn })
     expect(fn).not.toHaveBeenCalled()
   })
-  it("calls the subscriber with the value", () => {
+  test("calls the subscriber with the value", () => {
     const fn = mock.fn()
     event._subscribeIndependently({ invoke: fn })
     event.raise("hello")
@@ -28,7 +28,7 @@ describe("subscribe()", () => {
     expect(fn).toHaveBeenCalledWith("hello")
   })
 
-  it("can fire events multiple times", () => {
+  test("fires events multiple times", () => {
     const fn = mock.fn()
     event._subscribeIndependently({ invoke: fn })
     event.raise("1")
@@ -38,7 +38,7 @@ describe("subscribe()", () => {
     expect(fn).toHaveBeenCalledWith("2")
   })
 
-  it("broadcasts to multiple subscribers", () => {
+  test("broadcasts to multiple subscribers", () => {
     const fn = mock.fn()
     const fn2 = mock.fn()
     event._subscribeIndependently({ invoke: fn })
@@ -48,7 +48,7 @@ describe("subscribe()", () => {
     expect(fn2).toHaveBeenCalledTimes(1)
   })
 
-  it("allows the same observer to be subscribed multiple times", () => {
+  test("allows the same observer to be subscribed multiple times", () => {
     const fn = mock.fn()
     const observer = { invoke: fn }
     event._subscribeIndependently(observer)
@@ -59,12 +59,12 @@ describe("subscribe()", () => {
 })
 
 describe("unsubscribe()", () => {
-  it("returns subscription object", () => {
+  test("returns subscription object", () => {
     const fn = mock.fn()
     const subscription = event._subscribeIndependently({ invoke: fn })
     expect(subscription).toBeAny()
   })
-  it("can be unsubscribed", () => {
+  test("stops calling the observer", () => {
     const fn = mock.fn()
     const subscription = event._subscribeIndependently({ invoke: fn })
     event.raise("before")
@@ -75,7 +75,7 @@ describe("unsubscribe()", () => {
     expect(fn).not.toHaveBeenCalledWith("after")
   })
 
-  it("can be unsubscribed via context", () => {
+  test("unsubscribes via context", () => {
     const context = new Subscription()
     const fn = mock.fn()
     event.subscribe(context, { invoke: fn })

@@ -7,7 +7,7 @@ import { LuaSurface } from "factorio:runtime"
 import expect from "tstl-expect"
 import { createRollingStock } from "../../entity/createRollingStock"
 
-describe("getSavedDirection", () => {
+describe("LuaEntity.direction", () => {
   let surface: LuaSurface
   before_all(() => {
     surface = game.surfaces[1]
@@ -15,20 +15,20 @@ describe("getSavedDirection", () => {
   before_each(() => {
     surface.find_entities().forEach((e) => e.destroy())
   })
-  test("normal direction for normal entities", () => {
+  test("is the set direction for normal entities", () => {
     const entity = surface.create_entity({
       name: "transport-belt",
       position: { x: 0, y: 0 },
       direction: defines.direction.north,
     })!
     assert(entity)
-    expect(defines.direction.north).toBe(entity.direction)
+    expect(entity.direction).toBe(defines.direction.north)
 
     entity.direction = defines.direction.east
-    expect(defines.direction.east).toBe(entity.direction)
+    expect(entity.direction).toBe(defines.direction.east)
   })
 
-  test("NOT opposite direction for output underground belts", () => {
+  test("is not the opposite direction for output underground belts", () => {
     const entity = surface.create_entity({
       name: "underground-belt",
       position: { x: 0, y: 0 },
@@ -36,37 +36,35 @@ describe("getSavedDirection", () => {
       type: "input",
     })!
     assert(entity)
-    expect(defines.direction.east).toBe(entity.direction)
+    expect(entity.direction).toBe(defines.direction.east)
     entity.destroy()
     const entity2 = surface.create_entity({
       name: "underground-belt",
       position: { x: 0, y: 0 },
       direction: defines.direction.east,
       type: "output",
-    })
+    })!
     assert(entity2)
-    expect(defines.direction.east).toBe(entity2!.direction)
+    expect(entity2.direction).toBe(defines.direction.east)
   })
 
-  test("always north for rolling stock", () => {
+  test("is always north for rolling stock", () => {
     const rollingStock = createRollingStock()
     assert(rollingStock)
-    expect(defines.direction.north).toBe(rollingStock.direction)
+    expect(rollingStock.direction).toBe(defines.direction.north)
   })
 
-  test("same for assembling machine with no fluid inputs", () => {
-    const project = surface.create_entity({
+  test("is kept for assembling machine with no fluid inputs", () => {
+    const assembler = surface.create_entity({
       name: "assembling-machine-2",
       position: { x: 0, y: 0 },
       recipe: "electric-engine-unit",
       direction: defines.direction.east,
     })!
-    assert(project)
-    expect(project.direction).toBe(defines.direction.east)
-    expect(project.direction).toBe(defines.direction.east)
+    assert(assembler)
+    expect(assembler.direction).toBe(defines.direction.east)
 
-    project.set_recipe(nil)
-    expect(project.direction).toBe(defines.direction.east)
-    expect(project.direction).toBe(defines.direction.east)
+    assembler.set_recipe(nil)
+    expect(assembler.direction).toBe(defines.direction.east)
   })
 })

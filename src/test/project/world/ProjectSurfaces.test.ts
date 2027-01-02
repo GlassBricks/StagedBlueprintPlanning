@@ -26,17 +26,17 @@ after_each(() => {
 
 test("createSurface() creates a valid surface", () => {
   const surface = surfaces.getSurface(1)
-  expect(surface).not.toBeNil()
+  expect(surface).toBeAny()
   expect(surface!.valid).toBe(true)
 })
 
-test("getSurface() returns correct surface by stage number", () => {
+test("getSurface() returns surface by stage number", () => {
   const s1 = surfaces.getSurface(1)
   const s2 = surfaces.getSurface(2)
   const s3 = surfaces.getSurface(3)
-  expect(s1).not.toBeNil()
-  expect(s2).not.toBeNil()
-  expect(s3).not.toBeNil()
+  expect(s1).toBeAny()
+  expect(s2).toBeAny()
+  expect(s3).toBeAny()
   expect(s1!.index).not.toEqual(s2!.index)
   expect(s2!.index).not.toEqual(s3!.index)
 })
@@ -46,7 +46,7 @@ test("getSurface() returns nil for invalid stage", () => {
   expect(surfaces.getSurface(0)).toBeNil()
 })
 
-test("surfaceCount() returns correct count", () => {
+test("surfaceCount() returns number of surfaces", () => {
   expect(surfaces.surfaceCount()).toBe(3)
 })
 
@@ -80,7 +80,7 @@ describe("insertSurface()", () => {
     surfaces.insertSurface(4, nil)
 
     expect(surfaces.surfaceCount()).toBe(4)
-    expect(surfaces.getSurface(4)).not.toBeNil()
+    expect(surfaces.getSurface(4)).toBeAny()
     expect(surfaces.getSurface(4)!.valid).toBe(true)
   })
 })

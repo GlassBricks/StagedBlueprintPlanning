@@ -6,17 +6,17 @@
 import expect from "tstl-expect"
 import { Pos } from "../../geometry"
 
-test("create", () => {
+test("create()", () => {
   const position = Pos(1, 2)
   expect(position).toEqual({ x: 1, y: 2 })
 })
 
-test("from", () => {
+test("from()", () => {
   const position = Pos.from({ x: 3, y: 4 })
   expect(position.length()).toBe(5)
 })
 
-test("normalize", () => {
+test("normalize()", () => {
   const position = Pos.normalize([1, 2])
   expect(position.x).toBe(1)
   expect(position.y).toBe(2)
@@ -26,53 +26,53 @@ test("normalize", () => {
   expect(position2.y).toBe(2)
 })
 
-test("plus", () => {
+test("plus()", () => {
   const position = Pos(1, 2)
   const position2 = Pos(3, 4)
   const position3 = position.plus(position2)
   expect(position3).toEqual({ x: 4, y: 6 })
 })
 
-test("minus", () => {
+test("minus()", () => {
   const position = Pos(1, 2)
   const position2 = Pos(3, 4)
   const position3 = position.minus(position2)
   expect(position3).toEqual({ x: -2, y: -2 })
 })
 
-test("times", () => {
+test("times()", () => {
   const position = Pos(1, 2)
   const position2 = position.times(2)
   expect(position2).toEqual({ x: 2, y: 4 })
 })
 
-test("div", () => {
+test("div()", () => {
   const position = Pos(1, 2)
   const position2 = position.div(2)
   expect(position2).toEqual({ x: 0.5, y: 1 })
 })
 
-test("emul", () => {
+test("emul()", () => {
   const position = Pos(1, 2)
   const position2 = Pos(3, 4)
   const position3 = position.emul(position2)
   expect(position3).toEqual({ x: 3, y: 8 })
 })
 
-test("ediv", () => {
+test("ediv()", () => {
   const position = Pos(1, 2)
   const position2 = Pos(3, 4)
   const position3 = position.ediv(position2)
   expect(position3).toEqual({ x: 1 / 3, y: 0.5 })
 })
 
-test("floor", () => {
+test("floor()", () => {
   const position = Pos(1.5, 2.5)
   const position2 = position.floor()
   expect(position2).toEqual({ x: 1, y: 2 })
 })
 
-test("ceil", () => {
+test("ceil()", () => {
   const position = Pos(1.5, 2.5)
   const position2 = position.ceil()
   expect(position2).toEqual({ x: 2, y: 3 })
@@ -104,12 +104,12 @@ describe("rotateAboutOrigin()", () => {
   })
 })
 
-test("length", () => {
+test("length()", () => {
   const position = Pos(3, 4)
   expect(position.length()).toBe(5)
 })
 
-test("equals", () => {
+test("equals()", () => {
   const position = Pos(1, 2)
   const position2 = { x: 1, y: 2 }
   const position3 = { x: 2, y: 2 }
@@ -117,13 +117,13 @@ test("equals", () => {
   expect(position.equals(position3)).toBe(false)
 })
 
-test("isZero", () => {
+test("isZero()", () => {
   expect(Pos(0, 0).isZero()).toBe(true)
   expect(Pos(1, 0).isZero()).toBe(false)
   expect(Pos(1, 1).isZero()).toBe(false)
 })
 
-test("applyTransformation", () => {
+test("applyTransformation()", () => {
   const position = Pos(1, 2)
   const position2 = position.applyTransformation(false, false, defines.direction.north)
   expect(position2).toEqual({ x: 1, y: 2 })

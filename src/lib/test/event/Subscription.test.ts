@@ -17,7 +17,7 @@ before_each(() => {
   sp = mock.fn()
 })
 
-test("isClosed", () => {
+test("isClosed()", () => {
   expect(a.isClosed()).toBe(false)
   a.close()
   expect(a.isClosed()).toBe(true)
@@ -57,7 +57,7 @@ test("sets fields to nil when closed", () => {
 })
 
 describe("child SubscriptionContext", () => {
-  test("can add child", () => {
+  test("adds child", () => {
     a.add(b)
     expect(b._parents?.has(a)).toBe(true)
     expect(a._children?.has(b)).toBe(true)
@@ -102,7 +102,7 @@ describe("errors", () => {
   function checkErr(err: unknown, expected: string[]) {
     expect(err).toBeA(UnsubscriptionError)
     const errors = (err as UnsubscriptionError).errors
-    expect(errors.length).toBe(expected.length)
+    expect(errors).toHaveLength(expected.length)
     for (let i = 0; i < expected.length; i++) {
       // assert.string(errors[i])
       expect(errors[i]).toBeA("string")

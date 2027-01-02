@@ -7,20 +7,20 @@ import expect from "tstl-expect"
 import { Component, Element, ElementChildren, FactorioJsx, FlowElement, FunctionalComponent } from "../../factoriojsx"
 import { RegisterClass } from "../../references"
 
-test("Basic element", () => {
+test("basic element", () => {
   const el = <flow />
   expect(el).toEqual({
     type: "flow",
   })
 })
 
-test("Basic element with props", () => {
+test("basic element with props", () => {
   const el = <flow caption="foo" />
 
   expect(el).toEqual({ type: "flow", caption: "foo" })
 })
 
-test("Basic element with children", () => {
+test("basic element with children", () => {
   const el = (
     <flow>
       <flow name="bob" />
@@ -69,17 +69,17 @@ function Foo(props: TestProps) {
   return <flow caption={props.me}>{props.children}</flow>
 }
 
-test("Function component", () => {
+test("function component", () => {
   const el = <Foo />
   expect(el).toEqual({ type: Foo, props: {} })
 })
 
-test("Function component with props", () => {
+test("function component with props", () => {
   const el = <Foo me="bob" />
   expect(el).toEqual({ type: Foo, props: { me: "bob" } })
 })
 
-test("Function component with children", () => {
+test("function component with children", () => {
   const el = (
     <Foo>
       <flow name="bob" />
@@ -93,7 +93,7 @@ test("Function component with children", () => {
   })
 })
 
-test("Function component with multiple children", () => {
+test("function component with multiple children", () => {
   const el = (
     <Foo>
       <flow name="bob" />
@@ -111,7 +111,7 @@ test("Function component with multiple children", () => {
   })
 })
 
-test("Function component with nil children", () => {
+test("function component with nil children", () => {
   const el = <Foo>{nil}</Foo>
   expect(el).toEqual({ type: Foo, props: {} })
 })
@@ -123,17 +123,17 @@ class FooClass extends Component<TestProps> {
   }
 }
 
-test("Class component", () => {
+test("class component", () => {
   const el = <FooClass />
   expect(el).toEqual({ type: FooClass, props: {} })
 })
 
-test("Class component with props", () => {
+test("class component with props", () => {
   const el = <FooClass me="bob" />
   expect(el).toEqual({ type: FooClass, props: { me: "bob" } })
 })
 
-test("Class component with children", () => {
+test("class component with children", () => {
   const el = (
     <FooClass>
       <flow name="bob" />
@@ -147,7 +147,7 @@ test("Class component with children", () => {
   })
 })
 
-test("Class component with multiple children", () => {
+test("class component with multiple children", () => {
   const el = (
     <FooClass>
       <flow name="bob" />
@@ -165,7 +165,7 @@ test("Class component with multiple children", () => {
   })
 })
 
-test("Class component with nil children", () => {
+test("class component with nil children", () => {
   const el = <FooClass>{nil}</FooClass>
   expect(el).toEqual({ type: FooClass, props: {} })
 })

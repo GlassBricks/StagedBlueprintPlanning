@@ -56,7 +56,7 @@ test("creates stage reference with correct properties", () => {
   expect(retrievedStage).toBe(stage)
 })
 
-test("correctStageReference deletes stack if stage not found", () => {
+test("correctStageReference() deletes stack if stage not found", () => {
   const project = createProject("Test", 3)
   const stage = project.getStage(2)!
   const stack = temporaryItemStack()
@@ -65,15 +65,15 @@ test("correctStageReference deletes stack if stage not found", () => {
   stage.deleteByMerging()
 
   const retrievedStage = getReferencedStage(stack)
-  expect(retrievedStage).toBe(undefined)
+  expect(retrievedStage).toBeNil()
 
   const ret = correctStageReference(stack)
 
-  expect(ret).toBe(nil)
+  expect(ret).toBeNil()
   expect(stack.valid_for_read).toBe(false)
 })
 
-test("correctStageReference deletes stack if tags are invalid", () => {
+test("correctStageReference() deletes stack if tags are invalid", () => {
   const project = createProject("Test", 3)
   const stage = project.getStage(2)!
   const stack = temporaryItemStack()
@@ -81,12 +81,12 @@ test("correctStageReference deletes stack if tags are invalid", () => {
   stack.set_blueprint_entity_tags(1, {})
 
   const ret = correctStageReference(stack)
-  expect(ret).toBe(nil)
+  expect(ret).toBeNil()
 
   expect(stack.valid_for_read).toBe(false)
 })
 
-test("correctStageReference updates stack if stage changed", () => {
+test("correctStageReference() updates stack if stage changed", () => {
   const project = createProject("Test", 3)
   const stage = project.getStage(2)!
   const stack = temporaryItemStack()
@@ -130,7 +130,7 @@ describe("opening a stage reference", () => {
 
     after_ticks(1, () => {
       expect(stack.valid_for_read).toBe(false)
-      expect(player.opened).toBe(null)
+      expect(player.opened).toBeNil()
     })
   })
 })

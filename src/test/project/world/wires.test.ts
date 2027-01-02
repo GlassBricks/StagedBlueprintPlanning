@@ -104,13 +104,13 @@ describe("circuit wires", () => {
     }
   }
 
-  describe("update circuit connections", () => {
-    test("can remove wires", () => {
+  describe("updating circuit connections", () => {
+    test("removes wires", () => {
       addWire1()
       addWire2()
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
       for (const [, connector] of pairs(luaEntity1.get_wire_connectors(false))) {
-        expect(connector.connection_count).toEqual(0)
+        expect(connector.connection_count).toBe(0)
       }
     })
     function assertWire1Matches(): void {
@@ -118,12 +118,12 @@ describe("circuit wires", () => {
         luaEntity1.get_wire_connector(defines.wire_connector_id.combinator_input_red, true).connections[0].target,
       ).toEqual(luaEntity2.get_wire_connector(defines.wire_connector_id.combinator_output_red, true))
     }
-    test("can add wires", () => {
+    test("adds wires", () => {
       mutator.addWireConnection(getExpectedWire1())
       Wires.updateWireConnectionsAtStage(content, entity1, 1, mockWorldEntityLookup)
       assertWire1Matches()
     })
-    test("can update wires", () => {
+    test("updates wires", () => {
       addWire1()
       addWire2()
       mutator.addWireConnection(getExpectedWire1())
@@ -138,7 +138,7 @@ describe("circuit wires", () => {
       assertWire1Matches()
     })
 
-    test("can update wire connected to itself", () => {
+    test("updates wire connected to itself", () => {
       const wire1 = {
         fromEntity: entity1,
         toEntity: entity1,
@@ -201,7 +201,7 @@ describe("power switch connections", () => {
   })
 
   describe.each(["pole", "power switch"])("from %s", (from) => {
-    test("can remove wires", () => {
+    test("removes wires", () => {
       pole
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
@@ -219,7 +219,7 @@ describe("power switch connections", () => {
       }
     })
 
-    test("can add wires", () => {
+    test("adds wires", () => {
       mutator.addWireConnection({
         fromEntity: poleEntity,
         toEntity: powerSwitchEntity,
@@ -238,7 +238,7 @@ describe("power switch connections", () => {
       )
     })
 
-    test("can update wires", () => {
+    test("updates wires", () => {
       pole
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_left_copper, true))
@@ -260,7 +260,7 @@ describe("power switch connections", () => {
         powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true),
       )
     })
-    test("can save a connection", () => {
+    test("saves a connection", () => {
       pole
         .get_wire_connector(defines.wire_connector_id.pole_copper, true)
         .connect_to(powerSwitch.get_wire_connector(defines.wire_connector_id.power_switch_right_copper, true))
@@ -284,13 +284,13 @@ describe("power switch connections", () => {
           toId: defines.wire_connector_id.power_switch_right_copper,
         })
       ) {
-        expect(connection[0]).toEqual("does not match")
+        expect(connection[0]).toBe("does not match")
       }
       expect(powerSwitchEntity.wireConnections?.get(poleEntity)).toEqual(connections)
     })
   })
 
-  test("can remove connection if connected to different but not existing pole", () => {
+  test("removes connection if connected to different but not existing pole", () => {
     const pole2 = surface.create_entity({ name: "medium-electric-pole", position: { x: 5.5, y: 6.5 } })!
     const pole2Entity = newProjectEntity({ name: "medium-electric-pole" }, pole2.position, 0, 1)
     setWorldEntity(pole2Entity, 1, pole2)

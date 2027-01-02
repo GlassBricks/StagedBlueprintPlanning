@@ -75,7 +75,7 @@ export function assertErrorHighlightsCorrect(
     for (const stage of $range(1, maxStage)) {
       const hasError = wp.hasErrorAt(entity, stage)
       if (hasError) {
-        expect(wp.entityStorage.get(entity, "errorOutline", stage)).not.toBeNil()
+        expect(wp.entityStorage.get(entity, "errorOutline", stage)).toBeAny()
         expect(wp.entityStorage.get(entity, "errorElsewhereIndicator", stage)).toBeNil()
       } else {
         expect(wp.entityStorage.get(entity, "errorElsewhereIndicator", stage)).toBeAny()

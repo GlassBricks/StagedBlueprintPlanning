@@ -10,7 +10,7 @@ import {
   getIconsFromSettings,
 } from "../../blueprints/blueprint-settings"
 
-describe("getIconsFromSettings", () => {
+describe("getIconsFromSettings()", () => {
   test("gets icons if appendStageNumbersToIcons is false", () => {
     const settings: BlueprintTakeSettings = {
       ...getDefaultBlueprintSettings(),

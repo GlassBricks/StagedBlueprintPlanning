@@ -12,30 +12,30 @@ describe("property()", () => {
     s = property("begin")
   })
 
-  it("can be constructed with initial value", () => {
+  test("has initial value", () => {
     expect(s.get()).toBe("begin")
   })
 
-  it("can be set", () => {
+  test("sets value", () => {
     s.set("end")
     expect(s.get()).toBe("end")
   })
 
-  test("subscribeAndFire", () => {
+  test("subscribeAndFire()", () => {
     const fn = mock.fn()
     s._subscribeIndependentlyAndRaise({ invoke: fn })
     expect(fn).toHaveBeenCalledTimes(1)
     expect(fn).toHaveBeenCalledWith("begin", nil)
   })
 
-  it("notifies subscribers of value when value changed", () => {
+  test("notifies subscribers of value when value changed", () => {
     const fn = mock.fn()
     s._subscribeIndependently({ invoke: fn })
     s.set("end")
     expect(fn).toHaveBeenCalledWith("end", "begin")
   })
 
-  test("truthy", () => {
+  test("truthy()", () => {
     const val = property(false)
     const res = val.truthy()
 
@@ -49,8 +49,8 @@ describe("property()", () => {
   })
 })
 
-describe("State utils", () => {
-  test("setValueFn", () => {
+describe("state utils", () => {
+  test("setValueFn()", () => {
     const s = property("begin")
     const fn = Props.setValueFn(s, "end")
     expect(s.get()).toBe("begin")
@@ -58,7 +58,7 @@ describe("State utils", () => {
     expect(s.get()).toBe("end")
   })
 
-  test("toggleFn", () => {
+  test("toggleFn()", () => {
     const s = property(false)
     const fn = Props.toggleFn(s)
     expect(s.get()).toBe(false)
@@ -77,9 +77,9 @@ describe("map()", () => {
     mapped = val.map({ invoke: (x) => x * 2 })
   })
   test("gives correct value for get()", () => {
-    expect(mapped.get()).toEqual(6)
+    expect(mapped.get()).toBe(6)
     val.set(4)
-    expect(mapped.get()).toEqual(8)
+    expect(mapped.get()).toBe(8)
   })
 
   test("gives correct values to observers", () => {
@@ -99,12 +99,12 @@ describe("map()", () => {
     const sub = mapped._subscribeIndependently({
       invoke: () => 0,
     })
-    expect(_numObservers(val)).toEqual(1)
+    expect(_numObservers(val)).toBe(1)
 
     sub.close()
     // val.forceNotify()
 
-    expect(_numObservers(val)).toEqual(0)
+    expect(_numObservers(val)).toBe(0)
   })
 })
 
@@ -118,11 +118,11 @@ describe("multiMap()", () => {
     mapped = multiMap({ invoke: (x: number, y: number, z: number) => x + y + z }, val1, val2, property(1))
   })
   test("gives correct value for get()", () => {
-    expect(mapped.get()).toEqual(8)
+    expect(mapped.get()).toBe(8)
     val2.set(5)
-    expect(mapped.get()).toEqual(9)
+    expect(mapped.get()).toBe(9)
     val1.set(4)
-    expect(mapped.get()).toEqual(10)
+    expect(mapped.get()).toBe(10)
   })
   test("gives correct values to observers", () => {
     const fn = mock.fn()
@@ -145,13 +145,13 @@ describe("multiMap()", () => {
     const sub = mapped._subscribeIndependently({
       invoke: () => 0,
     })
-    expect(_numObservers(val1)).toEqual(1)
-    expect(_numObservers(val2)).toEqual(1)
+    expect(_numObservers(val1)).toBe(1)
+    expect(_numObservers(val2)).toBe(1)
 
     sub.close()
 
-    expect(_numObservers(val1)).toEqual(0)
-    expect(_numObservers(val2)).toEqual(0)
+    expect(_numObservers(val1)).toBe(0)
+    expect(_numObservers(val2)).toBe(0)
   })
 })
 
@@ -221,34 +221,34 @@ describe("flatMap()", () => {
     const sub = mapped._subscribeIndependently({
       invoke: () => 0,
     })
-    expect(_numObservers(val)).toEqual(1)
-    expect(_numObservers(innerVal)).toEqual(1)
+    expect(_numObservers(val)).toBe(1)
+    expect(_numObservers(innerVal)).toBe(1)
 
     sub.close()
 
-    expect(_numObservers(val)).toEqual(0)
-    expect(_numObservers(innerVal)).toEqual(0)
+    expect(_numObservers(val)).toBe(0)
+    expect(_numObservers(innerVal)).toBe(0)
   })
 
   test("gives correct value for get()", () => {
     const val = property(3)
     const mapped = val.flatMap({ invoke: (x) => property(x * 2) })
-    expect(mapped.get()).toEqual(6)
+    expect(mapped.get()).toBe(6)
 
     val.set(4)
 
-    expect(mapped.get()).toEqual(8)
+    expect(mapped.get()).toBe(8)
   })
 })
 
 describe("sub()", () => {
-  test("can get value", () => {
+  test("gets value", () => {
     const val = property({ a: 1 })
     const sub = val.sub("a")
-    expect(sub.get()).toEqual(1)
+    expect(sub.get()).toBe(1)
     val.set({ a: 2 })
   })
-  test("can set value", () => {
+  test("sets value", () => {
     const val = property({ a: 1 })
     const sub = val.sub("a")
     sub.set(2)
@@ -257,11 +257,11 @@ describe("sub()", () => {
 
   test("index uses correct lua indexing", () => {
     const val = property([1, 2, 3])
-    expect(val.index(0).get()).toEqual(1)
-    expect(val.index(1).get()).toEqual(2)
+    expect(val.index(0).get()).toBe(1)
+    expect(val.index(1).get()).toBe(2)
   })
 
-  test("can subscribe", () => {
+  test("notifies subscribers", () => {
     const val = property({ a: 1 })
     const sub = val.sub("a")
     const fn = mock.fn()
@@ -283,12 +283,12 @@ describe("sub()", () => {
     const sub = val2._subscribeIndependently({
       invoke: () => 0,
     })
-    expect(_numObservers(val1)).toEqual(1)
-    expect(_numObservers(val2)).toEqual(1)
+    expect(_numObservers(val1)).toBe(1)
+    expect(_numObservers(val2)).toBe(1)
 
     sub.close()
 
-    expect(_numObservers(val1)).toEqual(0)
-    expect(_numObservers(val2)).toEqual(0)
+    expect(_numObservers(val1)).toBe(0)
+    expect(_numObservers(val2)).toBe(0)
   })
 })

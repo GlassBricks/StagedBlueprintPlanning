@@ -50,10 +50,10 @@ describe("delete", () => {
 })
 
 test.each([
-  [false, true],
-  [true, false],
-  [true, true],
-])("fast replace, rotate: %s, upgrade: %s", (rotate, upgrade) => {
+  { label: "upgrade", rotate: false, upgrade: true },
+  { label: "rotate", rotate: true, upgrade: false },
+  { label: "rotate and upgrade", rotate: true, upgrade: true },
+])("fast replace to $label", ({ rotate, upgrade }) => {
   const surface = ctx.getSurface()
   const player = ctx.getPlayer()
   const entity: LuaEntity = surface.create_entity({
@@ -83,7 +83,7 @@ test.each([
   expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
 })
 
-test("fast replace an underground belt: updates it and its pair", () => {
+test("fast replacing an underground belt updates it and its pair", () => {
   const surface = ctx.getSurface()
   const player = ctx.getPlayer()
   const u1 = surface.create_entity({
@@ -380,7 +380,7 @@ describe("belt dragging", () => {
       player().cursor_stack!.set_stack("transport-belt")
     })
 
-    test("can rotate underground by dragging", () => {
+    test("rotates underground by dragging", () => {
       fakeNoopDrag(belt)
       fakeUndergroundDrag(u1, belt.direction)
 

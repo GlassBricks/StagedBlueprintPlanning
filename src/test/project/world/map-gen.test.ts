@@ -26,7 +26,7 @@ function realMapGenSettings(seed: number): Mutable<MapGenSettings> {
   return settings
 }
 
-test("reads map gen settings from a stage and applies to all stages", () => {
+test("syncMapGenSettings() reads map gen settings from a stage and applies to all stages", () => {
   project = createProject("test", 3)
   const stage1Surface = project.getStage(1)!.getSurface()
   stage1Surface.generate_with_lab_tiles = false
@@ -49,7 +49,7 @@ test("reads map gen settings from a stage and applies to all stages", () => {
   }
 })
 
-test("syncs has_global_electric_network across all stages", () => {
+test("syncMapGenSettings() syncs has_global_electric_network across all stages", () => {
   project = createProject("test", 3)
   const stage1Surface = project.getStage(1)!.getSurface()
   stage1Surface.generate_with_lab_tiles = false

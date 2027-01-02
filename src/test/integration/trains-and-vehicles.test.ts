@@ -27,13 +27,13 @@ describe("train entities", () => {
     ctx.assertEntityCorrect(entity, expectedHasError)
   }
 
-  test("create train entity", () => {
+  test("creates train entity", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
     const entity = raiseBuilt(train)
     expect(entity).toBeAny()
     assertTrainEntityCorrect(entity, false)
   })
-  test("train entity error", () => {
+  test("shows error for train entity", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
     const entity = raiseBuilt(train)
     train.destroy()
@@ -52,7 +52,7 @@ describe("train entities", () => {
     expect(entity.lastStage).toBe(3)
     assertTrainEntityCorrect(entity, false)
   })
-  test("Moving a train also sets its last stage", () => {
+  test("moving a train also sets its last stage", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
     const entity = raiseBuilt(train)
     getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 2)
@@ -63,7 +63,7 @@ describe("train entities", () => {
   // 2.1 newly allows upgrading rolling stock quality via the upgrade planner. order_upgrade only
   // raises on_marked_for_upgrade outside the editor controller (in editor it instantly replaces the
   // entity), so switch to god mode for a faithful repro.
-  test("can upgrade a cargo wagon (quality) via upgrade planner", () => {
+  test("upgrades a cargo wagon (quality) via upgrade planner", () => {
     const prevController = ctx.player.controller_type
     ctx.player.set_controller({ type: defines.controllers.god })
     after_test(() => ctx.player.set_controller({ type: prevController }))
@@ -84,7 +84,7 @@ describe("train entities", () => {
     assertTrainEntityCorrect(entity, false)
   })
 
-  test("resetVehicleLocation moves all carriages of a train back", () => {
+  test("resetVehicleLocation() moves all carriages of a train back", () => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon")
     const entities = carriages.map((carriage) => raiseBuilt<MovableEntity>(carriage))
     const originalPositions = carriages.map((carriage) => carriage.position)
@@ -134,7 +134,7 @@ describe("train entities", () => {
     })
   })
 
-  test("setVehicleLocationHere saves where a car is now", () => {
+  test("setVehicleLocationHere() saves where a car is now", () => {
     const entity = ctx.buildEntity(2, { name: "car" }) as MovableProjectEntity
     const car = ctx.wp.getWorldEntity(entity, 2)!
     car.teleport(5, 0)
@@ -148,7 +148,7 @@ describe("train entities", () => {
     expect(ctx.wp.getWorldEntity(entity, 2)!.position).toEqual(position)
   })
 
-  test("setVehicleLocationHere saves where all carriages of a train are, and skips those not in the project", () => {
+  test("setVehicleLocationHere() saves where all carriages of a train are, and skips those not in the project", () => {
     const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
     const entities = [0, 1].map((i) => raiseBuilt<MovableEntity>(carriages[i]))
     const originalPosition = carriages[0].position
@@ -170,7 +170,7 @@ describe("train entities", () => {
     })
   })
 
-  test("resetVehicleLocation preserves preview entities at earlier stages", () => {
+  test("resetVehicleLocation() preserves preview entities at earlier stages", () => {
     const trainLuaEntity = createRollingStock(ctx.surfaces[3 - 1])
     const entity = raiseBuilt(trainLuaEntity)
     assertTrainEntityCorrect(entity, false)
@@ -193,14 +193,14 @@ describe("train entities", () => {
 })
 
 describe("vehicles", () => {
-  test("can create a vehicle", () => {
+  test("creates a vehicle", () => {
     const carEntity = ctx.buildEntity(1, { name: "car", orientation: 0.25 })
     expect(carEntity.isMovable()).toBe(true)
     expect(carEntity.lastStage).toBe(1)
     ctx.assertEntityCorrect(carEntity, false)
   })
 
-  test("can save a vehicle with grid", () => {
+  test("saves a vehicle with grid", () => {
     const projectEntity = ctx.buildEntity<CarBlueprintEntity>(1, { name: "tank", orientation: 0.25 })
     const worldEntity = ctx.wp.getWorldEntity(projectEntity, 1)!
     expect(worldEntity.name).toBe("tank")
@@ -226,7 +226,7 @@ describe("vehicles", () => {
           position: { x: 0, y: 0 },
         },
       ])
-      expect(projectEntity.getValueAtStage(1)?.items).toBe(nil)
+      expect(projectEntity.getValueAtStage(1)?.items).toBeNil()
       ctx.assertEntityCorrect(projectEntity, false)
     }
   })
@@ -299,7 +299,7 @@ test("rebuilding stage does not delete train", () => {
   expect(trainEntity.valid).toBe(false)
   expect(ctx.project.content.hasEntity(train)).toBe(true)
   const newTrain = ctx.surfaces[0].find_entities_filtered({ name: "locomotive" })[0]
-  expect(newTrain).not.toBeNil()
+  expect(newTrain).toBeAny()
 })
 
 describe("deleting rails under a train", () => {
@@ -324,10 +324,10 @@ describe("deleting rails under a train", () => {
     ctx.useTool("on_player_selected_area", Prototypes.CleanupTool, [ctx.wp.getWorldOrPreviewEntity(entity, 1)!])
   }
 
-  test.each([true, false])("together with the train, rails first: %s", (railsFirst) => {
+  test.each(["rails", "train"] as const)("together with the train, %s first", (first) => {
     const train = buildTrain(3)
     const rails = getRails()
-    forceDelete(railsFirst ? [...rails, ...train] : [...train, ...rails])
+    forceDelete(first == "rails" ? [...rails, ...train] : [...train, ...rails])
     expect(ctx.project.content.countNumEntities()).toBe(0)
     expect(surface().find_entities()).toEqual([])
 
@@ -421,11 +421,12 @@ describe("deleting rails under a train", () => {
   })
 
   test.each([
-    ["ground", true],
-    ["ground", false],
-    ["elevated", true],
-    ["elevated", false],
-  ] as const)("a train on %s rails is built again when the surface is cleared, lab tiles: %s", (layer, lab) => {
+    ["ground", "lab tiles"],
+    ["ground", "generated terrain"],
+    ["elevated", "lab tiles"],
+    ["elevated", "generated terrain"],
+  ] as const)("a train on %s rails is built again when the surface is cleared to %s", (layer, terrain) => {
+    const lab = terrain == "lab tiles"
     if (layer == "ground") buildTrain(3)
     else pasteWagonOnElevatedCurve()
     const entities = ctx.project.content.allEntities()
@@ -470,10 +471,10 @@ test("rebuilding stage places wagon and elevated rails correctly", () => {
   rebuildAllStages(ctx.project)
 
   const rail = ctx.surfaces[0].find_entities_filtered({ name: "elevated-curved-rail-a" })[0]
-  expect(rail).not.toBeNil()
+  expect(rail).toBeAny()
 
   const wagon2 = ctx.surfaces[0].find_entities_filtered({ name: "cargo-wagon" })[0]
-  expect(wagon2).not.toBeNil()
+  expect(wagon2).toBeAny()
 })
 
 describe("automatic mode of new trains", () => {
@@ -509,12 +510,15 @@ describe("automatic mode of new trains", () => {
 
   function expectStopped(): void {
     const train = findTrain()!
-    expect(train.schedule).not.toBeNil()
+    expect(train.schedule).toBeAny()
     expect(train.manual_mode).toBe(true)
     expect(train.speed).toBe(0)
   }
 
-  test.each([false, true])("pasted train stays in manual mode, with fuel request: %s", (fuel) => {
+  test.each([
+    { label: "without a fuel request", fuel: false },
+    { label: "with a fuel request", fuel: true },
+  ])("pasted train $label stays in manual mode", ({ fuel }) => {
     pasteTrain(fuel)
     after_ticks(2, expectStopped)
   })

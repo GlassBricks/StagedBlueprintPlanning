@@ -12,7 +12,7 @@ interface Foo {
 }
 
 const foo = fMock<Foo>()
-test("can use fMock", () => {
+test("fMock() mocks functions", () => {
   expect(foo.f2).not.toHaveBeenCalled()
   foo.f2()
   expect(foo.f2).toHaveBeenCalled()

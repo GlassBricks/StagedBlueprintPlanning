@@ -149,10 +149,10 @@ describe("stage deconstruct tool", () => {
 })
 
 describe("exclude from blueprints tool", () => {
-  test.each<[SelectionEvent, boolean]>([
-    ["on_player_selected_area", true],
-    ["on_player_alt_selected_area", false],
-  ])("%s: %s", (event, excluded) => {
+  test.each([
+    { label: "select excludes", event: "on_player_selected_area", excluded: true },
+    { label: "alt select includes again", event: "on_player_alt_selected_area", excluded: false },
+  ])("$label", ({ event, excluded }) => {
     select(event, Prototypes.ExcludeFromBlueprintsTool, 3)
     expectEdit("setExcludedFromBlueprints", entities, 3, excluded, ctx.player.index)
   })

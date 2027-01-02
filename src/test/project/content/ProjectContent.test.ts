@@ -35,7 +35,7 @@ after_each(() => {
 })
 const surfaces = setupTestSurfaces(1)
 
-test("counts number of entities correctly", () => {
+test("counts number of entities", () => {
   const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
   expect(content.countNumEntities()).toBe(0)
   mutator.addEntity(entity)
@@ -78,7 +78,7 @@ describe("entity ids", () => {
     expect(addFoo().id).not.toBe(other.id)
   })
 
-  test("isEntityIdTaken", () => {
+  test("isEntityIdTaken()", () => {
     const { id } = addFoo()
     expect(isEntityIdTaken(id)).toBe(true)
     expect(isEntityIdTaken((id + 1) as EntityId)).toBe(false)
@@ -93,7 +93,7 @@ describe("entity ids", () => {
   test("adding an entity whose id is in use is an error", () => {
     const { id } = addFoo()
     const entity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1, nil, id)
-    expect(() => mutator.addEntity(entity)).toThrow("in use")
+    expect(() => mutator.addEntity(entity)).toError("in use")
     expect(content.countNumEntities()).toBe(1)
   })
 
@@ -236,7 +236,7 @@ describe("undoing a delete", () => {
   })
 })
 
-describe("findCompatible", () => {
+describe("findCompatible()", () => {
   test("matches name and direction", () => {
     const entity: ProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
     mutator.addEntity(entity)
@@ -298,7 +298,7 @@ describe("findCompatible", () => {
     expect(content.findCompatibleEntity("assembling-machine-2", { x: 0, y: 0 }, nil, 1)).toBe(entity)
   })
 
-  test("not compatible", () => {
+  test("does not match if not compatible", () => {
     const entity: InternalProjectEntity = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
     entity.setLastStage(2)
     expect(content.findCompatibleEntity("test2", entity.position, defines.direction.north, 2)).toBeNil()
@@ -322,8 +322,8 @@ test("finds exact entity match by lua entity and position", () => {
   expect(content.findEntityExact(luaEntity, { x: 0, y: 0 }, 2, lookup)).toBe(entity)
 })
 
-describe("findCompatibleWithLuaEntity", () => {
-  test("matches simple", () => {
+describe("findCompatibleWithLuaEntity()", () => {
+  test("matches same name", () => {
     const entity = newProjectEntity({ name: "stone-furnace" }, { x: 0, y: 0 }, 0, 1)
     const luaEntity = assert(surfaces[0].create_entity({ name: "stone-furnace", position: { x: 0, y: 0 } }))
     mutator.addEntity(entity)
@@ -449,7 +449,7 @@ describe("findCompatibleWithLuaEntity", () => {
     mutator.addEntity(entity1)
     mutator.addEntity(entity2)
     // diagonal, so should have no match
-    expect(content.findCompatibleWithLuaEntity(luaEntity1, nil, 1)).toBe(nil)
+    expect(content.findCompatibleWithLuaEntity(luaEntity1, nil, 1)).toBeNil()
     // orthogonal, so should have a match
     expect(content.findCompatibleWithLuaEntity(luaEntity2, nil, 1)).toBe(entity2)
   })
@@ -501,7 +501,7 @@ describe("discardStage()", () => {
 
     mutator.discardStage(3)
 
-    expect(content.countNumEntities()).toEqual(2)
+    expect(content.countNumEntities()).toBe(2)
     expect(content.findCompatibleEntity("inserter", entity1.position, 0, 1)).toBe(entity1)
     expect(content.findCompatibleEntity("inserter", entity3.position, 0, 2)).toBe(entity3)
     expect(content.findCompatibleEntity("inserter", entity2.position, 0, 2)).toBeNil()
@@ -513,7 +513,7 @@ describe("discardStage()", () => {
 
     mutator.discardStage(1)
 
-    expect(content.countNumEntities()).toEqual(1)
+    expect(content.countNumEntities()).toBe(1)
     expect(content.findCompatibleEntity("space-platform-hub", hub.position, 0, 1)).toBe(hub)
   })
 

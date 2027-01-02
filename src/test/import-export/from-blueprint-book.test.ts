@@ -104,7 +104,7 @@ function findEntities(project: Project, name: string): ProjectEntity[] {
 
 function getOnlyEntity(project: Project, name: string): ProjectEntity {
   const entities = findEntities(project, name)
-  expect(entities.length).toBe(1)
+  expect(entities).toHaveLength(1)
   return entities[0]
 }
 
@@ -257,7 +257,7 @@ describe("entity changes in later stages", () => {
     rebuildAllStagesNow(project)
 
     const poles = findEntities(project, "small-electric-pole")
-    expect(poles.length).toBe(2)
+    expect(poles).toHaveLength(2)
     for (const pole of poles) {
       expect(pole.hasStageDiff()).toBe(false)
       expect(pole.firstValue).toEqual({ name: "small-electric-pole" })

@@ -6,7 +6,7 @@
 import expect from "tstl-expect"
 import { deepCompare, isEmpty, shallowCopy } from "../_util"
 
-test("shallowCopy", () => {
+test("shallowCopy()", () => {
   const obj = {
     a: 1,
     b: {
@@ -15,11 +15,11 @@ test("shallowCopy", () => {
     },
   }
   const copy = shallowCopy(obj)
-  expect(1).toBe(copy.a)
+  expect(copy.a).toBe(1)
   expect(obj.b).toBe(copy.b)
 })
 
-test("compare", () => {
+test("compare()", () => {
   const a = {
     a: 1,
     b: {
@@ -45,7 +45,7 @@ test("compare", () => {
   expect(deepCompare(a, c)).toBe(false)
 })
 
-test("isEmpty", () => {
+test("isEmpty()", () => {
   expect(isEmpty({})).toBe(true)
   expect(isEmpty({ a: 1 })).toBe(false)
 })

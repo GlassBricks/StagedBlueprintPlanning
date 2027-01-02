@@ -55,15 +55,15 @@ describe("classes", () => {
     }
   }
 
-  test("Static function registered correctly", () => {
-    expect(Functions.nameOf(TestClass.foo2)).toEqual("Test Class.foo2")
+  test("registers static function", () => {
+    expect(Functions.nameOf(TestClass.foo2)).toBe("Test Class.foo2")
   })
 
-  test("overridden static function registered correctly", () => {
-    expect(Functions.nameOf(TestSubclass.foo2)).toEqual("Test Subclass.foo2")
+  test("registers overridden static function", () => {
+    expect(Functions.nameOf(TestSubclass.foo2)).toBe("Test Subclass.foo2")
   })
 
-  test("Error when registering after load", () => {
+  test("error when registering after load", () => {
     expect(() => {
       @RegisterClass("Test Class 2")
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -84,7 +84,7 @@ describe("classes", () => {
     expect(storage.__ref3.invoke()).toBe("35")
     expect(storage.__ref4.invoke()).toBe("non overridden")
   }
-  test("class and boundMethod survives reload", () => {
+  test("class and boundMethod survive reload", () => {
     const instance = new TestClass("1")
     storage.__tbl1 = instance
     const subclassInstance = new TestSubclass("2")
@@ -109,7 +109,7 @@ describe("functions", () => {
 
   registerFunctions("test func", { func })
 
-  test("funcRef", () => {
+  test("funcRef()", () => {
     const ref = funcRef(func)
     expect(ref).not.toBeA("function")
     expect(ref.invoke("hi")).toEqual(["hi"])

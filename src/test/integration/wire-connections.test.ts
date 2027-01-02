@@ -70,7 +70,7 @@ describe("poles and wire connections", () => {
     for (const each of [pole1, pole2]) ctx.assertEntityCorrect(each, false)
   })
 
-  test("disconnect and connect cables", () => {
+  test("disconnecting and connecting cables", () => {
     const pole1 = setupPole(3)
     const pole2 = setupPole2(3)
     ctx.dragWire("copper-wire", ctx.wp.getWorldEntity(pole1, 3)!, ctx.wp.getWorldEntity(pole2, 3)!)
@@ -243,7 +243,7 @@ describe("poles and wire connections", () => {
     })
   })
 
-  test("connect and disconnect circuit wires", () => {
+  test("connecting and disconnecting circuit wires", () => {
     const inserter = ctx.buildEntity(3)
     const pole = setupPole(3)
     ctx.dragWire("red-wire", ctx.wp.getWorldEntity(pole, 3)!, ctx.wp.getWorldEntity(inserter, 3)!)
@@ -270,7 +270,7 @@ describe("poles and wire connections", () => {
 })
 
 describe("circuit connections", () => {
-  test.each([1, 2])("paste a chain of circuit wires over existing power poles, stage %s", (stage) => {
+  test.each([1, 2])("pasting a chain of circuit wires over existing power poles, stage %s", (stage) => {
     const pole1 = ctx.buildEntity(stage, { name: "small-electric-pole", position: pos })
     const pole2 = ctx.buildEntity(stage, { name: "small-electric-pole", position: pos.plus(Pos(4, 0)) })
     const pole3 = ctx.buildEntity(stage, { name: "small-electric-pole", position: pos.plus(Pos(8, 0)) })
@@ -306,20 +306,20 @@ describe("circuit connections", () => {
     ctx.player.build_from_cursor({ position: pos.plus(Pos(4, 0)) })
 
     const connection1 = pole1.wireConnections?.get(pole2)
-    expect(connection1).not.toBeNil()
+    expect(connection1).toBeAny()
     const connection21 = pole2.wireConnections?.get(pole1)
-    expect(connection21).not.toBeNil()
+    expect(connection21).toBeAny()
     const connection23 = pole2.wireConnections?.get(pole3)
-    expect(connection23).not.toBeNil()
+    expect(connection23).toBeAny()
     const connection3 = pole3.wireConnections?.get(pole2)
-    expect(connection3).not.toBeNil()
+    expect(connection3).toBeAny()
 
     ctx.assertEntityCorrect(pole1, false)
     ctx.assertEntityCorrect(pole2, false)
     ctx.assertEntityCorrect(pole3, false)
   })
 
-  test("paste changed settings and a wire over existing entities", () => {
+  test("pasting changed settings and a wire over existing entities", () => {
     const name = "iron-chest"
     const { circuit_red } = defines.wire_connector_id
     const pos2 = pos.plus(Pos(3, 0))
@@ -346,7 +346,7 @@ describe("circuit connections", () => {
     }
   })
 
-  test("paste new poles with wires creates wire connections", () => {
+  test("pasting new poles with wires creates wire connections", () => {
     const bpEntities: BlueprintEntity[] = [
       {
         entity_number: 1,
@@ -370,13 +370,13 @@ describe("circuit connections", () => {
 
     const lua1 = ctx.surfaces[0].find_entity("small-electric-pole", pos)!
     const lua2 = ctx.surfaces[0].find_entity("small-electric-pole", pos.plus(Pos(4, 0)))!
-    expect(lua1).not.toBeNil()
-    expect(lua2).not.toBeNil()
+    expect(lua1).toBeAny()
+    expect(lua2).toBeAny()
     const proj1 = ctx.project.content.findCompatibleWithLuaEntity(lua1, nil, 1)!
     const proj2 = ctx.project.content.findCompatibleWithLuaEntity(lua2, nil, 1)!
-    expect(proj1).not.toBeNil()
-    expect(proj2).not.toBeNil()
-    expect(proj1.wireConnections?.get(proj2)).not.toBeNil()
-    expect(proj2.wireConnections?.get(proj1)).not.toBeNil()
+    expect(proj1).toBeAny()
+    expect(proj2).toBeAny()
+    expect(proj1.wireConnections?.get(proj2)).toBeAny()
+    expect(proj2.wireConnections?.get(proj1)).toBeAny()
   })
 })

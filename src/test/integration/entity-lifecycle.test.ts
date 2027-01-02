@@ -69,7 +69,7 @@ describe.each([
     return ctx.buildEntity<T>(stage, { name: defaultName, ...args })
   }
 
-  test("can add a new entity", () => {
+  test("adds a new entity", () => {
     const entity = buildEntity(3)
     ctx.assertEntityCorrect(entity, false)
   })
@@ -89,7 +89,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, 4)
   })
 
-  test("can fix an entity that could not be built with the cleanup tool", () => {
+  test("cleanup tool fixes an entity that could not be built", () => {
     const blocker = createEntity(4, { name: "stone-wall" })
     const entity = buildEntity(3)
     blocker.destroy()
@@ -105,7 +105,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("can move entity by replacing preview", () => {
+  test("moves entity by replacing preview", () => {
     const entity = buildEntity(3)
     const newEntity = buildEntity(2)
     expect(newEntity).toBe(entity)
@@ -113,7 +113,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("will disallow entity deletion at a higher stage", () => {
+  test("does not delete entity at a higher stage", () => {
     const entity = buildEntity(3)
     const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
     worldEntity.mine({
@@ -125,7 +125,7 @@ describe.each([
     after_ticks(1, () => ctx.assertEntityCorrect(entity, false))
   })
 
-  test("can delete entity at first stage", () => {
+  test("deletes entity at first stage", () => {
     const entity = buildEntity(3)
     const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
     ctx.player.mine_entity(worldEntity, true)
@@ -172,14 +172,14 @@ describe.each([
     })
   })
 
-  test("can force delete an entity at any stage", () => {
+  test("force deletes an entity at any stage", () => {
     const entity = buildEntity(3)
     getProjectServices(ctx.project).mutator.applyEntityUpgrade(entity, 4, { name: upgradeName })
     ctx.useTool("on_player_selected_area", Prototypes.ForceDeleteTool, [ctx.wp.getWorldEntity(entity, 4)!])
     ctx.assertEntityNotPresent(entity)
   })
 
-  test("can upgrade at first stage via fast replace", () => {
+  test("upgrades at first stage via fast replace", () => {
     const dir = direction.east
     const entity = buildEntity(3)
     ctx.player.teleport(ctx.player.position, ctx.project.surfaces.getSurface(3))
@@ -192,7 +192,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("can create upgrade", () => {
+  test("creates upgrade", () => {
     const entity = buildEntity(3)
     const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
     worldEntity.order_upgrade({
@@ -231,7 +231,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, 5)
   })
 
-  test("can move entity up", () => {
+  test("moves entity up", () => {
     const entity = buildEntity(3)
     ctx.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, [
       ctx.wp.getWorldOrPreviewEntity(entity, 4)!,
@@ -240,7 +240,7 @@ describe.each([
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("can move entity down", () => {
+  test("moves entity down", () => {
     const entity = buildEntity(3)
     ctx.useTool("on_player_reverse_selected_area", Prototypes.StageMoveTool, [
       ctx.wp.getWorldOrPreviewEntity(entity, 2)!,
@@ -260,7 +260,7 @@ describe.each([
       return entity
     }
 
-    test("can update value at first stage from world", () => {
+    test("updates value at first stage from world", () => {
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
       applyDiff(worldEntity)
@@ -269,7 +269,7 @@ describe.each([
       ctx.assertEntityCorrect(entity, false)
     })
 
-    test("updating higher value from world", () => {
+    test("updates higher value from world", () => {
       const entity = buildEntity(3)
       const worldEntity = ctx.wp.getWorldEntity(entity, 4)!
       applyDiff(worldEntity)
@@ -303,7 +303,7 @@ describe.each([
       ctx.assertEntityCorrect(entity, false)
     })
 
-    test("resetProp", () => {
+    test("resetProp()", () => {
       const entity = buildWithDiffAt4()
       for (const key of keys) {
         ctx.project.getPlayerEdits().resetProp(entity, 4, key as keyof BlueprintEntity, ctx.player.index)
@@ -314,7 +314,7 @@ describe.each([
       ctx.assertEntityCorrect(entity, false)
     })
 
-    test("movePropDown", () => {
+    test("movePropDown()", () => {
       const entity = buildWithDiffAt4()
       for (const key of keys) {
         ctx.project.getPlayerEdits().movePropDown(entity, 4, key as keyof BlueprintEntity, ctx.player.index)
@@ -324,7 +324,7 @@ describe.each([
       ctx.assertEntityCorrect(entity, false)
     })
 
-    test("resetProp, all props", () => {
+    test("resetProp() with all props", () => {
       const entity = buildWithDiffAt4()
       ctx.project.getPlayerEdits().resetProp(entity, 4, true, ctx.player.index)
       expect(entity.hasStageDiff()).toBe(false)
@@ -332,7 +332,7 @@ describe.each([
       ctx.assertEntityCorrect(entity, false)
     })
 
-    test("movePropDown, all props", () => {
+    test("movePropDown() with all props", () => {
       const entity = buildWithDiffAt4()
       ctx.project.getPlayerEdits().movePropDown(entity, 4, true, ctx.player.index)
       expect(entity.hasStageDiff()).toBe(false)
@@ -399,7 +399,7 @@ describe("multi-stage propagation", () => {
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("modify at stage 3 propagates to stages 3-6 only", () => {
+  test("modifying at stage 3 propagates to stages 3-6 only", () => {
     const entity = ctx.buildEntity(1)
     const originalValue = entity.getValueAtStage(1)!
 
@@ -448,7 +448,7 @@ test("using stage delete tool alt select", () => {
 
   ctx.useTool("on_player_alt_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, 3)!])
 
-  expect(entity.lastStage).toBe(nil)
+  expect(entity.lastStage).toBeNil()
   ctx.assertEntityCorrect(entity, false)
 
   pressUndo(ctx.player)

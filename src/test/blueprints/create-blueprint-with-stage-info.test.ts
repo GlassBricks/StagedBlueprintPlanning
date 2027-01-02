@@ -34,7 +34,7 @@ function addEntity<E extends Entity = Entity>(stage: StageNumber, args: SurfaceC
   return raiseBuilt<E>(entity)
 }
 
-test("create blueprint of simple entity", () => {
+test("creates blueprint of simple entity", () => {
   const entity = addEntity(2, {
     name: "stone-furnace",
     position: Pos(0, 0),
@@ -56,7 +56,7 @@ test("create blueprint of simple entity", () => {
   } satisfies BpStagedInfoTags)
 })
 
-test("create blueprint of entity with stage diff and unstaged value", () => {
+test("creates blueprint of entity with stage diff and unstaged value", () => {
   const entity = addEntity<AssemblingMachineEntity>(2, {
     name: "assembling-machine-1",
     position: Pos(0, 0),

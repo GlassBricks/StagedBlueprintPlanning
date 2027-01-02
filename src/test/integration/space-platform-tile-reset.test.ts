@@ -25,7 +25,7 @@ function createSpacePlatformProject(quality: string = "normal"): Project {
 }
 
 describe("space platform foundation reset", () => {
-  test("resets platform with scattered entities - full integration", () => {
+  test("resets platform with scattered entities", () => {
     const project = createSpacePlatformProject()
     project.settings.stagedTilesEnabled.set(true)
     const stage = project.getStage(1)!

@@ -24,16 +24,16 @@ test("sets the override property when not equal to default", () => {
 
   prop.set(false)
   expect(prop.get()).toBe(false)
-  expect(override.get()).toBe(nil)
+  expect(override.get()).toBeNil()
 })
 test("has the value of default when override is nil", () => {
   defaultValue.set(true)
   expect(prop.get()).toBe(true)
-  expect(override.get()).toBe(nil)
+  expect(override.get()).toBeNil()
 
   defaultValue.set(false)
   expect(prop.get()).toBe(false)
-  expect(override.get()).toBe(nil)
+  expect(override.get()).toBeNil()
 })
 
 test("preserves override if default value set later", () => {
@@ -49,9 +49,9 @@ test("preserves override if default value set later", () => {
   expect(override.get()).toBe(true)
 })
 
-test("can override with nil using a nil placeholder", () => {
+test("overrides with nil using a nil placeholder", () => {
   override.set(newNilPlaceholder())
-  expect(prop.get()).toBe(nil)
+  expect(prop.get()).toBeNil()
 
   override.set(true)
   expect(prop.get()).toBe(true)

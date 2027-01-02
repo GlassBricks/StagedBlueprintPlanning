@@ -6,6 +6,6 @@
 import expect from "tstl-expect"
 import { getLastDebugPrintCall } from "../lib/test/misc"
 
-test("debugPrint not in released code", () => {
+test("debugPrint() is not in released code", () => {
   expect(getLastDebugPrintCall()).toBeNil()
 })

@@ -7,9 +7,9 @@ import { VersionString } from "factorio:common"
 import expect from "tstl-expect"
 import { formatVersion, Migrations } from "../migration"
 
-test("formatVersion", () => {
-  expect(formatVersion("1.2.3")).toEqual("01.02.03")
-  expect(formatVersion("01.02.03")).toEqual("01.02.03")
+test("formatVersion()", () => {
+  expect(formatVersion("1.2.3")).toBe("01.02.03")
+  expect(formatVersion("01.02.03")).toBe("01.02.03")
 })
 
 test.each<[VersionString, VersionString, boolean]>([
@@ -23,7 +23,7 @@ test.each<[VersionString, VersionString, boolean]>([
   expect(formatVersion(a) < formatVersion(b)).toBe(expected)
 })
 
-describe("Migrations", () => {
+describe("migrations", () => {
   let run: string[]
   before_each(() => {
     run = []

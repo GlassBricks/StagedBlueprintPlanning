@@ -22,10 +22,10 @@ describe("registering", () => {
     ;(_G as any).game = oldGame
   })
 
-  test("Can register function", () => {
+  test("registers function", () => {
     const testFuncName = "foo"
     registry.registerAs(testFuncName, "foo")
-    expect(registry.get(testFuncName)).toEqual("foo")
+    expect(registry.get(testFuncName)).toBe("foo")
     expect(registry.nameOf("foo")).toEqual(testFuncName)
   })
 
@@ -45,7 +45,7 @@ describe("registering", () => {
     }).toError()
   })
 })
-test("Error when registering after load", () => {
+test("error when registering after load", () => {
   expect(() => {
     const registry = new Registry<string>("string", (x) => x)
     registry.registerAs("foo", "bar")

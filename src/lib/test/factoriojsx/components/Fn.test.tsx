@@ -9,7 +9,7 @@ import { FactorioJsx } from "../../../factoriojsx"
 import { Fn } from "../../../factoriojsx/components"
 import { testRender } from "../../gui"
 
-test("fn", () => {
+test("Fn", () => {
   const val = property("one")
   const wrapper = testRender(<Fn from={val} uses="flow" map={{ invoke: (x) => <label caption={x} /> }} />)
   function findLabels() {

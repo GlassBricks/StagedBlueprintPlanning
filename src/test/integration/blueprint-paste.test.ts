@@ -20,7 +20,14 @@ const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
 
 describe("blueprinting", () => {
-  test.each([true, false])("can maybe upgrade entity via blueprint, with super force build %s", (superForce) => {
+  test.each<{ label: string; buildMode: defines.build_mode; expected: string }>([
+    {
+      label: "super-forced paste upgrades entity",
+      buildMode: defines.build_mode.superforced,
+      expected: "fast-inserter",
+    },
+    { label: "forced paste does not upgrade entity", buildMode: defines.build_mode.forced, expected: "inserter" },
+  ])("$label", ({ buildMode, expected }) => {
     const bpEntity: BlueprintEntity = {
       entity_number: 1,
       name: "fast-inserter",
@@ -45,15 +52,14 @@ describe("blueprinting", () => {
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({
       position: pos,
-      build_mode: superForce ? defines.build_mode.superforced : defines.build_mode.forced,
+      build_mode: buildMode,
     })
 
-    const expected = superForce ? "fast-inserter" : "inserter"
     expect(entity.firstValue).toMatchTable({ name: expected })
     expect(ctx.wp.getWorldEntity(entity, 1)).toMatchTable({ name: expected })
   })
 
-  test("can upgrade entity to different quality with super-force build", () => {
+  test("upgrades entity to different quality with super-force build", () => {
     const entity = ctx.buildEntity(1, {
       name: "iron-chest",
       position: pos,
@@ -86,7 +92,7 @@ describe("blueprinting", () => {
     })
   })
 
-  test("can upgrade entity to different quality in higher stage with super-force build", () => {
+  test("upgrades entity to different quality in higher stage with super-force build", () => {
     const entity = ctx.buildEntity(1, {
       name: "iron-chest",
       position: pos,
@@ -123,7 +129,7 @@ describe("blueprinting", () => {
     })
   })
 
-  test("can upgrade entity with wires via blueprint", () => {
+  test("upgrades entity with wires via blueprint", () => {
     const entity1: BlueprintEntity = {
       entity_number: 1,
       name: "fast-inserter",
@@ -151,7 +157,7 @@ describe("blueprinting", () => {
     const expected = "fast-inserter"
     expect(entity.firstValue).toMatchTable({ name: expected })
     expect(ctx.wp.getWorldEntity(entity, 1)).toMatchTable({ name: expected })
-    expect(entity.wireConnections).not.toBeNil()
+    expect(entity.wireConnections).toBeAny()
   })
 
   describe.each(["editor", "god"] as const)("pasting upgraded, wired entities, as %s", (controller) => {
@@ -277,7 +283,7 @@ describe("blueprinting", () => {
 
   describe.each([defines.direction.north, defines.direction.northeast])("with rail direction %d", (diag) => {
     test.each([defines.direction.east, defines.direction.south])(
-      "can paste a straight rail in blueprint direction %s",
+      "pastes a straight rail in blueprint direction %s",
       (direction) => {
         const entity: BlueprintEntity = {
           entity_number: 1,
@@ -300,13 +306,13 @@ describe("blueprinting", () => {
           area: BBox.around(pos, 4),
           limit: 1,
         })[0]
-        expect(rail).not.toBeNil()
+        expect(rail).toBeAny()
         const expected = (diag + direction) % 8
         expect(rail.direction).toEqual(expected)
 
         const projectEntity = ctx.project.content.findCompatibleWithLuaEntity(rail, nil, 1)
 
-        expect(projectEntity).not.toBeNil()
+        expect(projectEntity).toBeAny()
         expect(ctx.wp.getWorldEntity(projectEntity!, 1)).toEqual(rail)
 
         expect(projectEntity!.direction).toEqual(expected)
@@ -339,7 +345,7 @@ describe("blueprinting", () => {
       radius: 0,
       direction: defines.direction.northeast,
     })[0]
-    expect(rail).not.toBeNil()
+    expect(rail).toBeAny()
 
     ctx.player.build_from_cursor({
       position: pos,
@@ -352,12 +358,12 @@ describe("blueprinting", () => {
       radius: 0,
       direction: defines.direction.southeast,
     })[0]
-    expect(rail2).not.toBeNil()
+    expect(rail2).toBeAny()
 
     const entity1 = ctx.project.content.findCompatibleWithLuaEntity(rail, nil, 1)
     const entity2 = ctx.project.content.findCompatibleWithLuaEntity(rail2, nil, 1)
-    expect(entity1).not.toBeNil()
-    expect(entity2).not.toBeNil()
+    expect(entity1).toBeAny()
+    expect(entity2).toBeAny()
 
     expect(entity1!.direction).toEqual(defines.direction.northeast)
     expect(entity2!.direction).toEqual(defines.direction.southeast)
@@ -376,7 +382,7 @@ describe("blueprinting", () => {
     "small-electric-pole",
     "boiler",
     "underground-belt",
-  ])("can paste %s", (entityName) => {
+  ])("pasting %s", (entityName) => {
     test.each<[string, defines.direction, defines.direction, defines.build_mode]>([
       ["not rotated", defines.direction.north, defines.direction.north, defines.build_mode.forced],
       ["entity rotated", defines.direction.east, defines.direction.north, defines.build_mode.forced],
@@ -407,9 +413,9 @@ describe("blueprinting", () => {
         radius: 2,
         limit: 1,
       })[0]
-      expect(luaEntity).not.toBeNil()
+      expect(luaEntity).toBeAny()
       const projEntity = ctx.project.content.findCompatibleWithLuaEntity(luaEntity, nil, 1)!
-      expect(projEntity).not.toBeNil()
+      expect(projEntity).toBeAny()
       expect(projEntity.position).toEqual(luaEntity.position)
       expect(projEntity.direction).toEqual(luaEntity.direction)
       expect(ctx.wp.getWorldEntity(projEntity, 1)).toEqual(luaEntity)
@@ -448,20 +454,20 @@ describe("blueprinting", () => {
       name: "curved-rail-a",
       area: BBox.around(Pos(0, 0), 10),
     })
-    expect(rails.length).toBe(2)
+    expect(rails).toHaveLength(2)
 
     const [rail1, rail2] = rails
     const projEntity1 = ctx.project.content.findCompatibleWithLuaEntity(rail1, nil, 1)
     const projEntity2 = ctx.project.content.findCompatibleWithLuaEntity(rail2, nil, 1)
-    expect(projEntity1).not.toBeNil()
-    expect(projEntity2).not.toBeNil()
+    expect(projEntity1).toBeAny()
+    expect(projEntity2).toBeAny()
     expect(projEntity1).not.toEqual(projEntity2)
 
     expect(ctx.wp.getWorldEntity(projEntity1!, 1)).toEqual(rail1)
     expect(ctx.wp.getWorldEntity(projEntity2!, 1)).toEqual(rail2)
   })
 
-  test("pasting rotate blueprint with a rotated fluid tank", () => {
+  test("pasting a rotated blueprint with a rotated fluid tank", () => {
     const entity: BlueprintEntity = {
       entity_number: 1,
       name: "storage-tank",
@@ -477,19 +483,19 @@ describe("blueprinting", () => {
     ctx.player.teleport([0, 0], ctx.surfaces[0])
     ctx.player.build_from_cursor({ position: pos, direction: 4, build_mode: defines.build_mode.forced })
     const tank = ctx.surfaces[0].find_entity("storage-tank", pos)!
-    expect(tank).not.toBeNil()
+    expect(tank).toBeAny()
 
     expect(tank.direction).toBe(0)
 
     const entity1 = ctx.project.content.findCompatibleWithLuaEntity(tank, nil, 1)!
-    expect(entity1).not.toBeNil()
-    expect(entity1.direction).toEqual(0)
+    expect(entity1).toBeAny()
+    expect(entity1.direction).toBe(0)
     expect(ctx.wp.getWorldEntity(entity1, 1)).toEqual(tank)
 
     ctx.assertEntityCorrect(entity1, false)
   })
 
-  test("can paste a power pole at a lower stage to move", () => {
+  test("pasting a power pole at a lower stage moves it", () => {
     const pole = ctx.buildEntity(3, { name: "medium-electric-pole", position: Pos(0.5, 0.5) })
 
     const entity: BlueprintEntity = {
@@ -506,7 +512,7 @@ describe("blueprinting", () => {
     ctx.player.build_from_cursor({ position: Pos(0.5, 0.5), direction: 0, build_mode: defines.build_mode.forced })
 
     const pole2 = ctx.surfaces[2 - 1].find_entity("medium-electric-pole", Pos(0.5, 0.5))!
-    expect(pole2).not.toBeNil()
+    expect(pole2).toBeAny()
 
     expect(pole.firstStage).toBe(2)
     expect(ctx.wp.getWorldEntity(pole, 2)).toEqual(pole2)
@@ -718,7 +724,7 @@ test.each(["inserter", "burner-mining-drill"])("mirroring a %s", (name) => {
   ctx.assertEntityCorrect(entity, false)
 })
 
-test("paste a rotated assembler", () => {
+test("pasting a rotated assembler", () => {
   ctx.player.cursor_stack!.set_stack("blueprint")
   ctx.player.cursor_stack!.set_blueprint_entities([
     {
@@ -737,11 +743,11 @@ test("paste a rotated assembler", () => {
     name: "assembling-machine-2",
     position: [0.5, 0.5],
   })
-  expect(asm2s.length).toBe(1)
+  expect(asm2s).toHaveLength(1)
   const asm2 = asm2s[0]
 
   const projectAsm2 = ctx.project.content.findCompatibleWithLuaEntity(asm2, nil, 2)
-  expect(projectAsm2).not.toBeNil()
+  expect(projectAsm2).toBeAny()
   expect(projectAsm2?.direction).toBe(defines.direction.east)
 
   expect(asm2.direction).toBe(defines.direction.east)

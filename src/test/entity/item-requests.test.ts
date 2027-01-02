@@ -69,7 +69,7 @@ test("partitionInventoryFromRequest() with mixed items", () => {
   })
 })
 
-test("partitionInventoryFromRequest, matching only", () => {
+test("partitionInventoryFromRequest() with matching only", () => {
   const request: BlueprintInsertPlan = {
     id: {
       name: "iron-plate",
@@ -85,10 +85,10 @@ test("partitionInventoryFromRequest, matching only", () => {
   }
   const [withModules, withoutModules] = partitionInventoryFromRequest(request, defines.inventory.crafter_modules)
   expect(withModules).toEqual(request)
-  expect(withoutModules).toEqual(nil)
+  expect(withoutModules).toBeNil()
 })
 
-test("partitionInventoryFromRequest, excluded only", () => {
+test("partitionInventoryFromRequest() with excluded only", () => {
   const request: BlueprintInsertPlan = {
     id: {
       name: "iron-plate",
@@ -103,10 +103,10 @@ test("partitionInventoryFromRequest, excluded only", () => {
     },
   }
   const [withModules, withoutModules] = partitionInventoryFromRequest(request, defines.inventory.crafter_output)
-  expect(withModules).toEqual(nil)
+  expect(withModules).toBeNil()
   expect(withoutModules).toEqual(request)
 })
-test("partitionInventoryFromRequests with mixed requests", () => {
+test("partitionInventoryFromRequests() with mixed requests", () => {
   const requests: BlueprintInsertPlan[] = [
     {
       id: { name: "iron-plate" },
@@ -130,7 +130,7 @@ test("partitionInventoryFromRequests with mixed requests", () => {
   expect(withoutModules![0].id.name).toBe("iron-plate")
 })
 
-test("partitionModulesFromRequests basic case", () => {
+test("partitionModulesFromRequests() basic case", () => {
   const requests: BlueprintInsertPlan[] = [
     {
       id: { name: "speed-module" },
@@ -145,7 +145,7 @@ test("partitionModulesFromRequests basic case", () => {
   expect(nonModules).toBeNil()
 })
 
-test("mergeRequestPlans with overlapping requests", () => {
+test("mergeRequestPlans() with overlapping requests", () => {
   const plan1: BlueprintInsertPlan = {
     id: { name: "productivity-module" },
     items: {
@@ -185,7 +185,7 @@ test("mergeRequestPlans with overlapping requests", () => {
   })
   expect(merged[1]).toBe(plan3)
 })
-test("mergeRequestPlans with non-overlapping requests", () => {
+test("mergeRequestPlans() with non-overlapping requests", () => {
   const plan1: BlueprintInsertPlan = {
     id: { name: "iron-plate" },
     items: {
@@ -206,7 +206,7 @@ test("mergeRequestPlans with non-overlapping requests", () => {
   expect(merged).toEqual([plan1, plan2])
 })
 
-test("getInventoriesFromRequests extracts all unique inventories", () => {
+test("getInventoriesFromRequests() extracts all unique inventories", () => {
   const requests: BlueprintInsertPlan[] = [
     {
       id: { name: "iron-plate" },
@@ -238,7 +238,7 @@ test("getInventoriesFromRequests extracts all unique inventories", () => {
   expect(inventories.has(defines.inventory.crafter_modules)).toBe(false)
 })
 
-test("filterOutInventories removes requests targeting excluded inventories", () => {
+test("filterOutInventories() removes requests targeting excluded inventories", () => {
   const requests: BlueprintInsertPlan[] = [
     {
       id: { name: "iron-plate" },

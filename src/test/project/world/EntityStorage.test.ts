@@ -50,12 +50,12 @@ describe("get()", () => {
     storage.set(entityA, "alpha", 1, mockObj("hello", false))
     expect(storage.get(entityA, "alpha", 1)).toBeNil()
     storage.set(entityA, "alpha", 1, mockObj("hello"))
-    expect(storage.get(entityA, "alpha", 1)).not.toBeNil()
+    expect(storage.get(entityA, "alpha", 1)).toBeAny()
   })
 })
 
 describe("set() and get()", () => {
-  test("round-trip stores and retrieves value", () => {
+  test("stores and retrieves value", () => {
     const obj = mockObj("hello")
     storage.set(entityA, "alpha", 1, obj)
     expect(storage.get(entityA, "alpha", 1)).toBe(obj)
@@ -231,9 +231,9 @@ describe("iterateType()", () => {
     for (const [stage, value] of storage.iterateType(entityA, "alpha")) {
       results.set(stage, value)
     }
-    expect(results.get(1)).not.toBeNil()
+    expect(results.get(1)).toBeAny()
     expect(results.get(2)).toBeNil()
-    expect(results.get(3)).not.toBeNil()
+    expect(results.get(3)).toBeAny()
   })
 })
 

@@ -13,36 +13,36 @@ import {
   toDiffValue,
 } from "../../utils/diff-value"
 
-test("isNilPlaceholder", () => {
+test("isNilPlaceholder()", () => {
   expect(isNilPlaceholder(newNilPlaceholder())).toBe(true)
   expect(isNilPlaceholder({ __nil: true })).toBe(true)
   for (const value of [{}, { a: 1 }, "__nil", 1, true]) expect(isNilPlaceholder(value)).toBe(false)
   expect(isNilPlaceholder(nil)).toBe(false)
 })
 
-test("toDiffValue", () => {
+test("toDiffValue()", () => {
   expect(toDiffValue(1)).toBe(1)
   expect(toDiffValue(nil)).toEqual(newNilPlaceholder())
 })
 
-test("fromDiffValue", () => {
+test("fromDiffValue()", () => {
   expect(fromDiffValue(1)).toBe(1)
-  expect(fromDiffValue(newNilPlaceholder())).toBe(nil)
+  expect(fromDiffValue(newNilPlaceholder())).toBeNil()
 })
 
-test("getResultValue", () => {
+test("getResultValue()", () => {
   expect(getResultValue(1, 2)).toBe(2)
   expect(getResultValue(1, nil)).toBe(1)
-  expect(getResultValue(1, newNilPlaceholder())).toBe(nil)
+  expect(getResultValue(1, newNilPlaceholder())).toBeNil()
 })
 
-test("getDiff", () => {
+test("getDiff()", () => {
   expect(getDiff(1, 2)).toBe(2)
-  expect(getDiff(1, 1)).toBe(nil)
+  expect(getDiff(1, 1)).toBeNil()
   expect(getDiff(1, nil)).toEqual(newNilPlaceholder())
 })
 
-test("isSameAsDiffValue", () => {
+test("isSameAsDiffValue()", () => {
   expect(isSameAsDiffValue({ a: 1 }, { a: 1 })).toBe(true)
   expect(isSameAsDiffValue({ a: 1 }, { a: 2 })).toBe(false)
   expect(isSameAsDiffValue(nil, newNilPlaceholder())).toBe(true)

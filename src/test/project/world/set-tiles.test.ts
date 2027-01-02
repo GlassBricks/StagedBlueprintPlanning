@@ -29,7 +29,7 @@ Events.script_raised_set_tiles(() => {
 before_each(() => {
   eventCount = 0
 })
-test("setTiles", () => {
+test("setTiles()", () => {
   const result = setTiles(surface, bbox, "stone-path")
   expect(result).toBe(true)
   for (const tile of surface.find_tiles_filtered({ area: bbox })) {
@@ -40,7 +40,7 @@ test("setTiles", () => {
   expect(eventCount).toBe(1)
 })
 
-test("setTilesAndWater", () => {
+test("setTilesAndWater()", () => {
   setTiles(surface, bbox, "lab-white")
   eventCount = 0
   assert(
@@ -72,12 +72,12 @@ test("setTilesAndWater", () => {
   expect(eventCount).toBe(1)
 })
 
-test("setTilesAndWater, nonexistent tile", () => {
+test("setTilesAndWater() with nonexistent tile", () => {
   const result = setTilesAndWater(surface, bbox, "this doesn't exist")
   expect(result).toEqual([false])
 })
 
-test("setTilesAndCheckerboard", () => {
+test("setTilesAndCheckerboard()", () => {
   setTiles(surface, bbox, "lab-white")
   assert(
     surface.create_entity({

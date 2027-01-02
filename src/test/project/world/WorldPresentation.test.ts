@@ -105,7 +105,10 @@ function assertEntityCorrect(i: StageNumber): LuaEntity {
 }
 
 describe("building an entity", () => {
-  test.each([false, true])("builds its value at each stage, with stage diffs: %s", (withDiffs) => {
+  test.each([
+    { label: "without stage diffs", withDiffs: false },
+    { label: "with stage diffs", withDiffs: true },
+  ])("builds its value at each stage, $label", ({ withDiffs }) => {
     if (withDiffs) {
       const mut = entity._asMut()
       mut._applyDiffAtStage(entity.firstStage, { override_stack_size: 2 })
@@ -115,7 +118,7 @@ describe("building an entity", () => {
     for (let i = 1; i <= 4; i++) assertEntityCorrect(i)
   })
 
-  test("can upgrade entities", () => {
+  test("upgrades entities", () => {
     project.mutator.addEntity(entity)
     project.mutator.applyEntityUpgrade(entity, 1, { name: "fast-inserter" })
     for (let i = 1; i <= 4; i++) expect(assertEntityCorrect(i).name).toBe("fast-inserter")
@@ -127,7 +130,10 @@ describe("building an entity", () => {
     expect(luaEntity.destructible).toBe(false)
   }
 
-  test.each([true, false])("entities not in first stage are indestructible, with existing: %s", (withExisting) => {
+  test.each([
+    { label: "adopted", withExisting: true },
+    { label: "newly built", withExisting: false },
+  ])("entities not in first stage are indestructible, $label", ({ withExisting }) => {
     entity._asMut().setFirstStage(2)
     project.mutator.transaction(() => {
       project.mutator.addEntity(entity)
@@ -150,7 +156,7 @@ describe("building an entity", () => {
     assertDestructible(assertEntityCorrect(4), false)
   })
 
-  test("can handle entity moving up", () => {
+  test("handles entity moving up", () => {
     project.mutator.addEntity(entity)
     project.mutator.setEntityFirstStage(entity, 2)
 
@@ -160,20 +166,20 @@ describe("building an entity", () => {
     assertDestructible(assertEntityCorrect(3), false)
   })
 
-  test("can rotate entities", () => {
+  test("rotates entities", () => {
     project.mutator.addEntity(entity)
     project.mutator.setEntityDirection(entity, defines.direction.west)
     for (let i = 1; i <= 3; i++) assertEntityCorrect(i)
   })
 
-  test("can un-rotate entities", () => {
+  test("un-rotates entities", () => {
     project.mutator.addEntity(entity)
     wp().getWorldEntity(entity, 2)!.direction = defines.direction.west
     project.mutator.markDirty(entity, 2)
     for (let i = 1; i <= 3; i++) assertEntityCorrect(i)
   })
 
-  test("entity preview in all previous stages if is rolling stock", () => {
+  test("shows entity preview in all previous stages if is rolling stock", () => {
     const rollingStock = createRollingStock(surfaces[2 - 1])
     const [value] = saveEntity(rollingStock)
     entity = newProjectEntity(value!, rollingStock.position, rollingStock.direction, 2) as any
@@ -188,7 +194,7 @@ describe("building an entity", () => {
     assertNothingPresent(3)
   })
 
-  test("can insert modules", () => {
+  test("inserts modules", () => {
     entity._asMut().setStagedData(
       {
         name: "assembling-machine-3",
@@ -204,7 +210,7 @@ describe("building an entity", () => {
     expect(luaEntity.get_module_inventory()?.get_item_count("productivity-module-3")).toBe(4)
   })
 
-  test("can insert modules and item requests", () => {
+  test("inserts modules and item requests", () => {
     const mut = entity._asMut()
     mut.setStagedData(
       {
@@ -337,7 +343,7 @@ describe("onFlush()", () => {
     surfaces[3 - 1].create_entity({ name: "stone-wall", position: entity.position })
     mutator.addEntity(entity)
     expect(wp().hasErrorAt(entity, 3)).toBe(true)
-    expect(findPreviewEntity(3)).not.toBeNil()
+    expect(findPreviewEntity(3)).toBeAny()
     expect(stagesWithHighlight(entity, "errorOutline")).toEqual([3])
   })
 
@@ -753,7 +759,7 @@ describe("underground pair", () => {
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldOrPreviewEntity(middleUg, 1)).toBeNil()
   })
-  test("bug: deleteWorldEntities on underground belt does not crash if is preview", () => {
+  test("bug: deleteWorldEntities() on underground belt does not crash if is preview", () => {
     project.mutator.deleteEntity(middleUg)
     expect(wp().getWorldEntity(rightUg, 1)).toMatchTable({
       underground_belt_neighbour: leftWorldEntity,
@@ -824,7 +830,7 @@ describe("onFlush() with connected underground belts", () => {
   }
   function expectConnected(belt1: Belt, belt2: Belt, stage: StageNumber): void {
     const neighbor = wp().getWorldEntity(belt1, stage)!.underground_belt_neighbour
-    expect(neighbor).not.toBeNil()
+    expect(neighbor).toBeAny()
     expect(neighbor).toEqual(wp().getWorldEntity(belt2, stage))
   }
 
@@ -837,7 +843,10 @@ describe("onFlush() with connected underground belts", () => {
       expectConnected(left, right, 1)
     })
 
-    test.each([false, true])("rotated and upgraded, reversed: %s", (reversed) => {
+    test.each([
+      { label: "left belt first", reversed: false },
+      { label: "right belt first", reversed: true },
+    ])("rotated and upgraded, $label", ({ reversed }) => {
       project.mutator.transaction(() => {
         for (const belt of reversed ? [right, left] : [left, right]) {
           flipInContent(belt)
@@ -854,7 +863,10 @@ describe("onFlush() with connected underground belts", () => {
       expect(stagesWithError(right)).toEqual([])
     })
 
-    test.each([false, true])("both dirty and wrong in the world, reversed: %s", (reversed) => {
+    test.each([
+      { label: "left belt first", reversed: false },
+      { label: "right belt first", reversed: true },
+    ])("both dirty and wrong in the world, $label", ({ reversed }) => {
       flipInWorld(left, 2)
       expect(wp().hasErrorAt(right, 2)).toBe(true)
       project.mutator.transaction(() => {
@@ -896,7 +908,10 @@ describe("onFlush() with connected underground belts", () => {
       expect(stagesWithError(right)).toEqual([])
     })
 
-    test.each([false, true])("both ends can't be built, in one transaction: %s", (inOneTransaction) => {
+    test.each([
+      { label: "in separate transactions", inOneTransaction: false },
+      { label: "in one transaction", inOneTransaction: true },
+    ])("both ends can't be built, $label", ({ inOneTransaction }) => {
       for (const belt of [left, right]) blockAt(belt, 2)
       const markBoth = () => {
         for (const belt of [left, right]) project.mutator.markDirty(belt, 2)
@@ -1123,7 +1138,7 @@ describe("tiles", () => {
       expect(tileIn(4)).not.toBe("concrete")
     })
 
-    test("resetStage updates the tile in only that stage", () => {
+    test("resetStage() updates the tile in only that stage", () => {
       project.mutator.setTileAtStage(position, 2, "concrete")
       setWorldTiles("lab-white")
       wp().resetStage(2)

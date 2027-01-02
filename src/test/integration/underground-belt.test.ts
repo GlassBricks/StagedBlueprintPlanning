@@ -17,10 +17,9 @@ import { setupEntityIntegrationTest } from "./integration-test-util"
 const ctx = setupEntityIntegrationTest()
 const pos = Pos(10.5, 10.5)
 
-describe.each([true, false])("underground snapping, with flipped %s", (flipped) => {
-  const expectedDirection = !flipped ? defines.direction.east : defines.direction.west
-  const westType = !flipped ? "input" : "output"
-  const eastType = !flipped ? "output" : "input"
+describe.each(["input", "output"] as const)("snapping to an %s underground", (westType) => {
+  const expectedDirection = westType == "input" ? defines.direction.east : defines.direction.west
+  const eastType = westType == "input" ? "output" : "input"
   let westUnderground: ProjectEntity<UndergroundBeltBlueprintEntity>
   before_each(() => {
     westUnderground = ctx.buildEntity(4, {
@@ -109,11 +108,9 @@ describe("underground belt inconsistencies", () => {
       })
       const leftStage1 = ctx.wp.getWorldEntity(leftUnderground, 1)
       assert(leftStage1)
-      expect(leftStage1.underground_belt_neighbour)
-        .not.toBeNil()
-        .and.toEqual(ctx.wp.getWorldEntity(rightUnderground, 1))
+      expect(leftStage1.underground_belt_neighbour).toBeAny().and.toEqual(ctx.wp.getWorldEntity(rightUnderground, 1))
       expect(ctx.wp.getWorldEntity(leftUnderground, 2)?.underground_belt_neighbour)
-        .not.toBeNil()
+        .toBeAny()
         .and.toEqual(ctx.wp.getWorldEntity(middleUnderground, 2))
 
       const leftStage2 = ctx.wp.getWorldEntity(leftUnderground, 2)
@@ -126,7 +123,7 @@ describe("underground belt inconsistencies", () => {
 
       expect(findUndergroundPair(ctx.project.content, leftUnderground, 1)).toBe(rightUnderground)
     })
-    test("When flipping an left paired with multiple undergrounds, error is shown in stage where left flip failed", () => {
+    test("when flipping a left paired with multiple undergrounds, error is shown in stage where left flip failed", () => {
       const leftStage1 = ctx.wp.getWorldEntity(leftUnderground, 1)!
       leftStage1.rotate({ by_player: ctx.player })
 
@@ -234,7 +231,7 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(rightUnderground, false)
       ctx.assertEntityCorrect(middleUnderground, false)
     })
-    test("when deleting an underground causing old pair to flip, project.updates highlights on old pair", () => {
+    test("when deleting an underground causing old pair to flip, updates highlights on old pair", () => {
       getProjectServices(ctx.project).mutator.setEntityFirstStage(middleUnderground, 1)
 
       ctx.wp.getWorldEntity(middleUnderground, 1)!.rotate({ by_player: ctx.player })
@@ -259,7 +256,10 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(rightUnderground, false)
     })
   })
-  describe.each([false, true])("left, middle %s, broken right", (hasMiddle) => {
+  describe.each([
+    { label: "left, broken right", hasMiddle: false },
+    { label: "left, middle, broken right", hasMiddle: true },
+  ])("$label", ({ hasMiddle }) => {
     let leftUnderground: ProjectEntity<BlueprintEntity>
     let rightUnderground: ProjectEntity<UndergroundBeltEntity>
     let leftWorldEntity: LuaEntity
@@ -306,7 +306,7 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(leftUnderground, false)
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
-    test("flipping an underground with a pair with error project.updates highlight on pair", () => {
+    test("flipping an underground with a pair with error updates highlight on pair", () => {
       ctx.wp.getWorldEntity(leftUnderground, 1)!.rotate({ by_player: ctx.player })
       expect(leftUnderground).toMatchTable({
         firstValue: { type: "output" },
@@ -377,7 +377,7 @@ describe("underground belt inconsistencies", () => {
     })
     ctx.assertEntityCorrect(underground, false)
   })
-  test("using cleanup tool on an broken underground fixes it", () => {
+  test("using cleanup tool on a broken underground fixes it", () => {
     const underground = ctx.buildEntity(1, {
       name: "underground-belt",
       type: "input",
@@ -427,7 +427,7 @@ describe("underground belt inconsistencies", () => {
       ])
       ctx.player.teleport(pos, ctx.surfaces[0])
     })
-    test("pasting an underground belt works", () => {
+    test("pasting an underground belt adds it", () => {
       ctx.player.build_from_cursor({
         position: pos.add(2, 0),
       })
@@ -447,7 +447,10 @@ describe("underground belt inconsistencies", () => {
       })
     })
 
-    test.each([false, true])("pasting an underground belt that gets flipped works, with middle %s", (hasMiddle) => {
+    test.each([
+      { label: "with none between", hasMiddle: false },
+      { label: "past a middle one", hasMiddle: true },
+    ])("pasting an underground belt that gets flipped adds it, $label", ({ hasMiddle }) => {
       ctx.buildEntity(1, {
         name: "underground-belt",
         type: "input",
@@ -510,7 +513,7 @@ describe("underground belt inconsistencies", () => {
       stack.blueprint_absolute_snapping = true
       ctx.player.teleport(pos, ctx.surfaces[0])
     })
-    test("can upgrade underground belt via paste", () => {
+    test("upgrades underground belt via paste", () => {
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
       expect(underground).toMatchTable({
         firstValue: { name: "fast-underground-belt", type: "input" },
@@ -522,7 +525,7 @@ describe("underground belt inconsistencies", () => {
         direction: defines.direction.east,
       })
     })
-    test("can upgrade underground in flipped direction", () => {
+    test("upgrades underground in flipped direction", () => {
       ctx.wp.getWorldEntity(underground, 1)!.rotate({ by_player: ctx.player })
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
 
@@ -626,7 +629,7 @@ describe("upgrading with an upgrade planner", () => {
   describe("two belts of the same type that connect past a pair between them", () => {
     const { west } = defines.direction
     function expectOneHasError(belts: UndergroundBeltProjectEntity[], stage: StageNumber): void {
-      expect(belts.filter((belt) => ctx.wp.hasErrorAt(belt, stage)).length).toBe(1)
+      expect(belts.filter((belt) => ctx.wp.hasErrorAt(belt, stage))).toHaveLength(1)
       for (const belt of belts) ctx.assertEntityCorrect(belt, ctx.wp.hasErrorAt(belt, stage) && stage)
     }
 

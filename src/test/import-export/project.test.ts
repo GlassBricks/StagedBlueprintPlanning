@@ -71,7 +71,7 @@ function createSampleProject() {
   return project
 }
 
-test("exports project correctly", () => {
+test("exports project", () => {
   const project = createSampleProject()
   const result = exportProject(project)
   expect(result).toMatchTable({
@@ -129,14 +129,14 @@ test("exports project correctly", () => {
   } satisfies ProjectExport)
 })
 
-test("round trips export correctly", () => {
+test("round trips export", () => {
   const project = createSampleProject()
   const result = exportProject(project)
   const roundTrip = exportProject(importProjectDataOnly(result))
   expect(roundTrip).toEqual(result)
 })
 
-test("preserves unstaged values in round trip", () => {
+test("round trips unstaged values", () => {
   const project = createSampleProject()
 
   // Find entities and verify unstaged values were set

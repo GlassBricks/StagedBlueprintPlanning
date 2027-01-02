@@ -21,7 +21,7 @@ import { newProjectEntity, StageDiffs } from "../../project/content/ProjectEntit
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { simpleInsertPlan } from "../entity/entity-util"
 
-test("toBpStageDiffs", () => {
+test("toBpStageDiffs()", () => {
   const value: StageDiffs<any> = {
     2: {
       a: 1,
@@ -38,7 +38,7 @@ test("toBpStageDiffs", () => {
   }
   expect(toExportStageDiffs(value)).toEqual(expected)
 })
-test("fromBpStageDiffs", () => {
+test("fromBpStageDiffs()", () => {
   const value: StageDiffsExport<any> = {
     "2": {
       a: 1,
@@ -56,8 +56,8 @@ test("fromBpStageDiffs", () => {
   expect(fromExportStageDiffs(value)).toEqual(expected)
 })
 
-describe("serializeEntity and deserializeEntity", () => {
-  it("should serialize and deserialize entity correctly", () => {
+describe("serializeEntity() and deserializeEntity()", () => {
+  test("round trips entity", () => {
     const initialEntity = {
       name: "foo",
       a: 2,
@@ -109,14 +109,14 @@ describe("serializeEntity and deserializeEntity", () => {
       },
     })
   })
-  it("should handle optional direction being nil", () => {
+  test("handles nil direction", () => {
     const entity = newProjectEntity({ name: "foo", a: 2, b: "hi", c: "hello" }, { x: 1, y: 2 }, 0, 1)
     const exported = serializeEntity(entity)
     expect(exported.direction).toBeNil()
   })
 })
 
-test("serializeAllEntities", () => {
+test("serializeAllEntities()", () => {
   const content = newProjectContent()
   const mutator = new ContentMutator(content)
   const entity1 = newProjectEntity({ name: "foo" }, { x: 1, y: 2 }, 4, 1)
@@ -141,7 +141,7 @@ test("serializeAllEntities", () => {
   expect(export2.wires).toEqual([[2, toId, 1, fromId]])
 })
 
-describe("deserializeAllEntities", () => {
+describe("deserializeAllEntities()", () => {
   test("normalizes staged data without changing any stage", () => {
     const content = newProjectContent()
     const mutator = new ContentMutator(content)
@@ -188,7 +188,7 @@ describe("deserializeAllEntities", () => {
 })
 
 describe("stage properties export/import", () => {
-  it("should serialize and deserialize unstaged values correctly", () => {
+  test("round trips unstaged values", () => {
     const entity = newProjectEntity({ name: "fast-inserter" }, { x: 1, y: 2 }, 0, 1)
     entity.setLastStage(3)
 
@@ -212,7 +212,7 @@ describe("stage properties export/import", () => {
     expect(imported.getUnstagedValue(3)).toEqual(unstagedValue2)
   })
 
-  it("should handle entity with no stage properties", () => {
+  test("handles entity with no stage properties", () => {
     const entity = newProjectEntity({ name: "fast-inserter" }, { x: 1, y: 2 }, 0, 1)
     const exported = serializeEntity(entity)
 
@@ -222,7 +222,7 @@ describe("stage properties export/import", () => {
     expect(imported.getUnstagedValue(1)).toBeNil()
   })
 
-  it("should handle partial unstaged values across stages", () => {
+  test("handles partial unstaged values across stages", () => {
     const entity = newProjectEntity({ name: "assembling-machine-1" }, { x: 0, y: 0 }, 0, 2)
     entity.setLastStage(5)
 
@@ -243,7 +243,7 @@ describe("stage properties export/import", () => {
     expect(imported.getUnstagedValue(5)).toBeNil()
   })
 
-  it("should serialize and deserialize excludedFromBlueprints", () => {
+  test("round trips excludedFromBlueprints", () => {
     const entity = newProjectEntity({ name: "fast-inserter" }, { x: 1, y: 2 }, 0, 1)
     entity.setLastStage(5)
     entity.setExcludedFromBlueprints(2, true)
@@ -264,7 +264,7 @@ describe("stage properties export/import", () => {
     expect(imported.isExcludedFromBlueprints(4)).toBe(true)
   })
 
-  it("should round-trip entity with both unstagedValue and excludedFromBlueprints", () => {
+  test("round trips entity with both unstagedValue and excludedFromBlueprints", () => {
     const entity = newProjectEntity({ name: "fast-inserter" }, { x: 1, y: 2 }, 0, 1)
     entity.setLastStage(5)
 
@@ -285,7 +285,7 @@ describe("stage properties export/import", () => {
     expect(imported.getUnstagedValue(3)).toBeNil()
   })
 
-  it("should deserialize legacy unstagedValue format", () => {
+  test("deserializes legacy unstagedValue format", () => {
     const unstagedValue = { items: [simpleInsertPlan(defines.inventory.chest, "iron-ore", 0, 10)] }
     const legacyExport: EntityExport = {
       entityNumber: 1,

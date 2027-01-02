@@ -31,7 +31,7 @@ test.each([
   "curved-rail-b",
   "legacy-curved-rail",
   "legacy-straight-rail",
-])("can create %s with correct previews", (name) => {
+])("creates %s with correct previews", (name) => {
   const pos = Pos(10.5, 10.5)
   const entity = ctx.buildEntity(3, { name, position: pos })
   const worldEntity = ctx.wp.getWorldEntity(entity, 3)!
@@ -39,7 +39,7 @@ test.each([
   ctx.assertEntityCorrect(entity, false)
 })
 
-test("rebuildStage", () => {
+test("rebuildStage()", () => {
   const entityPresent = ctx.buildEntity(2, { name: "inserter", position: pos.add(1, 0), direction: direction.west })
   const entityPreview = ctx.buildEntity(3, { name: "inserter", position: pos.add(2, 0), direction: direction.west })
   const entityPastLastStage = ctx.buildEntity(1, {
@@ -79,9 +79,9 @@ test("refreshing one stage does not change later stages", () => {
   expect(laterEntity.inserter_stack_size_override).toBe(3)
 })
 
-test("can update an infinity accumulator", () => {
+test("updates an infinity accumulator", () => {
   const entity = ctx.buildEntity(1, { name: "ee-infinity-accumulator-primary-input", position: pos })
-  expect(ctx.wp.getWorldOrPreviewEntity(entity, 2)?.name).toEqual("ee-infinity-accumulator-primary-input")
+  expect(ctx.wp.getWorldOrPreviewEntity(entity, 2)?.name).toBe("ee-infinity-accumulator-primary-input")
 
   const oldLuaEntity = ctx.wp.getWorldEntity(entity, 1)!
   const newLuaEntity = ctx.createEntity(1, {
@@ -94,8 +94,8 @@ test("can update an infinity accumulator", () => {
   expect(entity).toMatchTable({
     firstValue: { name: "ee-infinity-accumulator-primary-output" },
   })
-  expect(ctx.wp.getWorldOrPreviewEntity(entity, 1)?.name).toEqual("ee-infinity-accumulator-primary-output")
-  expect(ctx.wp.getWorldOrPreviewEntity(entity, 2)?.name).toEqual("ee-infinity-accumulator-primary-output")
+  expect(ctx.wp.getWorldOrPreviewEntity(entity, 1)?.name).toBe("ee-infinity-accumulator-primary-output")
+  expect(ctx.wp.getWorldOrPreviewEntity(entity, 2)?.name).toBe("ee-infinity-accumulator-primary-output")
 })
 
 describe("map gen settings", () => {
@@ -105,7 +105,7 @@ describe("map gen settings", () => {
       s.clear()
     })
   })
-  test("rebuild stage after sync map gen settings", () => {
+  test("rebuilding stage after syncing map gen settings", () => {
     const entity = ctx.buildEntity(1, { name: "inserter", position: pos, direction: direction.west })
     assert(ctx.project.settings.surfaceSettings.type == "normal")
     ctx.project.settings.surfaceSettings = { ...ctx.project.settings.surfaceSettings, planet: "vulcanus" }
@@ -185,12 +185,12 @@ describe("stage deletion", () => {
           .comment(
             `Entity ${worldEntity.name} at ${worldEntity.position.x},${worldEntity.position.y} on stage ${stage}`,
           )
-          .not.toBeNil()
+          .toBeAny()
       }
     }
   }
 
-  test("merge stage 3 and verify entity updates", () => {
+  test("merging stage 3 updates entities", () => {
     const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } = createTestEntitiesForMerge()
 
     ctx.project.mergeStage(3)
@@ -217,7 +217,7 @@ describe("stage deletion", () => {
     assertAllInsertersInProject()
   })
 
-  test("discard stage 3 and verify entity updates", () => {
+  test("discarding stage 3 updates entities", () => {
     const { entityBeforeWithDiff, entityAtStage, entityAfterStage, entityWithLastStage } =
       createTestEntitiesForDiscard()
 
@@ -330,7 +330,7 @@ describe("stage insertion", () => {
           .comment(
             `Entity ${worldEntity.name} at ${worldEntity.position.x},${worldEntity.position.y} on stage ${stage}`,
           )
-          .not.toBeNil()
+          .toBeAny()
       }
     }
   }
@@ -342,7 +342,7 @@ describe("stage insertion", () => {
     ctx.useTool("on_player_selected_area", Prototypes.StageDeconstructTool, [ctx.wp.getWorldEntity(entity, atStage)!])
   }
 
-  test("insert stage in the middle", () => {
+  test("inserting stage in the middle", () => {
     const entityWithDiff = ctx.buildEntity(2, { position: pos })
     applyDiffViaWorld(ctx.wp, entityWithDiff, 4, (e) => {
       e.inserter_stack_size_override = 2
@@ -371,7 +371,7 @@ describe("stage insertion", () => {
     assertAllInsertersInProject()
   })
 
-  test("insert stage at beginning", () => {
+  test("inserting stage at beginning", () => {
     const entity = ctx.buildEntity(1, { position: pos })
 
     ctx.project.insertStage(1)
@@ -384,7 +384,7 @@ describe("stage insertion", () => {
     ctx.assertEntityCorrect(entity, false)
   })
 
-  test("insert stage at end", () => {
+  test("inserting stage at end", () => {
     const entity = ctx.buildEntity(1, { position: pos })
     setLastStageViaDeconstructTool(entity, 6)
     expect(entity.lastStage).toBe(5)
@@ -397,7 +397,7 @@ describe("stage insertion", () => {
   })
 })
 
-describe("resyncWithWorld", () => {
+describe("resyncWithWorld()", () => {
   test("discovers new entities and reads updates from world", () => {
     const entity1 = ctx.buildEntity(1, { position: Pos(5.5, 5.5) })
     ctx.assertEntityCorrect(entity1, false)

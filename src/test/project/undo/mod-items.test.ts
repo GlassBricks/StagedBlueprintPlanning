@@ -73,7 +73,7 @@ test("pushes nothing if there are no records", () => {
   expect(countUndoItems()).toBe(0)
 })
 
-test("can push an item after the event", () => {
+test("pushes an item after the event", () => {
   pushModItem(project.id, player.index, [makeRecord(1)], true)
   expect(countUndoItems()).toBe(0)
   after_ticks(2, () => {

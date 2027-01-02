@@ -168,12 +168,12 @@ describe("migrated save", () => {
 
   testPart("trainCouplings", "saved train couplings are removed", (project) => {
     const wagons = project.content.allEntities().filter((entity) => entity.isMovable())
-    expect(wagons.length).toBe(3)
+    expect(wagons).toHaveLength(3)
     for (const { firstValue } of wagons) {
       expect((firstValue as { stock_connections?: unknown }).stock_connections).toBeNil()
     }
     const [wagon] = project.getStage(1)!.getSurface().find_entities_filtered({ name: "cargo-wagon" })
-    expect(wagon.train!.carriages.length).toBe(3)
+    expect(wagon.train!.carriages).toHaveLength(3)
   })
 
   testPart("mergedStage", "an entity that was only in the merged stage has a valid last stage", (project) => {

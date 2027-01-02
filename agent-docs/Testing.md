@@ -16,6 +16,12 @@ Test at the narrowest seam or interface where the behavior lives, or the bug wou
 - Perform the real action if the API has one. Fake an event only if it has none, or to force an unusual order.
 - If a random test finds a bug, add a named test for it.
 
+## Naming and style
+
+- Use `test`, not `it`. Titles say what happens, in the present tense: `"restores the wires"`, not `"should restore"`, `"can restore"` or `"restores correctly"`.
+- Start titles in lower case, except for identifiers and names. Write functions as `name()`, also in `describe`.
+- Assertions: `toBe` for primitives, `toBeNil()` / `toBeAny()` for nil / not nil, `toHaveLength(n)` for arrays, `toError()` for errors. The actual value goes in `expect()`.
+
 ## Random tests
 
 `src/test/integration/random-changes.ts` makes random changes as a player can, and checks after each that the project and the world match. `bun run test` runs a few with fixed seeds. They are tagged `random`, so that `bun run test:all` can run them in a separate Factorio process, at the same time as the other tests.

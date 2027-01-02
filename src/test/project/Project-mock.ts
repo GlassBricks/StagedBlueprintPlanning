@@ -51,7 +51,7 @@ export function setupTestSurfaces(numSurfaces: number): LuaSurface[] {
   const surfaces: LuaSurface[] = []
   before_all(() => {
     for (let i = 0; i < numSurfaces; i++) {
-      surfaces[i] = createStageSurface(getDefaultSurfaceSettings(), "test", "i")[0]
+      surfaces[i] = createStageSurface(getDefaultSurfaceSettings(), "test", i.toString())[0]
       assert(surfaces[i].valid)
     }
     const player = getPlayer()

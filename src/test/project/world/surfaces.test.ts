@@ -8,7 +8,7 @@ import expect from "tstl-expect"
 import { asMutable, deepCopy, Mutable } from "../../../lib"
 import { applySurfaceSettings, readSurfaceSettings, type SurfaceSettings } from "../../../project/world/surfaces"
 
-test("applySurfaceSettings applies settings with planet", () => {
+test("applySurfaceSettings() applies settings with planet", () => {
   const surface = game.create_surface("test-surface")
 
   const nauvis = prototypes.space_location["nauvis"]
@@ -39,7 +39,7 @@ test("applySurfaceSettings applies settings with planet", () => {
   game.delete_surface(surface)
 })
 
-test("readSurfaceSettings reads settings from surface without planet", () => {
+test("readSurfaceSettings() reads settings from surface without planet", () => {
   const surface = game.create_surface("test-surface")
   surface.generate_with_lab_tiles = false
   const mapGenSettings: Mutable<MapGenSettings> = asMutable(deepCopy(game.default_map_gen_settings))
@@ -55,7 +55,7 @@ test("readSurfaceSettings reads settings from surface without planet", () => {
   game.delete_surface(surface)
 })
 
-test("readSurfaceSettings returns nil map_gen_settings for lab tiles", () => {
+test("readSurfaceSettings() returns nil map_gen_settings for lab tiles", () => {
   const surface = game.create_surface("test-surface")
   surface.generate_with_lab_tiles = true
 

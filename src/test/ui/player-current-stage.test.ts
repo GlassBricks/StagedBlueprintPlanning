@@ -20,7 +20,7 @@ after_all(() => {
   player.cursor_stack!.clear()
 })
 
-test("playerCurrentStage", () => {
+test("playerCurrentStage()", () => {
   const project = createProject("Test", 3)
   const player = game.players[1]
   player.teleport([0, 0], 1 as SurfaceIndex)
@@ -65,7 +65,7 @@ describe("teleporting to stage/project", () => {
     project2 = createProject("Test2", 3)
     player = game.players[1]!
   })
-  test("can teleport to stage", () => {
+  test("teleports to stage", () => {
     teleportToStage(player, project1.getStage(1)!)
     after_ticks(1, () => {
       expect(project1.getStage(1)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
@@ -76,7 +76,7 @@ describe("teleporting to stage/project", () => {
       })
     })
   })
-  test("keeps players position when teleporting from same project", () => {
+  test("keeps player's position when teleporting from same project", () => {
     teleportToStage(player, project1.getStage(1)!)
     player.teleport(Pos(5, 10))
     teleportToStage(player, project1.getStage(2)!)
@@ -91,7 +91,7 @@ describe("teleporting to stage/project", () => {
     expect(player.position).toEqual(Pos(5, 10))
   })
 
-  test("can teleport to project", () => {
+  test("teleports to project", () => {
     teleportToProject(player, project1)
     after_ticks(1, () => {
       expect(project1.getStage(1)!).toBe(playerCurrentStage(1 as PlayerIndex).get())
@@ -102,7 +102,7 @@ describe("teleporting to stage/project", () => {
     })
   })
 
-  test("teleport to project remembers last stage and position", () => {
+  test("teleporting to project remembers last stage and position", () => {
     teleportToStage(player, project1.getStage(2)!)
     player.teleport(Pos(5, 10))
 
@@ -115,13 +115,13 @@ describe("teleporting to stage/project", () => {
     })
   })
 
-  test("exitProject remembers last position when teleporting from outside project", () => {
+  test("exitProject() remembers last position when teleporting from outside project", () => {
     player.teleport(Pos(15, 20), 1 as SurfaceIndex)
     teleportToProject(player, project2)
     exitProject(player)
     after_ticks(1, () => {
       expect(player.position).toEqual(Pos(15, 20))
-      expect(player.surface_index).toEqual(1)
+      expect(player.surface_index).toBe(1)
     })
   })
 })

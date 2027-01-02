@@ -24,7 +24,7 @@ test("RevertButton", () => {
   button.click()
 
   expect(overrideProp.get()).toBe(true)
-  expect(overrideProp.overrideValue.get()).toBe(nil)
+  expect(overrideProp.overrideValue.get()).toBeNil()
 
   expect(button.element.visible).toBe(false)
 })

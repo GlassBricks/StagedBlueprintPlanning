@@ -35,11 +35,11 @@ test("StageSelector follows added and deleted stages of its project only", () =>
   expect(element.items).toEqual(getStageNames())
 
   project.insertStage(1)
-  expect(element.items.length).toBe(3)
+  expect(element.items).toHaveLength(3)
   expect(element.items).toEqual(getStageNames())
 
   project.mergeStage(2)
-  expect(element.items.length).toBe(2)
+  expect(element.items).toHaveLength(2)
   expect(element.items).toEqual(getStageNames())
 
   element.items = ["unchanged"]

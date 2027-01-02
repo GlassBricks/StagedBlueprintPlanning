@@ -13,7 +13,7 @@ test("get() returns nil initially", () => {
   expect(template.get("Test")).toBeNil()
 })
 
-test("getOrCreate() creates book with correct stage references", () => {
+test("getOrCreate() creates book with stage references", () => {
   const project = createProject("Test", 3)
   const template = project.settings.blueprintBookTemplate
   const book = template.getOrCreate(project, project.settings.projectName.get())
@@ -42,7 +42,7 @@ test("get() sets label to projectName", () => {
   const template = project.settings.blueprintBookTemplate
   template.getOrCreate(project, "Test")
   const book = template.get("New Name")
-  expect(book).not.toBeNil()
+  expect(book).toBeAny()
   expect(book!.label).toBe("New Name")
 })
 
