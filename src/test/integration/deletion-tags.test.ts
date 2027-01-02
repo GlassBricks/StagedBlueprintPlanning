@@ -8,6 +8,7 @@ import { assert, Events } from "../../lib"
 import { Pos, Position } from "../../lib/geometry"
 import { EntityId, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { ProjectId } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { DeletedEntityTag, DeletionTagName } from "../../project/undo/deletion-tags"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { clearUndoStacks, pressRedo, pressUndo } from "../undo-util"
@@ -207,7 +208,7 @@ describe("deletion tags", () => {
     function buildPoles(): [ProjectEntity, ProjectEntity] {
       const pole1 = ctx.buildEntity(2, { name: "medium-electric-pole" })
       const pole2 = ctx.buildEntity(2, { name: "medium-electric-pole", position: pos2 })
-      ctx.project.getWorldEdits().mutator.addWireConnection({
+      getProjectServices(ctx.project).mutator.addWireConnection({
         fromEntity: pole1,
         fromId: circuit_red,
         toEntity: pole2,
@@ -225,8 +226,8 @@ describe("deletion tags", () => {
 
     test("restores its id, last stage and stage properties", () => {
       const entity = ctx.buildEntity(2)
-      ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 4)
-      ctx.project.getWorldEdits().mutator.setEntityExcludedFromBlueprints(entity, 3, true)
+      getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
+      getProjectServices(ctx.project).mutator.setEntityExcludedFromBlueprints(entity, 3, true)
       mine(entity)
       after_ticks(1, () => {
         pressUndo(ctx.player)
@@ -264,7 +265,7 @@ describe("deletion tags", () => {
       const [pole1, pole2] = buildPoles()
       mine(pole1)
       after_ticks(1, () => {
-        ctx.project.getWorldEdits().mutator.deleteEntity(pole2)
+        getProjectServices(ctx.project).mutator.deleteEntity(pole2)
         pressUndo(ctx.player)
         const restored = findEntity("medium-electric-pole")
         expect(restored.id).toBe(pole1.id)
@@ -276,7 +277,7 @@ describe("deletion tags", () => {
     test("restores a wire between its own connectors, also if its id is in use", () => {
       const other = ctx.buildEntity(2, { position: pos2 })
       const entity = ctx.buildEntity(2, { name: "selector-combinator" })
-      ctx.project.getWorldEdits().mutator.addWireConnection({
+      getProjectServices(ctx.project).mutator.addWireConnection({
         fromEntity: entity,
         fromId: circuit_red,
         toEntity: entity,
@@ -317,7 +318,7 @@ describe("deletion tags", () => {
       ctx.player.set_controller({ type: defines.controllers.god })
       after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
       const entity = ctx.buildEntity(2)
-      ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 4)
+      getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
       mine(entity)
       after_ticks(1, () => {
         pressUndo(ctx.player)
@@ -335,7 +336,7 @@ describe("deletion tags", () => {
       ctx.player.set_controller({ type: defines.controllers.god })
       after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
       const entity = ctx.buildEntity(2)
-      ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 4)
+      getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
       mine(entity)
       after_ticks(1, () => {
         pressUndo(ctx.player)
@@ -365,7 +366,7 @@ describe("deletion tags", () => {
       let entity: ProjectEntity
       before_each(() => {
         entity = ctx.buildEntity(2)
-        ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 4)
+        getProjectServices(ctx.project).mutator.setEntityLastStage(entity, 4)
         mine(entity)
       })
       function undoAndAssertOrdinary(): void {
@@ -433,7 +434,7 @@ describe("deletion tags", () => {
     /** Its wire goes to an entity that is only a preview in the first stage of `entity`. */
     function addStagedData(entity: ProjectEntity): void {
       const neighbour = ctx.buildEntity(3, { name: "medium-electric-pole", position: lateNeighbourPos })
-      const { mutator } = ctx.project.getWorldEdits()
+      const { mutator } = getProjectServices(ctx.project)
       mutator.addWireConnection({ fromEntity: entity, fromId: circuit_red, toEntity: neighbour, toId: circuit_red })
       mutator.setEntityLastStage(entity, 5)
       mutator.setEntityExcludedFromBlueprints(entity, 3, true)
@@ -584,7 +585,7 @@ describe("deletion tags", () => {
         ctx.buildEntity(2, { name: "underground-belt", type: "output", position: pos2 }),
       ]
       for (const belt of pair)
-        ctx.project.getWorldEdits().mutator.applyEntityUpgrade(belt, 4, { name: "fast-underground-belt" })
+        getProjectServices(ctx.project).mutator.applyEntityUpgrade(belt, 4, { name: "fast-underground-belt" })
 
       function assertPairRestored(): void {
         for (const belt of pair) {

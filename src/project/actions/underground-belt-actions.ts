@@ -1,6 +1,5 @@
 import { LuaEntity } from "factorio:runtime"
 import { NameAndQuality } from "../../entity/Entity"
-import { ContentMutator } from "../content/ContentMutator"
 import { ProjectContent } from "../content/ProjectContent"
 import {
   InternalProjectEntity,
@@ -9,17 +8,11 @@ import {
   UndergroundBeltProjectEntity,
 } from "../content/ProjectEntity"
 import { findUndergroundPair, undergroundCanReach } from "../content/underground-belt"
-import { ProjectTransactions } from "../world/ProjectTransactions"
+import { ProjectMutator } from "../world/ProjectMutator"
 import { EntityUpdateResult } from "./entity-update-result"
 
-interface UndergroundBeltContext {
-  readonly content: ProjectContent
-  readonly mutator: ContentMutator
-  readonly transactions: ProjectTransactions
-}
-
 function handleUndergroundFlippedBack(
-  ctx: UndergroundBeltContext,
+  mutator: ProjectMutator,
   entity: UndergroundBeltProjectEntity,
   worldEntity: LuaEntity,
   stage: StageNumber,
@@ -27,37 +20,37 @@ function handleUndergroundFlippedBack(
   pair: UndergroundBeltProjectEntity | nil,
 ): EntityUpdateResult {
   if (!pair) {
-    ctx.transactions.markDirty(entity, stage)
+    mutator.markDirty(entity, stage)
     return EntityUpdateResult.NoChange
   }
   if (pair.direction == targetDirection) {
-    ctx.transactions.markDirty(entity, entity.firstStage)
-    ctx.transactions.markDirty(pair, pair.firstStage)
+    mutator.markDirty(entity, entity.firstStage)
+    mutator.markDirty(pair, pair.firstStage)
     return EntityUpdateResult.NoChange
   }
   const rotateAllowed = stage == entity.firstStage || pair.firstStage == stage
   if (!rotateAllowed) {
     // This entity now matches the content, so its pair does not, and resetting that flips both back.
-    ctx.transactions.markDirty(pair, stage)
+    mutator.markDirty(pair, stage)
     return EntityUpdateResult.CannotRotate
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
-  ctx.transactions.transaction(() => {
-    ctx.mutator.setEntityDirection(pair, worldEntity.direction)
-    ctx.mutator.setTypeProperty(pair, oppositeType)
+  mutator.transaction(() => {
+    mutator.setEntityDirection(pair, worldEntity.direction)
+    mutator.setTypeProperty(pair, oppositeType)
   })
   return EntityUpdateResult.Updated
 }
 
 export function handleUndergroundBeltUpdate(
-  ctx: UndergroundBeltContext,
+  mutator: ProjectMutator,
   thisUg: UndergroundBeltProjectEntity,
   worldEntity: LuaEntity,
   stage: StageNumber,
   targetDirection: defines.direction | nil,
   targetUpgrade: NameAndQuality,
 ): EntityUpdateResult {
-  const pair = findUndergroundPair(ctx.content, thisUg, stage)
+  const pair = findUndergroundPair(mutator.content, thisUg, stage)
   const rotated = targetDirection && targetDirection != thisUg.direction
 
   const oldUpgrade = thisUg.getUpgradeAtStage(stage)
@@ -65,7 +58,7 @@ export function handleUndergroundBeltUpdate(
 
   if (!rotated && !upgraded) {
     if (!targetDirection) return EntityUpdateResult.NoChange
-    return handleUndergroundFlippedBack(ctx, thisUg, worldEntity, stage, targetDirection, pair)
+    return handleUndergroundFlippedBack(mutator, thisUg, worldEntity, stage, targetDirection, pair)
   }
 
   const isSelfOrPairFirstStage = stage == thisUg.firstStage || (pair && pair.firstStage == stage)
@@ -73,37 +66,37 @@ export function handleUndergroundBeltUpdate(
   if (rotated) {
     const rotateAllowed = isSelfOrPairFirstStage
     if (!rotateAllowed) {
-      ctx.transactions.markDirty(thisUg, stage)
+      mutator.markDirty(thisUg, stage)
       return EntityUpdateResult.CannotRotate
     }
 
     const oldType = thisUg.firstValue.type
     const newType = oldType == "input" ? "output" : "input"
-    ctx.transactions.transaction(() => {
-      ctx.mutator.setEntityDirection(thisUg, targetDirection)
-      ctx.mutator.setTypeProperty(thisUg, newType)
+    mutator.transaction(() => {
+      mutator.setEntityDirection(thisUg, targetDirection)
+      mutator.setTypeProperty(thisUg, newType)
       if (pair) {
-        ctx.mutator.setEntityDirection(pair, targetDirection)
-        ctx.mutator.setTypeProperty(pair, oldType)
+        mutator.setEntityDirection(pair, targetDirection)
+        mutator.setTypeProperty(pair, oldType)
       }
     })
   }
 
   if (!upgraded) return EntityUpdateResult.Updated
 
-  if (wouldChangePair(ctx.content, thisUg, pair, stage, targetUpgrade.name)) {
+  if (wouldChangePair(mutator.content, thisUg, pair, stage, targetUpgrade.name)) {
     if (!rotated) {
-      ctx.transactions.markDirty(thisUg, stage)
-      if (pair) ctx.transactions.markDirty(pair, stage)
+      mutator.markDirty(thisUg, stage)
+      if (pair) mutator.markDirty(pair, stage)
     }
     return EntityUpdateResult.CannotUpgradeChangedPair
   }
 
-  ctx.transactions.transaction(() => {
-    ctx.mutator.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
+  mutator.transaction(() => {
+    mutator.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
     if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
       const pairStage = isSelfOrPairFirstStage ? pair.firstStage : math.max(stage, pair.firstStage)
-      ctx.mutator.applyEntityUpgrade(pair, pairStage, targetUpgrade)
+      mutator.applyEntityUpgrade(pair, pairStage, targetUpgrade)
     }
   })
   return EntityUpdateResult.Updated

@@ -42,24 +42,15 @@ export declare const enum StageMoveResult {
   EntityIsPersistent = "entity-is-persistent",
 }
 
-export interface ContentObserver {
-  onEntityAdded(entity: ProjectEntity): void
-  onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void
-  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void
-  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void
-  onWiresChanged(entity: ProjectEntity): void
-  onTileChanged(position: Position, fromStage: StageNumber): void
-}
-
-/** Changes a project's content by its rules, and notifies the observer. Holds no data, so it is never in `storage`. */
+/**
+ * Changes content by its rules. Holds no data, so it is never in `storage`.
+ *
+ * Changes do not reach any world, so this is only for content without a project. For a project, use `ProjectMutator`.
+ */
 export class ContentMutator {
   readonly content: ProjectContent
 
-  /** Without an observer, changes do not reach the world. So it may only be nil for content without a project. */
-  constructor(
-    private readonly internal: InternalProjectContent,
-    private readonly observer: ContentObserver | nil,
-  ) {
+  constructor(protected readonly internal: InternalProjectContent) {
     this.content = internal
   }
 
@@ -69,7 +60,7 @@ export class ContentMutator {
     normalizeStagedData(entity._asMut())
     this.internal.addToIndex(entity)
 
-    this.observer?.onEntityAdded(entity)
+    this.onEntityAdded(entity)
   }
 
   /** Nil if the entity is not in the content. */
@@ -79,7 +70,7 @@ export class ContentMutator {
 
     const record: DeleteRecord = { kind: "delete", epoch: this.internal.epoch, entity, wires: getSavedWires(entity) }
     entity._asMut().removeAllWireConnections()
-    this.observer?.onEntityDeleted(entity, record)
+    this.onEntityDeleted(entity, record)
     return record
   }
 
@@ -106,7 +97,7 @@ export class ContentMutator {
     this.setEntityFirstStage(entity, oldStage)
     if (foldToRestore) {
       entity._asMut().restoreFold(deepCopy(foldToRestore))
-      this.observer?.onEntityChanged(entity, oldStage)
+      this.onEntityChanged(entity, oldStage)
     }
     return true
   }
@@ -119,7 +110,7 @@ export class ContentMutator {
     this.setEntityLastStage(entity, oldLastStage)
     if (droppedToRestore) {
       entity._asMut().restoreDroppedData(deepCopy(droppedToRestore))
-      this.observer?.onEntityChanged(entity, newLastStage! + 1)
+      this.onEntityChanged(entity, newLastStage! + 1)
     }
     return true
   }
@@ -179,7 +170,7 @@ export class ContentMutator {
 
   /** Nil for the surface's default tile. */
   setTileAtStage(position: Position, stage: StageNumber, value: string | nil): void {
-    if (this.internal.setTileAtStage(position, stage, value)) this.observer?.onTileChanged(position, stage)
+    if (this.internal.setTileAtStage(position, stage, value)) this.onTileChanged(position, stage)
   }
 
   changeEntityPosition(entity: ProjectEntity, position: Position): boolean {
@@ -187,7 +178,7 @@ export class ContentMutator {
     const { x, y } = entity.position
     if (x == position.x && y == position.y) return false
     this.internal.setPosition(entity, position)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
+    this.onEntityChanged(entity, entity.firstStage)
     return true
   }
 
@@ -230,9 +221,9 @@ export class ContentMutator {
         }
       }
     }
-    // Afterwards, as the observer needs the new stage numbers of all entities.
+    // Afterwards, as the notifications need the new stage numbers of all entities.
     for (const entity of deleted) this.deleteEntity(entity)
-    for (const entity of updated) this.observer?.onEntityChanged(entity, stageNumber)
+    for (const entity of updated) this.onEntityChanged(entity, stageNumber)
 
     const updatedTiles: Position[] = []
     for (const [x, r] of pairs<PRecord<number, PRecord<number, InternalProjectTile>>>(this.internal.tiles)) {
@@ -243,13 +234,13 @@ export class ContentMutator {
     for (const position of updatedTiles) {
       const { x, y } = position
       if (this.internal.tiles.get(x, y)!.isEmpty()) this.internal.tiles.delete(x, y)
-      this.observer?.onTileChanged(position, stageNumber)
+      this.onTileChanged(position, stageNumber)
     }
   }
 
   setEntityDirection(entity: ProjectEntity, direction: defines.direction): void {
     entity._asMut().direction = direction
-    this.observer?.onEntityChanged(entity, entity.firstStage)
+    this.onEntityChanged(entity, entity.firstStage)
   }
 
   /** Only moves the entity, and gives a record, if the result is `Updated`. */
@@ -263,9 +254,9 @@ export class ContentMutator {
     const oldFirstStage = entity.firstStage
     const oldLastStage = entity.lastStage
     const fold = entity._asMut().setFirstStage(stage)
-    this.observer?.onEntityChanged(entity, math.min(stage, oldFirstStage))
+    this.onEntityChanged(entity, math.min(stage, oldFirstStage))
     if (entity.lastStage != oldLastStage) {
-      this.observer?.onEntityLastStageChanged(entity, oldLastStage)
+      this.onEntityLastStageChanged(entity, oldLastStage)
     }
     return $multi(result, {
       kind: "first-stage",
@@ -287,7 +278,7 @@ export class ContentMutator {
 
     const oldLastStage = entity.lastStage
     const dropped = entity._asMut().setLastStage(stage)
-    this.observer?.onEntityLastStageChanged(entity, oldLastStage)
+    this.onEntityLastStageChanged(entity, oldLastStage)
     return $multi(result, {
       kind: "last-stage",
       epoch: this.internal.epoch,
@@ -332,7 +323,7 @@ export class ContentMutator {
 
   adjustEntityValue(entity: ProjectEntity, stage: StageNumber, value: Entity): boolean {
     const changed = entity._asMut().adjustValueAtStage(stage, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
@@ -343,31 +334,31 @@ export class ContentMutator {
     value: T[K],
   ): boolean {
     const changed = entity._asMut().setPropAtStage(stage, prop, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
   applyEntityUpgrade(entity: ProjectEntity, stage: StageNumber, upgrade: NameAndQuality): boolean {
     const changed = entity._asMut().applyUpgradeAtStage(stage, upgrade)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
   resetEntityValue(entity: ProjectEntity, stage: StageNumber): boolean {
     const changed = entity._asMut().resetValue(stage)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
   resetEntityProp<T extends Entity, K extends keyof T>(entity: ProjectEntity<T>, stage: StageNumber, prop: K): boolean {
     const changed = entity._asMut().resetProp(stage, prop)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
   moveEntityValueDown(entity: ProjectEntity, stage: StageNumber): StageNumber | nil {
     const result = entity._asMut().moveValueDown(stage)
-    if (result != nil) this.observer?.onEntityChanged(entity, result)
+    if (result != nil) this.onEntityChanged(entity, result)
     return result
   }
 
@@ -377,7 +368,7 @@ export class ContentMutator {
     prop: K,
   ): StageNumber | nil {
     const result = entity._asMut().movePropDown(stage, prop)
-    if (result != nil) this.observer?.onEntityChanged(entity, result)
+    if (result != nil) this.onEntityChanged(entity, result)
     return result
   }
 
@@ -389,12 +380,12 @@ export class ContentMutator {
     stageProperties: StagePropertiesData | nil,
   ): void {
     entity._asMut().setStagedData(firstValue, stageDiffs, stageProperties)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
+    this.onEntityChanged(entity, entity.firstStage)
   }
 
   setEntityUnstagedValue(entity: ProjectEntity, stage: StageNumber, value: UnstagedEntityProps | nil): boolean {
     const changed = entity._asMut().setUnstagedValue(stage, value)
-    if (changed) this.observer?.onEntityChanged(entity, stage)
+    if (changed) this.onEntityChanged(entity, stage)
     return changed
   }
 
@@ -403,35 +394,44 @@ export class ContentMutator {
     if (!entity.isInStage(stage)) return nil
     const changed = entity._asMut().setExcludedFromBlueprints(stage, excluded)
     if (!changed) return nil
-    this.observer?.onEntityChanged(entity, stage)
+    this.onEntityChanged(entity, stage)
     return { kind: "exclude", epoch: this.internal.epoch, entity: entity.id, stage, wasExcluded: !excluded }
   }
 
   addWireConnection(connection: ProjectWireConnection): void {
     connection.fromEntity._asMut().addOneWayWireConnection(connection)
     connection.toEntity._asMut().addOneWayWireConnection(connection)
-    this.observer?.onWiresChanged(connection.fromEntity)
-    this.observer?.onWiresChanged(connection.toEntity)
+    this.onWiresChanged(connection.fromEntity)
+    this.onWiresChanged(connection.toEntity)
   }
 
   removeWireConnection(connection: ProjectWireConnection): void {
     connection.fromEntity._asMut().removeOneWayWireConnection(connection)
     connection.toEntity._asMut().removeOneWayWireConnection(connection)
-    this.observer?.onWiresChanged(connection.fromEntity)
-    this.observer?.onWiresChanged(connection.toEntity)
+    this.onWiresChanged(connection.fromEntity)
+    this.onWiresChanged(connection.toEntity)
   }
 
   setTypeProperty(entity: UndergroundBeltProjectEntity, type: "input" | "output"): void {
     entity._asMut().setTypeProperty(type)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
+    this.onEntityChanged(entity, entity.firstStage)
   }
 
   setInserterPositions(entity: InserterProjectEntity, pickup: Position | nil, drop: Position | nil): void {
     const internal = entity._asMut()
     internal.setPickupPosition(pickup)
     internal.setDropPosition(drop)
-    this.observer?.onEntityChanged(entity, entity.firstStage)
+    this.onEntityChanged(entity, entity.firstStage)
   }
+
+  // === Notifications ===
+
+  protected onEntityAdded(_entity: ProjectEntity): void {}
+  protected onEntityDeleted(_entity: ProjectEntity, _record: DeleteRecord): void {}
+  protected onEntityChanged(_entity: ProjectEntity, _fromStage: StageNumber): void {}
+  protected onEntityLastStageChanged(_entity: ProjectEntity, _oldLastStage: StageNumber | nil): void {}
+  protected onWiresChanged(_entity: ProjectEntity): void {}
+  protected onTileChanged(_position: Position, _fromStage: StageNumber): void {}
 }
 
 function isRefusal(result: StageMoveResult): boolean {

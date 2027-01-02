@@ -26,7 +26,7 @@ import { pairedProps, StageDiff } from "../project/content/stage-diff"
 import { getCurrentlyOpenedModdedGui, luaEntityPossiblyUpdated } from "../project/event-handlers"
 import { Project, Stage } from "../project/Project"
 import { stageDeleted } from "../project/ProjectList"
-import { worldUpdated } from "../project/world/ProjectTransactions"
+import { worldUpdated } from "../project/world/ProjectMutator"
 
 import { getProjectEntityOfEntity } from "./entity-util"
 import { playerStageChanged, teleportToStage } from "./player-current-stage"

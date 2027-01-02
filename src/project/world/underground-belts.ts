@@ -9,7 +9,7 @@ import { ProjectContent } from "../content/ProjectContent"
 import { ProjectEntity, StageNumber, UndergroundBeltProjectEntity } from "../content/ProjectEntity"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { addStage, type EntityStages, getChangedStages } from "./changed-stages"
-import { type PendingUpdate } from "./ProjectTransactions"
+import { type PendingUpdate } from "./ProjectMutator"
 
 /** Underground belts, each with the stages where its type in the world may be wrong. */
 export type UndergroundStages = EntityStages<UndergroundBeltProjectEntity>

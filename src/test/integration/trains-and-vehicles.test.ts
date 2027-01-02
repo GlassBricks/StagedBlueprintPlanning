@@ -11,6 +11,7 @@ import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { MovableProjectEntity, ProjectEntity } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage } from "../../project/stage-operations"
 import { createRollingStock, createRollingStocks, doCreateRollingStocks } from "../entity/createRollingStock"
 import { pressUndo } from "../undo-util"
@@ -37,7 +38,7 @@ describe("train entities", () => {
     train.destroy()
     ctx.surfaces[3 - 1].find_entities().forEach((e) => e.destroy())
 
-    ctx.project.getWorldEdits().transactions.markDirty(entity)
+    getProjectServices(ctx.project).mutator.markDirty(entity)
     assertTrainEntityCorrect(entity, 3)
   })
   test("inserting a stage keeps train in same stage", () => {
@@ -53,7 +54,7 @@ describe("train entities", () => {
   test("Moving a train also sets its last stage", () => {
     const train = createRollingStock(ctx.surfaces[3 - 1])
     const entity = ctx.project.getWorldEdits().addNewEntity(train, 3)!
-    ctx.project.getWorldEdits().mutator.setEntityFirstStage(entity, 2)
+    getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 2)
     expect(entity.firstStage).toBe(2)
     expect(entity.lastStage).toBe(2)
     assertTrainEntityCorrect(entity, 2)
@@ -246,7 +247,7 @@ describe("movable entities are not teleported on update", () => {
     worldEntity.teleport([originalPos.x + 5, originalPos.y + 5])
     const movedPos = worldEntity.position
 
-    ctx.project.getWorldEdits().transactions.markDirty(carEntity)
+    getProjectServices(ctx.project).mutator.markDirty(carEntity)
 
     const afterRefresh = ctx.wp.getWorldEntity(carEntity, 1)!
     expect(afterRefresh).toBeAny()
@@ -263,7 +264,7 @@ describe("movable entities are not teleported on update", () => {
     expect(worldEntity).toBeAny()
     const originalPos = worldEntity.position
 
-    ctx.project.getWorldEdits().transactions.markDirty(entity)
+    getProjectServices(ctx.project).mutator.markDirty(entity)
 
     const afterRefresh = ctx.wp.getWorldEntity(entity, 3)!
     expect(afterRefresh).toBeAny()

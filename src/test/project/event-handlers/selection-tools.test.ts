@@ -6,6 +6,7 @@ import { BBox, Pos } from "../../../lib/geometry"
 import { PlayerEdits } from "../../../project/actions"
 import { ProjectEntity, StageNumber } from "../../../project/content/ProjectEntity"
 import { getProjectPlayerData } from "../../../project/player-project-data"
+import { getProjectServices } from "../../../project/project-services"
 import { fStubClass } from "../../f-mock"
 import { setupEntityIntegrationTest } from "../../integration/integration-test-util"
 
@@ -131,7 +132,7 @@ describe("stage deconstruct tool", () => {
     expectEdit("setLastStage", entities, 3, ctx.player.index)
   })
   test("alt select removes the last stage of entities where it is this stage", () => {
-    const { mutator } = ctx.project.getWorldEdits()
+    const { mutator } = getProjectServices(ctx.project)
     mutator.setEntityLastStage(entities[0], 3)
     mutator.setEntityLastStage(entities[1], 4)
     select("on_player_alt_selected_area", Prototypes.StageDeconstructTool, 3)

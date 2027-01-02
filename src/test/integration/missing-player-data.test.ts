@@ -5,6 +5,7 @@ import { Events, getPlayerData, Mutable } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { getProjectPlayerData } from "../../project/player-project-data"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { pushModItem } from "../../project/undo/mod-items"
 import { exitProject, playerCurrentStage, teleportToStage } from "../../ui/player-current-stage"
 import { pressUndo } from "../undo-util"
@@ -61,7 +62,7 @@ test("can delete project", () => {
 test("can push and undo a mod item", () => {
   const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
   const entity = project.getWorldEdits().addNewEntity(chest, 1)!
-  const [, record] = project.getWorldEdits().mutator.setEntityFirstStage(entity, 2)
+  const [, record] = getProjectServices(project).mutator.setEntityFirstStage(entity, 2)
   pushModItem(project.id, player.index, [record!])
 
   pressUndo(player)

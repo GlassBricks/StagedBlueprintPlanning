@@ -7,7 +7,7 @@ import { ProjectEntity, StageNumber } from "../content/ProjectEntity"
 import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { addStage, type EntityStages, getChangedStages } from "./changed-stages"
-import { type PendingUpdate } from "./ProjectTransactions"
+import { type PendingUpdate } from "./ProjectMutator"
 import { findUnsavedWires } from "./wires"
 
 /** By stage, the neighbours of the poles that are removed there. */

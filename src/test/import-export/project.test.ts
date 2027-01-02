@@ -24,7 +24,7 @@ const fromId = 2
 const toId = 4
 function createSampleProject() {
   const content = newProjectContent()
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
 
   const entity1 = newProjectEntity(
     {

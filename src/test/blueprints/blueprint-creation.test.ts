@@ -17,6 +17,7 @@ import { Pos } from "../../lib/geometry"
 import { cancelCurrentTask, isTaskRunning, runEntireCurrentTask } from "../../lib/task"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project, Stage } from "../../project/Project"
+import { getProjectServices } from "../../project/project-services"
 import { simpleInsertPlan } from "../entity/entity-util"
 
 let project: Project
@@ -208,7 +209,7 @@ test("includes only entities present in last x stages or in additionalWhitelist 
   const pole2 = createEntity(stage1, [8.5, 8.5], "small-electric-pole") // included, has connection with pole1
   const pole1Project = project.content.findCompatibleWithLuaEntity(pole1, nil, 1)!
   const pole2Project = project.content.findCompatibleWithLuaEntity(pole2, nil, 1)!
-  project.getWorldEdits().mutator.addWireConnection({
+  getProjectServices(project).mutator.addWireConnection({
     fromEntity: pole1Project,
     toEntity: pole2Project,
     fromId: defines.wire_connector_id.pole_copper,
@@ -267,7 +268,7 @@ test("includes entity with only unstaged value when stageLimit is active", () =>
 
   const e1 = createEntity(stage1, [0.5, 0.5], "fast-inserter")
   const projectEntity = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.getWorldEdits().mutator.setEntityUnstagedValue(projectEntity, 3, {
+  getProjectServices(project).mutator.setEntityUnstagedValue(projectEntity, 3, {
     items: [simpleInsertPlan(defines.inventory.crafter_input, "iron-ore", 0, 10)],
   })
 
@@ -386,7 +387,7 @@ test("excludes entity marked as excludedFromBlueprints", () => {
   const e2 = createEntity(stage1, [1.5, 1.5])
 
   const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.getWorldEdits().mutator.setEntityExcludedFromBlueprints(e1Project, 1, true)
+  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(e1Project, 1, true)
 
   const stack = player.cursor_stack!
   const ret = takeStageBlueprint(stage1, player)
@@ -402,7 +403,7 @@ test("exclusion at one stage does not affect other stages", () => {
   const e1 = createEntity(stage1, [0.5, 0.5])
 
   const e1Project = project.content.findCompatibleWithLuaEntity(e1, nil, 1)!
-  project.getWorldEdits().mutator.setEntityExcludedFromBlueprints(e1Project, 2, true)
+  getProjectServices(project).mutator.setEntityExcludedFromBlueprints(e1Project, 2, true)
 
   const stack = player.cursor_stack!
   const ret = takeStageBlueprint(stage1, player)

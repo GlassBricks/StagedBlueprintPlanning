@@ -15,10 +15,10 @@ import { prepareArea } from "./world/surfaces"
 
 /** Makes the stage's whole surface again from the content. */
 export function rebuildStage({ project, stageNumber }: Stage): void {
-  const { transactions, worldPresentation } = getProjectServices(project)
+  const { mutator, worldPresentation } = getProjectServices(project)
   worldPresentation.resetStage(stageNumber)
-  transactions.transaction(() => {
-    for (const entity of project.content.allEntities()) transactions.markDirty(entity, stageNumber)
+  mutator.transaction(() => {
+    for (const entity of project.content.allEntities()) mutator.markDirty(entity, stageNumber)
   })
 }
 
@@ -27,8 +27,8 @@ export function rebuildStage({ project, stageNumber }: Stage): void {
  * later stages and wires that are not read yet.
  */
 export function readWorld(project: Project): void {
-  const { worldEdits, mutator, transactions, worldPresentation } = getProjectServices(project)
-  transactions.transaction(() => {
+  const { worldEdits, mutator, worldPresentation } = getProjectServices(project)
+  mutator.transaction(() => {
     for (const stage of project.getAllStages()) {
       for (const entity of stage.getSurface().find_entities()) {
         if (isWorldEntityProjectEntity(entity)) worldEdits.readEntity(entity, stage.stageNumber)
@@ -42,10 +42,10 @@ export function readWorld(project: Project): void {
 
 /** Adds the tiles that are in the world. Does not remove any. */
 export function readTiles(project: Project): void {
-  const { worldEdits, transactions } = getProjectServices(project)
+  const { worldEdits, mutator } = getProjectServices(project)
   const area = project.content.computeBoundingBox()
   const name = Object.keys(getPrototypeInfo().blueprintableTiles)
-  transactions.transaction(() => {
+  mutator.transaction(() => {
     for (const stage of project.getAllStages()) {
       worldEdits.setTilesAtStage(stage.getSurface().find_tiles_filtered({ area, name }), stage.stageNumber)
     }
@@ -54,9 +54,9 @@ export function readTiles(project: Project): void {
 
 export function onSurfaceCleared(stage: Stage): void {
   const { content } = stage.project
-  const { transactions } = getProjectServices(stage.project)
-  transactions.transaction(() => {
-    for (const entity of content.allEntities()) transactions.markMissing(entity, stage.stageNumber)
+  const { mutator } = getProjectServices(stage.project)
+  mutator.transaction(() => {
+    for (const entity of content.allEntities()) mutator.markMissing(entity, stage.stageNumber)
   })
   const area = content.computeBoundingBox()
   if (area) prepareArea(stage.getSurface(), area)

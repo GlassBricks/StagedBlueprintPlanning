@@ -6,14 +6,14 @@ import { PlayerIndex } from "factorio:runtime"
 import { Colors } from "../../constants"
 import { Entity } from "../../entity/Entity"
 import { L_Interaction } from "../../locale"
-import { ContentMutator, StageMoveResult } from "../content/ContentMutator"
+import { StageMoveResult } from "../content/ContentMutator"
 import { MovableProjectEntity, ProjectEntity, StageNumber } from "../content/ProjectEntity"
 import { FirstStageRecord, LastStageRecord, UndoRecord } from "../content/undo-record"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import type { ProjectId } from "../Project"
 import { ProjectSettings } from "../ProjectSettings"
 import { pushModItem } from "../undo/mod-items"
-import { ProjectTransactions } from "../world/ProjectTransactions"
+import { ProjectMutator } from "../world/ProjectMutator"
 import { createIndicator, createNotification, notifyIfMoveError, notifyMovedFromStage } from "./notifications"
 import { resetVehicleLocation, setVehicleLocationHere, VehicleContext } from "./vehicle-actions"
 import type { WorldEdits } from "./WorldEdits"
@@ -31,15 +31,12 @@ export class PlayerEdits {
   constructor(
     private readonly projectId: ProjectId,
     private readonly settings: ProjectSettings,
-    private readonly mutator: ContentMutator,
-    private readonly transactions: ProjectTransactions,
+    private readonly mutator: ProjectMutator,
     private readonly world: WorldEntityLookup,
     worldEdits: WorldEdits,
   ) {
     this.vehicles = {
-      content: mutator.content,
       mutator,
-      transactions,
       world,
       addNewEntity: (entity, stage) => worldEdits.addNewEntity(entity, stage),
     }
@@ -89,7 +86,7 @@ export class PlayerEdits {
     toStage: StageNumber,
     player: PlayerIndex,
   ): FirstStageRecord | nil {
-    return this.transactions.transaction(() => {
+    return this.mutator.transaction(() => {
       const record = this.setFirstStage(entity, toStage, player)
       if (record && toStage < fromStage) createIndicator(entity, player, "<<", Colors.Orange)
       return record
@@ -125,8 +122,8 @@ export class PlayerEdits {
   /** Tries again to build the entities that have an error at the stage, in all stages. */
   repair(entities: readonly ProjectEntity[], stage: StageNumber): boolean {
     const broken = entities.filter((entity) => this.world.hasErrorAt(entity, stage))
-    this.transactions.transaction(() => {
-      for (const entity of broken) this.transactions.markDirty(entity)
+    this.mutator.transaction(() => {
+      for (const entity of broken) this.mutator.markDirty(entity)
     })
     return broken.length > 0
   }
@@ -171,7 +168,7 @@ export class PlayerEdits {
     edit: (entity: ProjectEntity) => UndoRecord | nil,
   ): boolean {
     const records: UndoRecord[] = []
-    this.transactions.transaction(() => {
+    this.mutator.transaction(() => {
       for (const entity of entities) {
         const record = edit(entity)
         if (record) records.push(record)

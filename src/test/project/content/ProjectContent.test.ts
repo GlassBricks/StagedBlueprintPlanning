@@ -28,7 +28,7 @@ let content: InternalProjectContent
 let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()
-  mutator = new ContentMutator(content, nil)
+  mutator = new ContentMutator(content)
 })
 after_each(() => {
   _assertCorrect(content)
@@ -74,7 +74,7 @@ describe("entity ids", () => {
 
   test("entities in different contents have different ids", () => {
     const other = newProjectEntity({ name: "foo" }, { x: 0, y: 0 }, 0, 1)
-    new ContentMutator(newProjectContent(), nil).addEntity(other)
+    new ContentMutator(newProjectContent()).addEntity(other)
     expect(addFoo().id).not.toBe(other.id)
   })
 
@@ -160,7 +160,7 @@ describe("undoing a delete", () => {
 
   test("refuses a record from another content", () => {
     const record = addAndDelete(makeInserter(0))
-    expect(new ContentMutator(newProjectContent(), nil).undo(record)).toBe(false)
+    expect(new ContentMutator(newProjectContent()).undo(record)).toBe(false)
   })
 
   test("refuses if its id is in use", () => {

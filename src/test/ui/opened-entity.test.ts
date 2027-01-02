@@ -11,6 +11,7 @@ import { ElementWrapper } from "../../lib/test/gui"
 import { L_GuiEntityInfo } from "../../locale"
 import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
+import { getProjectServices } from "../../project/project-services"
 import { playerCurrentStage } from "../../ui/player-current-stage"
 import { applyDiffViaWorld, setupEntityIntegrationTest } from "../integration/integration-test-util"
 import { pressUndo } from "../undo-util"
@@ -102,7 +103,7 @@ test("is not updated when another entity changes", () => {
 })
 
 test("is updated when merging the entity's first stage, which is not the current one", () => {
-  ctx.project.getWorldEdits().mutator.setEntityFirstStage(entity, 2)
+  getProjectServices(ctx.project).mutator.setEntityFirstStage(entity, 2)
   const worldEntity = open(4)
   const getStageButtons = () =>
     getPanel()!.findAll("button", ({ caption }) => caption == "Stage 1" || caption == "Stage 2")

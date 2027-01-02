@@ -5,11 +5,12 @@
 import { LuaEntity } from "factorio:runtime"
 import { globalEvent, isEmpty } from "../../lib"
 import { Position } from "../../lib/geometry"
-import { ContentObserver } from "../content/ContentMutator"
+import { ContentMutator } from "../content/ContentMutator"
 import { ContentWriteBack } from "../content/ContentWriteBack"
 import { newMap2d, ReadonlyMap2D } from "../content/map2d"
+import { InternalProjectContent } from "../content/ProjectContent"
 import { ProjectEntity, StageNumber } from "../content/ProjectEntity"
-import { DeleteRecord } from "../content/undo-record"
+import { DeleteRecord, UndoRecord } from "../content/undo-record"
 
 /** What changed about one entity. A deleted entity also has one, and is then not in the content. */
 export interface PendingUpdate {
@@ -48,16 +49,20 @@ export interface WorldUpdater {
 /** Raised after the world was brought up to date. */
 export const worldUpdated = globalEvent<[updates: ReadonlyLuaMap<ProjectEntity, PendingUpdate>]>("worldUpdated")
 
-/** Gathers content changes, and brings the world up to date once per transaction. */
-export class ProjectTransactions implements ContentObserver {
+/** Changes a project's content by its rules, and brings the world up to date once per transaction. */
+export class ProjectMutator extends ContentMutator {
+  private readonly writeBack: ContentWriteBack
   private depth = 0
   private pendingEntities = new LuaMap<ProjectEntity, PendingUpdate>()
   private pendingTiles = newMap2d<StageNumber>()
 
   constructor(
+    content: InternalProjectContent,
     private readonly world: WorldUpdater,
-    private readonly writeBack: ContentWriteBack,
-  ) {}
+  ) {
+    super(content)
+    this.writeBack = new ContentWriteBack(content)
+  }
 
   /**
    * Changes made in `fn` reach the world together, when the outermost transaction ends. If `fn` raises an error, the
@@ -76,6 +81,15 @@ export class ProjectTransactions implements ContentObserver {
   /** For before the stages change, as the stage numbers gathered so far would then be wrong. */
   assertNoneOpen(): void {
     assert(this.depth == 0, "Cannot change the stages inside a transaction")
+  }
+
+  override undo(record: UndoRecord): boolean {
+    return this.transaction(() => super.undo(record))
+  }
+
+  /** The stage must already be gone from the world, as the world is updated with the new stage numbers. */
+  override discardStage(stageNumber: StageNumber): void {
+    this.transaction(() => super.discardStage(stageNumber))
   }
 
   private flush(): void {
@@ -138,14 +152,14 @@ export class ProjectTransactions implements ContentObserver {
     return update
   }
 
-  // === ContentObserver ===
+  // === Notifications ===
 
-  onEntityAdded(entity: ProjectEntity): void {
+  protected override onEntityAdded(entity: ProjectEntity): void {
     this.getUpdate(entity).added = true
     this.flushIfOutside()
   }
 
-  onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void {
+  protected override onEntityDeleted(entity: ProjectEntity, record: DeleteRecord): void {
     const update = this.getUpdate(entity)
     update.deletion = record
     // Deleting removes its wires, which matters if it is put back in the same transaction.
@@ -153,13 +167,13 @@ export class ProjectTransactions implements ContentObserver {
     this.flushIfOutside()
   }
 
-  onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
+  protected override onEntityChanged(entity: ProjectEntity, fromStage: StageNumber): void {
     const update = this.getUpdate(entity)
     update.minChangedStage = math.min(update.minChangedStage ?? fromStage, fromStage)
     this.flushIfOutside()
   }
 
-  onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
+  protected override onEntityLastStageChanged(entity: ProjectEntity, oldLastStage: StageNumber | nil): void {
     const update = this.getUpdate(entity)
     if (!update.lastStageChanged) {
       update.lastStageChanged = true
@@ -168,12 +182,12 @@ export class ProjectTransactions implements ContentObserver {
     this.flushIfOutside()
   }
 
-  onWiresChanged(entity: ProjectEntity): void {
+  protected override onWiresChanged(entity: ProjectEntity): void {
     this.getUpdate(entity).wiresChanged = true
     this.flushIfOutside()
   }
 
-  onTileChanged({ x, y }: Position, fromStage: StageNumber): void {
+  protected override onTileChanged({ x, y }: Position, fromStage: StageNumber): void {
     this.pendingTiles.set(x, y, math.min(this.pendingTiles.get(x, y) ?? fromStage, fromStage))
     this.flushIfOutside()
   }

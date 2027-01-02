@@ -39,7 +39,7 @@ const mockWorldEntityLookup: WorldEntityLookup = {
 
 before_each(() => {
   content = newProjectContent()
-  mutator = new ContentMutator(content, nil)
+  mutator = new ContentMutator(content)
   surface = game.surfaces[1]
   surface.find_entities().forEach((e) => e.destroy())
   worldEntities = new LuaMap()

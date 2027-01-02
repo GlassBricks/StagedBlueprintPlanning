@@ -22,7 +22,7 @@ function makePole(x: number): ProjectEntity {
 
 test("adoptWires() adds only new wires between entities in the content", () => {
   const [left, right, notInContent] = [makePole(0), makePole(1), makePole(2)]
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
   mutator.addEntity(left)
   mutator.addEntity(right)
   const id = defines.wire_connector_id.pole_copper

@@ -18,7 +18,7 @@ let mutator: ContentMutator
 
 before_each(() => {
   content = newProjectContent()
-  mutator = new ContentMutator(content, nil)
+  mutator = new ContentMutator(content)
 })
 // describe.each([defines.direction.north, defines.direction.east, defines.direction.south, defines.direction.west])(
 describe.each([direction.north, direction.west])("findUndergroundPair, direction %s", (direction) => {

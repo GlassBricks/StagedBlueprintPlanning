@@ -14,7 +14,7 @@ let content: InternalProjectContent
 let mutator: ContentMutator
 before_each(() => {
   content = newProjectContent()
-  mutator = new ContentMutator(content, nil)
+  mutator = new ContentMutator(content)
 })
 after_each(() => {
   _assertCorrect(content)

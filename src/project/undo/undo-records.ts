@@ -8,8 +8,8 @@ import { getProjectServices } from "../project-services"
 
 /** Undoes what it can. */
 export function undoRecords(project: Project, records: readonly UndoRecord[]): void {
-  const { mutator, transactions } = getProjectServices(project)
-  transactions.transaction(() => {
+  const { mutator } = getProjectServices(project)
+  mutator.transaction(() => {
     for (const i of $range(records.length, 1, -1)) mutator.undo(records[i - 1])
   })
 }

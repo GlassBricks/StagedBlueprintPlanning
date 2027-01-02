@@ -4,8 +4,7 @@
 
 import { LuaEntity } from "factorio:runtime"
 import expect from "tstl-expect"
-import { ContentMutator, StageMoveResult } from "../../../project/content/ContentMutator"
-import { ContentWriteBack } from "../../../project/content/ContentWriteBack"
+import { StageMoveResult } from "../../../project/content/ContentMutator"
 import { ReadonlyMap2D } from "../../../project/content/map2d"
 import { InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
@@ -14,13 +13,12 @@ import {
   StageNumber,
   UndergroundBeltProjectEntity,
 } from "../../../project/content/ProjectEntity"
-import { PendingUpdate, ProjectTransactions, StageMark, WorldUpdater } from "../../../project/world/ProjectTransactions"
+import { PendingUpdate, ProjectMutator, StageMark, WorldUpdater } from "../../../project/world/ProjectMutator"
 
 type Flush = [entity: ProjectEntity, update: PendingUpdate][]
 
 let content: InternalProjectContent
-let mutator: ContentMutator
-let transactions: ProjectTransactions
+let mutator: ProjectMutator
 let flushes: Flush[]
 let tileFlushes: ReadonlyMap2D<StageNumber>[]
 let duringFlush: (() => void) | nil
@@ -42,8 +40,7 @@ before_each(() => {
       action?.()
     },
   }
-  transactions = new ProjectTransactions(world, new ContentWriteBack(content))
-  mutator = new ContentMutator(content, transactions)
+  mutator = new ProjectMutator(content, world)
 })
 
 function addEntity(x: number = 0): ProjectEntity {
@@ -82,7 +79,7 @@ describe("outside a transaction", () => {
 describe("gathering", () => {
   test("an added entity", () => {
     const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       mutator.addEntity(entity)
       expect(flushes).toEqual([])
     })
@@ -91,9 +88,9 @@ describe("gathering", () => {
 
   test("an added entity that adopts wires", () => {
     const entity = newProjectEntity({ name: "inserter" }, { x: 0, y: 0 }, 0, 1)
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       mutator.addEntity(entity)
-      transactions.adoptWires(entity)
+      mutator.adoptWires(entity)
       expect(flushes).toEqual([])
     })
     expect(flushes).toEqual([[[entity, { added: true, adoptWires: true }]]])
@@ -101,7 +98,7 @@ describe("gathering", () => {
 
   test("a deleted entity", () => {
     const entity = addEntity()
-    const deletion = transactions.transaction(() => {
+    const deletion = mutator.transaction(() => {
       const record = mutator.deleteEntity(entity)
       expect(flushes).toEqual([])
       return record
@@ -111,7 +108,7 @@ describe("gathering", () => {
 
   test("several changes: keeps the lowest stage", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       setStackSize(entity, 3, 3)
       setStackSize(entity, 1, 1)
       setStackSize(entity, 2, 2)
@@ -128,7 +125,7 @@ describe("gathering", () => {
     )
     mutator.addEntity(entity)
     flushes = []
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       mutator.setEntityDirection(entity, defines.direction.west)
       mutator.setTypeProperty(entity, "output")
     })
@@ -139,7 +136,7 @@ describe("gathering", () => {
     const entity = addEntity()
     mutator.setEntityLastStage(entity, 5)
     flushes = []
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       mutator.setEntityLastStage(entity, 3)
       mutator.setEntityLastStage(entity, 7)
     })
@@ -148,7 +145,7 @@ describe("gathering", () => {
 
   test("several last stage changes, starting from no last stage", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       mutator.setEntityLastStage(entity, 5)
       mutator.setEntityLastStage(entity, 3)
     })
@@ -158,7 +155,7 @@ describe("gathering", () => {
   test("wires: both ends", () => {
     const entity1 = addEntity(0)
     const entity2 = addEntity(1)
-    transactions.transaction(() => connect(entity1, entity2))
+    mutator.transaction(() => connect(entity1, entity2))
     expect(flushes).toEqual([
       [
         [entity1, { wiresChanged: true }],
@@ -170,7 +167,7 @@ describe("gathering", () => {
   test("several entities, in the order they were first changed", () => {
     const entity1 = addEntity(0)
     const entity2 = addEntity(1)
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       setStackSize(entity2, 2, 2)
       setStackSize(entity1, 1, 1)
       mutator.setEntityLastStage(entity2, 4)
@@ -189,21 +186,21 @@ describe("adopting a world entity", () => {
 
   test("marks the stage if the association changed", () => {
     const entity = addEntity()
-    transactions.adopt(entity, 2, luaEntity)
+    mutator.adopt(entity, 2, luaEntity)
     expect(flushes).toEqual([[[entity, { marks: marksOf([2, StageMark.Dirty]) }]]])
   })
 
   test("does nothing else if it was already the world entity", () => {
     const entity = addEntity()
     adoptChanges = false
-    transactions.adopt(entity, 2, luaEntity)
+    mutator.adopt(entity, 2, luaEntity)
     expect(flushes).toEqual([])
   })
 
   test("in a transaction: the mark waits, and is gathered with the changes", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
-      transactions.adopt(entity, 2, luaEntity)
+    mutator.transaction(() => {
+      mutator.adopt(entity, 2, luaEntity)
       expect(flushes).toEqual([])
       setStackSize(entity, 3, 3)
     })
@@ -214,16 +211,16 @@ describe("adopting a world entity", () => {
 describe("marks", () => {
   test("outside a transaction: flush at once", () => {
     const entity = addEntity()
-    transactions.markDirty(entity, 3)
+    mutator.markDirty(entity, 3)
     expect(flushes).toEqual([[[entity, { marks: marksOf([3, StageMark.Dirty]) }]]])
   })
 
   test("each stage has its own mark", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
-      transactions.markDirty(entity, 3)
-      transactions.markDirty(entity, 2)
-      transactions.markDirty(entity, 3)
+    mutator.transaction(() => {
+      mutator.markDirty(entity, 3)
+      mutator.markDirty(entity, 2)
+      mutator.markDirty(entity, 3)
     })
     expect(flushes).toEqual([[[entity, { marks: marksOf([3, StageMark.Dirty], [2, StageMark.Dirty]) }]]])
   })
@@ -235,25 +232,25 @@ describe("marks", () => {
   ])("weaker mark %s gives way to %s, whichever comes first", (weaker, stronger) => {
     const entity = addEntity()
     const markers = {
-      [StageMark.Dirty]: () => transactions.markDirty(entity, 2),
-      [StageMark.Missing]: () => transactions.markMissing(entity, 2),
-      [StageMark.Rebuild]: () => transactions.markForRebuild(entity, 2),
+      [StageMark.Dirty]: () => mutator.markDirty(entity, 2),
+      [StageMark.Missing]: () => mutator.markMissing(entity, 2),
+      [StageMark.Rebuild]: () => mutator.markForRebuild(entity, 2),
     }
     for (const order of [
       [weaker, stronger],
       [stronger, weaker],
     ]) {
       flushes = []
-      transactions.transaction(() => order.forEach((mark) => markers[mark]()))
+      mutator.transaction(() => order.forEach((mark) => markers[mark]()))
       expect(flushes).toEqual([[[entity, { marks: marksOf([2, stronger]) }]]])
     }
   })
 
   test("dirty without a stage: every stage", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       setStackSize(entity, 3, 3)
-      transactions.markDirty(entity)
+      mutator.markDirty(entity)
     })
     expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
   })
@@ -261,12 +258,12 @@ describe("marks", () => {
 
 describe("transaction", () => {
   test("returns the result of the function", () => {
-    expect(transactions.transaction(() => transactions.transaction(() => "result"))).toBe("result")
+    expect(mutator.transaction(() => mutator.transaction(() => "result"))).toBe("result")
   })
 
   test("does not flush if nothing changed", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       expect(mutator.setEntityFirstStage(entity, 1)[0]).toBe(StageMoveResult.NoChange)
     })
     expect(flushes).toEqual([])
@@ -274,9 +271,9 @@ describe("transaction", () => {
 
   test("a nested one joins the outer one", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       setStackSize(entity, 2, 2)
-      transactions.transaction(() => setStackSize(entity, 1, 1))
+      mutator.transaction(() => setStackSize(entity, 1, 1))
       expect(flushes).toEqual([])
     })
     expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
@@ -288,14 +285,14 @@ describe("a write raised during a flush", () => {
     const entity1 = addEntity(0)
     const entity2 = addEntity(1)
     duringFlush = () => {
-      transactions.transaction(() => {
+      mutator.transaction(() => {
         setStackSize(entity2, 3, 3)
         setStackSize(entity2, 2, 2)
         expect(flushes).toHaveLength(1)
       })
       expect(flushes).toHaveLength(2)
     }
-    transactions.transaction(() => setStackSize(entity1, 1, 1))
+    mutator.transaction(() => setStackSize(entity1, 1, 1))
     expect(flushes).toEqual([[[entity1, { minChangedStage: 1 }]], [[entity2, { minChangedStage: 2 }]]])
   })
 })
@@ -304,7 +301,7 @@ describe("an error", () => {
   test("in the outermost transaction: flushes the changes made before it", () => {
     const entity = addEntity()
     expect(() =>
-      transactions.transaction(() => {
+      mutator.transaction(() => {
         setStackSize(entity, 2, 2)
         error("test error")
       }),
@@ -317,9 +314,9 @@ describe("an error", () => {
 
   test("in a nested transaction that the outer one handles: still flushes once, at the outer end", () => {
     const entity = addEntity()
-    transactions.transaction(() => {
+    mutator.transaction(() => {
       const [success] = pcall(() =>
-        transactions.transaction(() => {
+        mutator.transaction(() => {
           setStackSize(entity, 2, 2)
           error("test error")
         }),
@@ -335,7 +332,7 @@ describe("an error", () => {
     const entity1 = addEntity(0)
     const entity2 = addEntity(1)
     duringFlush = () => error("test error")
-    expect(() => transactions.transaction(() => setStackSize(entity1, 1, 1))).toError("test error")
+    expect(() => mutator.transaction(() => setStackSize(entity1, 1, 1))).toError("test error")
     flushes = []
 
     setStackSize(entity2, 2, 2)
@@ -349,7 +346,7 @@ test("discarding a stage flushes the deleted and changed entities together", () 
   const deleted = newProjectEntity({ name: "inserter" }, { x: 1, y: 0 }, 0, 3)
   mutator.addEntity(deleted)
   flushes = []
-  transactions.transaction(() => mutator.discardStage(3))
+  mutator.discardStage(3)
   expect(flushes).toMatchTable([
     [
       [deleted, { deletion: { kind: "delete", entity: deleted }, wiresChanged: true }],
@@ -358,8 +355,17 @@ test("discarding a stage flushes the deleted and changed entities together", () 
   ])
 })
 
+test("undoing a change that notifies more than once flushes once", () => {
+  const entity = addEntity()
+  setStackSize(entity, 3, 3)
+  const [, record] = mutator.setEntityFirstStage(entity, 4)
+  flushes = []
+  expect(mutator.undo(record!)).toBe(true)
+  expect(flushes).toEqual([[[entity, { minChangedStage: 1 }]]])
+})
+
 test("gathers the first changed stage of each tile", () => {
-  transactions.transaction(() => {
+  mutator.transaction(() => {
     mutator.setTileAtStage({ x: 1, y: 2 }, 3, "concrete")
     mutator.setTileAtStage({ x: 1, y: 2 }, 2, "stone-path")
     mutator.setTileAtStage({ x: 1, y: 2 }, 4, nil)

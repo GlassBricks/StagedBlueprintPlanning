@@ -4,7 +4,7 @@
 
 import { ProjectContent } from "../content/ProjectContent"
 import { ProjectEntity, StageNumber } from "../content/ProjectEntity"
-import { type PendingUpdate } from "./ProjectTransactions"
+import { type PendingUpdate } from "./ProjectMutator"
 
 export type EntityStages<T extends ProjectEntity = ProjectEntity> = LuaMap<T, LuaSet<StageNumber>>
 

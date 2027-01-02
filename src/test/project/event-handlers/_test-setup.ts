@@ -2,12 +2,12 @@ import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Pos } from "../../../lib/geometry"
 import { PlayerEdits, WorldEdits } from "../../../project/actions"
-import { ContentMutator } from "../../../project/content/ContentMutator"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
 import { _assertInValidState, _resetState } from "../../../project/event-handlers"
 import { _deleteAllProjects, createProject, Project } from "../../../project/Project"
 import { getProjectServices } from "../../../project/project-services"
+import { ProjectMutator } from "../../../project/world/ProjectMutator"
 import { fStubClass } from "../../f-mock"
 import { pressUndo } from "../../undo-util"
 
@@ -40,7 +40,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   let player: LuaPlayer
   let expectedNumCalls = 1
   let records: UndoRecord[]
-  let undo: mock.MockedObject<ContentMutator>["undo"]
+  let undo: mock.MockedObject<ProjectMutator>["undo"]
 
   before_all(() => {
     player = game.players[1]
@@ -48,9 +48,10 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     const worldEdits = realProject.getWorldEdits()
     fStubClass(worldEdits)
     fStubClass(realProject.getPlayerEdits())
-    undo = mock.on(getProjectServices(realProject).mutator, "undo", true)
+    const { mutator } = getProjectServices(realProject)
+    undo = mock.on(mutator, "undo", true)
     // Edits inside a transaction must still be called.
-    worldEdits.transaction = (fn) => worldEdits.transactions.transaction(fn)
+    worldEdits.transaction = (fn) => mutator.transaction(fn)
     project = realProject as any
     surface = project.getStage(1)!.getSurface()
     player.teleport(pos, surface)

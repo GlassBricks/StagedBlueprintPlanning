@@ -26,7 +26,7 @@ export function convertBookToProjectDataOnly(stack: LuaItemStack): Project {
   const platformSettings = getPlatformSettings(entitiesByStage)
 
   const content = newProjectContent()
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
   importEntities(mutator, entitiesByStage)
   importTiles(mutator, getTilesByStage(blueprintStacks, platformSettings))
 

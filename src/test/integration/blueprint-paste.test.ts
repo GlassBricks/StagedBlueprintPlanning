@@ -10,6 +10,7 @@ import { StageInfoExport } from "../../import-export/entity"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
+import { getProjectServices } from "../../project/project-services"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
@@ -546,7 +547,7 @@ describe("pasting staged data that needs to be normalized", () => {
 test("a paste whose stage move is refused is reverted in the world", () => {
   const name = "assembling-machine-1"
   const below = ctx.buildEntity(1, { name, position: pos, recipe: "pipe" })
-  ctx.project.getWorldEdits().mutator.setEntityLastStage(below, 2)
+  getProjectServices(ctx.project).mutator.setEntityLastStage(below, 2)
   const entity = ctx.buildEntity(3, { name, position: pos, recipe: "iron-stick" })
 
   const recipe = "copper-cable"

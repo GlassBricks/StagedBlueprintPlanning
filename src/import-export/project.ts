@@ -88,7 +88,7 @@ export function importProjectDataOnly(data: ProjectExport): Project {
   const numStages = stages?.length ?? 3
 
   const content = newProjectContent()
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
   deserializeAllEntities(mutator, assert(data.entities))
   if (data.tiles != nil) deserializeTiles(mutator, data.tiles)
 

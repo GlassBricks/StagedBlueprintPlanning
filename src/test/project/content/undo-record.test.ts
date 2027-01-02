@@ -5,7 +5,7 @@
 import expect from "tstl-expect"
 import { AssemblingMachineEntity, Entity } from "../../../entity/Entity"
 import { visitAll } from "../../../lib"
-import { ContentMutator, ContentObserver } from "../../../project/content/ContentMutator"
+import { ContentMutator } from "../../../project/content/ContentMutator"
 import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   newProjectEntity,
@@ -17,6 +17,7 @@ import {
 import { StageDiff } from "../../../project/content/stage-diff"
 import { ExcludeRecord, FirstStageRecord, LastStageRecord, UndoRecord } from "../../../project/content/undo-record"
 import { isNilPlaceholder, newNilPlaceholder } from "../../../utils/diff-value"
+import { ContentObserver, ObservedContentMutator } from "./ObservedContentMutator"
 
 interface TestEntity extends Entity {
   label?: string
@@ -47,7 +48,7 @@ before_each(() => {
     onWiresChanged: () => notifications.push("wires"),
     onTileChanged: () => notifications.push("tile"),
   }
-  mutator = new ContentMutator(content, observer)
+  mutator = new ObservedContentMutator(content, observer)
 })
 after_each(() => {
   _assertCorrect(content)

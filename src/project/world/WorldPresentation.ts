@@ -36,8 +36,8 @@ import {
   findStagesToRemovePoleFrom,
   isPole,
 } from "./pole-bridges"
+import { type PendingChanges, type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectMutator"
 import { SurfaceProvider } from "./ProjectSurfaces"
-import { type PendingChanges, type PendingUpdate, StageMark, type WorldUpdater } from "./ProjectTransactions"
 import {
   findUndergroundsInLine,
   flipWrongUndergrounds,

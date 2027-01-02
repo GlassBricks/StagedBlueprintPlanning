@@ -118,7 +118,7 @@ describe("serializeEntity and deserializeEntity", () => {
 
 test("serializeAllEntities", () => {
   const content = newProjectContent()
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
   const entity1 = newProjectEntity({ name: "foo" }, { x: 1, y: 2 }, 4, 1)
   const entity2 = newProjectEntity({ name: "bar" }, { x: 3, y: 4 }, 6, 2)
   mutator.addEntity(entity1)
@@ -144,7 +144,7 @@ test("serializeAllEntities", () => {
 describe("deserializeAllEntities", () => {
   test("normalizes staged data without changing any stage", () => {
     const content = newProjectContent()
-    const mutator = new ContentMutator(content, nil)
+    const mutator = new ContentMutator(content)
     deserializeAllEntities(mutator, [
       {
         entityNumber: 1,
@@ -174,7 +174,7 @@ describe("deserializeAllEntities", () => {
 
   test("keeps overlapping entities", () => {
     const content = newProjectContent()
-    const mutator = new ContentMutator(content, nil)
+    const mutator = new ContentMutator(content)
     const entity: EntityExport = {
       entityNumber: 1,
       position: { x: 1, y: 2 },

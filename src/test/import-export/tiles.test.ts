@@ -42,7 +42,7 @@ function tileNames(project: Project, { x, y }: Position): (string | false)[] {
 
 function deserializeTileValues(tiles: TilesExport, { x, y }: Position) {
   const content = newProjectContent()
-  const mutator = new ContentMutator(content, nil)
+  const mutator = new ContentMutator(content)
   deserializeTiles(mutator, tiles)
   return content.tiles.get(x, y)?.values
 }

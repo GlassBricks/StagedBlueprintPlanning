@@ -3,18 +3,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import { PlayerEdits, WorldEdits } from "./actions"
-import { ContentMutator } from "./content/ContentMutator"
-import { ContentWriteBack } from "./content/ContentWriteBack"
 import type { InternalProjectContent } from "./content/ProjectContent"
 import type { Project } from "./Project"
-import { ProjectTransactions } from "./world/ProjectTransactions"
+import { ProjectMutator } from "./world/ProjectMutator"
 import { WorldPresentation } from "./world/WorldPresentation"
 
 export interface ProjectServices {
   readonly worldEdits: WorldEdits
   readonly playerEdits: PlayerEdits
-  readonly transactions: ProjectTransactions
-  readonly mutator: ContentMutator
+  readonly mutator: ProjectMutator
   readonly worldPresentation: WorldPresentation
 }
 
@@ -37,9 +34,8 @@ function createServices(project: Project): ProjectServices {
   // The only place that gives out a writable project content
   const content = project.content as InternalProjectContent
   const worldPresentation = new WorldPresentation(settings, surfaces, content, entityStorage)
-  const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
-  const mutator = new ContentMutator(content, transactions)
-  const worldEdits = new WorldEdits(mutator, transactions, worldPresentation, settings)
-  const playerEdits = new PlayerEdits(project.id, settings, mutator, transactions, worldPresentation, worldEdits)
-  return { worldEdits, playerEdits, transactions, mutator, worldPresentation }
+  const mutator = new ProjectMutator(content, worldPresentation)
+  const worldEdits = new WorldEdits(mutator, worldPresentation, settings)
+  const playerEdits = new PlayerEdits(project.id, settings, mutator, worldPresentation, worldEdits)
+  return { worldEdits, playerEdits, mutator, worldPresentation }
 }

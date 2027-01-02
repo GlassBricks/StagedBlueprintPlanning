@@ -12,6 +12,7 @@ import { debugPrint } from "../../lib/test/misc"
 import { newProjectEntity, ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { UndoRecord } from "../../project/content/undo-record"
 import { ProjectWireConnection, wireConnectionEquals } from "../../project/content/wire-connection"
+import { getProjectServices } from "../../project/project-services"
 import { undoRecords } from "../../project/undo/undo-records"
 import { setupEntityIntegrationTest } from "./integration-test-util"
 
@@ -57,7 +58,7 @@ describe("poles and wire connections", () => {
 
   test("saves initial cable connections to a pole that is only in stages in between", () => {
     const between = setupPole(3)
-    ctx.project.getWorldEdits().mutator.setEntityLastStage(between, 4)
+    getProjectServices(ctx.project).mutator.setEntityLastStage(between, 4)
     const pole = setupPole2(2)
     expect(pole.wireConnections?.get(between)).toBeAny()
     for (const each of [between, pole]) ctx.assertEntityCorrect(each, false)
@@ -66,7 +67,7 @@ describe("poles and wire connections", () => {
   test("adding a pole without the player building it: removes the wires that Factorio connects", () => {
     const pole1 = setupPole(2)
     const pole2 = newProjectEntity({ name: "medium-electric-pole" }, pos.minus(Pos(0, 2)), 0, 2)
-    ctx.project.getWorldEdits().mutator.addEntity(pole2)
+    getProjectServices(ctx.project).mutator.addEntity(pole2)
     expect(pole2.wireConnections).toBeNil()
     for (const each of [pole1, pole2]) ctx.assertEntityCorrect(each, false)
   })
@@ -107,7 +108,7 @@ describe("poles and wire connections", () => {
 
     /** Connected only to the next one. */
     function setupPoleRow(numPoles: number, wireId: defines.wire_connector_id = pole_copper): ProjectEntity[] {
-      const { mutator } = ctx.project.getWorldEdits()
+      const { mutator } = getProjectServices(ctx.project)
       const poles = [1, 2, 3, 4].slice(0, numPoles).map((i) => setupPole(1, { position: pos.plus(Pos(i * 3, 0)) }))
       for (const [i, pole] of ipairs(poles)) {
         for (const [, connections] of pole.wireConnections ?? new LuaMap()) {
@@ -129,7 +130,7 @@ describe("poles and wire connections", () => {
 
     test.each([pole_copper, circuit_red])("deleting a pole saves the new wire, id %s", (wireId) => {
       const [a, b, c] = setupPoleRow(3, wireId)
-      ctx.project.getWorldEdits().mutator.deleteEntity(b)
+      getProjectServices(ctx.project).mutator.deleteEntity(b)
       expect(getNeighbors(a)).toEqual([c])
       expect(next(a.wireConnections!.get(c)!)[0]).toMatchTable({ fromId: wireId, toId: wireId })
       assertCorrect(a, c)
@@ -154,11 +155,8 @@ describe("poles and wire connections", () => {
 
     test("deleting several poles in a row together saves one wire past them, and undoing it keeps that wire", () => {
       const [a, b1, b2, c] = setupPoleRow(4)
-      const worldEdits = ctx.project.getWorldEdits()
-      const records = worldEdits.transaction(() => [
-        worldEdits.mutator.deleteEntity(b1)!,
-        worldEdits.mutator.deleteEntity(b2)!,
-      ])
+      const { mutator } = getProjectServices(ctx.project)
+      const records = mutator.transaction(() => [mutator.deleteEntity(b1)!, mutator.deleteEntity(b2)!])
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
 
@@ -170,15 +168,15 @@ describe("poles and wire connections", () => {
 
     test("saves the new wire if it is only made in later stages", () => {
       const [a, b, c] = setupPoleRow(3)
-      ctx.project.getWorldEdits().mutator.setEntityFirstStage(c, 4)
-      ctx.project.getWorldEdits().mutator.deleteEntity(b)
+      getProjectServices(ctx.project).mutator.setEntityFirstStage(c, 4)
+      getProjectServices(ctx.project).mutator.deleteEntity(b)
       expect(getNeighbors(a)).toEqual([c])
       assertCorrect(a, c)
     })
 
     test("discarding the stage of a pole saves the new wire", () => {
       const [a, b, c] = setupPoleRow(3)
-      ctx.project.getWorldEdits().mutator.setEntityFirstStage(b, 3)
+      getProjectServices(ctx.project).mutator.setEntityFirstStage(b, 3)
       ctx.project.discardStage(3)
       expect(ctx.project.content.hasEntity(b)).toBe(false)
       expect(getNeighbors(a)).toEqual([c])
@@ -189,9 +187,9 @@ describe("poles and wire connections", () => {
       return ctx.project.getWorldEdits().transaction(() => actions.map((action) => action()!))
     }
     const moveTo = (pole: ProjectEntity, stage: StageNumber) =>
-      ctx.project.getWorldEdits().mutator.setEntityFirstStage(pole, stage)[1]
+      getProjectServices(ctx.project).mutator.setEntityFirstStage(pole, stage)[1]
     const setLastStage = (pole: ProjectEntity, stage: StageNumber | nil) =>
-      ctx.project.getWorldEdits().mutator.setEntityLastStage(pole, stage)[1]
+      getProjectServices(ctx.project).mutator.setEntityLastStage(pole, stage)[1]
 
     test.each<[string, (this: void, pole: ProjectEntity) => UndoRecord | nil]>([
       ["moving poles to a later stage", (pole) => moveTo(pole, 3)],
@@ -214,7 +212,7 @@ describe("poles and wire connections", () => {
 
     test("undoing a move to an earlier stage saves the new wire", () => {
       const [a, b, c] = setupPoleRow(3)
-      const { mutator } = ctx.project.getWorldEdits()
+      const { mutator } = getProjectServices(ctx.project)
       moveTo(b, 3)
       for (const connection of a.wireConnections!.get(c)!) mutator.removeWireConnection(connection)
       undoRecords(ctx.project, [moveTo(b, 1)!])
@@ -238,7 +236,7 @@ describe("poles and wire connections", () => {
       const [a, deleted, moved, c] = setupPoleRow(4)
       changeTogether<UndoRecord>(
         () => moveTo(moved, 3),
-        () => ctx.project.getWorldEdits().mutator.deleteEntity(deleted),
+        () => getProjectServices(ctx.project).mutator.deleteEntity(deleted),
       )
       expect(getNeighbors(a)).toHaveLength(2)
       expect(a.wireConnections?.get(moved)).toBeAny()
@@ -247,7 +245,7 @@ describe("poles and wire connections", () => {
     })
 
     test("deleting a pole while another one between the same poles is rebuilt: saves no wire", () => {
-      const { mutator } = ctx.project.getWorldEdits()
+      const { mutator } = getProjectServices(ctx.project)
       const worldEdits = ctx.project.getWorldEdits()
       const [a, deleted, c, rebuilt] = setupPoleRow(4)
       mutator.addWireConnection({ fromEntity: a, fromId: pole_copper, toEntity: rebuilt, toId: pole_copper })

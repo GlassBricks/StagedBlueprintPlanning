@@ -1,5 +1,5 @@
 import expect, { mock } from "tstl-expect"
-import { ContentMutator, ContentObserver, StageMoveResult } from "../../../project/content/ContentMutator"
+import { ContentMutator, StageMoveResult } from "../../../project/content/ContentMutator"
 import { _assertCorrect, InternalProjectContent, newProjectContent } from "../../../project/content/ProjectContent"
 import {
   newProjectEntity,
@@ -9,6 +9,7 @@ import {
 } from "../../../project/content/ProjectEntity"
 import { ProjectWireConnection } from "../../../project/content/wire-connection"
 import { newNilPlaceholder } from "../../../utils/diff-value"
+import { ContentObserver, ObservedContentMutator } from "./ObservedContentMutator"
 
 function createMockObserver(): mock.MockedObject<ContentObserver> {
   return mock.all<ContentObserver>(
@@ -44,7 +45,7 @@ let observer: mock.MockedObject<ContentObserver>
 before_each(() => {
   content = newProjectContent()
   observer = createMockObserver()
-  mutator = new ContentMutator(content, observer)
+  mutator = new ObservedContentMutator(content, observer)
 })
 after_each(() => {
   _assertCorrect(content)
@@ -542,15 +543,6 @@ describe("ContentMutator", () => {
       expect(observer.onEntityAdded).not.toHaveBeenCalled()
       expect(observer.onEntityChanged).not.toHaveBeenCalled()
       expect(observer.onEntityDeleted).not.toHaveBeenCalled()
-    })
-  })
-
-  describe("without an observer", () => {
-    test("changes the content, and notifies nobody", () => {
-      const entity = makeEntity()
-      new ContentMutator(content, nil).addEntity(entity)
-      expect(content.hasEntity(entity)).toBe(true)
-      expect(observer.onEntityAdded).not.toHaveBeenCalled()
     })
   })
 })
