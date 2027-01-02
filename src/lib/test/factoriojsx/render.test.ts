@@ -39,7 +39,7 @@ declare const storage: {
   guiElements?: PRecord<number, { element: BaseGuiElement }>
 }
 
-describe("create()", () => {
+describe("render()", () => {
   test("sets spec property", () => {
     const spec: FlowElement = {
       type: "flow",
@@ -81,7 +81,7 @@ describe("create()", () => {
     expect(element.style.name).toBe("mini_button")
   })
 
-  test("calls method property", () => {
+  test("calls setter method when source property changes", () => {
     const value = property(1)
     const spec: SliderElement = {
       type: "slider",
@@ -93,7 +93,7 @@ describe("create()", () => {
     expect(element.get_slider_value_step()).toBe(2)
   })
 
-  test("slider minimum", () => {
+  test("updates slider minimum from source property", () => {
     const value = property(1)
     const spec: SliderElement = {
       type: "slider",
@@ -108,7 +108,7 @@ describe("create()", () => {
     expect(element.get_slider_maximum()).toBe(5)
   })
 
-  test("slider maximum", () => {
+  test("updates slider maximum from source property", () => {
     const value = property(5)
     const spec: SliderElement = {
       type: "slider",
@@ -171,7 +171,7 @@ describe("create()", () => {
   })
 })
 
-describe("styleMod()", () => {
+describe("styleMod", () => {
   test("sets property", () => {
     const spec: FlowElement = {
       type: "flow",
@@ -228,7 +228,7 @@ describe("styleMod()", () => {
 })
 
 describe("destroy()", () => {
-  test("calling destroy sets invalid to false", () => {
+  test("makes the element invalid", () => {
     const spec: FlowElement = {
       type: "flow",
       direction: "vertical",
@@ -238,7 +238,7 @@ describe("destroy()", () => {
     expect(element.valid).toBe(false)
   })
 
-  test("calling destroy ends subscriptions", () => {
+  test("ends subscriptions", () => {
     const source = property("hi")
     const spec: FlowElement = {
       type: "flow",
@@ -252,7 +252,7 @@ describe("destroy()", () => {
     })
   })
 
-  test("calling destroy ends child subscriptions", () => {
+  test("ends child subscriptions", () => {
     const source = property("hi")
     const spec: FlowElement = {
       type: "flow",
@@ -292,7 +292,7 @@ test("moveGuiElements() moves instances from player data", () => {
   expect(oldData.guiElements).toBeNil()
 })
 
-test("events", () => {
+test("calls handlers for gui events", () => {
   const func = mock.fn<GuiEventHandler["invoke"]>()
   const spec: TextFieldElement = {
     type: "textfield",
@@ -339,7 +339,7 @@ test("events", () => {
   expect(func).toHaveBeenCalledWith(fakeTextChangeEvent)
 })
 
-test("observable value", () => {
+test("binds text to a property in both directions", () => {
   const val = property("one")
   const spec: TextBoxElement = {
     type: "text-box",
@@ -366,19 +366,19 @@ test("observable value", () => {
   expect(element.text).toBe("three")
 })
 
-test("onCreate", () => {
-  let element1: unknown
+test("calls onCreate with the element", () => {
+  let createdElement: unknown
   const spec: FlowElement = {
     type: "flow",
     onCreate(e) {
-      element1 = e
+      createdElement = e
     },
   }
 
-  expect(testRender(spec).element).toBe(element1)
+  expect(testRender(spec).element).toBe(createdElement)
 })
 
-test("context onMount", () => {
+test("calls context.onMount() callbacks with the element", () => {
   const fn = mock.fn<(this: unknown) => void>()
   const spec: FunctionalComponent<any> = {
     type(_, context) {
@@ -392,7 +392,7 @@ test("context onMount", () => {
   expect(fn).toHaveBeenCalledWith(element)
 })
 
-test("context onDestroy", () => {
+test("closes the context subscription when destroyed", () => {
   const fn = mock.fn()
   const spec: FunctionalComponent<any> = {
     type(_, context) {
@@ -443,7 +443,7 @@ describe("class component", () => {
   }
 
   @RegisterClass("Test component: Foo2")
-  class Foo2 extends Component<Props> {
+  class FooWrapper extends Component<Props> {
     constructor() {
       super()
       results.push("constructed2")
@@ -467,7 +467,7 @@ describe("class component", () => {
     results.push("cb " + element.type)
   }
 
-  test("create1", () => {
+  test("renders and destroys a component", () => {
     const spec: ClassComponent<any> = {
       type: Foo,
       props: { cb },
@@ -483,9 +483,9 @@ describe("class component", () => {
     })
   })
 
-  test("create2", () => {
+  test("renders and destroys a component that returns another component", () => {
     const spec: ClassComponent<any> = {
-      type: Foo2,
+      type: FooWrapper,
       props: { cb },
     }
     const element = testRender(spec).element
@@ -499,7 +499,7 @@ describe("class component", () => {
     })
   })
 
-  test("unregistered components give error", () => {
+  test("errors on an unregistered component", () => {
     class C extends Component {
       render(): Element {
         return { type: "flow" }
@@ -523,11 +523,11 @@ describe("class component", () => {
     })
     test("returns outer component if nested", () => {
       const spec: ClassComponent<any> = {
-        type: Foo2,
+        type: FooWrapper,
         props: {},
       }
       const instance = getComponentInstance(testRender(spec).element)
-      expect(instance).toBeA(Foo2)
+      expect(instance).toBeA(FooWrapper)
     })
   })
 })
@@ -549,7 +549,7 @@ describe("function component", () => {
     }
   }
 
-  function Component2(props: { cb: (element: BaseGuiElement) => void }, context: RenderContext): Element {
+  function ComponentWrapper(props: { cb: (element: BaseGuiElement) => void }, context: RenderContext): Element {
     results.push("render2")
     context.onMount(() => results.push("mount2A"))
     context.onMount(() => results.push("mount2B"))
@@ -564,7 +564,7 @@ describe("function component", () => {
     results.push(element.type)
   }
 
-  test("render 1", () => {
+  test("renders and destroys a component", () => {
     const spec: FunctionalComponent<any> = {
       type: Component,
       props: { cb },
@@ -580,9 +580,9 @@ describe("function component", () => {
     })
   })
 
-  test("render 2", () => {
+  test("renders and destroys a component that returns another component", () => {
     const spec: FunctionalComponent<any> = {
-      type: Component2,
+      type: ComponentWrapper,
       props: { cb },
     }
     const element = testRender(spec).element
@@ -598,7 +598,7 @@ describe("function component", () => {
 })
 
 describe("fragments", () => {
-  test("rendering fragment with multiple children at root is error", () => {
+  test("errors on a fragment with multiple children at the root", () => {
     const spec: Element = {
       type: "fragment",
       children: [{ type: "flow" }, { type: "flow" }],
@@ -606,7 +606,7 @@ describe("fragments", () => {
     expect(() => testRender(spec as any)).toError()
   })
 
-  test("fragment with multiple children inside another element is ok", () => {
+  test("adds all children of a fragment inside another element", () => {
     const spec: Element = {
       type: "flow",
       children: [{ type: "fragment", children: [{ type: "flow" }, { type: "flow" }] }],
@@ -618,7 +618,7 @@ describe("fragments", () => {
     expect(element.children[1].type).toBe("flow")
   })
 
-  test("fragment with multiple children as result of function component", () => {
+  test("allows a component to return multiple children only inside another element", () => {
     function Comp(): Element {
       return {
         type: "fragment",
@@ -627,11 +627,11 @@ describe("fragments", () => {
     }
     expect(() => testRender({ type: Comp, props: {} })).toError()
 
-    const spec2: Element = {
+    const spec: Element = {
       type: "flow",
       children: [{ type: Comp, props: {} }],
     }
-    const element = testRender(spec2).element
+    const element = testRender(spec).element
     expect(element.type).toBe("flow")
     expect(element.children).toHaveLength(2)
     expect(element.children[0].type).toBe("flow")
@@ -639,7 +639,7 @@ describe("fragments", () => {
   })
 })
 
-test("tabbed-pane", () => {
+test("adds tabs to a tabbed-pane", () => {
   const spec: TabbedPaneElement = {
     type: "tabbed-pane",
     children: [

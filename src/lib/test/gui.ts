@@ -179,8 +179,6 @@ export class ElementWrapper<T extends GuiElementType = GuiElementType> {
   }
 }
 
-// jsx
-
 export function testRender<T extends GuiElementType>(spec: FactorioElement & { type: T }): ElementWrapper<T>
 export function testRender<T extends GuiElementType = GuiElementType>(spec: Element): ElementWrapper<T>
 export function testRender(spec: Element): ElementWrapper {

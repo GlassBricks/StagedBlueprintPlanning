@@ -22,21 +22,21 @@ describe("registering", () => {
     ;(_G as any).game = oldGame
   })
 
-  test("registers function", () => {
+  test("registers a value under a name", () => {
     const testFuncName = "foo"
     registry.registerAs(testFuncName, "foo")
     expect(registry.get(testFuncName)).toBe("foo")
-    expect(registry.nameOf("foo")).toEqual(testFuncName)
+    expect(registry.nameOf("foo")).toBe(testFuncName)
   })
 
-  test("error on duplicate name", () => {
+  test("errors on duplicate name", () => {
     expect(() => {
       registry.registerAs("foo", "bar")
       registry.registerAs("foo", "baz")
     }).toError()
   })
 
-  test("error on nonexistent func", () => {
+  test("errors on nonexistent name or value", () => {
     expect(() => {
       registry.get("foo22")
     }).toError()
@@ -45,7 +45,7 @@ describe("registering", () => {
     }).toError()
   })
 })
-test("error when registering after load", () => {
+test("errors when registering after load", () => {
   expect(() => {
     const registry = new Registry<string>("string", (x) => x)
     registry.registerAs("foo", "bar")

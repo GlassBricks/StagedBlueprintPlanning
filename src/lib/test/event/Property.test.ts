@@ -21,7 +21,7 @@ describe("property()", () => {
     expect(s.get()).toBe("end")
   })
 
-  test("subscribeAndFire()", () => {
+  test("_subscribeIndependentlyAndRaise() calls the observer with the current value", () => {
     const fn = mock.fn()
     s._subscribeIndependentlyAndRaise({ invoke: fn })
     expect(fn).toHaveBeenCalledTimes(1)
@@ -49,7 +49,7 @@ describe("property()", () => {
   })
 })
 
-describe("state utils", () => {
+describe("Props", () => {
   test("setValueFn()", () => {
     const s = property("begin")
     const fn = Props.setValueFn(s, "end")
@@ -102,7 +102,6 @@ describe("map()", () => {
     expect(_numObservers(val)).toBe(1)
 
     sub.close()
-    // val.forceNotify()
 
     expect(_numObservers(val)).toBe(0)
   })

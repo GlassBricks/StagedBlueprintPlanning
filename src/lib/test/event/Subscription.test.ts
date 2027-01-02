@@ -9,12 +9,12 @@ import { Subscription, UnsubscriptionError } from "../../event"
 let a: Subscription
 let b: Subscription
 
-let sp: MockWithContext<AnyContextualFun>
+let onClose: MockWithContext<AnyContextualFun>
 
 before_each(() => {
   a = new Subscription()
   b = new Subscription()
-  sp = mock.fn()
+  onClose = mock.fn()
 })
 
 test("isClosed()", () => {
@@ -24,39 +24,39 @@ test("isClosed()", () => {
 })
 
 test("calls added subscriptions when closed", () => {
-  a.add({ close: sp })
-  expect(sp).not.toHaveBeenCalled()
+  a.add({ close: onClose })
+  expect(onClose).not.toHaveBeenCalled()
   a.close()
-  expect(sp).toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalled()
 })
 
 test("calls subscription immediately if already closed", () => {
   a.close()
-  a.add({ close: sp })
-  expect(sp).toHaveBeenCalled()
+  a.add({ close: onClose })
+  expect(onClose).toHaveBeenCalled()
 })
 
 test("calls func subscriptions when closed", () => {
-  a.add({ invoke: sp })
-  expect(sp).not.toHaveBeenCalled()
+  a.add({ invoke: onClose })
+  expect(onClose).not.toHaveBeenCalled()
   a.close()
-  expect(sp).toHaveBeenCalled()
+  expect(onClose).toHaveBeenCalled()
 })
 
 test("calls func subscriptions immediately if already closed", () => {
   a.close()
-  a.add({ invoke: sp })
-  expect(sp).toHaveBeenCalled()
+  a.add({ invoke: onClose })
+  expect(onClose).toHaveBeenCalled()
 })
 
 test("sets fields to nil when closed", () => {
-  a.add({ close: sp })
+  a.add({ close: onClose })
   a.close()
   expect(a._children).toBeNil()
   expect(a._parents).toBeNil()
 })
 
-describe("child SubscriptionContext", () => {
+describe("child subscriptions", () => {
   test("adds child", () => {
     a.add(b)
     expect(b._parents?.has(a)).toBe(true)
@@ -76,19 +76,19 @@ describe("child SubscriptionContext", () => {
   })
 
   test("calls close on child when closed", () => {
-    const sp = mock.on(b, "close")
+    const childClose = mock.on(b, "close")
     a.add(b)
-    expect(sp).not.toHaveBeenCalled()
+    expect(childClose).not.toHaveBeenCalled()
     a.close()
-    expect(sp).toHaveBeenCalled()
+    expect(childClose).toHaveBeenCalled()
   })
 
   test("calls grandchildren subscriptions when closed", () => {
-    b.add({ close: sp })
+    b.add({ close: onClose })
     a.add(b)
-    expect(sp).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
     a.close()
-    expect(sp).toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalled()
   })
 
   test("removes self from parent when closed", () => {
@@ -99,41 +99,35 @@ describe("child SubscriptionContext", () => {
 })
 
 describe("errors", () => {
-  function checkErr(err: unknown, expected: string[]) {
+  function expectCloseErrors(expected: string[]) {
+    const err = expect(() => a.close())
+      .toError()
+      .getValue()
     expect(err).toBeA(UnsubscriptionError)
     const errors = (err as UnsubscriptionError).errors
     expect(errors).toHaveLength(expected.length)
     for (let i = 0; i < expected.length; i++) {
-      // assert.string(errors[i])
       expect(errors[i]).toBeA("string")
       expect(errors[i]).toInclude(expected[i])
     }
   }
+
   test("rethrows errors", () => {
     a.add({ close: () => error("err1") })
-    const err = expect(() => a.close())
-      .toError()
-      .getValue()
-    checkErr(err, ["err1"])
+    expectCloseErrors(["err1"])
   })
 
   test("closes all subscriptions even if has errors", () => {
     a.add({ close: () => error("err1") })
-    a.add({ close: sp })
-    const err = expect(() => a.close())
-      .toError()
-      .getValue()
-    checkErr(err, ["err1"])
+    a.add({ close: onClose })
+    expectCloseErrors(["err1"])
   })
 
   test("when multiple errors, collects into UnsubscriptionError", () => {
     a.add({ close: () => error("err1") })
     a.add({ close: () => error("err2") })
     a.add({ close: () => error("err3") })
-    const err = expect(() => a.close())
-      .toError()
-      .getValue()
-    checkErr(err, ["err1", "err2", "err3"])
+    expectCloseErrors(["err1", "err2", "err3"])
   })
 
   test("when errors from child context, collects into UnsubscriptionError", () => {
@@ -141,9 +135,6 @@ describe("errors", () => {
     b.add({ close: () => error("err2") })
     b.add({ close: () => error("err3") })
     a.add(b)
-    const err = expect(() => a.close())
-      .toError()
-      .getValue()
-    checkErr(err, ["err1", "err2", "err3"])
+    expectCloseErrors(["err1", "err2", "err3"])
   })
 })

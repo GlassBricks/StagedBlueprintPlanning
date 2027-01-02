@@ -63,7 +63,7 @@ describe("classes", () => {
     expect(Functions.nameOf(TestSubclass.foo2)).toBe("Test Subclass.foo2")
   })
 
-  test("error when registering after load", () => {
+  test("errors when registering after load", () => {
     expect(() => {
       @RegisterClass("Test Class 2")
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -84,7 +84,7 @@ describe("classes", () => {
     expect(storage.__ref3.invoke()).toBe("35")
     expect(storage.__ref4.invoke()).toBe("non overridden")
   }
-  test("class and boundMethod survive reload", () => {
+  test("class instances and bound methods survive reload", () => {
     const instance = new TestClass("1")
     storage.__tbl1 = instance
     const subclassInstance = new TestSubclass("2")

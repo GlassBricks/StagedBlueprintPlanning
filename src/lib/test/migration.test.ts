@@ -19,11 +19,12 @@ test.each<[VersionString, VersionString, boolean]>([
   ["1.2.3", "1.1.4", false],
   ["1.2.3", "2.1.0", true],
   ["2.1.0", "1.2.3", false],
-])("versionStrLess: %s < %s => %s", (a, b, expected) => {
+])("formatVersion() keeps version order: %s < %s => %s", (a, b, expected) => {
   expect(formatVersion(a) < formatVersion(b)).toBe(expected)
 })
 
 describe("migrations", () => {
+  const unsortedVersions = ["1.2.5", "1.2.4", "1.2.3"] as const
   let run: string[]
   before_each(() => {
     run = []
@@ -31,19 +32,19 @@ describe("migrations", () => {
   })
 
   test("runs later migrations, in sorted order", () => {
-    for (const version of ["1.2.5", "1.2.4", "1.2.3"] as const) Migrations.to(version, () => run.push(version))
+    for (const version of unsortedVersions) Migrations.to(version, () => run.push(version))
     Migrations.doMigrations("1.2.3")
     expect(run).toEqual(["1.2.4", "1.2.5"])
   })
 
-  test("runs early migrations before later migrations", () => {
-    for (const version of ["1.2.5", "1.2.4", "1.2.3"] as const) {
+  test("runs priority migrations, then early ones, then normal ones", () => {
+    for (const version of unsortedVersions) {
       Migrations.to(version, () => run.push(version))
     }
-    for (const version of ["1.2.5", "1.2.4", "1.2.3"] as const) {
+    for (const version of unsortedVersions) {
       Migrations.early(version, () => run.push(version + " e"))
     }
-    for (const version of ["1.2.5", "1.2.4", "1.2.3"] as const) {
+    for (const version of unsortedVersions) {
       Migrations.priority(5, version, () => run.push(version + " e5"))
     }
     Migrations.doMigrations("1.2.3")

@@ -6,7 +6,7 @@
 import expect from "tstl-expect"
 import { BBox } from "../../geometry"
 
-test("create()", () => {
+test("BBox()", () => {
   const box = BBox({ x: 1, y: 2 }, { x: 3, y: 4 })
   expect(box.left_top).toEqual({ x: 1, y: 2 })
   expect(box.right_bottom).toEqual({ x: 3, y: 4 })
@@ -18,7 +18,7 @@ test("from()", () => {
   expect(box.right_bottom).toEqual({ x: 3, y: 4 })
 })
 
-test("fromCoords()", () => {
+test("coords()", () => {
   const box = BBox.coords(1, 2, 3, 4)
   expect(box.left_top).toEqual({ x: 1, y: 2 })
   expect(box.right_bottom).toEqual({ x: 3, y: 4 })
@@ -39,13 +39,14 @@ test("normalize()", () => {
   expect(box.right_bottom).toEqual({ x: 3, y: 4 })
 })
 
-test("shift()", () => {
+test("translate()", () => {
   const box = BBox({ x: 1, y: 2 }, { x: 3, y: 4 })
   const box2 = box.translate({ x: 1, y: 1 })
   expect(box2.left_top).toEqual({ x: 2, y: 3 })
   expect(box2.right_bottom).toEqual({ x: 4, y: 5 })
 })
-test("shiftNegative()", () => {
+
+test("translateNegative()", () => {
   const box = BBox({ x: 1, y: 2 }, { x: 3, y: 4 })
   const box2 = box.translateNegative({ x: 1, y: 1 })
   expect(box2.left_top).toEqual({ x: 0, y: 1 })
@@ -63,6 +64,7 @@ test("roundTile()", () => {
   expect(box2.left_top).toEqual({ x: 1, y: 2 })
   expect(box2.right_bottom).toEqual({ x: 4, y: 5 })
 })
+
 test("roundChunk()", () => {
   const box = BBox({ x: 1.5, y: 32 }, { x: 33.5, y: 65 })
   const box2 = box.roundChunk()
@@ -91,29 +93,27 @@ test("center()", () => {
 })
 
 describe("rotateAboutOrigin()", () => {
+  const box = BBox({ x: -1, y: -2 }, { x: 3, y: 4 })
+
   test("north", () => {
-    const box = BBox({ x: -1, y: -2 }, { x: 3, y: 4 })
     const box2 = box.rotateAboutOrigin(defines.direction.north)
     expect(box2.left_top).toEqual({ x: -1, y: -2 })
     expect(box2.right_bottom).toEqual({ x: 3, y: 4 })
   })
 
   test("south", () => {
-    const box = BBox({ x: -1, y: -2 }, { x: 3, y: 4 })
     const box2 = box.rotateAboutOrigin(defines.direction.south)
     expect(box2.left_top).toEqual({ x: -3, y: -4 })
     expect(box2.right_bottom).toEqual({ x: 1, y: 2 })
   })
 
   test("west", () => {
-    const box = BBox({ x: -1, y: -2 }, { x: 3, y: 4 })
     const box2 = box.rotateAboutOrigin(defines.direction.west)
     expect(box2.left_top).toEqual({ x: -2, y: -3 })
     expect(box2.right_bottom).toEqual({ x: 4, y: 1 })
   })
 
   test("east", () => {
-    const box = BBox({ x: -1, y: -2 }, { x: 3, y: 4 })
     const box2 = box.rotateAboutOrigin(defines.direction.east)
     expect(box2.left_top).toEqual({ x: -4, y: -1 })
     expect(box2.right_bottom).toEqual({ x: 2, y: 3 })
@@ -160,8 +160,8 @@ test("isCenteredSquare()", () => {
 test("isCenteredRectangle()", () => {
   const box = BBox({ x: 2, y: 4 }, { x: -2, y: -3 })
   expect(box.isCenteredRectangle()).toBe(false)
-  const box3 = BBox({ x: 2, y: 3 }, { x: -2, y: -3 })
-  expect(box3.isCenteredRectangle()).toBe(true)
+  const box2 = BBox({ x: 2, y: 3 }, { x: -2, y: -3 })
+  expect(box2.isCenteredRectangle()).toBe(true)
 })
 
 test("contains()", () => {
@@ -170,7 +170,7 @@ test("contains()", () => {
   expect(box.contains({ x: 2, y: 5 })).toBe(false)
 })
 
-test("intersectsNonZeroArea()", () => {
+test("intersectsFully()", () => {
   const box = BBox({ x: 1, y: 1 }, { x: 4, y: 4 })
   expect(box.intersectsFully(BBox({ x: 2, y: 3 }, { x: 3, y: 4 }))).toBe(true)
   expect(box.intersectsFully(BBox({ x: 2, y: 5 }, { x: 3, y: 6 }))).toBe(false)

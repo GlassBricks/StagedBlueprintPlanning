@@ -19,7 +19,8 @@ before_each(() => {
 function findAllLabels(root: ElementWrapper): LocalisedString[] {
   return root.findAllSatisfying((x) => x.type == "label").map((x) => x.element.caption)
 }
-test("single then", () => {
+
+test("renders nothing when false without else", () => {
   const component = testRender(<If condition={condition} then={{ invoke: () => <label caption="true" /> }} />)
   expect(findAllLabels(component)).toEqual(["true"])
 
@@ -27,7 +28,7 @@ test("single then", () => {
   expect(findAllLabels(component)).toEqual([])
 })
 
-test("then and else", () => {
+test("switches between then and else when the condition changes", () => {
   const component = testRender(
     <If
       condition={condition}

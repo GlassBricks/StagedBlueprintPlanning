@@ -3,22 +3,23 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
+import { LocalisedString } from "factorio:runtime"
 import expect from "tstl-expect"
 import { property } from "../../../event"
 import { FactorioJsx } from "../../../factoriojsx"
 import { Fn } from "../../../factoriojsx/components"
-import { testRender } from "../../gui"
+import { ElementWrapper, testRender } from "../../gui"
 
-test("Fn", () => {
+function findLabels(root: ElementWrapper): LocalisedString[] {
+  return root.findAll("label").map((x) => x.element.caption)
+}
+
+test("re-renders when the property changes", () => {
   const val = property("one")
   const wrapper = testRender(<Fn from={val} uses="flow" map={{ invoke: (x) => <label caption={x} /> }} />)
-  function findLabels() {
-    return wrapper.findAll("label").map((x) => x.element.caption)
-  }
-
-  expect(findLabels()).toEqual(["one"])
+  expect(findLabels(wrapper)).toEqual(["one"])
   val.set("two")
-  expect(findLabels()).toEqual(["two"])
+  expect(findLabels(wrapper)).toEqual(["two"])
 })
 
 test("nested Fn on the same property does not error when the outer one re-renders", () => {
@@ -40,6 +41,6 @@ test("nested Fn on the same property does not error when the outer one re-render
   expect(innerCalls).toEqual(["one"])
 
   val.set("two")
-  expect(wrapper.findAll("label").map((x) => x.element.caption)).toEqual(["two"])
+  expect(findLabels(wrapper)).toEqual(["two"])
   expect(innerCalls).toEqual(["one", "two"])
 })

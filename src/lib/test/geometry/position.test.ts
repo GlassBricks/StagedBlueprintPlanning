@@ -6,7 +6,7 @@
 import expect from "tstl-expect"
 import { Pos } from "../../geometry"
 
-test("create()", () => {
+test("Pos()", () => {
   const position = Pos(1, 2)
   expect(position).toEqual({ x: 1, y: 2 })
 })
@@ -79,26 +79,24 @@ test("ceil()", () => {
 })
 
 describe("rotateAboutOrigin()", () => {
+  const position = Pos(1, 2)
+
   test("north", () => {
-    const position = Pos(1, 2)
     const position2 = position.rotateAboutOrigin(defines.direction.north)
     expect(position2).toEqual({ x: 1, y: 2 })
   })
 
   test("south", () => {
-    const position = Pos(1, 2)
     const position2 = position.rotateAboutOrigin(defines.direction.south)
     expect(position2).toEqual({ x: -1, y: -2 })
   })
 
   test("west", () => {
-    const position = Pos(1, 2)
     const position2 = position.rotateAboutOrigin(defines.direction.west)
     expect(position2).toEqual({ x: 2, y: -1 })
   })
 
   test("east", () => {
-    const position = Pos(1, 2)
     const position2 = position.rotateAboutOrigin(defines.direction.east)
     expect(position2).toEqual({ x: -2, y: 1 })
   })
@@ -124,25 +122,12 @@ test("isZero()", () => {
 })
 
 test("applyTransformation()", () => {
+  const { north, east } = defines.direction
   const position = Pos(1, 2)
-  const position2 = position.applyTransformation(false, false, defines.direction.north)
-  expect(position2).toEqual({ x: 1, y: 2 })
-
-  const position3 = position.applyTransformation(true, false, defines.direction.north)
-  expect(position3).toEqual({ x: -1, y: 2 })
-
-  const position4 = position.applyTransformation(false, true, defines.direction.north)
-  expect(position4).toEqual({ x: 1, y: -2 })
-
-  // both
-  const position5 = position.applyTransformation(true, true, defines.direction.north)
-  expect(position5).toEqual({ x: -1, y: -2 })
-
-  // rotate
-  const position6 = position.applyTransformation(false, false, defines.direction.east)
-  expect(position6).toEqual({ x: -2, y: 1 })
-
-  // flip and rotate
-  const position7 = position.applyTransformation(true, false, defines.direction.east)
-  expect(position7).toEqual({ x: -2, y: -1 })
+  expect(position.applyTransformation(false, false, north)).toEqual({ x: 1, y: 2 })
+  expect(position.applyTransformation(true, false, north)).toEqual({ x: -1, y: 2 })
+  expect(position.applyTransformation(false, true, north)).toEqual({ x: 1, y: -2 })
+  expect(position.applyTransformation(true, true, north)).toEqual({ x: -1, y: -2 })
+  expect(position.applyTransformation(false, false, east)).toEqual({ x: -2, y: 1 })
+  expect(position.applyTransformation(true, false, east)).toEqual({ x: -2, y: -1 })
 })

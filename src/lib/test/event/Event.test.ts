@@ -10,12 +10,13 @@ let event: SimpleEvent<string>
 before_each(() => {
   event = new SimpleEvent<string>()
 })
+
 test("is constructed", () => {
   expect(event).toBeAny()
 })
 
 describe("subscribe()", () => {
-  test("accepts a subscriber", () => {
+  test("does not call the subscriber before an event is raised", () => {
     const fn = mock.fn()
     event._subscribeIndependently({ invoke: fn })
     expect(fn).not.toHaveBeenCalled()
@@ -28,7 +29,7 @@ describe("subscribe()", () => {
     expect(fn).toHaveBeenCalledWith("hello")
   })
 
-  test("fires events multiple times", () => {
+  test("calls the subscriber for every event", () => {
     const fn = mock.fn()
     event._subscribeIndependently({ invoke: fn })
     event.raise("1")
@@ -58,7 +59,7 @@ describe("subscribe()", () => {
   })
 })
 
-describe("unsubscribe()", () => {
+describe("unsubscribing", () => {
   test("returns subscription object", () => {
     const fn = mock.fn()
     const subscription = event._subscribeIndependently({ invoke: fn })

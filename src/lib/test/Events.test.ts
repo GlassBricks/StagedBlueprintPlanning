@@ -7,14 +7,12 @@ import expect from "tstl-expect"
 import { Events, _setCanRegister } from "../Events"
 
 const eventId = defines.events.script_raised_teleported
-after_each(() => {
-  Events.clearHandlers(eventId)
-})
 before_each(() => {
   Events.clearHandlers(eventId)
   _setCanRegister(true)
 })
 after_each(() => {
+  Events.clearHandlers(eventId)
   _setCanRegister(false)
 })
 
@@ -40,13 +38,13 @@ test("registers multiple event handlers", () => {
   expect(actions).toEqual([1, 2, 3])
 })
 
-test("shorthand register", () => {
+test("registers with the event name as a method", () => {
   const func = () => {}
   Events.script_raised_teleported(func)
   expect(script.get_event_handler(eventId)).toBe(func)
 })
 
-test("object register", () => {
+test("onAll() registers the handlers in an object", () => {
   const func = () => {}
   Events.onAll({
     script_raised_teleported: func,

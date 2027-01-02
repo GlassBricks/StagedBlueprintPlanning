@@ -16,10 +16,10 @@ test("shallowCopy()", () => {
   }
   const copy = shallowCopy(obj)
   expect(copy.a).toBe(1)
-  expect(obj.b).toBe(copy.b)
+  expect(copy.b).toBe(obj.b)
 })
 
-test("compare()", () => {
+test("deepCompare()", () => {
   const a = {
     a: 1,
     b: {

@@ -11,12 +11,12 @@ import { getPlayer } from "./misc"
 
 describe("makeWrapper()", () => {
   let element: BaseGuiElement
-  test("create", () => {
+  test("creates a root element in the screen gui", () => {
     element = makeWrapper()
     expect(isRoot(element)).toBe(true)
-    expect(getPlayer().gui.screen).toEqual(element.parent)
+    expect(element.parent).toEqual(getPlayer().gui.screen)
   })
-  test("after create", () => {
+  test("destroys the wrapper after the test that created it", () => {
     expect(element.valid).toBe(false)
   })
 })
@@ -40,7 +40,7 @@ describe("getDescription()", () => {
 test("testRender()", () => {
   const element = testRender(<flow name="test-flow" />)
   expect(element.isRoot()).toBe(true)
-  expect(getPlayer().gui.screen).toEqual(element.element.parent)
+  expect(element.element.parent).toEqual(getPlayer().gui.screen)
 })
 
 describe("findSatisfying()", () => {
@@ -57,11 +57,11 @@ describe("findSatisfying()", () => {
 
   test("finds deep element", () => {
     const element = testRender(
-      <flow caption={"foo"}>
+      <flow caption="foo">
         <frame>
-          <flow caption={"bar"}>
-            <flow caption={"biz"} />
-            <flow caption={"baz"} />
+          <flow caption="bar">
+            <flow caption="biz" />
+            <flow caption="baz" />
           </flow>
         </frame>
       </flow>,
