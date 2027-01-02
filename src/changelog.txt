@@ -3,38 +3,37 @@ Version: 2.16.2
 Date: ????
   Changes:
     - Removed settings remnants! Instead, deleting an entity can now be fully undone, including its changes in other stages.
-    - Improved undo for many other operations.
-    - An entity's type and quality, and an assembling machine's recipe and recipe quality, are now treated as one combined entity setting.
-    - Stages where only an entity's quality changes are now highlighted as upgrades.
-    - Entities that die are now built again at once, instead of showing an error.
-  Minor features:
     - Excluding entities from blueprints, and deleting from the entity info GUI, can now also be undone.
+    - Improved undo for many other operations.
+    - An entity's type and quality, and an assembling machine's recipe and recipe quality, are now each treated as one combined setting.
+    - Stages where only an entity's quality changes are now highlighted as upgrades.
+    - Entities that die are now rebuilt immediately, instead of showing an error.
+    - The blueprint exclusion tool no longer selects previews.
+  Optimizations:
+    - Improved performance of large blueprint paste operations.
   Bugfixes:
-    - Imported and pasted entities no longer keep hidden changes in stages they are not present in.
     - Fixed many errors and inconsistencies when undoing, such as wires or pasted settings only being undone in one stage.
     - Fixed that pasting a blueprint over existing entities could lose the blueprint's wires.
     - Fixed that pasting an entity with stage info, in a stage after its last stage, created a duplicate entity.
+    - Fixed that imported and pasted entities kept hidden changes in stages they are not present in.
+    - Fixed that an entity could be moved into stages where another entity was already in the same place.
+    - Fixed that using a tool on one of two overlapping entities from different stages could change the other one.
+    - Fixed an error when force deleting overlapping entities from different stages.
+    - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
+    - Fixed that merging the first stage lost its tiles.
+    - Fixed that discarding a stage could leave tiles under entities that did not match the project.
+    - Fixed that "Fill with landfill and water" did not place water over saved tiles, if staged tiles are enabled.
+    - Fixed several "Resync with world" issues: it could revert some wire changes, block updates in other projects, and cause desyncs.
+    - Fixed a crash when deleting a stage during a long-running action (resync, rebuild all stages, blueprint creation).
+    - Fixed several underground belt issues: belts stuck facing the wrong way, refused upgrades still applying to earlier stages, and possible errors when upgrading or discarding a stage.
     - Fixed several cases where power pole wires created by Factorio were not saved after adding, moving, or deleting a pole.
     - Fixed that trains on elevated rails were not added to the project.
     - Fixed that trains with 3 or more carriages were not fully coupled after being reset or rebuilt.
     - Fixed that trains were deleted from the project when a stage's surface was cleared, such as when syncing map generation settings.
     - Fixed that deleting rails under a train, or undoing that, could leave rails behind or lose the train.
-    - Fixed several underground belt consistency issues: belts stuck facing the wrong way, refused upgrades still applying to earlier stages, and possible errors when upgrading or discarding a stage.
-    - Fixed that merging or discarding the first stage could leave some entities broken or with old settings.
-    - Fixed that merging the first stage lost its tiles.
-    - Fixed that discarding a stage could leave incorrect tiles under entities different from the project.
-    - Fixed that "Fill with landfill and water" did not place water over saved tiles, if staged tiles are enabled.
-    - Fixed that an entity could be moved into stages where another entity was already in the same place.
-    - Fixed several "Resync with world" issues: may revert some wire changes, broke updates in other projects, and could desync.
-    - Fixed a crash when deleting a stage during a long-running action (resync, rebuild all stages, blueprint creation).
     - Fixed previews, highlights, and the entity info GUI being outdated or missing in some cases, such as after deleting a stage.
-    - Fixed an error when force deleting overlapping entities from different stages.
-    - Fixed that using a tool on one of two overlapping entities from different stages could change the other one.
-    - Fixed a possible game crash when opening a stage reference whose stage was deleted.
     - Fixed that after using the GUI of an Editor Extensions infinity entity, changing stages with another GUI open could open the wrong entity.
-    - The blueprint exclusion tool no longer selects previews.
-  Optimizations:
-    - Improved performance of large blueprint paste operations.
+    - Fixed a possible game crash when opening a stage reference whose stage was deleted.
 ---------------------------------------------------------------------------------------------------
 Version: 2.16.1
 Date: 2026-12-28
