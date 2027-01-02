@@ -223,7 +223,7 @@ export function setupEntityIntegrationTest(numStages = 6): EntityTestContext {
         belt_to_ground_type: luaEntity.type == "underground-belt" ? luaEntity.belt_to_ground_type : nil,
         surface: luaEntity.surface,
       }
-      ctx.project.getActions().onEntityCreated(luaEntity, stage, ctx.player.index)
+      ctx.project.getWorldEdits().onEntityCreated(luaEntity, stage, ctx.player.index)
       const queryEntity = luaEntity.valid ? luaEntity : saved
       const entity = ctx.project.content.findCompatibleWithLuaEntity(queryEntity, nil, stage)! as ProjectEntity<T>
       assert(entity)

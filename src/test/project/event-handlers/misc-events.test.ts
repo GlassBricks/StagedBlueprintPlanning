@@ -26,7 +26,7 @@ if (remote.interfaces.bobinserters && remote.interfaces.bobinserters.get_changed
     entity.teleport(Pos(1.5, 0))
     Events.raiseFakeEvent(eventId, { entity })
 
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, nil, nil)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, nil, nil)
   })
 }
 
@@ -78,7 +78,7 @@ test("a modded GUI is only reported as opened for the entity it was opened for",
     gui_type: defines.gui_type.custom,
   })
 
-  ctx.getProject().getActions().onEntityPossiblyUpdated.clear()
+  ctx.getProject().getWorldEdits().onEntityPossiblyUpdated.clear()
   openEntity()
   closeEntity()
   expect(getCurrentlyOpenedModdedGui(player)).toBeNil()

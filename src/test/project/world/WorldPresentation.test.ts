@@ -765,7 +765,7 @@ describe("onFlush() with connected underground belts", () => {
   before_each(() => {
     const realProject = createProject("test", 4)
     const { surfaces, settings, content } = realProject
-    const { mutator, transactions } = realProject.getActions()
+    const { mutator, transactions } = realProject.getWorldEdits()
     project = {
       surfaces,
       settings,

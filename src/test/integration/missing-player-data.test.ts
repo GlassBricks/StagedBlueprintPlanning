@@ -60,8 +60,8 @@ test("can delete project", () => {
 
 test("can push and undo a mod item", () => {
   const chest = project.getStage(1)!.getSurface().create_entity({ name: "iron-chest", position: pos, force: "player" })!
-  const entity = project.getActions().addNewEntity(chest, 1)!
-  const [, record] = project.getActions().mutator.setEntityFirstStage(entity, 2)
+  const entity = project.getWorldEdits().addNewEntity(chest, 1)!
+  const [, record] = project.getWorldEdits().mutator.setEntityFirstStage(entity, 2)
   pushModItem(project, player.index, [record!])
 
   pressUndo(player)
@@ -79,7 +79,7 @@ test("gui and editor events do not error", () => {
 test("staged cut copies and deletes entities", () => {
   const surface = project.getStage(1)!.getSurface()
   const entity = surface.create_entity({ name: "iron-chest", position: pos, force: "player" })!
-  project.getActions().addNewEntity(entity, 1, nil)
+  project.getWorldEdits().addNewEntity(entity, 1, nil)
 
   Events.raiseFakeEventNamed("on_player_selected_area", {
     player_index: player.index,

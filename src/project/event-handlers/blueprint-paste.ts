@@ -62,7 +62,7 @@ function replaceHeldDelete(newValue: ToBeFastReplacedEntity | nil): void {
   pasteState.toBeFastReplaced = newValue
   if (!held?.stage.valid) return
   const { stage, player } = held
-  tagDeletion(stage.project, player, stage.getActions().onEntityDeleted(held, stage.stageNumber))
+  tagDeletion(stage.project, player, stage.getWorldEdits().onEntityDeleted(held, stage.stageNumber))
 }
 
 export function clearToBeFastReplaced(): void {
@@ -97,7 +97,7 @@ export function tryFastReplace(entity: LuaEntity, stage: Stage, player: PlayerIn
     return false
   }
   pasteState.toBeFastReplaced = nil
-  stage.getActions().onEntityPossiblyUpdated(entity, stage.stageNumber, held.direction, player)
+  stage.getWorldEdits().onEntityPossiblyUpdated(entity, stage.stageNumber, held.direction, player)
   return true
 }
 
@@ -147,7 +147,7 @@ export function endPaste(): void {
   if (!stage.valid) return
   for (const { entity, player } of heldUpgrades) {
     if (entity.valid && entity.to_be_upgraded()) {
-      stage.getActions().onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+      stage.getWorldEdits().onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
     }
   }
 }

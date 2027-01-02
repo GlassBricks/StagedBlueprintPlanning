@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
-import { PlayerEdits, ProjectActions, TileActions } from "./actions"
+import { PlayerEdits, TileActions, WorldEdits } from "./actions"
 import { ContentMutator } from "./content/ContentMutator"
 import { ContentWriteBack } from "./content/ContentWriteBack"
 import type { InternalProjectContent } from "./content/ProjectContent"
@@ -11,7 +11,7 @@ import { ProjectTransactions } from "./world/ProjectTransactions"
 import { WorldPresentation } from "./world/WorldPresentation"
 
 export interface ProjectServices {
-  readonly actions: ProjectActions
+  readonly worldEdits: WorldEdits
   readonly playerEdits: PlayerEdits
   readonly tileActions: TileActions
   readonly transactions: ProjectTransactions
@@ -40,8 +40,8 @@ function createServices(project: Project): ProjectServices {
   const worldPresentation = new WorldPresentation(settings, surfaces, content, entityStorage)
   const transactions = new ProjectTransactions(worldPresentation, new ContentWriteBack(content))
   const mutator = new ContentMutator(content, transactions)
-  const actions = new ProjectActions(mutator, transactions, worldPresentation, settings)
-  const playerEdits = new PlayerEdits(project, mutator, transactions, worldPresentation, actions)
+  const worldEdits = new WorldEdits(mutator, transactions, worldPresentation, settings)
+  const playerEdits = new PlayerEdits(project, mutator, transactions, worldPresentation, worldEdits)
   const tileActions = new TileActions(mutator, transactions)
-  return { actions, playerEdits, tileActions, transactions, mutator, worldPresentation }
+  return { worldEdits, playerEdits, tileActions, transactions, mutator, worldPresentation }
 }

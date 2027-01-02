@@ -16,7 +16,7 @@ describe("add", () => {
       raise_built: true,
     })!
     expect(entity).toBeAny()
-    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(entity, 1, nil)
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, nil)
   })
   test("does not run create if raised by this mod", () => {
     const entity = ctx.getSurface().create_entity({
@@ -25,7 +25,7 @@ describe("add", () => {
       raise_built: false,
     })!
     script.raise_script_built({ entity })
-    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
     ctx.setExpectedNumCalls(0)
   })
 })
@@ -39,19 +39,19 @@ describe("delete", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getActions())
+    mock.clear(ctx.getProject().getWorldEdits())
   })
   test("script raised destroy", () => {
     Events.raiseFakeEventNamed("script_raised_destroy", { entity })
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
     after_ticks(1, () => {
-      expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
     })
   })
   test.each(["on_undo_applied", "on_redo_applied"] as const)("script raised destroy goes through on %s", (event) => {
     Events.raiseFakeEventNamed("script_raised_destroy", { entity })
     Events.raiseFakeEventNamed(event, { player_index: 1 as PlayerIndex, actions: [] })
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
   test("script destroy, then script upgrade", () => {
     const oldDirection = entity.direction
@@ -62,16 +62,21 @@ describe("delete", () => {
       raise_built: true,
       force: "player",
     })!
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, nil)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(
+      newEntity,
+      1,
+      oldDirection,
+      nil,
+    )
   })
   test("does not run delete if raised by this mod", () => {
     script.raise_script_destroy({ entity })
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
     ctx.setExpectedNumCalls(0)
   })
   test("die", () => {
     entity.die()
-    expect(ctx.getProject().getActions().onEntityDied).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDied).toHaveBeenCalledWith(expect._, 1)
   })
 })
 
@@ -84,14 +89,14 @@ describe("update", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getActions())
+    mock.clear(ctx.getProject().getWorldEdits())
   })
   test("gui", () => {
     const player = ctx.getPlayer()
     player.opened = nil
     player.opened = entity
     player.opened = nil
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
   })
   test("settings copy paste", () => {
     Events.raiseFakeEventNamed("on_entity_settings_pasted", {
@@ -99,12 +104,12 @@ describe("update", () => {
       destination: entity,
       player_index: 1 as PlayerIndex,
     })
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(entity, 1, nil, 1)
   })
   test("rotate", () => {
     const oldDirection = entity.direction
     entity.rotate({ by_player: 1 as PlayerIndex })
-    expect(ctx.getProject().getActions().onEntityRotated).toHaveBeenCalledWith(entity, 1, oldDirection, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityRotated).toHaveBeenCalledWith(entity, 1, oldDirection, 1)
   })
 })
 
@@ -117,7 +122,7 @@ describe("upgrade", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getActions())
+    mock.clear(ctx.getProject().getWorldEdits())
   })
 
   test("marked for upgrade", () => {
@@ -125,14 +130,14 @@ describe("upgrade", () => {
       force: "player",
       target: "fast-inserter",
     })
-    expect(ctx.getProject().getActions().onEntityMarkedForUpgrade).toHaveBeenCalledWith(entity, 1, nil)
+    expect(ctx.getProject().getWorldEdits().onEntityMarkedForUpgrade).toHaveBeenCalledWith(entity, 1, nil)
   })
   test("marked to rotate", () => {
     entity.order_upgrade({
       force: "player",
       target: "inserter",
     })
-    expect(ctx.getProject().getActions().onEntityMarkedForUpgrade).toHaveBeenCalledWith(entity, 1, nil)
+    expect(ctx.getProject().getWorldEdits().onEntityMarkedForUpgrade).toHaveBeenCalledWith(entity, 1, nil)
   })
 })
 
@@ -178,7 +183,7 @@ describe("robot actions", () => {
         limit: 1,
       })[0]
       expect(chest).toBeAny()
-      expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(chest, 1, nil)
+      expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(chest, 1, nil)
     })
   })
 
@@ -193,7 +198,7 @@ describe("robot actions", () => {
     assert(chest, "chest created")
     chest.order_deconstruction("player")
     after_ticks(120, () => {
-      expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
     })
   })
 })

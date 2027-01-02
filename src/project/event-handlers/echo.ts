@@ -26,5 +26,5 @@ export function tryHandleEcho(entity: LuaEntity, tags: Tags | nil, player: Playe
 
   // The entity to delete can be in the way.
   clearToBeFastReplaced()
-  return stage.getActions().onEntityRestored(entity, stage.stageNumber, deletion.record)
+  return stage.getWorldEdits().onEntityRestored(entity, stage.stageNumber, deletion.record)
 }

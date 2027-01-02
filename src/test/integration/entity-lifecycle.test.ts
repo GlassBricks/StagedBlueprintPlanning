@@ -102,7 +102,7 @@ describe.each([
     const entity = buildEntity(3)
     ctx.wp.getWorldOrPreviewEntity(entity, 4)!.direction = direction.north
 
-    ctx.project.getActions().transactions.markDirty(entity, 4)
+    ctx.project.getWorldEdits().transactions.markDirty(entity, 4)
     ctx.assertEntityCorrect(entity, false)
   })
 
@@ -144,7 +144,7 @@ describe.each([
     }
     test("last stage, with an error", () => {
       const entity = buildWithErrorAt(4)
-      ctx.project.getActions().mutator.setEntityLastStage(entity, 3)
+      ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 3)
       ctx.assertEntityCorrect(entity, false)
     })
     test("first stage, with an error", () => {
@@ -153,21 +153,21 @@ describe.each([
       worldEntity.destructible = true
       worldEntity.die()
       expect(ctx.wp.hasErrorAt(entity, 2)).toBe(true)
-      ctx.project.getActions().mutator.setEntityFirstStage(entity, 3)
+      ctx.project.getWorldEdits().mutator.setEntityFirstStage(entity, 3)
       ctx.assertEntityCorrect(entity, false)
     })
     test("last stage, with changes", () => {
       const entity = buildEntity(2)
-      ctx.project.getActions().mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
-      ctx.project.getActions().mutator.applyEntityUpgrade(entity, 5, { name })
-      ctx.project.getActions().mutator.setEntityLastStage(entity, 4)
+      ctx.project.getWorldEdits().mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      ctx.project.getWorldEdits().mutator.applyEntityUpgrade(entity, 5, { name })
+      ctx.project.getWorldEdits().mutator.setEntityLastStage(entity, 4)
       ctx.assertEntityCorrect(entity, false)
     })
     test("first stage, with changes", () => {
       const entity = buildEntity(2)
-      ctx.project.getActions().mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
-      ctx.project.getActions().mutator.applyEntityUpgrade(entity, 5, { name })
-      ctx.project.getActions().mutator.setEntityFirstStage(entity, 4)
+      ctx.project.getWorldEdits().mutator.applyEntityUpgrade(entity, 3, { name: upgradeName })
+      ctx.project.getWorldEdits().mutator.applyEntityUpgrade(entity, 5, { name })
+      ctx.project.getWorldEdits().mutator.setEntityFirstStage(entity, 4)
       ctx.assertEntityCorrect(entity, false)
     })
   })
@@ -322,13 +322,13 @@ describe.each([
       const entity = buildEntity(2)
       entity._asMut()._applyDiffAtStage(5, { name: upgradeName })
       entity._asMut()._applyDiffAtStage(3, diff)
-      ctx.project.getActions().transactions.markDirty(entity)
+      ctx.project.getWorldEdits().transactions.markDirty(entity)
       for (const stage of $range(1, 6)) {
-        ctx.project.getActions().transactions.markDirty(entity, stage)
+        ctx.project.getWorldEdits().transactions.markDirty(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {
-        ctx.project.getActions().transactions.markForRebuild(entity, stage)
+        ctx.project.getWorldEdits().transactions.markForRebuild(entity, stage)
         ctx.assertEntityCorrect(entity, false)
       }
       for (const stage of $range(1, 6)) {
@@ -530,7 +530,7 @@ test("clearing a surface rebuilds its entities, and shows nothing of those that 
   const entity = ctx.buildEntity(1, { position: pos })
   const ended = ctx.buildEntity(1, { position: pos.add(2, 0) })
   const later = ctx.buildEntity(5, { position: pos.add(4, 0) })
-  ctx.project.getActions().mutator.setEntityLastStage(ended, 2)
+  ctx.project.getWorldEdits().mutator.setEntityLastStage(ended, 2)
   ctx.surfaces[3].clear()
   after_ticks(2, () => {
     ctx.assertEntityCorrect(entity, false)

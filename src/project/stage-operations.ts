@@ -27,11 +27,11 @@ export function rebuildStage({ project, stageNumber }: Stage): void {
  * later stages and wires that are not read yet.
  */
 export function readWorld(project: Project): void {
-  const { actions, mutator, transactions, worldPresentation } = getProjectServices(project)
+  const { worldEdits, mutator, transactions, worldPresentation } = getProjectServices(project)
   transactions.transaction(() => {
     for (const stage of project.getAllStages()) {
       for (const entity of stage.getSurface().find_entities()) {
-        if (isWorldEntityProjectEntity(entity)) actions.readEntity(entity, stage.stageNumber)
+        if (isWorldEntityProjectEntity(entity)) worldEdits.readEntity(entity, stage.stageNumber)
       }
     }
     for (const entity of project.content.allEntities()) {

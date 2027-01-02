@@ -1,7 +1,7 @@
 import { LuaPlayer, LuaSurface } from "factorio:runtime"
 import expect, { mock } from "tstl-expect"
 import { Pos } from "../../../lib/geometry"
-import { PlayerEdits, ProjectActions, TileActions } from "../../../project/actions"
+import { PlayerEdits, TileActions, WorldEdits } from "../../../project/actions"
 import { ContentMutator } from "../../../project/content/ContentMutator"
 import { EntityId } from "../../../project/content/ProjectEntity"
 import { UndoRecord } from "../../../project/content/undo-record"
@@ -12,11 +12,11 @@ import { fStubClass } from "../../f-mock"
 import { pressUndo } from "../../undo-util"
 
 type RecordingAction = {
-  [K in keyof ProjectActions]: ProjectActions[K] extends (...args: never) => UndoRecord | nil ? K : never
-}[keyof ProjectActions]
+  [K in keyof WorldEdits]: WorldEdits[K] extends (...args: never) => UndoRecord | nil ? K : never
+}[keyof WorldEdits]
 
-export type MockedActionsProject = Omit<Project, "getActions" | "getPlayerEdits" | "getTileActions"> & {
-  getActions(): ProjectActions & mock.MockedObject<ProjectActions>
+export type MockedActionsProject = Omit<Project, "getWorldEdits" | "getPlayerEdits" | "getTileActions"> & {
+  getWorldEdits(): WorldEdits & mock.MockedObject<WorldEdits>
   getPlayerEdits(): PlayerEdits & mock.MockedObject<PlayerEdits>
   getTileActions(): TileActions & mock.MockedObject<TileActions>
 }
@@ -29,7 +29,7 @@ export interface EventHandlerTestContext {
   setExpectedNumCalls(n: number): void
   /** Until the end of the test, the action returns a new undo record each time. */
   stubRecords(action: RecordingAction): void
-  /** Presses undo, which must undo the records that the actions returned in this test. */
+  /** Presses undo, which must undo the records that the methods returned in this test. */
   assertUndoesRecords(numRecords: number): void
 }
 
@@ -46,19 +46,19 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
   before_all(() => {
     player = game.players[1]
     const realProject = createProject("Test", 2)
-    const actions = realProject.getActions()
-    fStubClass(actions)
+    const worldEdits = realProject.getWorldEdits()
+    fStubClass(worldEdits)
     fStubClass(realProject.getPlayerEdits())
     fStubClass(realProject.getTileActions())
     undo = mock.on(getProjectServices(realProject).mutator, "undo", true)
-    // Actions inside a transaction must still be called.
-    actions.transaction = (fn) => actions.transactions.transaction(fn)
+    // Edits inside a transaction must still be called.
+    worldEdits.transaction = (fn) => worldEdits.transactions.transaction(fn)
     project = realProject as any
     surface = project.getStage(1)!.getSurface()
     player.teleport(pos, surface)
   })
   before_each(() => {
-    mock.clear(project.getActions())
+    mock.clear(project.getWorldEdits())
     mock.clear(project.getPlayerEdits())
     mock.clear(project.getTileActions())
     undo.clear()
@@ -72,8 +72,8 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
     _resetState()
     expectedNumCalls = 1
     surface.find_entities().forEach((e) => e.destroy())
-    project.getActions().onEntityPossiblyUpdated.returns({} as any)
-    mock.clear(project.getActions())
+    project.getWorldEdits().onEntityPossiblyUpdated.returns({} as any)
+    mock.clear(project.getWorldEdits())
     mock.clear(project.getPlayerEdits())
     mock.clear(project.getTileActions())
     undo.clear()
@@ -84,7 +84,7 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
 
     let totalCalls = 0
     const calls = new LuaMap<string, number>()
-    for (const mocked of [project.getActions(), project.getPlayerEdits(), project.getTileActions()]) {
+    for (const mocked of [project.getWorldEdits(), project.getPlayerEdits(), project.getTileActions()]) {
       for (const [key, value] of pairs(mocked as unknown as Record<string, unknown>)) {
         if (!mock.isMock(value)) continue
         totalCalls += value.calls.length
@@ -119,10 +119,10 @@ export function setupEventHandlerTests(): EventHandlerTestContext {
       expectedNumCalls = n
     },
     stubRecords(action) {
-      const actions = project.getActions() as unknown as mock.MockedObject<
+      const worldEdits = project.getWorldEdits() as unknown as mock.MockedObject<
         Record<RecordingAction, () => UndoRecord | nil>
       >
-      const stub = actions[action]
+      const stub = worldEdits[action]
       stub.invokes(() => {
         const record = makeRecord()
         records.push(record)

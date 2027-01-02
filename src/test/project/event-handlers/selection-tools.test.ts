@@ -131,7 +131,7 @@ describe("stage deconstruct tool", () => {
     expectEdit("setLastStage", entities, 3, ctx.player.index)
   })
   test("alt select removes the last stage of entities where it is this stage", () => {
-    const { mutator } = ctx.project.getActions()
+    const { mutator } = ctx.project.getWorldEdits()
     mutator.setEntityLastStage(entities[0], 3)
     mutator.setEntityLastStage(entities[1], 4)
     select("on_player_alt_selected_area", Prototypes.StageDeconstructTool, 3)

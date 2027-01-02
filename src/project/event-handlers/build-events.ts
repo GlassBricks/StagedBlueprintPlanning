@@ -34,10 +34,10 @@ function applyPastedEntity(
   items: BlueprintInsertPlan[] | nil,
 ): void {
   const { stageNumber } = stage
-  const actions = stage.getActions()
+  const worldEdits = stage.getWorldEdits()
   // One transaction, as updating the entity in the world would remove the wires that are not saved yet.
-  actions.transaction(() => {
-    const projectEntity = actions.onEntityPossiblyUpdated(
+  worldEdits.transaction(() => {
+    const projectEntity = worldEdits.onEntityPossiblyUpdated(
       entity,
       stageNumber,
       previousDirection,
@@ -48,7 +48,7 @@ function applyPastedEntity(
     if (entity.valid && entity.to_be_upgraded()) {
       // Staged info already includes the upgrade.
       if (stagedInfo) entity.cancel_upgrade(entity.force)
-      else actions.onEntityMarkedForUpgrade(entity, stageNumber, player)
+      else worldEdits.onEntityMarkedForUpgrade(entity, stageNumber, player)
     }
     // Otherwise, reading the wires would count as building over its preview, which moves it to this stage.
     if (stagedInfo && projectEntity && stageNumber < projectEntity.firstStage) return
@@ -58,7 +58,7 @@ function applyPastedEntity(
       worldEntity = stage.project.getWorldEntities().getWorldEntity(projectEntity, stageNumber)
     }
     if (worldEntity?.valid) {
-      actions.onWiresPossiblyUpdated(worldEntity, stageNumber, player)
+      worldEdits.onWiresPossiblyUpdated(worldEntity, stageNumber, player)
     }
   })
 }
@@ -113,7 +113,7 @@ Events.on_pre_build((e) => {
     limit: 1,
   })[0]
   if (hoveredEntity != nil) {
-    stage.getActions().onUndergroundBeltDragRotated(hoveredEntity, stage.stageNumber, e.player_index)
+    stage.getWorldEdits().onUndergroundBeltDragRotated(hoveredEntity, stage.stageNumber, e.player_index)
   }
 })
 
@@ -184,7 +184,7 @@ Events.on_player_mined_entity((e) => {
   if (preMinedItemCalled == nil || isFastReplaceMine(e)) {
     setToBeFastReplaced(entity, stage, e.player_index)
   } else {
-    tagDeletion(stage.project, e.player_index, stage.getActions().onEntityDeleted(entity, stage.stageNumber))
+    tagDeletion(stage.project, e.player_index, stage.getWorldEdits().onEntityDeleted(entity, stage.stageNumber))
   }
 })
 
@@ -228,9 +228,9 @@ Events.on_built_entity((e) => {
   }
 
   if (lastPreBuild == nil) {
-    stage.getActions().onEntityCreated(entity, stage.stageNumber, playerIndex)
+    stage.getWorldEdits().onEntityCreated(entity, stage.stageNumber, playerIndex)
     return
   }
-  const record = stage.getActions().onEntityCreated(entity, stage.stageNumber, playerIndex)
+  const record = stage.getWorldEdits().onEntityCreated(entity, stage.stageNumber, playerIndex)
   if (record) pushModItem(stage.project, playerIndex, [record], true)
 })

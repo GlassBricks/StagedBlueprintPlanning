@@ -24,7 +24,7 @@ describe("add", () => {
       name: "iron-chest",
     })[0]
     expect(entity).toBeAny()
-    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
 
     after_ticks(1, () => {
       ctx.assertUndoesRecords(1)
@@ -41,11 +41,11 @@ describe("delete", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getActions())
+    mock.clear(ctx.getProject().getWorldEdits())
   })
   test("player mined entity", () => {
     ctx.getPlayer().mine_entity(entity, true)
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 })
 
@@ -62,7 +62,7 @@ test.each([
     raise_built: true,
     force: "player",
   })!
-  mock.clear(ctx.getProject().getActions())
+  mock.clear(ctx.getProject().getWorldEdits())
   const newType = upgrade ? "fast-inserter" : "inserter"
   assert(
     surface.can_fast_replace({
@@ -80,7 +80,7 @@ test.each([
   expect(newEntity).toBeAny()
 
   expect(entity.valid).toBe(false)
-  expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
+  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, expect._, 1)
 })
 
 test("fast replace an underground runs onEntityPossiblyUpdate on both", () => {
@@ -117,11 +117,11 @@ test("fast replace an underground runs onEntityPossiblyUpdate on both", () => {
   const newU2 = surface.find_entity("fast-underground-belt", pos2)!
   expect(newU2).toBeAny()
 
-  expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
-  expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
+  expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
+  expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
 
-  expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU1, 1, expect._, 1)
-  expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU2, 1, expect._, 1)
+  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU1, 1, expect._, 1)
+  expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newU2, 1, expect._, 1)
   ctx.setExpectedNumCalls(2)
 })
 
@@ -134,7 +134,7 @@ describe("upgrade", () => {
       raise_built: true,
       force: "player",
     })!
-    mock.clear(ctx.getProject().getActions())
+    mock.clear(ctx.getProject().getWorldEdits())
   })
 
   function fakeMine(): void {
@@ -159,8 +159,8 @@ describe("upgrade", () => {
     const { position, direction: oldDirection } = entity
     fakeMine()
     const newEntity = fakeBuild(ctx.getSurface(), position)
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newEntity, 1, oldDirection, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
   })
 
   test("a build in another stage does not match a held delete", () => {
@@ -170,16 +170,16 @@ describe("upgrade", () => {
 
     fakeMine()
     const newEntity = fakeBuild(stage2, position)
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
-    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(newEntity, 2, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newEntity, 2, 1)
     ctx.setExpectedNumCalls(2)
   })
 
   test("a held delete goes through by the next tick if nothing is built", () => {
     fakeMine()
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
     after_ticks(1, () => {
-      expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
     })
   })
 
@@ -199,7 +199,7 @@ describe("upgrade", () => {
       flip_horizontal: false,
       mirror: false,
     })
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 })
 
@@ -229,16 +229,16 @@ describe("belt dragging", () => {
 
     fakeNoopDrag(belt)
 
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onWiresPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
 
     const pos2 = Pos.add(pos, 0, 1)
     player().build_from_cursor({ position: pos2, direction: belt.direction })
     const newBelt = surface().find_entity("transport-belt", pos2)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
   })
 
   test("build in different direction calls onEntityPossiblyUpdated", () => {
@@ -254,7 +254,7 @@ describe("belt dragging", () => {
     const newBelt = surface().find_entity("transport-belt", pos)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, 0, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, 0, 1)
   })
 
   test("drag over existing followed by mine", () => {
@@ -268,10 +268,10 @@ describe("belt dragging", () => {
     fakeNoopDrag(belt)
     player().mine_entity(belt)
 
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onWiresPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onWiresPossiblyUpdated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
   })
 
   test("drag over existing followed by fast replace on same belt", () => {
@@ -288,9 +288,9 @@ describe("belt dragging", () => {
     const newBelt = surface().find_entity("fast-transport-belt", pos1)!
     expect(newBelt).toBeAny()
 
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
   })
 
   test("drag over existing followed by fast replace on different belt", () => {
@@ -311,9 +311,9 @@ describe("belt dragging", () => {
     player().build_from_cursor({ position: pos2, direction: belt.direction })
     const newBelt = surface().find_entity("transport-belt", pos2)!
 
-    expect(ctx.getProject().getActions().onEntityDeleted).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityCreated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).toHaveBeenCalledWith(newBelt, 1, expect._, 1)
   })
 
   test("fast replacing with underground belt", () => {
@@ -338,9 +338,9 @@ describe("belt dragging", () => {
 
     const underground = surface().find_entity("underground-belt", Pos(0.5, 5.5))!
 
-    expect(ctx.getProject().getActions().onEntityPossiblyUpdated).not.toHaveBeenCalled()
-    expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(underground, 1, 1)
-    expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledTimes(5)
+    expect(ctx.getProject().getWorldEdits().onEntityPossiblyUpdated).not.toHaveBeenCalled()
+    expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(underground, 1, 1)
+    expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledTimes(5)
     ctx.setExpectedNumCalls(6)
   })
 
@@ -383,14 +383,14 @@ describe("belt dragging", () => {
       fakeNoopDrag(belt)
       fakeUndergroundDrag(u1, belt.direction)
 
-      expect(ctx.getProject().getActions().onUndergroundBeltDragRotated).toHaveBeenCalledWith(u1, 1, 1)
+      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).toHaveBeenCalledWith(u1, 1, 1)
     })
 
     test("does not count if wrong direction", () => {
       fakeNoopDrag(belt)
       fakeUndergroundDrag(u1, oppositedirection(belt.direction))
 
-      expect(ctx.getProject().getActions().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
       ctx.setExpectedNumCalls(0)
     })
     test("does not count if replaced", () => {
@@ -399,10 +399,10 @@ describe("belt dragging", () => {
         position,
         direction: u1.direction,
       })
-      expect(ctx.getProject().getActions().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
-      expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
       const newBelt = surface().find_entity("transport-belt", position)!
-      expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+      expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
       ctx.setExpectedNumCalls(2)
     })
     test("does not count if replaced sideways", () => {
@@ -411,10 +411,10 @@ describe("belt dragging", () => {
         position,
         direction: belt.direction + 2,
       })
-      expect(ctx.getProject().getActions().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
-      expect(ctx.getProject().getActions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+      expect(ctx.getProject().getWorldEdits().onUndergroundBeltDragRotated).not.toHaveBeenCalled()
+      expect(ctx.getProject().getWorldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
       const newBelt = surface().find_entity("transport-belt", position)!
-      expect(ctx.getProject().getActions().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
+      expect(ctx.getProject().getWorldEdits().onEntityCreated).toHaveBeenCalledWith(newBelt, 1, 1)
       ctx.setExpectedNumCalls(2)
     })
   })

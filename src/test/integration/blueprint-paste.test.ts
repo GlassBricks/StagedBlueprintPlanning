@@ -546,7 +546,7 @@ describe("pasting staged data that needs to be normalized", () => {
 test("a paste whose stage move is refused is reverted in the world", () => {
   const name = "assembling-machine-1"
   const below = ctx.buildEntity(1, { name, position: pos, recipe: "pipe" })
-  ctx.project.getActions().mutator.setEntityLastStage(below, 2)
+  ctx.project.getWorldEdits().mutator.setEntityLastStage(below, 2)
   const entity = ctx.buildEntity(3, { name, position: pos, recipe: "iron-stick" })
 
   const recipe = "copper-cable"

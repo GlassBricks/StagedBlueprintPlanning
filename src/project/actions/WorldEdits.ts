@@ -30,7 +30,12 @@ import { createNotification, notifyIfMoveError, notifyIfUpdateError, notifyMoved
 import { saveWireConnections } from "./save-wires"
 import * as UgActions from "./underground-belt-actions"
 
-export class ProjectActions {
+/**
+ * Handles changes that Factorio made to the world first: the content takes the change, or the world is put back.
+ *
+ * Returns undo records, instead of adding undo items, as only the event handler knows whether Factorio adds its own.
+ */
+export class WorldEdits {
   readonly content: ProjectContent
 
   constructor(

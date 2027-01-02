@@ -10,7 +10,7 @@ import { newProjectContent, ProjectContent } from "./content/ProjectContent"
 import { StageNumber } from "./content/ProjectEntity"
 import type { WorldEntityLookup } from "./content/WorldEntityLookup"
 
-import type { PlayerEdits, ProjectActions, TileActions } from "./actions"
+import type { PlayerEdits, TileActions, WorldEdits } from "./actions"
 import { getStageAtSurface } from "./project-refs"
 import { getProjectServices } from "./project-services"
 import { addProject, removeProject, stageAdded, stageDeleted } from "./ProjectList"
@@ -38,7 +38,7 @@ export interface Project {
 
   readonly valid: boolean
 
-  getActions(): ProjectActions
+  getWorldEdits(): WorldEdits
   getPlayerEdits(): PlayerEdits
   getTileActions(): TileActions
   getWorldEntities(): WorldEntityLookup
@@ -67,7 +67,7 @@ export interface Stage {
 
   getID(): StageId
 
-  getActions(): ProjectActions
+  getWorldEdits(): WorldEdits
   getPlayerEdits(): PlayerEdits
 
   getSettings(): StageSettingsData
@@ -145,8 +145,8 @@ class ProjectImpl implements Project {
     return project
   }
 
-  getActions(): ProjectActions {
-    return getProjectServices(this).actions
+  getWorldEdits(): WorldEdits {
+    return getProjectServices(this).worldEdits
   }
 
   getPlayerEdits(): PlayerEdits {
@@ -203,7 +203,7 @@ class ProjectImpl implements Project {
     this.settings.blueprintBookTemplate.onStageInserted(stageNumber, this)
 
     if (hub) {
-      this.getActions().rebuildEntity(hub, stageNumber)
+      this.getWorldEdits().rebuildEntity(hub, stageNumber)
     }
     rebuildStage(newStage)
     stageAdded.raise(this, newStage)
@@ -297,7 +297,7 @@ function initSpacePlatform(project: ProjectImpl): void {
   for (const stage of project.getAllStages()) {
     const surface = stage.getSurface()
     for (const hub of surface.find_entities_filtered({ type: "space-platform-hub" })) {
-      project.getActions().rebuildEntity(hub, stage.stageNumber)
+      project.getWorldEdits().rebuildEntity(hub, stage.stageNumber)
     }
   }
 
@@ -336,8 +336,8 @@ class StageImpl implements Stage {
     public stageNumber: StageNumber,
   ) {}
 
-  getActions(): ProjectActions {
-    return this.project.getActions()
+  getWorldEdits(): WorldEdits {
+    return this.project.getWorldEdits()
   }
 
   getPlayerEdits(): PlayerEdits {

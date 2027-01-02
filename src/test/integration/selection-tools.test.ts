@@ -137,7 +137,7 @@ describe("selection-tools", () => {
 
     test.each(["earlier", "later"])("deletes only the %s of two entities at the same position", (selected) => {
       const earlier = ctx.buildEntity(1, { name: "iron-chest" })
-      ctx.project.getActions().mutator.setEntityLastStage(earlier, 2)
+      ctx.project.getWorldEdits().mutator.setEntityLastStage(earlier, 2)
       const later = ctx.buildEntity(4, { name: "steel-chest" })
       const [deleted, kept] = selected == "earlier" ? [earlier, later] : [later, earlier]
 
@@ -149,7 +149,7 @@ describe("selection-tools", () => {
 
     test.each([false, true])("deletes entities of different stages at the same position, reversed: %s", (reversed) => {
       const earlier = ctx.buildEntity(1, { name: "iron-chest" })
-      ctx.project.getActions().mutator.setEntityLastStage(earlier, 2)
+      ctx.project.getWorldEdits().mutator.setEntityLastStage(earlier, 2)
       const later = ctx.buildEntity(4, { name: "steel-chest" })
       const selected = [ctx.wp.getWorldEntity(earlier, 2)!, ctx.wp.getWorldOrPreviewEntity(later, 2)!]
       if (reversed) selected.reverse()

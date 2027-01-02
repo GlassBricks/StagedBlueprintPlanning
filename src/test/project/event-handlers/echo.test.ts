@@ -42,13 +42,13 @@ test("a mod undo item is undone", () => {
 })
 
 describe("a tagged build", () => {
-  const actions = () => ctx.getProject().getActions()
+  const worldEdits = () => ctx.getProject().getWorldEdits()
 
   before_each(() => {
-    actions().onEntityRestored.returns(true)
+    worldEdits().onEntityRestored.returns(true)
   })
   after_each(() => {
-    mock.reset(actions().onEntityRestored)
+    mock.reset(worldEdits().onEntityRestored)
   })
 
   test.each([
@@ -62,8 +62,8 @@ describe("a tagged build", () => {
     const tags = makeTags(ctx.getProject().id, deleted)
     Events.raiseFakeEventNamed(event, { entity, tags, player_index: player } as never)
 
-    expect(actions().onEntityRestored).toHaveBeenCalledWith(entity, 1, expect._)
-    expect(actions().onEntityRestored.calls[0][2]).toMatchTable({
+    expect(worldEdits().onEntityRestored).toHaveBeenCalledWith(entity, 1, expect._)
+    expect(worldEdits().onEntityRestored.calls[0][2]).toMatchTable({
       kind: "delete",
       epoch: 1,
       entity: { id: deleted.id },
@@ -71,31 +71,31 @@ describe("a tagged build", () => {
   })
 
   test("deletes a held entity first", () => {
-    actions().onEntityRestored.invokes(() => {
-      expect(actions().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
+    worldEdits().onEntityRestored.invokes(() => {
+      expect(worldEdits().onEntityDeleted).toHaveBeenCalledWith(expect._, 1)
       return true
     })
     const held = ctx.getSurface().create_entity({ name: "inserter", position: Pos(4.5, 0.5), force: "player" })!
     held.destroy({ raise_destroy: true })
     raiseBuilt(createEntity(), makeTags(ctx.getProject().id))
 
-    expect(actions().onEntityRestored).toHaveBeenCalledTimes(1)
+    expect(worldEdits().onEntityRestored).toHaveBeenCalledTimes(1)
     ctx.setExpectedNumCalls(2)
   })
 
   test("is an ordinary build if the action refuses it", () => {
-    actions().onEntityRestored.returns(false)
+    worldEdits().onEntityRestored.returns(false)
     const entity = createEntity()
     raiseBuilt(entity, makeTags(ctx.getProject().id))
-    expect(actions().onEntityRestored).toHaveBeenCalledTimes(1)
-    expect(actions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(worldEdits().onEntityRestored).toHaveBeenCalledTimes(1)
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
     ctx.setExpectedNumCalls(2)
   })
 
   test("is an ordinary build if the tag is for another project", () => {
     const entity = createEntity()
     raiseBuilt(entity, makeTags((ctx.getProject().id + 1) as ProjectId))
-    expect(actions().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
+    expect(worldEdits().onEntityCreated).toHaveBeenCalledWith(entity, 1, 1)
   })
 
   test("is ignored if it is a ghost", () => {

@@ -234,7 +234,7 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(middleUnderground, false)
     })
     test("when deleting an underground causing old pair to flip, project.updates highlights on old pair", () => {
-      ctx.project.getActions().mutator.setEntityFirstStage(middleUnderground, 1)
+      ctx.project.getWorldEdits().mutator.setEntityFirstStage(middleUnderground, 1)
 
       ctx.wp.getWorldEntity(middleUnderground, 1)!.rotate({ by_player: ctx.player })
       expect(middleUnderground).toMatchTable({
@@ -290,9 +290,9 @@ describe("underground belt inconsistencies", () => {
         direction: defines.direction.east,
         underground_belt_neighbour: ctx.wp.getWorldEntity(rightUnderground, 1)!,
       })
-      const { mutator } = ctx.project.getActions()
-      const actions = ctx.project.getActions()
-      actions.transaction(() => {
+      const { mutator } = ctx.project.getWorldEdits()
+      const worldEdits = ctx.project.getWorldEdits()
+      worldEdits.transaction(() => {
         mutator.setEntityDirection(rightUnderground, defines.direction.west)
         mutator.setTypeProperty(rightUnderground, "input")
       })
@@ -302,7 +302,7 @@ describe("underground belt inconsistencies", () => {
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
     test("the broken underground stays broken if every stage is updated, as its neighbour is right", () => {
-      ctx.project.getActions().transactions.markDirty(rightUnderground)
+      ctx.project.getWorldEdits().transactions.markDirty(rightUnderground)
       ctx.assertEntityCorrect(leftUnderground, false)
       ctx.assertEntityCorrect(rightUnderground, 1)
     })
@@ -370,7 +370,7 @@ describe("underground belt inconsistencies", () => {
       direction: defines.direction.east,
     })
     assert(ctx.wp.getWorldEntity(underground, 1)!.rotate())
-    ctx.project.getActions().transactions.markDirty(underground, 1)
+    ctx.project.getWorldEdits().transactions.markDirty(underground, 1)
     expect(underground).toMatchTable({
       firstValue: { type: "input" },
       direction: defines.direction.east,
@@ -546,7 +546,7 @@ describe("underground belt inconsistencies", () => {
       })
     })
     test("does not upgrade underground belt in wrong direction", () => {
-      ctx.project.getActions().mutator.setTypeProperty(underground, "output")
+      ctx.project.getWorldEdits().mutator.setTypeProperty(underground, "output")
       ctx.player.build_from_cursor({ position: pos, build_mode: defines.build_mode.superforced })
 
       expect(underground).toMatchTable({

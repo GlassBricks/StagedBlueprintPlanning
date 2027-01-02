@@ -14,12 +14,12 @@ import type { Project } from "../Project"
 import { pushModItem } from "../undo/mod-items"
 import { ProjectTransactions } from "../world/ProjectTransactions"
 import { createIndicator, createNotification, notifyIfMoveError, notifyMovedFromStage } from "./notifications"
-import type { ProjectActions } from "./ProjectActions"
 import { resetVehicleLocation, setVehicleLocationHere, VehicleContext } from "./vehicle-actions"
+import type { WorldEdits } from "./WorldEdits"
 
 /**
  * Changes that a player asks the mod for, with a tool or in the GUI. Changes that Factorio made to the world first are
- * handled by `ProjectActions` instead.
+ * handled by `WorldEdits` instead.
  *
  * Each call that takes a player is one gesture: it updates the world once, tells the player of what was refused, and
  * adds one undo item. Most methods return whether anything changed.
@@ -32,14 +32,14 @@ export class PlayerEdits {
     private readonly mutator: ContentMutator,
     private readonly transactions: ProjectTransactions,
     private readonly world: WorldEntityLookup,
-    actions: ProjectActions,
+    worldEdits: WorldEdits,
   ) {
     this.vehicles = {
       content: mutator.content,
       mutator,
       transactions,
       world,
-      addNewEntity: (entity, stage) => actions.addNewEntity(entity, stage),
+      addNewEntity: (entity, stage) => worldEdits.addNewEntity(entity, stage),
     }
   }
 
