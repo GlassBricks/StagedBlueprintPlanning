@@ -10,7 +10,7 @@ import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { _deleteAllProjects, createProject, Project } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
 import { SpacePlatformSettings } from "../../project/world/surfaces"
-import { assertEntityCorrect } from "./integration-test-util"
+import { assertEntityCorrect, countWorldUpdates } from "./integration-test-util"
 
 before_each(() => {
   _deleteAllProjects()
@@ -60,6 +60,11 @@ describe("space platform hub", () => {
       assertEntityCorrect(project, hubEntity, false, wq)
     },
   )
+
+  test("hubs of all stages are read before the world is updated", () => {
+    // Once for the hubs, and once for the tiles.
+    expect(countWorldUpdates(() => createSpacePlatformProject())).toBe(2)
+  })
 
   test.each([1, 2])("hub correct when inserting stage at %s", (stage) => {
     const project = createSpacePlatformProject()

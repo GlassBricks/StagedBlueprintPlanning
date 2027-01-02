@@ -10,9 +10,10 @@ import { StageInfoExport } from "../../import-export/entity"
 import { assert, Events } from "../../lib"
 import { BBox, Pos } from "../../lib/geometry"
 import { ProjectEntity } from "../../project/content/ProjectEntity"
+import { endPaste, startPaste } from "../../project/event-handlers/blueprint-paste"
 import { getProjectServices } from "../../project/project-services"
 import { newNilPlaceholder } from "../../utils/diff-value"
-import { setupEntityIntegrationTest } from "./integration-test-util"
+import { countWorldUpdates, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
@@ -245,6 +246,33 @@ describe("blueprinting", () => {
         expect(entity.stageDiffs).toEqual({ 3: { name: "steel-chest", quality: newNilPlaceholder() } })
       }
     })
+  })
+
+  test("upgrades held until the paste ends update the world once, also for an underground belt pair", () => {
+    ctx.player.set_controller({ type: defines.controllers.god })
+    after_test(() => ctx.player.set_controller({ type: defines.controllers.editor }))
+    const underground = { name: "underground-belt", direction: direction.east } as const
+    const upgrades = new LuaMap<ProjectEntity, string>()
+    upgrades.set(ctx.buildEntity(1, { ...underground, type: "input", position: pos }), "fast-underground-belt")
+    upgrades.set(
+      ctx.buildEntity(1, { ...underground, type: "output", position: pos.plus(Pos(3, 0)) }),
+      "fast-underground-belt",
+    )
+    upgrades.set(ctx.buildEntity(1, { name: "inserter", position: pos.plus(Pos(0, 2)) }), "fast-inserter")
+
+    startPaste(ctx.project.getStage(2)!)
+    for (const [entity, target] of upgrades) {
+      ctx.wp.getWorldEntity(entity, 2)!.order_upgrade({ force: "player", target, player: ctx.player })
+      expect(entity.getUpgradeAtStage(2).name).not.toBe(target)
+    }
+    expect(countWorldUpdates(endPaste)).toBe(1)
+
+    for (const [entity, target] of upgrades) {
+      expect(entity.getUpgradeAtStage(1).name).not.toBe(target)
+      expect(entity.getUpgradeAtStage(2).name).toBe(target)
+      expect(ctx.wp.getWorldEntity(entity, 2)!.to_be_upgraded()).toBe(false)
+      ctx.assertEntityCorrect(entity, false)
+    }
   })
 
   describe.each([defines.direction.north, defines.direction.northeast])("with rail direction %d", (diag) => {

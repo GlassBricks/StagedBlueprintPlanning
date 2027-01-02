@@ -9,6 +9,7 @@ import { ProjectWireConnection } from "../content/wire-connection"
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { partitionExistingWireConnections, WireSourceAndTarget } from "../world/wires"
 
+/** Must be in a transaction. */
 export function saveWireConnections(
   mutator: ContentMutator,
   entity: ProjectEntity,
@@ -48,7 +49,7 @@ export function saveWireConnections(
 
 /**
  * Saves the wires that are in the world in any stage. Removes the others, except wires whose ends are never in the world
- * together. Does not update the world.
+ * together. Must be in a transaction.
  */
 export function saveWiresOfAllStages(
   mutator: ContentMutator,

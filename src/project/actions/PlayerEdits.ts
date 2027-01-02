@@ -136,12 +136,12 @@ export class PlayerEdits {
 
   /** Moves the vehicle, or its whole train, back to where it is in the project. */
   resetVehicleLocation(entity: MovableProjectEntity): void {
-    resetVehicleLocation(this.mutator, this.world, entity)
+    this.mutator.transaction(() => resetVehicleLocation(this.mutator, this.world, entity))
   }
 
   /** Saves where the vehicle, or its whole train, is now. */
   setVehicleLocationHere(entity: MovableProjectEntity): void {
-    setVehicleLocationHere(this.mutator, this.world, entity)
+    this.mutator.transaction(() => setVehicleLocationHere(this.mutator, this.world, entity))
   }
 
   // === Private helpers ===

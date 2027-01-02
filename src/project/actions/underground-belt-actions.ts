@@ -35,13 +35,12 @@ function handleUndergroundFlippedBack(
     return EntityUpdateResult.CannotRotate
   }
   const oppositeType = worldEntity.belt_to_ground_type == "input" ? "output" : "input"
-  mutator.transaction(() => {
-    mutator.setEntityDirection(pair, worldEntity.direction)
-    mutator.setTypeProperty(pair, oppositeType)
-  })
+  mutator.setEntityDirection(pair, worldEntity.direction)
+  mutator.setTypeProperty(pair, oppositeType)
   return EntityUpdateResult.Updated
 }
 
+/** Must be in a transaction. */
 export function handleUndergroundBeltUpdate(
   mutator: ProjectMutator,
   thisUg: UndergroundBeltProjectEntity,
@@ -72,14 +71,12 @@ export function handleUndergroundBeltUpdate(
 
     const oldType = thisUg.firstValue.type
     const newType = oldType == "input" ? "output" : "input"
-    mutator.transaction(() => {
-      mutator.setEntityDirection(thisUg, targetDirection)
-      mutator.setTypeProperty(thisUg, newType)
-      if (pair) {
-        mutator.setEntityDirection(pair, targetDirection)
-        mutator.setTypeProperty(pair, oldType)
-      }
-    })
+    mutator.setEntityDirection(thisUg, targetDirection)
+    mutator.setTypeProperty(thisUg, newType)
+    if (pair) {
+      mutator.setEntityDirection(pair, targetDirection)
+      mutator.setTypeProperty(pair, oldType)
+    }
   }
 
   if (!upgraded) return EntityUpdateResult.Updated
@@ -92,13 +89,11 @@ export function handleUndergroundBeltUpdate(
     return EntityUpdateResult.CannotUpgradeChangedPair
   }
 
-  mutator.transaction(() => {
-    mutator.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
-    if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
-      const pairStage = isSelfOrPairFirstStage ? pair.firstStage : math.max(stage, pair.firstStage)
-      mutator.applyEntityUpgrade(pair, pairStage, targetUpgrade)
-    }
-  })
+  mutator.applyEntityUpgrade(thisUg, isSelfOrPairFirstStage ? thisUg.firstStage : stage, targetUpgrade)
+  if (pair && undergroundCanReach(thisUg, pair, targetUpgrade.name)) {
+    const pairStage = isSelfOrPairFirstStage ? pair.firstStage : math.max(stage, pair.firstStage)
+    mutator.applyEntityUpgrade(pair, pairStage, targetUpgrade)
+  }
   return EntityUpdateResult.Updated
 }
 

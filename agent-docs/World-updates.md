@@ -2,10 +2,18 @@
 
 Design and reasons: `adr/0002-update-the-world-once-per-transaction.md`. After changing how the world is read or updated, also run `bun run test:fuzz`.
 
-- A content change outside a transaction updates the world at once, which reverts anything there that was not read yet. So when reading several changes from the world (settings and wires, or several stages), use one transaction.
 - Updating the world can raise events that change or delete other entities.
 - Factorio ends a loop over a table early if a key deleted during the loop is looked up. `content.allEntities()` is a snapshot for this reason; loops over `byId` must not delete.
 - `can_be_destroyed()` is true for an elevated rail under a train, and destroying that rail silently destroys the carriages too. Use `src/project/world/occupied-rails.ts`.
+
+## When to use a transaction
+
+A content change outside a transaction updates the world at once, which reverts anything there that was not read yet, such as wires or other stages.
+
+- The entry point opens the transaction: a public method of `WorldEdits` or `PlayerEdits`, or an exported project operation such as `readWorld` or `undoRecords`. It needs one if it adopts a world entity, or can make more than one change. A loop counts as more than one.
+- A single change needs none. `setEntityFirstStage` is not a single change, as it also moves a vehicle's last stage.
+- Helpers never open one: private methods, and functions that take a mutator, such as in `underground-belt-actions.ts`. If a helper is public or exported, its doc says "Must be in a transaction".
+- A caller that combines several entry points into one change opens an outer one. Use nesting only for this.
 
 ## Intended behavior
 

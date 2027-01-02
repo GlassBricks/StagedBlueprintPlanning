@@ -575,7 +575,7 @@ describe("onFlush()", () => {
     test("does nothing if it was already the world entity", () => {
       mutator.addEntity(entity)
       setWorldStackSizes(9)
-      project.mutator.adopt(entity, 3, wp().getWorldEntity(entity, 3)!)
+      transaction(() => project.mutator.adopt(entity, 3, wp().getWorldEntity(entity, 3)!))
       expect(getWorldStackSizes()).toEqual([9, 9, 9, 9])
     })
 
@@ -613,7 +613,7 @@ describe("onFlush()", () => {
       entity._asMut().setFirstStage(3)
       mutator.addEntity(entity)
       const luaEntity = createAt(2, 5)
-      project.mutator.adopt(entity, 2, luaEntity)
+      transaction(() => project.mutator.adopt(entity, 2, luaEntity))
       expect(luaEntity.valid).toBe(false)
       assertHasPreview(2)
     })
@@ -622,7 +622,7 @@ describe("onFlush()", () => {
       entity._asMut().setLastStage(2)
       mutator.addEntity(entity)
       const luaEntity = createAt(3, 5)
-      project.mutator.adopt(entity, 3, luaEntity)
+      transaction(() => project.mutator.adopt(entity, 3, luaEntity))
       expect(luaEntity.valid).toBe(false)
       assertNothingPresent(3)
     })

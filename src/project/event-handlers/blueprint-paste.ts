@@ -151,11 +151,14 @@ export function endPaste(): void {
   pasteState.ongoingPaste = nil
   const { stage, heldUpgrades } = ongoingPaste
   if (!stage.valid) return
-  for (const { entity, player } of heldUpgrades) {
-    if (entity.valid && entity.to_be_upgraded()) {
-      stage.getWorldEdits().onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+  const worldEdits = stage.getWorldEdits()
+  worldEdits.transaction(() => {
+    for (const { entity, player } of heldUpgrades) {
+      if (entity.valid && entity.to_be_upgraded()) {
+        worldEdits.onEntityMarkedForUpgrade(entity, stage.stageNumber, player)
+      }
     }
-  }
+  })
 }
 
 const EndPasteEvent = DelayedEvent<nil>("endBlueprintPaste", endPaste)

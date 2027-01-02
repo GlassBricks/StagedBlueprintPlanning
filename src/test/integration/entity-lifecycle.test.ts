@@ -17,7 +17,7 @@ import { getProjectServices } from "../../project/project-services"
 import { rebuildAllStages, rebuildStage } from "../../project/stage-operations"
 import { newNilPlaceholder } from "../../utils/diff-value"
 import { pressUndo } from "../undo-util"
-import { applyDiffViaWorld, setupEntityIntegrationTest } from "./integration-test-util"
+import { applyDiffViaWorld, countWorldUpdates, setupEntityIntegrationTest } from "./integration-test-util"
 import direction = defines.direction
 
 const ctx = setupEntityIntegrationTest()
@@ -648,4 +648,17 @@ test.each(["normal", "legendary"])("removing a recipe keeps a %s recipe in a lat
     recipe_quality: quality,
   })
   ctx.assertEntityCorrect(entity, false)
+})
+
+test("generating a chunk updates the world once for all previews in it", () => {
+  const entities = [pos, pos.plus(Pos(2, 0))].map((position) => ctx.buildEntity(3, { name: "iron-chest", position }))
+  const numUpdates = countWorldUpdates(() =>
+    Events.raiseFakeEventNamed("on_chunk_generated", {
+      surface: ctx.surfaces[0],
+      position: { x: 0, y: 0 },
+      area: { left_top: { x: 0, y: 0 }, right_bottom: { x: 32, y: 32 } },
+    }),
+  )
+  expect(numUpdates).toBe(1)
+  for (const entity of entities) ctx.assertEntityCorrect(entity, false)
 })

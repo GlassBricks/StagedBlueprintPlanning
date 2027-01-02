@@ -8,6 +8,7 @@ import { MovableProjectEntity, ProjectEntity, StageNumber } from "../content/Pro
 import { WorldEntityLookup } from "../content/WorldEntityLookup"
 import { ProjectMutator } from "../world/ProjectMutator"
 
+/** Must be in a transaction, so that all carriages are out of the way before any is built. */
 export function resetVehicleLocation(
   mutator: ProjectMutator,
   world: WorldEntityLookup,
@@ -25,15 +26,13 @@ export function resetVehicleLocation(
     mutator.markForRebuild(entity, stage)
     return
   }
-  // Together, so that all carriages are out of the way before any is built.
-  mutator.transaction(() => {
-    for (const carriage of train.carriages) {
-      const projectEntity = mutator.content.findCompatibleWithLuaEntity(carriage, nil, stage)
-      if (projectEntity) mutator.markForRebuild(projectEntity, stage)
-    }
-  })
+  for (const carriage of train.carriages) {
+    const projectEntity = mutator.content.findCompatibleWithLuaEntity(carriage, nil, stage)
+    if (projectEntity) mutator.markForRebuild(projectEntity, stage)
+  }
 }
 
+/** Must be in a transaction. */
 export function setVehicleLocationHere(
   mutator: ProjectMutator,
   world: WorldEntityLookup,
@@ -55,10 +54,8 @@ function setTrainLocationHere(mutator: ProjectMutator, train: LuaTrain, stage: S
   for (const luaEntity of train.carriages) {
     const projectEntity = mutator.content.findCompatibleWithLuaEntity(luaEntity, nil, stage)
     if (!projectEntity) continue
-    mutator.transaction(() => {
-      mutator.changeEntityPosition(projectEntity, luaEntity.position)
-      assume<ProjectEntity<TrainEntity>>(projectEntity)
-      mutator.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
-    })
+    mutator.changeEntityPosition(projectEntity, luaEntity.position)
+    assume<ProjectEntity<TrainEntity>>(projectEntity)
+    mutator.setEntityProp(projectEntity, projectEntity.firstStage, "orientation", luaEntity.orientation)
   }
 }

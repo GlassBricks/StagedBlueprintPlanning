@@ -4,13 +4,15 @@
 
 import { PlayerIndex } from "factorio:runtime"
 import expect from "tstl-expect"
+import { MovableEntity } from "../../../entity/Entity"
 import { Pos, Position } from "../../../lib/geometry"
 import { L_Interaction } from "../../../locale"
 import { PlayerEdits } from "../../../project/actions"
 import { ProjectEntity } from "../../../project/content/ProjectEntity"
 import { getProjectServices } from "../../../project/project-services"
-import { ProjectMutator, worldUpdated } from "../../../project/world/ProjectMutator"
-import { setupEntityIntegrationTest } from "../../integration/integration-test-util"
+import { ProjectMutator } from "../../../project/world/ProjectMutator"
+import { createRollingStocks } from "../../entity/createRollingStock"
+import { countWorldUpdates, raiseBuilt, setupEntityIntegrationTest } from "../../integration/integration-test-util"
 import { clearUndoStacks } from "../../undo-util"
 import { recordMessages, ShownMessage } from "./message-test-util"
 
@@ -31,17 +33,6 @@ before_each(() => {
   ctx.player.teleport([0, 0], ctx.surfaces[0])
   clearUndoStacks(ctx.player)
 })
-
-function countWorldUpdates(fn: () => void): number {
-  let numUpdates = 0
-  const listener = () => {
-    numUpdates++
-  }
-  worldUpdated.addListener(listener)
-  fn()
-  worldUpdated.removeListener(listener)
-  return numUpdates
-}
 
 function countUndoItems(): number {
   return ctx.player.undo_redo_stack.get_undo_item_count()
@@ -243,3 +234,14 @@ describe("repair", () => {
     expect(countWorldUpdates(() => expect(edits.repair(entities, 4)).toBe(false))).toBe(0)
   })
 })
+
+test.each(["resetVehicleLocation", "setVehicleLocationHere"] as const)(
+  "%s updates the world once for a whole train",
+  (method) => {
+    const carriages = createRollingStocks(ctx.surfaces[2], "locomotive", "cargo-wagon", "cargo-wagon")
+    const train = carriages.map((carriage) => raiseBuilt<MovableEntity>(carriage))
+    for (const entity of train) mutator.changeEntityPosition(entity, Pos.plus(entity.position, Pos(1, 0)))
+    expect(countWorldUpdates(() => edits[method](train[0]))).toBe(1)
+    for (const entity of train) ctx.assertEntityCorrect(entity, false)
+  },
+)

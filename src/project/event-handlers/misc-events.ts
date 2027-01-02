@@ -20,9 +20,9 @@ Events.on_chunk_generated((e) => {
   const { stageNumber, project } = stage
 
   const worldEdits = stage.getWorldEdits()
-  for (const entity of entities) {
-    if (entity.valid) worldEdits.onChunkGeneratedForEntity(entity, stageNumber)
-  }
+  worldEdits.transaction(() => {
+    for (const entity of entities) worldEdits.onChunkGeneratedForEntity(entity, stageNumber)
+  })
 
   const status = defines.chunk_generated_status.entities
   for (const stage of project.getAllStages()) {

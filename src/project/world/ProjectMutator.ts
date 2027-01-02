@@ -66,6 +66,8 @@ export class ProjectMutator extends ContentMutator {
   /**
    * Changes made in `fn` reach the world together, when the outermost transaction ends. If `fn` raises an error, the
    * changes made so far still do, as they are not rolled back.
+   *
+   * For when to use one, see `agent-docs/World-updates.md`.
    */
   transaction<T>(fn: () => T): T {
     this.depth++
@@ -106,6 +108,7 @@ export class ProjectMutator extends ContentMutator {
    * the settings of `luaEntity`, do that in the same transaction, before they are overwritten.
    */
   adopt(entity: ProjectEntity, stage: StageNumber, luaEntity: LuaEntity): void {
+    assert(this.depth > 0, "Can only adopt a world entity inside a transaction")
     if (this.world.adopt(entity, stage, luaEntity)) this.markDirty(entity, stage)
   }
 

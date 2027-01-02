@@ -23,6 +23,7 @@ import { ProjectEntity, StageNumber } from "../../project/content/ProjectEntity"
 import { luaEntityPossiblyUpdated } from "../../project/event-handlers"
 import { _deleteAllProjects, createProject, getStageAtSurface, Project } from "../../project/Project"
 import { getProjectServices } from "../../project/project-services"
+import { worldUpdated } from "../../project/world/ProjectMutator"
 import { HighlightTypes } from "../../project/world/world-entity-types"
 import { WorldPresentation } from "../../project/world/WorldPresentation"
 import {
@@ -45,6 +46,17 @@ function getAreaOf(entities: readonly LuaEntity[]): BoundingBox {
 function iterateTypeIsEmpty(wp: WorldPresentation, entity: ProjectEntity, type: keyof HighlightTypes): boolean {
   for (const [,] of wp.entityStorage.iterateType(entity, type)) return false
   return true
+}
+
+export function countWorldUpdates(fn: () => void): number {
+  let numUpdates = 0
+  const listener = () => {
+    numUpdates++
+  }
+  worldUpdated.addListener(listener)
+  fn()
+  worldUpdated.removeListener(listener)
+  return numUpdates
 }
 
 export function applyDiffViaWorld(

@@ -305,52 +305,45 @@ export class WorldEdits {
       )
     }
 
-    let result: EntityUpdateResult = EntityUpdateResult.NoChange
-    this.mutator.transaction(() => {
-      const rotated = targetDirection && targetDirection != entity.direction && !canBeAnyDirection(entitySource)
-      if (rotated) {
-        const rotateAllowed = stage == entity.firstStage
-        if (rotateAllowed) {
-          this.mutator.setEntityDirection(entity, targetDirection)
-          const entityType = entitySource.type
-          if (entityType == "loader" || entityType == "loader-1x1") {
-            assume<LoaderProjectEntity>(entity)
-            this.mutator.setTypeProperty(entity, entitySource.loader_type)
-          } else if (entityType == "inserter") {
-            assume<InserterProjectEntity>(entity)
-            const pickup = entity.firstValue.pickup_position
-              ? Pos.minus(entitySource.pickup_position, entitySource.position)
-              : nil
-            const drop = entity.firstValue.drop_position
-              ? Pos.minus(entitySource.drop_position, entitySource.position)
-              : nil
-            this.mutator.setInserterPositions(entity, pickup, drop)
-          }
-        } else {
-          this.mutator.markDirty(entity, stage)
-          result = EntityUpdateResult.CannotRotate
-          return
+    const rotated = targetDirection && targetDirection != entity.direction && !canBeAnyDirection(entitySource)
+    if (rotated) {
+      const rotateAllowed = stage == entity.firstStage
+      if (rotateAllowed) {
+        this.mutator.setEntityDirection(entity, targetDirection)
+        const entityType = entitySource.type
+        if (entityType == "loader" || entityType == "loader-1x1") {
+          assume<LoaderProjectEntity>(entity)
+          this.mutator.setTypeProperty(entity, entitySource.loader_type)
+        } else if (entityType == "inserter") {
+          assume<InserterProjectEntity>(entity)
+          const pickup = entity.firstValue.pickup_position
+            ? Pos.minus(entitySource.pickup_position, entitySource.position)
+            : nil
+          const drop = entity.firstValue.drop_position
+            ? Pos.minus(entitySource.drop_position, entitySource.position)
+            : nil
+          this.mutator.setInserterPositions(entity, pickup, drop)
         }
-      }
-      let hasDiff = false
-      if (getBpValue && this.applyValueFromWorld(stage, entity, entitySource, items)) {
-        hasDiff = true
-      } else if (targetUpgrade) {
-        this.checkUpgradeType(entity, targetUpgrade.name)
-        if (this.mutator.applyEntityUpgrade(entity, stage, targetUpgrade)) {
-          hasDiff = true
-        }
-      }
-      if (rotated || hasDiff) {
-        result = EntityUpdateResult.Updated
-        return
-      }
-
-      if (entity.getUnstagedValue(stage)?.items) {
+      } else {
         this.mutator.markDirty(entity, stage)
+        return EntityUpdateResult.CannotRotate
       }
-    })
-    return result
+    }
+    let hasDiff = false
+    if (getBpValue && this.applyValueFromWorld(stage, entity, entitySource, items)) {
+      hasDiff = true
+    } else if (targetUpgrade) {
+      this.checkUpgradeType(entity, targetUpgrade.name)
+      if (this.mutator.applyEntityUpgrade(entity, stage, targetUpgrade)) {
+        hasDiff = true
+      }
+    }
+    if (rotated || hasDiff) return EntityUpdateResult.Updated
+
+    if (entity.getUnstagedValue(stage)?.items) {
+      this.mutator.markDirty(entity, stage)
+    }
+    return EntityUpdateResult.NoChange
   }
 
   private applyValueFromWorld(
@@ -473,30 +466,21 @@ export class WorldEdits {
   ): StageMoveResult {
     const firstValue = info.firstValue ?? savePastedValue(luaEntity, items ?? [])
     if (!firstValue) return StageMoveResult.NoChange
-    let moveResult: StageMoveResult = StageMoveResult.Updated
-    this.mutator.transaction(() => {
-      const targetStage = info.firstStage
-      if (targetStage != entity.firstStage) {
-        const [result] = this.mutator.setEntityFirstStage(entity, targetStage)
-        if (result != StageMoveResult.Updated) {
-          moveResult = result
-          return
-        }
-      }
-      const lastStage = info.lastStage
-      const oldLastStage = entity.lastStage
-      if (lastStage != oldLastStage) {
-        const [result] = this.mutator.setEntityLastStage(entity, lastStage)
-        if (result != StageMoveResult.Updated) {
-          moveResult = result
-          return
-        }
-      }
+    const targetStage = info.firstStage
+    if (targetStage != entity.firstStage) {
+      const [result] = this.mutator.setEntityFirstStage(entity, targetStage)
+      if (result != StageMoveResult.Updated) return result
+    }
+    const lastStage = info.lastStage
+    const oldLastStage = entity.lastStage
+    if (lastStage != oldLastStage) {
+      const [result] = this.mutator.setEntityLastStage(entity, lastStage)
+      if (result != StageMoveResult.Updated) return result
+    }
 
-      const stageDiffs = info.stageDiffs ? fromExportStageDiffs(info.stageDiffs) : nil
-      this.mutator.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
-    })
-    return moveResult
+    const stageDiffs = info.stageDiffs ? fromExportStageDiffs(info.stageDiffs) : nil
+    this.mutator.setStagedData(entity, firstValue, stageDiffs, parseStageProperties(info))
+    return StageMoveResult.Updated
   }
 
   // === Reading and rebuilding ===

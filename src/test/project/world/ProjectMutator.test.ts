@@ -119,18 +119,24 @@ describe("adopting a world entity", () => {
 
   test("marks the stage if the association changed", () => {
     const entity = addEntity()
-    mutator.adopt(entity, 2, luaEntity)
+    mutator.transaction(() => mutator.adopt(entity, 2, luaEntity))
     expect(flushes).toEqual([[[entity, { marks: marksOf([2, StageMark.Dirty]) }]]])
   })
 
   test("does nothing else if it was already the world entity", () => {
     const entity = addEntity()
     adoptChanges = false
-    mutator.adopt(entity, 2, luaEntity)
+    mutator.transaction(() => mutator.adopt(entity, 2, luaEntity))
     expect(flushes).toEqual([])
   })
 
-  test("in a transaction: the mark waits, and is gathered with the changes", () => {
+  test("outside a transaction: raises an error, and adopts nothing", () => {
+    const entity = addEntity()
+    expect(() => mutator.adopt(entity, 2, luaEntity)).toError("inside a transaction")
+    expect(flushes).toEqual([])
+  })
+
+  test("the mark waits for the end of the transaction, and is gathered with the changes", () => {
     const entity = addEntity()
     mutator.transaction(() => {
       mutator.adopt(entity, 2, luaEntity)

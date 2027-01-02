@@ -282,17 +282,19 @@ class ProjectImpl implements Project {
 }
 
 function initSpacePlatform(project: ProjectImpl): void {
-  for (const stage of project.getAllStages()) {
-    const surface = stage.getSurface()
-    for (const hub of surface.find_entities_filtered({ type: "space-platform-hub" })) {
-      project.getWorldEdits().rebuildEntity(hub, stage.stageNumber)
+  const worldEdits = project.getWorldEdits()
+  worldEdits.transaction(() => {
+    for (const stage of project.getAllStages()) {
+      for (const hub of stage.getSurface().find_entities_filtered({ type: "space-platform-hub" })) {
+        worldEdits.rebuildEntity(hub, stage.stageNumber)
+      }
     }
-  }
+  })
 
   if (!isEmpty(project.content.tiles)) return
   const firstStage = project.getStage(1)!
   const tiles = firstStage.getSurface().find_tiles_filtered({ name: "space-platform-foundation" })
-  project.getWorldEdits().onTilesBuilt(tiles, 1)
+  worldEdits.onTilesBuilt(tiles, 1)
 }
 
 export function getStageAtSurface(surfaceIndex: SurfaceIndex): Stage | nil {
