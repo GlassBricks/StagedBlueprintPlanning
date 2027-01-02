@@ -22,7 +22,7 @@ import {
   SettingsRecord,
   UndoRecord,
 } from "../../../project/content/undo-record"
-import { isNilPlaceholder, newNilPlaceholder } from "../../../utils/diff-value"
+import { newNilPlaceholder } from "../../../utils/diff-value"
 import { ContentObserver, ObservedContentMutator } from "./ObservedContentMutator"
 
 interface TestEntity extends Entity {
@@ -95,15 +95,27 @@ function getStagedData(entity: ProjectEntity<TestEntity>): string {
 function getTables(obj: object): LuaSet<object> {
   const tables = new LuaSet<object>()
   visitAll(obj, (value) => {
-    if (!isNilPlaceholder(value) && typeof value == "object") tables.add(value as object)
+    if (typeof value == "object") tables.add(value as object)
   })
   return tables
 }
 
-function expectNoSharedTables(record: UndoRecord, entity: ProjectEntity): void {
-  const entityTables = getTables(entity)
-  for (const recordTable of getTables(record)) {
-    expect(entityTables.has(recordTable)).toBe(false)
+/** Not the property values, which can be shared. */
+function getTablesChangedInPlace(entity: ProjectEntity): object[] {
+  const { firstValue, stageDiffs, stageProperties } = entity._asMut()
+  const tables: object[] = [firstValue]
+  for (const byStage of [stageDiffs, stageProperties]) {
+    if (!byStage) continue
+    tables.push(byStage)
+    for (const [, value] of pairs(byStage)) tables.push(value)
+  }
+  return tables
+}
+
+function expectSharesOnlyPropertyValues(record: UndoRecord, entity: ProjectEntity): void {
+  const recordTables = getTables(record)
+  for (const table of getTablesChangedInPlace(entity)) {
+    expect(recordTables.has(table)).toBe(false)
   }
 }
 
@@ -257,11 +269,11 @@ describe("undoing a first stage move", () => {
       expect(getStagedData(entity)).toBe(before)
     })
 
-    test("the entity and the record share no tables, before or after undo", () => {
-      expectNoSharedTables(record, entity)
+    test("the entity and the record share only property values, before or after undo", () => {
+      expectSharesOnlyPropertyValues(record, entity)
       const recordBefore = serpent.block(record)
       expectUndone(record, entity, foldRestored)
-      expectNoSharedTables(record, entity)
+      expectSharesOnlyPropertyValues(record, entity)
 
       mutator.setEntityProp(entity, 3, "label", "inserter")
       mutator.setEntityUnstagedValue(entity, 3, nil)
@@ -451,12 +463,12 @@ describe("undoing a last stage change", () => {
       expect(getStagedData(entity)).toBe(movedBack)
     })
 
-    test("the entity and the record share no tables, before or after undo", () => {
-      expectNoSharedTables(record, entity)
+    test("the entity and the record share only property values, before or after undo", () => {
+      expectSharesOnlyPropertyValues(record, entity)
       const recordBefore = serpent.block(record)
       mutator.setEntityProp(entity, 3, "label", "belt")
       expectUndone(record, entity, expectedNotifications)
-      expectNoSharedTables(record, entity)
+      expectSharesOnlyPropertyValues(record, entity)
 
       mutator.setEntityProp(entity, 6, "filter", 6)
       mutator.setEntityUnstagedValue(entity, 5, nil)
@@ -643,10 +655,15 @@ describe("undoing a settings edit", () => {
       expect(getStagedData(entity)).toBe(before)
     })
 
-    test("the entity and the record share no tables, before or after undo", () => {
-      expectNoSharedTables(record, entity)
+    test("the entity and the record share only property values, before or after undo", () => {
+      expectSharesOnlyPropertyValues(record, entity)
+      const recordBefore = serpent.block(record)
       expectUndone(record, entity, [`changed from ${fromStage}`])
-      expectNoSharedTables(record, entity)
+      expectSharesOnlyPropertyValues(record, entity)
+
+      mutator.setEntityProp(entity, 3, "label", "inserter")
+      mutator.setEntityProp(entity, 3, "filter", 6)
+      expect(serpent.block(record)).toBe(recordBefore)
     })
   })
 

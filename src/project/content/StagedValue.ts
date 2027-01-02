@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import {
-  deepCopy,
   Mutable,
   mutableShallowCopy,
   PRecord,
@@ -50,17 +49,17 @@ export interface StagedValue<T, D> extends ReadonlyStagedValue<T, D> {
   discardStage(stageNumber: StageNumber): boolean
 }
 
-/** Copies the entries in stages `from` to `to`. Nil if there are none. */
+/** Copies the entries in stages `from` to `to`, sharing their property values. Nil if there are none. */
 export function copyStages<V>(
   byStage: PRRecord<StageNumber, V>,
-  from: StageNumber,
-  to: StageNumber,
+  from: StageNumber = 1,
+  to: StageNumber = math.huge,
 ): PRecord<StageNumber, V> | nil {
   let result: PRecord<StageNumber, V> | nil
   for (const [stage, value] of pairs(byStage)) {
     if (stage < from || stage > to) continue
     result ??= {}
-    result[stage] = deepCopy(value)
+    result[stage] = shallowCopy(value)
   }
   return result
 }
@@ -121,7 +120,7 @@ export abstract class BaseStagedValue<T, D> implements StagedValue<T, D> {
 
   /** What normalizing will remove, once the last stage is lowered. */
   protected getDroppedData(newLastStage: StageNumber): DroppedData<D> | nil {
-    const stageDiffs = this.stageDiffs && copyStages<D>(this.stageDiffs, newLastStage + 1, math.huge)
+    const stageDiffs = this.stageDiffs && copyStages<D>(this.stageDiffs, newLastStage + 1)
     return stageDiffs && { stageDiffs }
   }
 

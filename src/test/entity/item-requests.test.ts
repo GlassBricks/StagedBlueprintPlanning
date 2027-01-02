@@ -147,6 +147,21 @@ test("mergeItemRequests() with overlapping requests", () => {
   expect(merged[1]).toBe(plan3)
 })
 
+test("mergeItemRequests() does not change the given plans", () => {
+  const id = { name: "energy-shield-equipment" }
+  const inInventory = (stack: number): BlueprintInsertPlan => ({
+    id,
+    items: { in_inventory: [{ inventory: defines.inventory.car_trunk, stack }] },
+  })
+  const plans: BlueprintInsertPlan[] = [{ id, items: { grid_count: 1 } }, inInventory(0), inInventory(1)]
+  const before = serpent.block(plans)
+
+  const merged = mergeItemRequests(plans)
+
+  expect(merged[0].items.in_inventory!).toHaveLength(2)
+  expect(serpent.block(plans)).toBe(before)
+})
+
 test("mergeItemRequests() with non-overlapping requests", () => {
   const plan1: BlueprintInsertPlan = {
     id: { name: "iron-plate" },

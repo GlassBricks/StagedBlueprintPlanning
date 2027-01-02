@@ -4,7 +4,7 @@
 
 import { Entity, NameAndQuality, UnstagedEntityProps } from "../../entity/Entity"
 import { allowOverlapDifferentDirection, OnPrototypeInfoLoaded, PrototypeInfo } from "../../entity/prototype-info"
-import { deepCopy, PRecord } from "../../lib"
+import { PRecord, shallowCopy } from "../../lib"
 import { Position } from "../../lib/geometry"
 import { InternalProjectContent, ProjectContent } from "./ProjectContent"
 import {
@@ -18,6 +18,7 @@ import {
 import { InternalProjectTile } from "./ProjectTile"
 import type { StageDiff } from "./stage-diff"
 import { normalizeStagedData } from "./staged-data-normalize"
+import { copyStages } from "./StagedValue"
 import {
   DeleteRecord,
   ExcludeRecord,
@@ -102,7 +103,7 @@ export class ContentMutator {
     const foldToRestore = entity.firstStage == newStage && fold && foldStillApplies(entity, fold) ? fold : nil
     this.setEntityFirstStage(entity, oldStage)
     if (foldToRestore) {
-      entity._asMut().restoreFold(deepCopy(foldToRestore))
+      entity._asMut().restoreFold(foldToRestore)
       this.onEntityChanged(entity, oldStage)
     }
     return true
@@ -115,7 +116,7 @@ export class ContentMutator {
     const droppedToRestore = entity.lastStage == newLastStage ? dropped : nil
     this.setEntityLastStage(entity, oldLastStage)
     if (droppedToRestore) {
-      entity._asMut().restoreDroppedData(deepCopy(droppedToRestore))
+      entity._asMut().restoreDroppedData(droppedToRestore)
       this.onEntityChanged(entity, newLastStage! + 1)
     }
     return true
@@ -148,7 +149,7 @@ export class ContentMutator {
     for (const [droppedStage, diff] of pairs(dropped)) {
       if (hasValueAtStage(entity, droppedStage, diff)) toRestore[droppedStage] = diff
     }
-    entity._asMut()._applyDiffs(deepCopy(toRestore))
+    entity._asMut()._applyDiffs(toRestore)
     this.onEntityChanged(entity, stage)
     return true
   }
@@ -391,7 +392,10 @@ export class ContentMutator {
 
   /** `edit` returns the first stage whose value changed, if any. */
   private editSettings(entity: ProjectEntity, edit: () => StageNumber | nil): SettingsRecord | nil {
-    const before = deepCopy({ firstValue: entity.firstValue, stageDiffs: entity.stageDiffs })
+    const before = {
+      firstValue: shallowCopy(entity.firstValue),
+      stageDiffs: entity.stageDiffs && copyStages(entity.stageDiffs),
+    }
     const stage = edit()
     if (stage == nil) return nil
     this.onEntityChanged(entity, stage)

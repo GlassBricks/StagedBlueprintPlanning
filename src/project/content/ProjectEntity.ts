@@ -24,7 +24,6 @@ import {
 } from "../../entity/prototype-info"
 import {
   deepCompare,
-  deepCopy,
   isEmpty,
   Mutable,
   PRecord,
@@ -126,7 +125,7 @@ export interface InternalProjectEntity<T extends Entity = Entity>
   moveValueDown(stage: StageNumber): StageNumber | nil
   movePropDown<K extends keyof T>(stage: StageNumber, prop: K): StageNumber | nil
   _applyDiffAtStage(stage: StageNumber, diff: StageDiffInternal<T>): void
-  /** Takes over the given tables. Normalizes once, as a diff can look redundant until all are applied. */
+  /** Normalizes once, as a diff can look redundant until all are applied. */
   _applyDiffs(diffs: StageDiffsInternal<T>): void
 
   setTypeProperty(this: UndergroundBeltProjectEntity, direction: "input" | "output"): void
@@ -138,10 +137,10 @@ export interface InternalProjectEntity<T extends Entity = Entity>
 
   // first/last stage
   setFirstStage(stage: StageNumber): Fold<StageDiff<T>> | nil
-  /** Takes over the fold's tables. The first stage should already be moved back. */
+  /** The first stage should already be moved back. */
   restoreFold(fold: Fold<StageDiff<T>>): void
   setLastStage(stage: StageNumber | nil): DroppedData<StageDiff<T>> | nil
-  /** Takes over the dropped tables. The last stage should already be moved back. */
+  /** The last stage should already be moved back. */
   restoreDroppedData(dropped: DroppedData<StageDiff<T>>): void
 
   // properties
@@ -371,7 +370,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
     const { firstValue } = this
     const result: Partial<Mutable<StageDiff<T>>> = {}
     for (const [, diff] of pairs(stageDiffs)) {
-      for (const [key] of pairs(diff)) result[key] = deepCopy(toDiffValue(firstValue[key]))
+      for (const [key] of pairs(diff)) result[key] = toDiffValue(firstValue[key])
     }
     return result
   }
@@ -387,7 +386,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
 
   protected override getDroppedData(newLastStage: StageNumber): DroppedData<StageDiff<T>> | nil {
     const dropped = super.getDroppedData(newLastStage)
-    const stageProperties = this.copyStageProperties(newLastStage + 1, math.huge)
+    const stageProperties = this.copyStageProperties(newLastStage + 1)
     if (!stageProperties) return dropped
     return { stageDiffs: dropped?.stageDiffs, stageProperties }
   }
@@ -402,7 +401,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
   }
 
   private putBack({ stageDiffs, stageProperties }: DroppedData<StageDiff<T>>): void {
-    if (stageDiffs) this.stageDiffs = { ...this.stageDiffs, ...stageDiffs }
+    if (stageDiffs) this.stageDiffs = { ...this.stageDiffs, ...copyStages<StageDiff<T>>(stageDiffs) }
     if (stageProperties) this.putBackStageProperties(stageProperties)
     this.normalize()
   }
@@ -417,7 +416,7 @@ class ProjectEntityImpl<T extends Entity = Entity>
     }
   }
 
-  private copyStageProperties(from: StageNumber, to: StageNumber): StagePropertiesData | nil {
+  private copyStageProperties(from: StageNumber, to?: StageNumber): StagePropertiesData | nil {
     const { stageProperties } = this
     if (!stageProperties) return nil
     const result: PRecord<keyof StageProperties, PRecord<StageNumber, StagePropertyValue>> = {}

@@ -3,12 +3,15 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 import type { Entity } from "../../entity/Entity"
-import { deepCopy, Mutable, PRecord, PRRecord } from "../../lib"
+import { Mutable, PRecord, PRRecord } from "../../lib"
 import { isSameAsDiffValue } from "../../utils/diff-value"
 import type { EntityId, ProjectEntity, StageNumber, StagePropertiesData } from "./ProjectEntity"
 import { applyDiffToEntity, getEntityDiff, StageDiff } from "./stage-diff"
 
-/** Plain data, which shares no tables with an entity in the content, except in a `DeleteRecord`. */
+/**
+ * Plain data. Except in a `DeleteRecord`, diffs are not shared with an entity in the content, as those change in place.
+ * Property values can be shared, so they must only be replaced, never changed in place.
+ */
 export type UndoRecord = FirstStageRecord | LastStageRecord | DeleteRecord | ExcludeRecord | SettingsRecord
 
 interface BaseRecord {
@@ -94,7 +97,7 @@ export interface StagedSettings {
   readonly stageDiffs?: PRRecord<StageNumber, StageDiff<Entity>>
 }
 
-/** Takes over the tables of `before`. `stage` is the first stage whose value changed. */
+/** Changes `before.firstValue`. `stage` is the first stage whose value changed. */
 export function getSettingsChange(
   before: StagedSettings,
   entity: ProjectEntity,
@@ -108,8 +111,8 @@ export function getSettingsChange(
   }
   const newValue = assert(entity.getValueAtStage(stage))
   return {
-    oldValue: deepCopy(getEntityDiff(newValue, oldValue) ?? {}),
-    newValue: deepCopy(getEntityDiff(oldValue, newValue) ?? {}),
+    oldValue: getEntityDiff(newValue, oldValue) ?? {},
+    newValue: getEntityDiff(oldValue, newValue) ?? {},
     dropped,
   }
 }

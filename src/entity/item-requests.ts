@@ -105,7 +105,7 @@ export function mergeItemRequests(plans: readonly BlueprintInsertPlan[]): Bluepr
       if (existingInInventory && newInInventory) {
         asMutable(existing, existingIndex).items.in_inventory!.push(...newInInventory)
       } else if (newInInventory) {
-        asMutable(existing, existingIndex).items.in_inventory = newInInventory
+        asMutable(existing, existingIndex).items.in_inventory = [...newInInventory]
       }
 
       if (plan.items.grid_count != nil) {
